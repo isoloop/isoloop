@@ -267,6 +267,9 @@ importers:
       '@playwright/test':
         specifier: 'catalog:'
         version: 1.65.1
+      '@sabbz/archeion':
+        specifier: 0.1.0-next.0
+        version: 0.1.0-next.0
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
@@ -1445,6 +1448,11 @@ packages:
 
   '@rolldown/pluginutils@1.0.1':
     resolution: {integrity: sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==}
+
+  '@sabbz/archeion@0.1.0-next.0':
+    resolution: {integrity: sha512-h0YcMCriNQQx62zuZmTmsanqI2FdqQnVB7LFBG+PJWUdfx+wpFxX9qvy00/dYA1YeQCtsLXkhDFC0qP1ld2eng==}
+    engines: {node: '>=22.12'}
+    hasBin: true
 
   '@tsrs/darwin-arm64@7.1.0-beta.tsrs3':
     resolution: {integrity: sha512-R1Rh692Gy7XxuDS6Ds+BexqiuHawqH4KVftLu4Ty0vh7cjIPHm4MdWtlU/0MdrbdlJpnGo6Ul1W5BpHIiP+Zgw==}
@@ -3205,6 +3213,8 @@ snapshots:
     optional: true
 
   '@rolldown/pluginutils@1.0.1': {}
+
+  '@sabbz/archeion@0.1.0-next.0': {}
 
   '@tsrs/darwin-arm64@7.1.0-beta.tsrs3':
     optional: true
