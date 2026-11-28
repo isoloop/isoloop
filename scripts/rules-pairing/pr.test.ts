@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { unruledSections } from './adr-lines.ts';
 import { decide, idsIn } from './pr.ts';
 
 const sup = (ids: string[]) => JSON.stringify(ids.map((id) => ({ id })));
@@ -155,5 +156,16 @@ describe('the Rules workflow', () => {
       },
     });
     expect(!d.ok && d.errors[0]).toContain('Rule ids removed: tool.b');
+  });
+
+  it('counts a clarified heading like an amended one, as archeion check does', () => {
+    const md = [
+      '## Decision',
+      '### 1. One',
+      'Rules: `tool.a`',
+      '### Clarified 2026-11-27: wording',
+      'Text.',
+    ].join('\n');
+    expect(unruledSections(md)).toEqual(['clarification "Clarified 2026-11-27: wording"']);
   });
 });
