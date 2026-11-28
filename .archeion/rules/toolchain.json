@@ -851,7 +851,7 @@
   },
   {
     "id": "tool.supply-chain",
-    "statement": "pnpm refuses versions younger than 3 days (`minimumReleaseAge: 4320`), lifecycle scripts stay blocked unless allow-listed by name, peers are strict, and GitHub Actions are pinned by commit SHA.",
+    "statement": "pnpm refuses versions younger than 3 days (`minimumReleaseAge: 4320`), lifecycle scripts stay blocked unless allow-listed by name, peers are strict, and GitHub Actions are pinned by commit SHA. Our own package `@sabbz/archeion` is excluded from the wait, for every version.",
     "status": "active",
     "repo": true,
     "values": ["minimumReleaseAge 4320 min", "strictPeerDependencies"],
@@ -870,6 +870,19 @@
         "date": "2026-11-04",
         "ref": "#1",
         "why": "The workspace skeleton."
+      },
+      {
+        "type": "amended",
+        "date": "2026-11-28",
+        "ref": "adr/0009#amended-2026-11-28-our-own-packages-skip-the-wait",
+        "why": "Our own package, published from our CI with provenance, gains nothing from the wait.",
+        "prev": "pnpm refuses versions younger than 3 days (`minimumReleaseAge: 4320`), lifecycle scripts stay blocked unless allow-listed by name, peers are strict, and GitHub Actions are pinned by commit SHA."
+      },
+      {
+        "type": "built",
+        "date": "2026-11-28",
+        "ref": "#534",
+        "why": "Listed in minimumReleaseAgeExclude."
       }
     ]
   },

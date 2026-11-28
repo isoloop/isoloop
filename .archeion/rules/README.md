@@ -4865,7 +4865,7 @@ Tools, source layout, checks and the repo's own process. Prefix `tool`.
 | `tool.unsupported-browser` | `createKernel` checks for module workers, `MessageChannel`, adopted stylesheets and OPFS, and throws `unsupported_browser` naming whatever is missing. |  | active | since `0.1.0` |
 | `tool.exact-pins` | Every tool version is pinned exactly, with no `^`, in the pnpm `catalog:` in `pnpm-workspace.yaml`. |  | active, repo | in force since [#1](https://github.com/isoloop/isoloop/issues/1) |
 | `tool.dependabot` | Dependabot opens one grouped PR a week for npm and GitHub Actions minors and patches, with a 3-day cooldown. Majors come as separate PRs. | `weekly`, `3-day cooldown` | active, repo | in force since [#10](https://github.com/isoloop/isoloop/issues/10) |
-| `tool.supply-chain` | pnpm refuses versions younger than 3 days (`minimumReleaseAge: 4320`), lifecycle scripts stay blocked unless allow-listed by name, peers are strict, and GitHub Actions are pinned by commit SHA. | `minimumReleaseAge 4320 min`, `strictPeerDependencies` | active, repo | in force since [#1](https://github.com/isoloop/isoloop/issues/1) |
+| `tool.supply-chain` | pnpm refuses versions younger than 3 days (`minimumReleaseAge: 4320`), lifecycle scripts stay blocked unless allow-listed by name, peers are strict, and GitHub Actions are pinned by commit SHA. Our own package `@sabbz/archeion` is excluded from the wait, for every version. | `minimumReleaseAge 4320 min`, `strictPeerDependencies` | active, repo | in force since [#1](https://github.com/isoloop/isoloop/issues/1) |
 | `tool.no-corepack` | `packageManager: "pnpm@12.16.1"` pins pnpm. Contributors install pnpm's standalone binary, and corepack isn't used. |  | active, repo | in force since [#1](https://github.com/isoloop/isoloop/issues/1) |
 | `tool.vscode-config` | VS Code settings are committed in `.vscode/`: the workspace TypeScript, oxc as the formatter, format on save and oxlint diagnostics. |  | active, repo | in force since [#3](https://github.com/isoloop/isoloop/issues/3) |
 | `tool.ci-jobs` | CI runs on Ubuntu only. The `browser`, `e2e` and `bench` jobs start only after `check` passes, and install browsers through one local action with time limits, retries and caches. |  | active, repo | in force since [#10](https://github.com/isoloop/isoloop/issues/10) |
@@ -5280,12 +5280,14 @@ History:
 
 - **Code:** `pnpm-workspace.yaml`, `.github/workflows/ci.yml`
 - **Related:** `tool.exact-pins`
-- **Why:** A compromised release is usually caught within days, and install scripts are the usual way in.
+- **Why:** Our own package, published from our CI with provenance, gains nothing from the wait.
 
 History:
 
 - 2026-11-04 · decided · [ADR 0009 · Rules](../../docs/adr/0009-toolchain.md#rules) · A compromised release is usually caught within days, and install scripts are the usual way in.
 - 2026-11-04 · built · [#1](https://github.com/isoloop/isoloop/issues/1) · The workspace skeleton.
+- 2026-11-28 · amended · [ADR 0009 · Amended 2026-11-28: our own packages skip the wait](../../docs/adr/0009-toolchain.md#amended-2026-11-28-our-own-packages-skip-the-wait) · Our own package, published from our CI with provenance, gains nothing from the wait. Before: pnpm refuses versions younger than 3 days (`minimumReleaseAge: 4320`), lifecycle scripts stay blocked unless allow-listed by name, peers are strict, and GitHub Actions are pinned by commit SHA.
+- 2026-11-28 · built · [#534](https://github.com/isoloop/isoloop/issues/534) · Listed in minimumReleaseAgeExclude.
 
 ### `tool.no-corepack`
 

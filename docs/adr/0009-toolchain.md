@@ -91,6 +91,12 @@ Rules: `tool.ci-docs-only`, `tool.ci-docs-only-paths`, `tool.ci-docs-only-requir
 
 - **A package can't live with `isolatedDeclarations`** (a pattern that is really awkward to annotate): turn the flag off for that package only and emit its `.d.ts` files with `tsc --emitDeclarationOnly` in its build script. The same approach already works with tsgo in another project of the maintainer's.
 
+### Amended 2026-11-28: our own packages skip the wait
+
+Rule 9's 3-day wait guards against someone else's compromised release. It adds nothing for a package we publish ourselves from our own CI with provenance, and it blocks using our own release for 3 days. So `@sabbz/archeion` (Archeion, isoloop's rules tool) is listed in `minimumReleaseAgeExclude` by name, for every version. Any other package still waits, and adding another name here needs the maintainer's approval.
+
+Rules: `tool.supply-chain`
+
 ## Consequences
 
 **Good**

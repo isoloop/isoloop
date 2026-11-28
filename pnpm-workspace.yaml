@@ -54,6 +54,9 @@ minimumReleaseAge: 4320 # minutes: refuse versions younger than 3 days
 # this exact tsrs release only, which reaches 3 days on 2026-11-21 18:28 UTC.
 # Every other version, tsrs's next ones included, still waits.
 minimumReleaseAgeExclude:
+  # Our own package, published only from sabbz-dev/archeion's CI with provenance
+  # (ADR 0009, amended 2026-11-28): every version, no 3-day wait.
+  - '@sabbz/archeion'
   - tsrs@7.1.0-beta.tsrs3
   - '@tsrs/darwin-arm64@7.1.0-beta.tsrs3'
   - '@tsrs/darwin-x64@7.1.0-beta.tsrs3'
