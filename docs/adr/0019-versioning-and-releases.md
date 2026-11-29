@@ -82,7 +82,7 @@ Pre mode applies to the whole repo, so while `main` previews `0.2.0-next.N`, it 
 - **The release workflow runs on `main` and the admitted branch (built 2026-11-24).** Its stage and finish jobs and `scripts/release/rules.ts` (`RELEASE_BRANCHES`) accept `main` and `release/0.1` by exact name. A release branch stages `x.y.z` of its own line only, and a finish runs on its stage's branch.
 - **The branch lives until the next minor ships (amended 2026-11-23).** One such branch exists at a time. It's deleted when `0.2.0` is `latest`, and its tags stay. It is never merged back into `main`.
 - **A patch to an older line isn't made (amended 2026-11-22, restated 2026-11-23).** Once `0.2.0` is `latest`, a `0.1.x` must not take that dist-tag back, so the release workflow refuses it. Decision 9 says why.
-- **The branch is created only when needed.** Most cycles won't need one.
+- **The branch is created only when needed.** Most cycles won't need one. *(Amended 2026-11-28: no longer so. `release/0.N` always exists from `v0.N.0`, as the first bullet's amendment says.)*
 
 Rules: `ver.patch-branch`, `ver.fix-main-first`, `ver.small-backports`, `ver.release-branch-admitted`, `ver.release-branch-lifetime`, `ver.no-older-line-patch`
 
