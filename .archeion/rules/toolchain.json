@@ -54,6 +54,12 @@
         "ref": "adr/0026#amended-2026-11-29-pairing-in-archeion-check-and-the-skill",
         "why": "Archeion does the pairing now, so isoloop runs `archeion check` in `rules.yml` instead of its own script.",
         "prev": "Checked by `scripts/rules-pairing/pr.ts` in `rules.yml`."
+      },
+      {
+        "type": "built",
+        "date": "2026-11-29",
+        "ref": "#538",
+        "why": "`rules.yml` runs `pnpm rules:check --base origin/<base branch>`; `scripts/rules-pairing/` is deleted."
       }
     ]
   },
@@ -84,11 +90,23 @@
         "prev": "A PR fails if a rule id or alias on `main` is missing from it. The `no-rules` label doesn't skip this."
       },
       {
+        "type": "built",
+        "date": "2026-11-28",
+        "ref": "#534",
+        "why": "`scripts/rules-pairing/pr.ts` learned the `rules-moved` label."
+      },
+      {
         "type": "amended",
         "date": "2026-11-29",
         "ref": "adr/0026#amended-2026-11-29-pairing-in-archeion-check-and-the-skill",
         "why": "`archeion check` keeps the rule; `rules.yml` passes `--rules-moved` for that label.",
         "prev": "Checked by `scripts/rules-pairing/pr.ts`."
+      },
+      {
+        "type": "built",
+        "date": "2026-11-29",
+        "ref": "#538",
+        "why": "`rules.yml` passes `--rules-moved` to `archeion check` when the PR has that label."
       }
     ]
   },
