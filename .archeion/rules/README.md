@@ -4836,7 +4836,8 @@ Tools, source layout, checks and the repo's own process. Prefix `tool`.
 | `tool.rules-lines` | Each decision and each amendment in an ADR ends with a `Rules:` line naming the rules it adds or changes. |  | active, repo | in force since [#483](https://github.com/isoloop/isoloop/issues/483) |
 | `tool.adr-pairing` | A PR that changes an ADR with `Rules:` lines, or any ADR from 0026 on, also changes `.archeion/rules/`, unless it's labelled `no-rules`. | `label: no-rules` | active, repo | in force since [#483](https://github.com/isoloop/isoloop/issues/483) |
 | `tool.rule-ids-kept` | A PR fails if a rule id or alias on `main` is missing from it. The `no-rules` label doesn't skip this; only `rules-moved` does, for moving rules to another registry. |  | active, repo | in force since [#483](https://github.com/isoloop/isoloop/issues/483) |
-| `tool.rules-lines-from-0026` | Every decision and amendment in an ADR numbered 0026 or higher has a `Rules:` line from the start. Older ADRs are checked once they have `Rules:` lines. | `from ADR 0026` | active, repo | in force since [#483](https://github.com/isoloop/isoloop/issues/483) |
+| `tool.rules-lines-from-0026` | Every decision and amendment in an ADR numbered 0026 or higher has a `Rules:` line from the start, set by `rulesLinesFrom` in `.archeion/archeion.json`. Older ADRs are checked once they have `Rules:` lines. | `from ADR 0026` | active, repo | in force since [#483](https://github.com/isoloop/isoloop/issues/483) |
+| `tool.archeion-skill` | The `/archeion` skill is committed in `.agents/skills/archeion/` and `.claude/skills/archeion/`, written by `archeion skill` from the installed Archeion; upgrading Archeion reruns it in the same PR. |  | active, repo | in force since [#538](https://github.com/isoloop/isoloop/issues/538) |
 | `tool.rules-same-pr` | Whoever changes an ADR updates its rules in the same PR. The steward treats rules that don't match the ADR as a must-fix. |  | active, repo | in force since [#483](https://github.com/isoloop/isoloop/issues/483) |
 | `tool.rules-ship` | `pnpm rules:ship <version>` runs in the version PR. Each rule whose `target` is that version becomes `active`, with `since` set, a `shipped` event and no `target`. |  | active, repo | in force since [#483](https://github.com/isoloop/isoloop/issues/483) |
 | `tool.rules-backfill` | Rules for the existing ADRs are added one concept per PR, each reviewed by the maintainer. Supervision, Durability and Versioning & releases go first. |  | active, repo | in force since [#483](https://github.com/isoloop/isoloop/issues/483) |
@@ -4906,36 +4907,50 @@ History:
 
 ### `tool.adr-pairing`
 
-- **Code:** `scripts/rules-pairing/pr.ts`, `.github/workflows/rules.yml`
+- **Code:** `.github/workflows/rules.yml`
 - **Related:** `tool.rules-same-pr`
-- **Why:** The registry moved to `.archeion/`, and the tool to Archeion.
+- **Why:** Archeion does the pairing now, so isoloop runs `archeion check` in `rules.yml` instead of its own script.
 
 History:
 
 - 2026-11-27 · decided · [ADR 0026 · Checks](../../docs/adr/0026-rules-registry.md#checks) · A fact must change in the same PR as the ADR that changes it.
 - 2026-11-27 · built · [#483](https://github.com/isoloop/isoloop/issues/483) · In force from the PR that built the rules registry.
 - 2026-11-28 · clarified · [ADR 0026 · Amended 2026-11-28: the move to Archeion](../../docs/adr/0026-rules-registry.md#amended-2026-11-28-the-move-to-archeion) · The registry moved to `.archeion/`, and the tool to Archeion. Before: A PR that changes an ADR with `Rules:` lines, or any ADR from 0026 on, also changes `docs/rules/`, unless it's labelled `no-rules`.
+- 2026-11-29 · amended · [ADR 0026 · Amended 2026-11-29: pairing in archeion check, and the skill](../../docs/adr/0026-rules-registry.md#amended-2026-11-29-pairing-in-archeion-check-and-the-skill) · Archeion does the pairing now, so isoloop runs `archeion check` in `rules.yml` instead of its own script. Before: Checked by `scripts/rules-pairing/pr.ts` in `rules.yml`.
 
 ### `tool.rule-ids-kept`
 
-- **Code:** `scripts/rules-pairing/pr.ts`
-- **Why:** Moving 45 rules to Archeion's registry had to remove their ids here, once.
+- **Code:** `.github/workflows/rules.yml`
+- **Why:** `archeion check` keeps the rule; `rules.yml` passes `--rules-moved` for that label.
 
 History:
 
 - 2026-11-27 · decided · [ADR 0026 · Checks](../../docs/adr/0026-rules-registry.md#checks) · Rules are never deleted, and links from ADRs must keep working.
 - 2026-11-27 · built · [#483](https://github.com/isoloop/isoloop/issues/483) · In force from the PR that built the rules registry.
 - 2026-11-28 · amended · [ADR 0026 · Amended 2026-11-28: the move to Archeion](../../docs/adr/0026-rules-registry.md#amended-2026-11-28-the-move-to-archeion) · Moving 45 rules to Archeion's registry had to remove their ids here, once. Before: A PR fails if a rule id or alias on `main` is missing from it. The `no-rules` label doesn't skip this.
+- 2026-11-29 · amended · [ADR 0026 · Amended 2026-11-29: pairing in archeion check, and the skill](../../docs/adr/0026-rules-registry.md#amended-2026-11-29-pairing-in-archeion-check-and-the-skill) · `archeion check` keeps the rule; `rules.yml` passes `--rules-moved` for that label. Before: Checked by `scripts/rules-pairing/pr.ts`.
 
 ### `tool.rules-lines-from-0026`
 
-- **Code:** `scripts/rules-pairing/pr.ts`
-- **Why:** New ADRs shouldn't add to the backfill.
+- **Code:** `.archeion/archeion.json`
+- **Why:** The cutoff is `rulesLinesFrom` in the Archeion config, which `archeion check` reads.
 
 History:
 
 - 2026-11-27 · decided · [ADR 0026 · Checks](../../docs/adr/0026-rules-registry.md#checks) · New ADRs shouldn't add to the backfill.
 - 2026-11-27 · built · [#483](https://github.com/isoloop/isoloop/issues/483) · In force from the PR that built the rules registry.
+- 2026-11-29 · clarified · [ADR 0026 · Amended 2026-11-29: pairing in archeion check, and the skill](../../docs/adr/0026-rules-registry.md#amended-2026-11-29-pairing-in-archeion-check-and-the-skill) · The cutoff is `rulesLinesFrom` in the Archeion config, which `archeion check` reads. Before: Every decision and amendment in an ADR numbered 0026 or higher has a `Rules:` line from the start. Older ADRs are checked once they have `Rules:` lines.
+
+### `tool.archeion-skill`
+
+- **Code:** `.agents/skills/archeion/SKILL.md`, `.claude/skills/archeion/SKILL.md`
+- **Related:** `tool.rules-own-repo`
+- **Why:** Everyone working on isoloop gets the skill of the Archeion version the repo uses.
+
+History:
+
+- 2026-11-29 · decided · [ADR 0026 · Amended 2026-11-29: pairing in archeion check, and the skill](../../docs/adr/0026-rules-registry.md#amended-2026-11-29-pairing-in-archeion-check-and-the-skill) · Everyone working on isoloop gets the skill of the Archeion version the repo uses.
+- 2026-11-29 · built · [#538](https://github.com/isoloop/isoloop/issues/538) · In force from the PR that installed it.
 
 ### `tool.rules-same-pr`
 

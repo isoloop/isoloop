@@ -84,7 +84,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm format:check
       # The rules registry and its generated README (ADR 0026, decision 10).
-      - run: pnpm rules:check
+      # `--base HEAD` leaves out the pairing, which rules.yml runs so that a
+      # label change re-runs it (decision 11, amended 2026-11-29).
+      - run: pnpm rules:check --base HEAD
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test:node
