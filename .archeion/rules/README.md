@@ -3894,7 +3894,7 @@ Reading the current value per key, beside a stream. Prefix `watch`.
 | `watch.snapshot-parts` | A watch's first view carries every key it asked for, in parts of at most 512 values sent back to back; every part but the last carries `more`, and `onView` runs once after the last. | `512 values per part` | decided, experimental | target `0.2.0` |
 | `watch.snapshot-grace` | The bus drops a topic's snapshot map 5 s after its last watch leaves, so a remount or a reattach within that time doesn't read the log again. | `5 s` | decided, experimental | target `0.2.0` |
 | `watch.fixed-constants` | The watch constants are fixed and internal: one view in flight, 512 values per part, 5 s of grace and 1,000 keys for the warning. There is no `KernelConfig.bus` setting for them. |  | decided, experimental | target `0.2.0` |
-| `watch.settled` | A view is settled when its consumer is done with it: when `onView` returns or its promise settles, or for `useWatch` after the render commits. A view several local watches share is settled when all of them are. |  | decided, experimental | target `0.2.0` |
+| `watch.settled` | A view is settled when its consumer is done with it: when `onView` returns or its promise settles, or for `useWatch` on the next animation frame after the render commits (16 ms later on a thread with no frame clock). A view several local watches share is settled when all of them are. |  | decided, experimental | target `0.2.0` |
 | `watch.burst-rule` | A view that arrives less than one commit interval after the previous one gets its `seen` at once; any other view's `seen` rides on the next `commits`, or on a `commits` of its own when none goes out within one interval. |  | decided, experimental | target `0.2.0` |
 | `watch.reattach-have` | After a bus restart, isolates and the host send `watch` again with the versions they hold, and the new bus sends only the keys that differ and clears the rest. For a memory topic it ignores those versions and sends a full snapshot, which resets the view. |  | decided, experimental | target `0.2.0` |
 | `watch.wake-from-scratch` | A woken isolate watches from scratch and gets a full snapshot. A changed key on a watched topic wakes a suspended headless isolate, as a subscription does. |  | decided, experimental | target `0.2.0` |
@@ -4154,15 +4154,16 @@ History:
 
 ### `watch.settled`
 
-- **Code:** `packages/protocol/src/topics/watches.ts`, `packages/react/src/hooks/watch.ts`
+- **Code:** `packages/protocol/src/topics/watches.ts`, `packages/react/src/hooks/watch.ts`, `packages/react/src/hooks/shared-topic.ts`, `packages/preact/src/hooks/shared-topic.ts`
 - **Related:** `watch.burst-rule`
-- **Why:** `seen` must mean the view was used, so the bus never sends faster than the reader draws.
+- **Why:** Settling in the layout effect let a burst reach a component at about one view per record; with every isolate in one worker that starved the others (web#352).
 
 History:
 
 - 2026-11-25 · decided · [ADR 0023 · When seen is sent](../../docs/adr/0023-watchers.md#when-seen-is-sent) · `seen` must mean the view was used, so the bus never sends faster than the reader draws.
 - 2026-11-27 · built · [#478](https://github.com/isoloop/isoloop/issues/478) · ctx.bus.watch, the current value per key.
 - 2026-11-27 · built · [#480](https://github.com/isoloop/isoloop/issues/480) · useWatch in React and Preact.
+- 2026-11-29 · amended · [ADR 0023 · When seen is sent](../../docs/adr/0023-watchers.md#when-seen-is-sent) · Settling in the layout effect let a burst reach a component at about one view per record; with every isolate in one worker that starved the others (web#352). Before: A view is settled when its consumer is done with it: when `onView` returns or its promise settles, or for `useWatch` after the render commits. A view several local watches share is settled when all of them are.
 
 ### `watch.burst-rule`
 

@@ -168,6 +168,29 @@ describe('React adapter: useWatch (M8 Watchers W1)', () => {
     expect(settles.at(-1)?.settled).toBe(false);
   });
 
+  it('a reader that never resumes stalls only its own watch, not other readers or subscriptions (web#352)', async () => {
+    const { root, emit, ctx } = mount(() => (
+      <>
+        <Suspense fallback={<p className="fallback">wait</p>}>
+          <Suspends />
+        </Suspense>
+        <One k="b" />
+      </>
+    ));
+    const got: unknown[] = [];
+    ctx.bus.subscribe(prices, (r) => {
+      got.push(r.value);
+    });
+    await settle();
+    emit('prices', 'stall', 'a');
+    await settle();
+    emit('prices', '1', 'b');
+    emit('prices', '2', 'b');
+    await settle();
+    expect(text(root, 'one')).toEqual(['2']);
+    expect(got).toEqual(expect.arrayContaining(['1', '2']));
+  });
+
   it('StrictMode leaves one watch', async () => {
     const { root, emit, watches } = mount(() => (
       <StrictMode>

@@ -557,10 +557,15 @@
   },
   {
     "id": "watch.settled",
-    "statement": "A view is settled when its consumer is done with it: when `onView` returns or its promise settles, or for `useWatch` after the render commits. A view several local watches share is settled when all of them are.",
+    "statement": "A view is settled when its consumer is done with it: when `onView` returns or its promise settles, or for `useWatch` on the next animation frame after the render commits (16 ms later on a thread with no frame clock). A view several local watches share is settled when all of them are.",
     "status": "decided",
     "experimental": true,
-    "code": ["packages/protocol/src/topics/watches.ts", "packages/react/src/hooks/watch.ts"],
+    "code": [
+      "packages/protocol/src/topics/watches.ts",
+      "packages/react/src/hooks/watch.ts",
+      "packages/react/src/hooks/shared-topic.ts",
+      "packages/preact/src/hooks/shared-topic.ts"
+    ],
     "target": "0.2.0",
     "related": ["watch.burst-rule"],
     "keywords": ["frameworks", "commits", "rendering"],
@@ -582,6 +587,13 @@
         "date": "2026-11-27",
         "ref": "#480",
         "why": "useWatch in React and Preact."
+      },
+      {
+        "type": "amended",
+        "date": "2026-11-29",
+        "ref": "adr/0023#when-seen-is-sent",
+        "why": "Settling in the layout effect let a burst reach a component at about one view per record; with every isolate in one worker that starved the others (web#352).",
+        "prev": "A view is settled when its consumer is done with it: when `onView` returns or its promise settles, or for `useWatch` after the render commits. A view several local watches share is settled when all of them are."
       }
     ]
   },
