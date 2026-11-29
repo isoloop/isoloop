@@ -1,5 +1,9 @@
 # @isoloop/vite
 
+## 0.2.0-next.1
+
+No changes in this release.
+
 ## 0.2.0-next.0
 
 ### Minor Changes
