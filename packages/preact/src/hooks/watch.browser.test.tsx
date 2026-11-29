@@ -172,4 +172,27 @@ describe('Preact adapter: useWatch (M8 Watchers W1)', () => {
     expect(text(root, 'fallback')).toEqual(['wait']);
     expect(watches()).toEqual([]);
   });
+
+  it('a reader that never resumes stalls only its own watch, not other readers or subscriptions (web#352)', async () => {
+    const { root, emit, ctx } = mount(() => (
+      <>
+        <Suspense fallback={<p class="fallback">wait</p>}>
+          <Suspends />
+        </Suspense>
+        <One k="b" />
+      </>
+    ));
+    const got: unknown[] = [];
+    ctx.bus.subscribe(prices, (r) => {
+      got.push(r.value);
+    });
+    await settle();
+    emit('prices', 'stall', 'a');
+    await settle();
+    emit('prices', '1', 'b');
+    emit('prices', '2', 'b');
+    await settle();
+    expect(text(root, 'one')).toEqual(['2']);
+    expect(got).toEqual(expect.arrayContaining(['1', '2']));
+  });
 });

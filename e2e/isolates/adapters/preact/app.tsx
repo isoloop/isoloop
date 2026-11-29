@@ -36,6 +36,24 @@ function Watched() {
   );
 }
 
+// Pacing (web#352): watches key `p` and counts the new values it renders, so
+// a burst of records on `p` shows how many views reached the component. (Its
+// parent re-renders on every record through useTopic, so renders alone don't.)
+function Paced() {
+  const v = useWatch(notes, { key: 'p' });
+  const last = useRef<string | undefined>(undefined);
+  const renders = useRef(0);
+  if (v !== last.current) {
+    last.current = v;
+    renders.current += 1;
+  }
+  return (
+    <p class="paced" data-renders={renders.current}>
+      {v ?? 'none'}
+    </p>
+  );
+}
+
 function WatchedAll() {
   const view = useWatch(notes);
   return <p class="watched-all">{[...view].map(([k, v]) => `${k ?? '-'}=${v}`).join(',')}</p>;
@@ -67,6 +85,7 @@ function App() {
       </button>
       <Watched />
       <WatchedAll />
+      <Paced />
       <button class="mark" onClick={() => void publish(String(count), { key: 'a' })}>
         mark
       </button>

@@ -89,6 +89,40 @@ for (const [fw, major] of MAJORS)
         await expect(el(page, 'watched-all')).toHaveText('-=2,a=1');
       });
 
+      test('a burst of records reaches useWatch at about one view per frame (web#352)', async ({
+        page,
+      }) => {
+        await expect(el(page, 'paced')).toHaveText('none');
+        const N = 300;
+        // Records spaced by a macrotask each, faster than frames: a watcher
+        // conflates them, so it should render about once per frame, not once
+        // per record.
+        const frames = await page.evaluate(async (n) => {
+          let ticks = 0;
+          let on = true;
+          const tick = () => {
+            ticks++;
+            if (on) requestAnimationFrame(tick);
+          };
+          requestAnimationFrame(tick);
+          for (let i = 1; i <= n; i++) {
+            // oxlint-disable-next-line no-await-in-loop -- records one at a time, spaced, by design
+            await window.kernel.publish({ name: 'notes.v1' }, String(i), { key: 'p' });
+            // oxlint-disable-next-line no-await-in-loop -- the spacing between records is the point
+            await new Promise((r) => setTimeout(r, 1));
+          }
+          on = false;
+          return ticks;
+        }, N);
+        await expect(el(page, 'paced')).toHaveText(String(N));
+        const renders = Number(await el(page, 'paced').getAttribute('data-renders'));
+        // About one new value per frame the burst spanned, plus a few for the
+        // first and last views; never about one per record.
+        expect(renders, `renders ${renders}, frames ${frames}, records ${N}`).toBeLessThanOrEqual(
+          frames + 5,
+        );
+      });
+
       test('host-owned inputs keep what the user types', async ({ page }) => {
         const text = 'typed fast';
         await el(page, 'field').pressSequentially(text, { delay: 10 });

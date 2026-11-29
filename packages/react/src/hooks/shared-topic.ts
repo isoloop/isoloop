@@ -90,7 +90,7 @@ type WatchEntry = {
   snap: WatchSnap | undefined;
   readers: Set<WatchReader>;
   /** The newest view not yet settled, and the promise `onView` returned for it. */
-  pending: { gen: number; resolve: () => void } | undefined;
+  pending: { gen: number; resolve: () => void; framed?: true } | undefined;
   unwatch: () => void;
 };
 
@@ -103,13 +103,28 @@ function watchEntry(bus: BusClient, topic: string, spec: WatchSpec): WatchEntry 
   return watchesByBus.get(bus)?.get(entryName(topic, spec));
 }
 
-/** Resolves the pending view once every reader has committed it, or none is left. */
+/** The next frame, or 16 ms where the thread has no frame clock. */
+const nextFrame = (cb: () => void): void => {
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(cb);
+  else setTimeout(cb, 16);
+};
+
+/**
+ * Resolves the pending view on the frame after every reader has committed it,
+ * so a burst reaches the component at about one view per frame, not one per
+ * record (ADR 0023, point 21 as amended; web#352). A last reader leaving
+ * resolves it at once, in the reader's remover.
+ */
 function settleIfCommitted(e: WatchEntry): void {
   const p = e.pending;
-  if (!p) return;
+  if (!p || p.framed) return;
   for (const r of e.readers) if (r.committed < p.gen) return;
-  e.pending = undefined;
-  p.resolve();
+  p.framed = true;
+  nextFrame(() => {
+    if (e.pending !== p) return;
+    e.pending = undefined;
+    p.resolve();
+  });
 }
 
 /** The current view of `topic` for `spec`, or `undefined` before the first one. */
