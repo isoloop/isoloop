@@ -328,6 +328,12 @@
         "ref": "adr/0019#5-patches-during-a-preview-cycle",
         "why": "Fixes can collect on the live line without a release each time, and isoloop/web uses the same branch model for the live site.",
         "prev": "A patch to the current release during a preview cycle comes from a `release/0.x` branch, cut from the latest `v0.x.y` tag only when a fix is needed."
+      },
+      {
+        "type": "built",
+        "date": "2026-11-29",
+        "ref": "#533",
+        "why": "In force from the amendment's PR, which put the standing branch in `CONTRIBUTING.md` and `AGENTS.md`."
       }
     ]
   },
@@ -357,6 +363,12 @@
         "ref": "adr/0019#5-patches-during-a-preview-cycle",
         "why": "The release branch always exists now, so the link to the `main` PR is what shows a fix isn't missing from the next minor.",
         "prev": "A fix goes to `main` first. Its backport to the release branch is its own PR, with its own regression test."
+      },
+      {
+        "type": "built",
+        "date": "2026-11-29",
+        "ref": "#533",
+        "why": "In force from the amendment's PR, which put the linked cherry-pick in `CONTRIBUTING.md` and `AGENTS.md`."
       }
     ]
   },

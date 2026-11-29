@@ -594,6 +594,12 @@
         "ref": "adr/0023#when-seen-is-sent",
         "why": "Settling in the layout effect let a burst reach a component at about one view per record; with every isolate in one worker that starved the others (web#352).",
         "prev": "A view is settled when its consumer is done with it: when `onView` returns or its promise settles, or for `useWatch` after the render commits. A view several local watches share is settled when all of them are."
+      },
+      {
+        "type": "built",
+        "date": "2026-11-29",
+        "ref": "#535",
+        "why": "The React and Preact adapters settle a `useWatch` view on the next animation frame after its commit."
       }
     ]
   },

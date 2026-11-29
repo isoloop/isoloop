@@ -4164,6 +4164,7 @@ History:
 - 2026-11-27 · built · [#478](https://github.com/isoloop/isoloop/issues/478) · ctx.bus.watch, the current value per key.
 - 2026-11-27 · built · [#480](https://github.com/isoloop/isoloop/issues/480) · useWatch in React and Preact.
 - 2026-11-29 · amended · [ADR 0023 · When seen is sent](../../docs/adr/0023-watchers.md#when-seen-is-sent) · Settling in the layout effect let a burst reach a component at about one view per record; with every isolate in one worker that starved the others (web#352). Before: A view is settled when its consumer is done with it: when `onView` returns or its promise settles, or for `useWatch` after the render commits. A view several local watches share is settled when all of them are.
+- 2026-11-29 · built · [#535](https://github.com/isoloop/isoloop/issues/535) · The React and Preact adapters settle a `useWatch` view on the next animation frame after its commit.
 
 ### `watch.burst-rule`
 
@@ -4497,6 +4498,7 @@ History:
 - 2026-11-17 · decided · [ADR 0019 · 5. Patches during a preview cycle](../../docs/adr/0019-versioning-and-releases.md#5-patches-during-a-preview-cycle) · Pre mode applies to the whole repo, so `main` can't release a patch while it previews the next minor.
 - 2026-11-24 · built · [#420](https://github.com/isoloop/isoloop/issues/420) · `release.yml` releases from `release/0.1` as well as `main`, for 0.1.1.
 - 2026-11-28 · amended · [ADR 0019 · 5. Patches during a preview cycle](../../docs/adr/0019-versioning-and-releases.md#5-patches-during-a-preview-cycle) · Fixes can collect on the live line without a release each time, and isoloop/web uses the same branch model for the live site. Before: A patch to the current release during a preview cycle comes from a `release/0.x` branch, cut from the latest `v0.x.y` tag only when a fix is needed.
+- 2026-11-29 · built · [#533](https://github.com/isoloop/isoloop/issues/533) · In force from the amendment's PR, which put the standing branch in `CONTRIBUTING.md` and `AGENTS.md`.
 
 ### `ver.fix-main-first`
 
@@ -4508,6 +4510,7 @@ History:
 - 2026-11-23 · decided · [ADR 0019 · 5. Patches during a preview cycle](../../docs/adr/0019-versioning-and-releases.md#5-patches-during-a-preview-cycle) · A fix that skips `main` comes back as a regression in the next minor.
 - 2026-11-23 · built · [#396](https://github.com/isoloop/isoloop/issues/396) · In force from the amendment's PR.
 - 2026-11-28 · amended · [ADR 0019 · 5. Patches during a preview cycle](../../docs/adr/0019-versioning-and-releases.md#5-patches-during-a-preview-cycle) · The release branch always exists now, so the link to the `main` PR is what shows a fix isn't missing from the next minor. Before: A fix goes to `main` first. Its backport to the release branch is its own PR, with its own regression test.
+- 2026-11-29 · built · [#533](https://github.com/isoloop/isoloop/issues/533) · In force from the amendment's PR, which put the linked cherry-pick in `CONTRIBUTING.md` and `AGENTS.md`.
 
 ### `ver.small-backports`
 
@@ -4917,6 +4920,7 @@ History:
 - 2026-11-27 · built · [#483](https://github.com/isoloop/isoloop/issues/483) · In force from the PR that built the rules registry.
 - 2026-11-28 · clarified · [ADR 0026 · Amended 2026-11-28: the move to Archeion](../../docs/adr/0026-rules-registry.md#amended-2026-11-28-the-move-to-archeion) · The registry moved to `.archeion/`, and the tool to Archeion. Before: A PR that changes an ADR with `Rules:` lines, or any ADR from 0026 on, also changes `docs/rules/`, unless it's labelled `no-rules`.
 - 2026-11-29 · amended · [ADR 0026 · Amended 2026-11-29: pairing in archeion check, and the skill](../../docs/adr/0026-rules-registry.md#amended-2026-11-29-pairing-in-archeion-check-and-the-skill) · Archeion does the pairing now, so isoloop runs `archeion check` in `rules.yml` instead of its own script. Before: Checked by `scripts/rules-pairing/pr.ts` in `rules.yml`.
+- 2026-11-29 · built · [#538](https://github.com/isoloop/isoloop/issues/538) · `rules.yml` runs `pnpm rules:check --base origin/<base branch>`; `scripts/rules-pairing/` is deleted.
 
 ### `tool.rule-ids-kept`
 
@@ -4928,7 +4932,9 @@ History:
 - 2026-11-27 · decided · [ADR 0026 · Checks](../../docs/adr/0026-rules-registry.md#checks) · Rules are never deleted, and links from ADRs must keep working.
 - 2026-11-27 · built · [#483](https://github.com/isoloop/isoloop/issues/483) · In force from the PR that built the rules registry.
 - 2026-11-28 · amended · [ADR 0026 · Amended 2026-11-28: the move to Archeion](../../docs/adr/0026-rules-registry.md#amended-2026-11-28-the-move-to-archeion) · Moving 45 rules to Archeion's registry had to remove their ids here, once. Before: A PR fails if a rule id or alias on `main` is missing from it. The `no-rules` label doesn't skip this.
+- 2026-11-28 · built · [#534](https://github.com/isoloop/isoloop/issues/534) · `scripts/rules-pairing/pr.ts` learned the `rules-moved` label.
 - 2026-11-29 · amended · [ADR 0026 · Amended 2026-11-29: pairing in archeion check, and the skill](../../docs/adr/0026-rules-registry.md#amended-2026-11-29-pairing-in-archeion-check-and-the-skill) · `archeion check` keeps the rule; `rules.yml` passes `--rules-moved` for that label. Before: Checked by `scripts/rules-pairing/pr.ts`.
+- 2026-11-29 · built · [#538](https://github.com/isoloop/isoloop/issues/538) · `rules.yml` passes `--rules-moved` to `archeion check` when the PR has that label.
 
 ### `tool.rules-lines-from-0026`
 
