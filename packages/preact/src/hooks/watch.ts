@@ -1,7 +1,7 @@
 /*
  * `useWatch` (ADR 0023): the current value per key of a topic, from one
  * shared watch per topic and key (`./shared-topic`). A view's `seen` waits
- * until the render showing it has committed, in a layout effect (point 21).
+ * until the render showing it has committed, then for the next frame (point 21).
  */
 import type { TopicRef } from '@isoloop/protocol';
 import { useLayoutEffect, useMemo, useState } from 'preact/hooks';

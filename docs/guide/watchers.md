@@ -72,7 +72,7 @@ export default defineIsolate(() => (
 ```
 
 - **Many components, one watch.** Every `useWatch` on a topic in one isolate shares one watch on the bus. A component that mounts later shows the current value at once.
-- **One view per render.** The bus sends the next view only after the render that shows this one has committed. In a burst, a component gets about one view per frame.
+- **About one view per frame.** The bus sends the next view only after the frame that follows the render showing this one. In a burst, a component gets about one view per frame, however fast the records come.
 - **A render that never commits** never confirms its view, so the bus sends no more to it until it does.
 - **StrictMode's** extra mount leaves one watch.
 - **Treat the map and its values as read-only.** They aren't frozen, to save the time freezing would cost.
@@ -121,6 +121,7 @@ A woken isolate starts in a new worker, so its watches start again from a snapsh
 - **An unfiltered watch holds every retained key,** in the bus worker and in the isolate. With the kernel's `dev: true`, the bus warns once in the console when one holds more than 1,000. Pass `keys` to watch only the ones you show.
 - **It needs a 0.2 host.** An isolate built with 0.2 doesn't start on a 0.1 host: it fails with `runtime_too_old`, naming both versions.
 - **The host page is bigger.** The watch code is in the page's bundle whether or not it calls `kernel.watch` ([bundle size](bundle-size.md)).
+- **A hidden page's watched components wait.** Their next view waits for a frame, and a hidden page has none. When the page is shown again, they show the newest values.
 - **Watchers are `@experimental`** and may change before 1.0.
 
 ## See also
