@@ -26,7 +26,7 @@
     "status": "active",
     "repo": true,
     "values": ["label: no-rules"],
-    "code": ["scripts/rules-pairing/pr.ts", ".github/workflows/rules.yml"],
+    "code": [".github/workflows/rules.yml"],
     "related": ["tool.rules-same-pr"],
     "events": [
       {
@@ -47,6 +47,13 @@
         "ref": "adr/0026#amended-2026-11-28-the-move-to-archeion",
         "why": "The registry moved to `.archeion/`, and the tool to Archeion.",
         "prev": "A PR that changes an ADR with `Rules:` lines, or any ADR from 0026 on, also changes `docs/rules/`, unless it's labelled `no-rules`."
+      },
+      {
+        "type": "amended",
+        "date": "2026-11-29",
+        "ref": "adr/0026#amended-2026-11-29-pairing-in-archeion-check-and-the-skill",
+        "why": "Archeion does the pairing now, so isoloop runs `archeion check` in `rules.yml` instead of its own script.",
+        "prev": "Checked by `scripts/rules-pairing/pr.ts` in `rules.yml`."
       }
     ]
   },
@@ -55,7 +62,7 @@
     "statement": "A PR fails if a rule id or alias on `main` is missing from it. The `no-rules` label doesn't skip this; only `rules-moved` does, for moving rules to another registry.",
     "status": "active",
     "repo": true,
-    "code": ["scripts/rules-pairing/pr.ts"],
+    "code": [".github/workflows/rules.yml"],
     "events": [
       {
         "type": "decided",
@@ -75,16 +82,23 @@
         "ref": "adr/0026#amended-2026-11-28-the-move-to-archeion",
         "why": "Moving 45 rules to Archeion's registry had to remove their ids here, once.",
         "prev": "A PR fails if a rule id or alias on `main` is missing from it. The `no-rules` label doesn't skip this."
+      },
+      {
+        "type": "amended",
+        "date": "2026-11-29",
+        "ref": "adr/0026#amended-2026-11-29-pairing-in-archeion-check-and-the-skill",
+        "why": "`archeion check` keeps the rule; `rules.yml` passes `--rules-moved` for that label.",
+        "prev": "Checked by `scripts/rules-pairing/pr.ts`."
       }
     ]
   },
   {
     "id": "tool.rules-lines-from-0026",
-    "statement": "Every decision and amendment in an ADR numbered 0026 or higher has a `Rules:` line from the start. Older ADRs are checked once they have `Rules:` lines.",
+    "statement": "Every decision and amendment in an ADR numbered 0026 or higher has a `Rules:` line from the start, set by `rulesLinesFrom` in `.archeion/archeion.json`. Older ADRs are checked once they have `Rules:` lines.",
     "status": "active",
     "repo": true,
     "values": ["from ADR 0026"],
-    "code": ["scripts/rules-pairing/pr.ts"],
+    "code": [".archeion/archeion.json"],
     "events": [
       {
         "type": "decided",
@@ -97,6 +111,35 @@
         "date": "2026-11-27",
         "ref": "#483",
         "why": "In force from the PR that built the rules registry."
+      },
+      {
+        "type": "clarified",
+        "date": "2026-11-29",
+        "ref": "adr/0026#amended-2026-11-29-pairing-in-archeion-check-and-the-skill",
+        "why": "The cutoff is `rulesLinesFrom` in the Archeion config, which `archeion check` reads.",
+        "prev": "Every decision and amendment in an ADR numbered 0026 or higher has a `Rules:` line from the start. Older ADRs are checked once they have `Rules:` lines."
+      }
+    ]
+  },
+  {
+    "id": "tool.archeion-skill",
+    "statement": "The `/archeion` skill is committed in `.agents/skills/archeion/` and `.claude/skills/archeion/`, written by `archeion skill` from the installed Archeion; upgrading Archeion reruns it in the same PR.",
+    "status": "active",
+    "repo": true,
+    "code": [".agents/skills/archeion/SKILL.md", ".claude/skills/archeion/SKILL.md"],
+    "related": ["tool.rules-own-repo"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-11-29",
+        "ref": "adr/0026#amended-2026-11-29-pairing-in-archeion-check-and-the-skill",
+        "why": "Everyone working on isoloop gets the skill of the Archeion version the repo uses."
+      },
+      {
+        "type": "built",
+        "date": "2026-11-29",
+        "ref": "#538",
+        "why": "In force from the PR that installed it."
       }
     ]
   },

@@ -1,6 +1,6 @@
 # ADR 0026: Rules registry
 
-- **Status:** Accepted 2026-11-27 (proposed the same day), from a grilling with the maintainer (Q1–Q31, yes to all), with a `superseded` event and `Rules:` lines required from ADR 0026 on, added in review. Amended 2026-11-27 (accepted the same day), from the four open points of the infrastructure PR (#483), grilled yes to all: every ADR ref names a heading (decision 6), rules about the repo (decisions 2, 5 and 10), when `rules:ship` is due (decision 13) and what counts as a decision (decision 9). Amended 2026-11-28 (accepted the same day), from the maintainer's review of the view prototypes: the views and their tabs, an "as of" option, derived links, keywords, a config file and one module per view (decisions 2 and 15). Amended again 2026-11-28 (accepted the same day), from a grilling on the design system (Q1–Q11 and Q15, yes to all): the tool becomes Archeion, a product-neutral tool with its own design system, Isoloop's palette as one theme, token layers, a literal ban, components, layout and type rules, a chart toolkit, a specimen page and its tests (decision 15). Amended 2026-11-28 (accepted the same day, #534): the move to Archeion.
+- **Status:** Accepted 2026-11-27 (proposed the same day), from a grilling with the maintainer (Q1–Q31, yes to all), with a `superseded` event and `Rules:` lines required from ADR 0026 on, added in review. Amended 2026-11-27 (accepted the same day), from the four open points of the infrastructure PR (#483), grilled yes to all: every ADR ref names a heading (decision 6), rules about the repo (decisions 2, 5 and 10), when `rules:ship` is due (decision 13) and what counts as a decision (decision 9). Amended 2026-11-28 (accepted the same day), from the maintainer's review of the view prototypes: the views and their tabs, an "as of" option, derived links, keywords, a config file and one module per view (decisions 2 and 15). Amended again 2026-11-28 (accepted the same day), from a grilling on the design system (Q1–Q11 and Q15, yes to all): the tool becomes Archeion, a product-neutral tool with its own design system, Isoloop's palette as one theme, token layers, a literal ban, components, layout and type rules, a chart toolkit, a specimen page and its tests (decision 15). Amended 2026-11-28 (accepted the same day, #534): the move to Archeion. Amended 2026-11-29 (proposed): pairing in `archeion check`, and the skill.
 - **Date:** 2026-11-27
 - **Plan:** none. This is internal tooling for the repo, not a milestone, and it ships nothing to npm.
 - **Touches:** every ADR (each decision gains a `Rules:` line), [ADR 0019](0019-versioning-and-releases.md) (version PRs run `rules:ship`), [ADR 0009](0009-toolchain.md) (scripts run on Node with no new dependency).
@@ -304,6 +304,17 @@ The tool moved to its own repo, [sabbz-dev/archeion](https://github.com/sabbz-de
 - **Isoloop's published packages never depend on Archeion.**
 
 Rules: `tool.rules-own-repo`, `tool.rule-ids-kept`, `tool.adr-pairing`, `tool.agents-md-rules`, `tool.rules-theme`
+
+### Amended 2026-11-29: pairing in `archeion check`, and the skill
+
+Archeion `0.1.0-next.1` does the pairing itself ([Archeion ADR 0007](https://github.com/sabbz-dev/archeion/blob/main/docs/adr/0007-pairing-adr-changes-with-rule-changes.md)) and ships the `/archeion` skill. Proposed 2026-11-29, waiting for review. It amends decision 11 and the move above:
+
+- **The Rules workflow runs `archeion check`.** `scripts/rules-pairing/` is gone. `rules.yml` stays its own workflow, so adding or removing a label re-runs only this check. It runs `pnpm rules:check --base origin/<base branch>`, passing `--no-rules` when the PR has that label and `--rules-moved` when it has that one. The rules are the same: a counted ADR that changed needs a change under `.archeion/rules/`, and no rule id or alias on the base may disappear.
+- **Which ADRs count comes from the config:** `rulesLinesFrom: "0026"` in `.archeion/archeion.json`, plus older ADRs with `Rules:` lines.
+- **`ci.yml` leaves the pairing out,** with `pnpm rules:check --base HEAD`, and checks the rest of the registry on every PR. Run there without a base, the pairing would fail a PR labelled `no-rules`, and a label change doesn't re-run `ci.yml`.
+- **The skill is committed** in `.agents/skills/archeion/` and `.claude/skills/archeion/`, written by `archeion skill` from the installed version. Upgrading Archeion means bumping it, rerunning `archeion skill` and committing both in one PR.
+
+Rules: `tool.adr-pairing`, `tool.rule-ids-kept`, `tool.rules-lines-from-0026`, `tool.archeion-skill`
 
 ## Consequences
 
