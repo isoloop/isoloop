@@ -1,8 +1,8 @@
 # M9 spike: Module Federation inside an Isoloop worker
 
-**Note (2026-11-30):** the example moved from the shop to M9 Large-file editor, whose plan replaces this one in isoloop#541. These findings carry over to it as written.
+**Note (2026-11-30):** the example moved from the shop to [M9 Large-file editor](m9-large-file-editor.md). These findings carry over to it as written. Decision numbers below are the shop plan's, [as it was at 928b1c9](https://github.com/isoloop/isoloop/blob/928b1c9/docs/plans/m9-module-federation.md).
 
-The spike from [M9 Module Federation example](m9-module-federation.md#the-spike), run on 2026-11-26 on `0.1.1`, with the app's own bootstrap (decision 1a). The code is on the throwaway branch [`spike/m9-mf-worker`](https://github.com/isoloop/web/tree/e4ce24d81c836e4c4db4a8375e6a4c99c53bc3f6/spikes/m9-mf-worker) in `isoloop/web`, never merged; its README says how to run it.
+The spike from [M9 Module Federation example](https://github.com/isoloop/isoloop/blob/928b1c9/docs/plans/m9-module-federation.md#the-spike), run on 2026-11-26 on `0.1.1`, with the app's own bootstrap (decision 1a). The code is on the throwaway branch [`spike/m9-mf-worker`](https://github.com/isoloop/web/tree/e4ce24d81c836e4c4db4a8375e6a4c99c53bc3f6/spikes/m9-mf-worker) in `isoloop/web`, never merged; its README says how to run it.
 
 **What was built:**
 - one React component, exposed by two remotes as `./Hello` and as `./Hello.isolate` (`defineIsolate` around the same component)

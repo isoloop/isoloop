@@ -1,0 +1,156 @@
+# M9: Large-file editor
+
+**Goal:** an online editor and parser for large files, built from a shell and two Module Federation remotes, an editor and a headless engine. It shows that teams can keep Module Federation and add Isoloop one remote at a time, and that a page stays responsive while a 60 MB file is parsed. The engine is swappable, so the same app later compares the TypeScript engine with the WASM, Rust and native ones on the same files. It's also the showcase for [M8 Watchers](m8-watchers.md).
+
+**Why:** [M3g](m3g-federated-comparison.md) compared Isoloop with a host that loads another team's part by `import()`, with no Module Federation plugin. Most teams that combine parts use the plugin, so "can I keep my remotes?" has no answer on the site. A shop (the first version of this plan, 2026-11-26) answered only that. An editor also gives the later engines ([M5](m5-shared-memory-engine.md), [M15](m15-derived-topics.md), [M16](m16-native-runtimes.md)) one workload to be measured on, and gives Module Federation a real job: shipping a new engine without redeploying the shell.
+
+**Done when:**
+
+- `apps/editor` in `isoloop/web` opens, parses and queries NDJSON and log files of 1 to 200 MB, generated or dropped by the user, with a shell and two Module Federation remotes, each switchable between the main thread and an isolate;
+- the three builds (decision 8) are measured on bench machine 1 and written up, whatever it shows (decision 15);
+- the engine passes its conformance suite (decision 13);
+- the architecture diagrams are drawn and checked against the code (decision 20);
+- the site's features page, the "many teams" use and the isoloop README link to it.
+
+**Depends on:**
+
+- [M8 Watchers](m8-watchers.md) W1, for `useWatch`, `ctx.bus.watch` and `kernel.watch` ([ADR 0023](../adr/0023-watchers.md) and its 2026-11-26 amendment), published since `0.2.0-next.0` (tag `v0.2.0-next.0`). The app is built on `0.2.0`.
+- An ADR for the `resolveRemote` hook and `@isoloop/federation`, written after the second spike (decision 25).
+- [ADR 0012](../adr/0012-isolates-built-apart.md) (isolates built apart from the host) and [ADR 0018](../adr/0018-tools-for-agents.md) (`request` and `reply`, used for output pages).
+- [ADR 0024](../adr/0024-derived-topics.md), *Proposed*, for the shape of the query plan (decision 13).
+
+**Ships:** as `editor-v0.1.0` in `isoloop/web`, built on `0.2.0` and announced with it if it's ready (the [releases table](roadmap.md#releases)). `0.2.0` doesn't wait for it. Later stages land as new `editor-v*` tags after the milestones in [Later](#later).
+
+**Status:** the shop version was grilled 2026-11-26 (Q1–Q31). The first spike ran 2026-11-26 ([m9-spike.md](m9-spike.md), isoloop#471). On 2026-11-30 the example moved from the shop to this editor, grilled the same day (Q1–Q20, yes to all). Second spike next, then the `resolveRemote` ADR and the task list.
+
+## Decisions (2026-11-30, grilled; maintainer, yes to all)
+
+The shop's decisions of 2026-11-26 are replaced by these, except those carried over in decision 14. The first spike's findings ([m9-spike.md](m9-spike.md)) apply as written.
+
+### The app
+
+1. **M9 becomes a large-file editor** (Q1). The shop is dropped. The host is the **shell** (layout, opening files, the status bar). Two Module Federation remotes: the **editor** (the UI) and the **engine** (a headless parser). Module Federation's job is to swap the engine: a new version, and later a WASM or Rust engine, ships as a new remote without redeploying the shell.
+2. **The workload** (Q2): NDJSON and log lines to JSON first: parse, validate, filter by field, count and group. It splits into chunks, it's the shape M15's plans work on, and it's easy to generate at 60 MB. Markdown to JSON comes later as a second engine; it's a tree, so harder to split, and a different comparison.
+3. **The editor** (Q4): our own virtualised viewer, which renders only the visible lines, for the input and the JSON output; a query box where the transform is typed; and editing on small selections. Full editing of a 60 MB document (a piece table, undo) is out of this version. Typing in the query box while the engine parses is the responsiveness figure. No editor library.
+4. **The query box** (Q18) takes a small pipe syntax that compiles to the plan: `level=error service=api` filters, `| count by service` groups, `| fields ts, msg` picks fields. No JavaScript eval, which keeps the CSP strict. Errors show inline as you type; the engine gets only valid plans.
+5. **Test files** (Q5, Q19): a seeded generator makes NDJSON logs (timestamps, levels, services, messages, nested fields) at 1, 10, 60 and 200 MB. It runs in a headless isolate that writes straight to OPFS, so 200 MB never crosses the main thread, then publishes `file.opened`. You can also drop your own file; it never leaves the device. The two paths are measured apart. No large file is shipped with the site.
+
+### Parts and builds
+
+6. **Who builds what** (Q7):
+   - **Shell (host):** React, built with Vite.
+   - **Editor remote:** Preact, built with Vite, so two frameworks share the page and `shared` has a cost to show.
+   - **Engine remote:** plain TypeScript, headless, built with Rsbuild with an ESM entry (`library: { type: 'module' }`, `output.module: true`), as the first spike found a `var` entry fails in a worker. React's `shared` list includes `react-dom/client` and `react/jsx-runtime` (the spike).
+7. **Entries:** each remote exposes `./X` for the main thread and `./X.isolate` (`defineIsolate` around the same code). No main-thread placement is added to the library.
+8. **Three builds** (Q8), from the same remotes:
+   - **Native:** every remote on the main thread through Module Federation. The engine's parse blocks the page; that's the baseline.
+   - **Native + worker:** the engine remote loaded into a hand-written worker, with no Isoloop, as M3g's `native-mixed` did. What a careful team writes.
+   - **Isoloop:** the editor and the engine as isolates, with a mode switch per remote.
+
+### Data and topics
+
+9. **Files go through OPFS, never the bus** (Q3). The shell writes a dropped file to OPFS and publishes `{ id, path, size }`; the engine reads it in its own worker with a sync access handle, in chunks. No library change; the cost is one write to disk, measured. A topic's records are at most 256 KiB, and the bus carries the file's id, the query, progress, stats, errors, the checkpoint and output pages, not the bulk data. The second spike checks whether a record holding a `File` (a handle, not a copy) passes the bus's size estimate; if it does, that's a cheaper hand-off.
+10. **The topics** (Q9):
+
+    | Topic | Published by | Read by | Read with |
+    | --- | --- | --- | --- |
+    | `file.opened` (`{ id, path, size }`) | the shell, the generator | the engine | `subscribe` |
+    | `query` (the current plan, compacted) | the editor's query box | the engine | `subscribe` |
+    | `parse.progress` (bytes, lines, ms) | the engine | the shell's status bar, the editor | `kernel.watch`, `useWatch` |
+    | `parse.stats` (counts keyed by level, service, field) | the engine | the editor's summary panel | `useWatch` |
+    | `parse.errors` (line, reason) | the engine | the editor's error list | `subscribe` |
+    | `parse.checkpoint` (the last byte offset done, compacted) | the engine | the engine, after a restart | `subscribe` from `earliest` |
+    | `results.page` (requestable) | the editor's viewer asks, the engine replies | the viewer | `request`, `reply` |
+
+    `parse.stats` changes thousands of times a second during a parse, so watchers skip most of it.
+11. **Output in pages** (Q10): the engine writes its JSON output to OPFS too. The viewer asks for the lines it shows with `request` on `results.page` (`{ from, count }` in, those lines out), each page under 256 KiB. A scroll asks for a page and never loads the whole output.
+12. **Crash and block** (Q11): the engine and the editor each have `block` (3 s) and `crash`. A crashed engine resumes from `parse.checkpoint`, and the write-up reports the bytes parsed again. A crashed editor leaves the shell working and comes back with its watched values filled from the snapshot.
+13. **The engine's contract** (Q13): a TypeScript `Engine` interface (`open`, `parse` a chunk, `query` a plan, `page`) with a conformance suite, so the TypeScript engine now and the WASM, Rust and native engines later must give the same output on the same files. The query plan is shaped like ADR 0024's (filter, map, groupBy, aggregate). ADR 0024 is Proposed; if it changes, the example follows.
+
+### Carried over from the shop
+
+14. **Kept** (Q14), from the 2026-11-26 grilling:
+    - each remote's mode set by URL parameters, with a reload, and `?read=watch|topic` for the messages figure;
+    - a pool per remote, no placement switcher;
+    - a strict CSP from the hosting guide, with the first spike's corrections: the remotes' origins in `worker-src`, sent as a header in dev and E2E, since a worker doesn't get the page's meta CSP. GitHub Pages can't send headers, so on the live site the workers run with no policy, and the write-up says so;
+    - the site's design tokens, light and dark;
+    - smoke and mode-switch specs on Chromium, Firefox and WebKit, `test.fail` with a note where an engine can't;
+    - one post covering Module Federation and watchers, in the `0.2.0` announcement if ready, otherwise at `editor-v0.1.0`.
+
+    **Dropped:** the shop's catalogue, the cart modal and the host's dialog shell, the `catalogue` isolate, and the "three teams" story.
+
+### Measured
+
+15. **The first version measures** (Q12), on bench machine 1, Chromium and Firefox, at 1, 10, 60 and 200 MB, 5 rounds, the three builds:
+    - parse time
+    - typing latency in the query box during a parse
+    - late frames while scrolling the viewer during a parse
+    - main-thread CPU and CPU across all threads
+    - peak memory
+    - time to the first output rows
+    - the OPFS write, for a dropped file and from the generator
+    - the engine's restart time and the bytes parsed again
+    - messages with `useWatch` against `useTopic` on `parse.stats`
+
+### Wiring
+
+16. **Both wiring paths**, from the shop's grilling (Q1–Q3 of 2026-11-26): the app's own bootstrap first, then `src: 'mf:…'` through a `resolveRemote` hook in core and the resolver in a new `@isoloop/federation`, `@experimental`, behind our own interface with conformance tests. The first spike found that `mf:` can't be resolved to a URL in the host's loader: an exposed module needs the remote's `init` and share scope first, so the hook needs a module loader in the worker, with the remote's entry and type sent at start. The ADR decides that. It ships in `0.2.0` if accepted in time, otherwise `0.3.0`; the editor moves to `mf:` in a later tag.
+
+### Where it lives
+
+17. **Names** (Q15): `apps/editor`, tagged `editor-v*` from `editor-v0.1.0`, with an "Editor" tab on `/examples/` and its figures in `example.json`. This plan was `m9-module-federation.md` until 2026-11-30.
+
+### Diagrams, write-up and site
+
+18. **Archify diagrams** in `apps/editor/architecture/`, one per build, with a drift test against the app's placement, and a sequence diagram of the bootstrap wiring; the `mf:` sequence diagram goes in the library's `docs/diagrams` with the hook.
+19. **The write-up** next to the app, in the results layout: findings first, then the tables, then collapsed details. It reports the costs as plainly as what's contained, says which Module Federation features carry over (remotes, versions, `shared` for downloads) and which don't (singleton state, React DOM components not ported to an adapter), says where the bus stops (bulk data goes through OPFS), and explains why stats and progress use watchers and errors use `subscribe`.
+20. **The diagrams are checked:** each diagram's thread and pool counts are tested against the code, as plant's are.
+21. **Site and README:** a "Works with Module Federation" section on the features page, a measured sentence on the "many teams" use, and a README line linking to the editor.
+
+### The second spike
+
+22. **Before the task list** (Q16), on `0.2.0-next.N`, in an Isoloop worker on Chromium, Firefox and WebKit:
+    - writing 60 MB to OPFS from the shell, and how long it takes;
+    - a sync access handle reading chunks in the engine's worker;
+    - whether a record holding a `File` passes the bus's size estimate;
+    - `request` and `reply` page reads under 256 KiB while a parse runs.
+
+    An Opus fork runs it on a throwaway branch in `isoloop/web`, `spike/m9-editor-opfs`, and writes it up in `docs/plans/m9-spike-2.md` as a PR to the maintainer.
+
+### Order
+
+23. **The first spike's write-up** (Q17): isoloop#471 merges once approved, with a line at the top saying the example moved to the editor on 2026-11-30.
+24. **Derived topics in `0.4.0`** (2026-11-30): [M15 Derived topics](m15-derived-topics.md) ships in `0.4.0`, next to M5, whose toolchain its Rust engine needs. Its TypeScript engine can be built before. The editor's query plan becomes a derived topic then (see [Later](#later)).
+25. **The order** (Q20):
+    1. #471: review, the note, merge;
+    2. this plan, the roadmap, the plans index and the history, as one PR to the maintainer;
+    3. the second spike;
+    4. the `resolveRemote` ADR, from both spikes;
+    5. the task list.
+
+## Later
+
+Where the editor's next stages land. Each is a new `editor-v*` tag after its milestone's release. Only the first row and M15's slot are decided; the rest are proposals each milestone's grilling confirms or changes.
+
+| Release | Milestone | What the editor gains |
+| --- | --- | --- |
+| `0.2.0` | M9 (this plan), with [M8 Watchers](m8-watchers.md) W1 | `editor-v0.1.0`: the shell, the editor, the TypeScript engine, the three builds, watchers on progress and stats. `mf:` and `@isoloop/federation` here or in `0.3.0` |
+| After `0.2.0` | [M13 Benchmark gate](m13-benchmark-gate.md) | The 60 MB parse, typing and scrolling during a parse as gate scenarios, with a `0.2.0` baseline. Decided in M13's grilling |
+| `0.3.0` | [M5b](m5b-delivery-batching.md), [M10 Bus pacing](m10-bus-pacing.md), M8 Watchers W2 | Fewer messages for bursts of `parse.errors` and `parse.progress`; one watch per engine pool, waking from a snapshot. Measured again on the same scenarios |
+| `0.4.0` | [M5 Shared-memory engine](m5-shared-memory-engine.md), M8 Watchers W3 | A Rust/WASM engine remote behind the same `Engine` interface, passing the same suite; `parse.stats` in shared slots. Needs COOP and COEP headers, which GitHub Pages can't send, so it runs in dev and on the bench, and the live site keeps the TypeScript engine |
+| `0.4.0` | [M12 Tauri](m12-tauri.md) | A desktop build reading files from disk, with no OPFS copy, compared with the OPFS cost from `0.2.0` |
+| `0.4.0` | [M15 Derived topics](m15-derived-topics.md) | The query box's plan becomes a derived topic, kept by a derive isolate; the TypeScript and Rust derive engines compared on the editor's files at 1 to 200 MB |
+| `0.5.0` | [M7 WebMCP to stable](m7-webmcp-stable.md) | The engine's queries as agent tools, if WebMCP has shipped |
+| `0.6.0`–`0.8.0` | [M6 adapters](m6-adapters.md) | Optional: an editor remote rebuilt in Vue, Svelte or Solid, swapped in through Module Federation |
+| `1.x` or `2.0` | [M16 Native runtimes](m16-native-runtimes.md) | The engine run natively in the Tauri shell, compared with WASM and TypeScript on the same files |
+| `2.0.0` | [Node, Bun and server-side rendering](roadmap.md#towards-20-node-bun-and-server-side-rendering) | The same engine on a server, parsing a file with no page |
+
+## Open risks
+
+- **The bus isn't for bulk data.** The editor depends on OPFS for files and output; where OPFS or its sync access handles are missing, the editor can't open large files. The second spike checks each engine.
+- **`shared` singletons don't reach across workers.** A shared React is downloaded once but held once per isolate; the write-up shows the memory figure.
+- **An isolate entry targets the render bridge.** The editor's `./Editor.isolate` goes through the Preact adapter; a component written for the DOM directly doesn't run in a worker unchanged.
+- **The runtime's worker support is recent.** Rsbuild's `var` entry already fails in workers; the example pins its versions.
+- **The showcase rests on `@experimental` APIs:** watchers, `kernel.watch`, and the hook and `@isoloop/federation` once they ship. The page says so.
+- **A virtualised viewer is real work.** Scrolling a 200 MB file smoothly, in pages fetched by `request`, is the biggest build item; the task list sizes it after the spike.
+- **No policy for workers on GitHub Pages,** and no shared memory there either, since both need headers. Said plainly on the page and in the write-up.
