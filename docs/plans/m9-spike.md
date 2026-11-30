@@ -1,6 +1,6 @@
 # M9 spike: Module Federation inside an Isoloop worker
 
-**Note (2026-11-30):** the example moved from the shop to the [M9 Large-file editor](m9-large-file-editor.md). These findings carry over to it as written.
+**Note (2026-11-30):** the example moved from the shop to M9 Large-file editor, whose plan replaces this one in isoloop#541. These findings carry over to it as written.
 
 The spike from [M9 Module Federation example](m9-module-federation.md#the-spike), run on 2026-11-26 on `0.1.1`, with the app's own bootstrap (decision 1a). The code is on the throwaway branch [`spike/m9-mf-worker`](https://github.com/isoloop/web/tree/e4ce24d81c836e4c4db4a8375e6a4c99c53bc3f6/spikes/m9-mf-worker) in `isoloop/web`, never merged; its README says how to run it.
 
