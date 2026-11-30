@@ -14,7 +14,7 @@
 
 **Depends on:**
 
-- [M8 Watchers](m8-watchers.md) W1, for `useWatch`, `ctx.bus.watch` and `kernel.watch` ([ADR 0023](../adr/0023-watchers.md) and its 2026-11-26 amendment), published in `0.2.0-next.0`. The app is built on `0.2.0`.
+- [M8 Watchers](m8-watchers.md) W1, for `useWatch`, `ctx.bus.watch` and `kernel.watch` ([ADR 0023](../adr/0023-watchers.md) and its 2026-11-26 amendment), published since `0.2.0-next.0` (tag `v0.2.0-next.0`). The app is built on `0.2.0`.
 - An ADR for the `resolveRemote` hook and `@isoloop/federation`, written after the second spike (decision 25).
 - [ADR 0012](../adr/0012-isolates-built-apart.md) (isolates built apart from the host) and [ADR 0018](../adr/0018-tools-for-agents.md) (`request` and `reply`, used for output pages).
 - [ADR 0024](../adr/0024-derived-topics.md), *Proposed*, for the shape of the query plan (decision 13).
