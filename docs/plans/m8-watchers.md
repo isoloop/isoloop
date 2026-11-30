@@ -6,7 +6,7 @@
 
 **Depends on:** 0.1 ([M4](m4-devtools-release.md)). `bus.watch` and `useWatch` add to the isolate seam, which [ADR 0019](../adr/0019-versioning-and-releases.md) allows only in a minor. Its phases ship across three minors (the [releases table](roadmap.md#releases)): W1 in `0.2.0`, W2 in `0.3.0` with the other bus work, and W3 in `0.4.0` next to [M5 Shared-memory engine](m5-shared-memory-engine.md).
 
-**Status:** proposed 2026-11-21 in a design exploration; W0 grilled 2026-11-25 (Q1–Q30, yes to all). [ADR 0023](../adr/0023-watchers.md) accepted 2026-11-25; W1 can start. Tasks 2 to 8 merged 2026-11-27 (#475, #476, #478, #480, #481, #486, #485, #487); the gaps they found are settled in the ADR's four 2026-11-27 amendments. Task 10 (the plant probe, isoloop/web#355) and the plant half of task 11 (isoloop/web#360: every record reached its watcher on all three engines, no cost beyond the spread between rounds) merged 2026-11-28 and 2026-11-29. Task 9 (isoloop/web#345) failed the markets WebKit parity test under `placement=one` on CI (isoloop/web#352): `useWatch` settled each view at once, so it rendered about once per record instead of once per frame; fixed in #535 (ADR 0023 points 21 and 22 amended). Next: task 9 on a `0.2.0-next.N` with #535, then the markets half of task 11 and task 12.
+**Status:** proposed 2026-11-21 in a design exploration; W0 grilled 2026-11-25 (Q1–Q30, yes to all). [ADR 0023](../adr/0023-watchers.md) accepted 2026-11-25; W1 can start. Tasks 2 to 8 merged 2026-11-27 (#475, #476, #478, #480, #481, #486, #485, #487); the gaps they found are settled in the ADR's four 2026-11-27 amendments. Task 10 (the plant probe, isoloop/web#355) and the plant half of task 11 (isoloop/web#360: every record reached its watcher on all three engines, no cost beyond the spread between rounds) merged 2026-11-28 and 2026-11-29. Task 9 (isoloop/web#345) failed the markets WebKit parity test under `placement=one` on CI (isoloop/web#352): `useWatch` settled each view at once, so it rendered about once per record instead of once per frame; fixed in #535 (ADR 0023 points 21 and 22 amended). Task 9 (isoloop/web#345) merged 2026-11-29 on `0.2.0-next.1`, once isoloop/web#352 turned out to be the parity test's settle check (fixed in isoloop/web#365; `main` failed it too). Task 11 measured on bench machine 1 and written up (isoloop/web#360 plant, isoloop/web#367 markets, the post [m8-watchers-w1](../posts/m8-watchers-w1.md)). **W1 delivered 2026-11-30**; it ships with `0.2.0`. See *Done-when check (W1)* below.
 
 ## Phases
 
@@ -18,6 +18,17 @@
 | W3 Shared slots | `0.4.0` | One `SharedArrayBuffer` per topic, written only by the bus worker under a sequence lock; message fallback when the page isn't cross-origin isolated. Uses [M5](m5-shared-memory-engine.md)'s cross-origin isolated setup, and ships whether or not M5's engine wins. Slot sizes decided in an amendment to ADR 0023 first | No messages per update. Torn-read fuzz test clean. Faster than messages |
 
 W1 carries most of the gain. W2 and W3 optimise the same API.
+
+## Done-when check (W1), 2026-11-30
+
+- **`bus.watch`, `kernel.watch`, `useWatch` in both adapters and the devtools rows, `@experimental`:** in `0.2.0-next.1` (#475, #476, #478, #480, #481, #485, #535). They ship in `0.2.0` when it's released.
+- **Markets, fewer messages than `useTopic` for the same widgets:** yes. 8 to 12 % fewer port messages on every engine and placement measured, for example 2,475 → 2,177 a second on WebKit under `placement=one`, with the same records published (isoloop/web#367). The saving comes from many values travelling in one `view`; values sent were 99 to 100 % of records, since markets' price keys mostly change between frames.
+- **Plant, slow topics cost no more than today:** yes. With the health score on `useWatch`, every record reached its watcher on all three engines, and no cost showed beyond the spread between rounds (isoloop/web#360). One gap is unexplained and noted there: Firefox recovery after a 3 s block at 5 kHz, a median of +694 ms in 4 of 5 rounds.
+- **The equivalence tests pass:** the property tests and the E2E on three engines (#486) run in CI.
+- **Measured on bench machine 1 and written up:** isoloop/web#360, isoloop/web#367 and the post [m8-watchers-w1](../posts/m8-watchers-w1.md).
+- **The changesets:** minor entries for runtime, host, react, preact, bus and protocol, carried in the `0.2.0-next.N` prereleases.
+
+Found on the way, not part of W1: `useWatch` rendered about once per record until #535; a shared worker blocks for 0.5 to 2.4 s on CI's VMs (#540); the trades table can lose records under `placement=one` on slow machines, with no watchers (isoloop/web#366).
 
 ## Decisions (2026-11-25, grilled; maintainer, yes to all)
 
