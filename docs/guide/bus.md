@@ -102,6 +102,47 @@ A subscription runs its handler for one record at a time, in order, and waits fo
 
 From the host, `kernel.subscribe(topic, fn, { from })` reads a topic on the main thread and `kernel.publish(topic, { key?, value })` writes to it. They take no consumer group and no commit options. `publish` takes an object with the payload under `value`, while `request` and `reply` (and `usePublish` in React and Preact) take the payload itself: `ctx.bus.publish(topic, { value: n })`, `ctx.bus.request(topic, n)`.
 
+## Publishing many records at once
+
+`publish` rejects with `bus_unavailable` once 1,000 calls are waiting for an answer, and a publish that has not resolved is waiting. In an isolate that holds at any time, for `ctx.bus.publish` and `ctx.bus.request` together. A catch-up burst after a block, such as a tab coming back or a long task ending, can reach it.
+
+`kernel.publish` follows the same rule while the bus worker restarts: its publishes and requests wait in a buffer of 1,000, and new ones reject with `bus_unavailable` until the new bus answers.
+
+Don't `void` a publish whose record you need. A rejected publish is lost, and nothing else reports it. Either await it, or keep fewer calls waiting at once. This helper keeps at most `limit` publishes waiting and sends the rest in order as answers arrive. It stops with the first rejection.
+
+```ts
+import { defineIsolate } from '@isoloop/runtime';
+import { z } from 'zod';
+import { topic } from '@isoloop/bus';
+
+const readings = topic('plant.readings.v1', {
+  schema: z.object({ sensor: z.string(), value: z.number() }),
+  retention: { kind: 'last-n', n: 5000 },
+});
+
+/** Calls `send` for each value in order, with at most `limit` calls waiting. */
+async function sendAll<T>(
+  values: Iterable<T>,
+  send: (value: T) => Promise<unknown>,
+  limit = 500,
+): Promise<void> {
+  const waiting = new Set<Promise<unknown>>();
+  for (const value of values) {
+    if (waiting.size >= limit) await Promise.race(waiting);
+    const call: Promise<unknown> = send(value).finally(() => waiting.delete(call));
+    waiting.add(call);
+  }
+  await Promise.all(waiting);
+}
+
+export default defineIsolate({
+  async start(ctx) {
+    const backlog = [{ sensor: 'boiler-1', value: 71.5 }];
+    await sendAll(backlog, (r) => ctx.bus.publish(readings, r, { key: r.sensor }));
+  },
+});
+```
+
 ## Retention
 
 A log can't grow without limit, so each topic says what it keeps. `retention` is required:
@@ -357,6 +398,7 @@ If the new bus crashes while it loads, or within 2 s of becoming ready, twice in
 - **Order is per topic.** There's no order across topics. In a group, order holds per key while membership is stable.
 - **One subscription per topic per isolate.** A second `subscribe` replaces the first; with `dev: true` the bus warns in the console.
 - **Values are structured data.** Functions, DOM nodes and class instances don't cross the bus, and the size limit is a rough estimate.
+- **1,000 calls waiting.** Past it, `publish` and `request` reject with `bus_unavailable`; see [publishing many records at once](#publishing-many-records-at-once).
 - **A restart limit.** Past the bus's [restart limit](#when-the-bus-worker-crashes) (by default, a 4th crash unless it ran 60 s or more before one of them), the bus is down for good until the page reloads.
 - **An isolate's own request doesn't check for a responder.** With nobody answering, it waits for its timeout. Only `kernel.request` fails at once with `no_responder`.
 
