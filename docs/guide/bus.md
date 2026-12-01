@@ -138,7 +138,7 @@ async function sendAll<T>(
 export default defineIsolate({
   async start(ctx) {
     const backlog = [{ sensor: 'boiler-1', value: 71.5 }];
-    await sendAll(backlog, (r) => ctx.bus.publish(readings, r, { key: r.sensor }));
+    await sendAll(backlog, (r) => ctx.bus.publish(readings, { key: r.sensor, value: r }));
   },
 });
 ```
