@@ -649,7 +649,7 @@ export function createBusController(o: BusControllerOptions): BusController {
     publish(topic, key, value) {
       if (down()) return Promise.resolve(unavailable('The bus is down'));
       if (!worker && queue.filter((q) => q.msg.t === 'publish').length >= limit)
-        return Promise.resolve(unavailable('The bus is restarting and its buffer is full'));
+        return Promise.resolve(unavailable(tooManyCalls(limit)));
       const id = `h${++nextId}`;
       return new Promise((resolve) => {
         const p = key === undefined ? { topic, value } : { topic, key, value };
@@ -666,7 +666,7 @@ export function createBusController(o: BusControllerOptions): BusController {
         queue.filter((q) => q.msg.t === 'publish' || q.msg.t === 'request').length >= limit
       )
         return {
-          result: Promise.resolve(unavailable('The bus is restarting and its buffer is full')),
+          result: Promise.resolve(unavailable(tooManyCalls(limit))),
           cancel() {},
         };
       const id = `h${++nextId}`;
@@ -786,3 +786,7 @@ export function createBusController(o: BusControllerOptions): BusController {
     },
   };
 }
+
+// Below the controller so the line numbers the diagrams cite stay put.
+const tooManyCalls = (limit: number): string =>
+  `Too many bus calls waiting for an answer (limit ${limit.toLocaleString('en-US')}): await publishes or keep fewer in flight`;
