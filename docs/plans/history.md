@@ -2,6 +2,18 @@
 
 What was decided and shipped, by date, newest first. The order ahead is in the [roadmap](roadmap.md), and each milestone's status in the [plans index](README.md#milestones). Until 2026-11-25 this was one paragraph in the plans index; it was split into dates with its wording kept.
 
+## 2026-12-01
+
+- The bus's 1,000-call limit was grilled after isoloop/web#366 lost records to `void bus.publish` in a burst (Q1–Q8, yes to all):
+  - Q1: keep rejecting with `bus_unavailable` past the limit; no queueing in the library and no ADR.
+  - Q2: a section in the bus guide: what the limit is, that a catch-up burst can reach it, and to await a publish whose record you need or keep fewer in flight, with a sample helper.
+  - Q3: the section is cherry-picked to `release/0.1` after the docs PR merges on `main`.
+  - Q4: `inboxLimit` stays private.
+  - Q5: the same rule is written down for `kernel.publish`.
+  - Q6: the helper is sample code in the guide, not part of the library.
+  - Q7: the message names the actual limit and says what to do; the code stays `bus_unavailable` (patch changeset).
+  - Q8: this entry.
+
 ## 2026-11-30
 
 - M9 moved from the shop to a large-file editor and was grilled again (Q1–Q20, yes to all), renamed **M9 Large-file editor** ([plan](m9-large-file-editor.md), previously `m9-module-federation.md`). `apps/editor` in `isoloop/web` has a shell and two Module Federation remotes, an editor and a headless engine, parsing and querying NDJSON and logs of 1 to 200 MB. Files and output go through OPFS, not the bus; the bus carries the query, progress and stats (watched), errors, a checkpoint and output pages by `request`. Three builds: native, native with a hand-written worker, and Isoloop. The engine sits behind an `Engine` interface with a conformance suite, so the WASM, Rust and native engines are measured on the same files later ([Later](m9-large-file-editor.md#later)). The first spike's findings (#471) carry over; a second spike (OPFS, sync handles, a `File` in a record, page reads) comes before the task list.
