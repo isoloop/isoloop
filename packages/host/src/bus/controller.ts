@@ -220,9 +220,6 @@ type PendingPublish = {
 /** A random epoch for the host's publish ids: one per page load (controller). */
 const randomEpoch = (): number => crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
 
-const tooManyCalls = (limit: number): string =>
-  `Too many bus calls waiting for an answer (limit ${limit.toLocaleString('en-US')}): await publishes or keep fewer in flight`;
-
 export function createBusController(o: BusControllerOptions): BusController {
   const limit = o.inboxLimit ?? 1000;
   const topics = o.contracts.list.topics.map(topicConfigOf);
@@ -789,3 +786,7 @@ export function createBusController(o: BusControllerOptions): BusController {
     },
   };
 }
+
+// Below the controller so the line numbers the diagrams cite stay put.
+const tooManyCalls = (limit: number): string =>
+  `Too many bus calls waiting for an answer (limit ${limit.toLocaleString('en-US')}): await publishes or keep fewer in flight`;

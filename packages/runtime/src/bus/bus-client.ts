@@ -247,9 +247,6 @@ export type BusClientHandle = {
   close(): Promise<void>;
 };
 
-const tooManyCalls = (limit: number): string =>
-  `Too many bus calls waiting for an answer (limit ${limit.toLocaleString('en-US')}): await publishes or keep fewer in flight`;
-
 export function createBusClient(first: MessagePort, o: BusClientOptions = {}): BusClientHandle {
   const limit = o.inboxLimit ?? 1000;
   const now = o.now ?? (() => performance.now());
@@ -564,3 +561,7 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
     },
   };
 }
+
+// Below the client so the line numbers the diagrams cite stay put.
+const tooManyCalls = (limit: number): string =>
+  `Too many bus calls waiting for an answer (limit ${limit.toLocaleString('en-US')}): await publishes or keep fewer in flight`;
