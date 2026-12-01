@@ -220,6 +220,9 @@ type PendingPublish = {
 /** A random epoch for the host's publish ids: one per page load (controller). */
 const randomEpoch = (): number => crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
 
+const tooManyCalls = (limit: number): string =>
+  `Too many bus calls waiting for an answer (limit ${limit.toLocaleString('en-US')}): await publishes or keep fewer in flight`;
+
 export function createBusController(o: BusControllerOptions): BusController {
   const limit = o.inboxLimit ?? 1000;
   const topics = o.contracts.list.topics.map(topicConfigOf);
@@ -649,7 +652,7 @@ export function createBusController(o: BusControllerOptions): BusController {
     publish(topic, key, value) {
       if (down()) return Promise.resolve(unavailable('The bus is down'));
       if (!worker && queue.filter((q) => q.msg.t === 'publish').length >= limit)
-        return Promise.resolve(unavailable('The bus is restarting and its buffer is full'));
+        return Promise.resolve(unavailable(tooManyCalls(limit)));
       const id = `h${++nextId}`;
       return new Promise((resolve) => {
         const p = key === undefined ? { topic, value } : { topic, key, value };
@@ -666,7 +669,7 @@ export function createBusController(o: BusControllerOptions): BusController {
         queue.filter((q) => q.msg.t === 'publish' || q.msg.t === 'request').length >= limit
       )
         return {
-          result: Promise.resolve(unavailable('The bus is restarting and its buffer is full')),
+          result: Promise.resolve(unavailable(tooManyCalls(limit))),
           cancel() {},
         };
       const id = `h${++nextId}`;

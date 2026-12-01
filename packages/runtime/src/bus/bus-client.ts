@@ -247,6 +247,9 @@ export type BusClientHandle = {
   close(): Promise<void>;
 };
 
+const tooManyCalls = (limit: number): string =>
+  `Too many bus calls waiting for an answer (limit ${limit.toLocaleString('en-US')}): await publishes or keep fewer in flight`;
+
 export function createBusClient(first: MessagePort, o: BusClientOptions = {}): BusClientHandle {
   const limit = o.inboxLimit ?? 1000;
   const now = o.now ?? (() => performance.now());
@@ -271,7 +274,7 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
     if (pending.size >= limit) {
       return Promise.resolve({
         ok: false,
-        error: { code: 'bus_unavailable', message: 'Too many bus calls waiting for an answer' },
+        error: { code: 'bus_unavailable', message: tooManyCalls(limit) },
       });
     }
     const id = `b${++nextId}`;

@@ -164,6 +164,8 @@ describe('createBusClient', () => {
     void client.publish(nums, 2);
     await expect(client.publish(nums, 3)).rejects.toMatchObject({
       code: 'bus_unavailable',
+      message:
+        'Too many bus calls waiting for an answer (limit 2): await publishes or keep fewer in flight',
     });
   });
 
