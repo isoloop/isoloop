@@ -15,13 +15,13 @@
 **Depends on:**
 
 - [M8 Watchers](m8-watchers.md) W1, for `useWatch`, `ctx.bus.watch` and `kernel.watch` ([ADR 0023](../adr/0023-watchers.md) and its 2026-11-26 amendment), published since `0.2.0-next.0` (tag `v0.2.0-next.0`). The app is built on `0.2.0`.
-- An ADR for the `resolveRemote` hook and `@isoloop/federation`, written after the second spike (decision 25).
+- [ADR 0027](../adr/0027-source-schemes.md), accepted 2026-12-02: source schemes in core and the `mf` scheme in `@isoloop/federation`, both in `0.3.0` (decision 16).
 - [ADR 0012](../adr/0012-isolates-built-apart.md) (isolates built apart from the host) and [ADR 0018](../adr/0018-tools-for-agents.md) (`request` and `reply`, used for output pages).
 - [ADR 0024](../adr/0024-derived-topics.md), *Proposed*, for the shape of the query plan (decision 13).
 
-**Ships:** as `editor-v0.1.0` in `isoloop/web`, built on `0.2.0` and announced with it if it's ready (the [releases table](roadmap.md#releases)). `0.2.0` doesn't wait for it. Later stages land as new `editor-v*` tags after the milestones in [Later](#later).
+**Ships:** as `editor-v0.1.0` in `isoloop/web`, built on `0.3.0` with `mf:` from the start, and announced with it if it's ready (the [releases table](roadmap.md#releases); moved from `0.2.0` on 2026-12-02). `0.3.0` doesn't wait for it. Later stages land as new `editor-v*` tags after the milestones in [Later](#later).
 
-**Status:** the shop version was grilled 2026-11-26 (Q1–Q31). The first spike ran 2026-11-26 ([m9-spike.md](m9-spike.md), isoloop#471). On 2026-11-30 the example moved from the shop to this editor, grilled the same day (Q1–Q20, yes to all). The second spike ran 2026-11-30 ([m9-spike-2.md](m9-spike-2.md)): everything works on all three engines, and its changes were grilled 2026-12-02 (Q1–Q9, yes to all) and applied below (decisions 9, 10, 11, 15, 26 to 31). Next the `resolveRemote` ADR and the task list.
+**Status:** the shop version was grilled 2026-11-26 (Q1–Q31). The first spike ran 2026-11-26 ([m9-spike.md](m9-spike.md), isoloop#471). On 2026-11-30 the example moved from the shop to this editor, grilled the same day (Q1–Q20, yes to all). The second spike ran 2026-11-30 ([m9-spike-2.md](m9-spike-2.md)): everything works on all three engines, and its changes were grilled 2026-12-02 (Q1–Q9, yes to all) and applied below (decisions 9, 10, 11, 15, 26 to 31). [ADR 0027](../adr/0027-source-schemes.md) was accepted on 2026-12-02, and the editor moved to `0.3.0` with it. The task list is next.
 
 ## Decisions (2026-11-30, grilled; maintainer, yes to all)
 
@@ -75,7 +75,7 @@ The shop's decisions of 2026-11-26 are replaced by these, except those carried o
     - a strict CSP from the hosting guide, with the first spike's corrections: the remotes' origins in `worker-src`, sent as a header in dev and E2E, since a worker doesn't get the page's meta CSP. GitHub Pages can't send headers, so on the live site the workers run with no policy, and the write-up says so;
     - the site's design tokens, light and dark;
     - smoke and mode-switch specs on Chromium, Firefox and WebKit, `test.fail` with a note where an engine can't;
-    - one post covering Module Federation and watchers, in the `0.2.0` announcement if ready, otherwise at `editor-v0.1.0`.
+    - one post covering Module Federation and watchers, in the `0.3.0` announcement if ready, otherwise at `editor-v0.1.0`.
 
     **Dropped:** the shop's catalogue, the cart modal and the host's dialog shell, the `catalogue` isolate, and the "three teams" story.
 
@@ -95,7 +95,7 @@ The shop's decisions of 2026-11-26 are replaced by these, except those carried o
 
 ### Wiring
 
-16. **Both wiring paths**, from the shop's grilling (Q1–Q3 of 2026-11-26): the app's own bootstrap first, then `src: 'mf:…'` through a `resolveRemote` hook in core and the resolver in a new `@isoloop/federation`, `@experimental`, behind our own interface with conformance tests. The first spike found that `mf:` can't be resolved to a URL in the host's loader: an exposed module needs the remote's `init` and share scope first, so the hook needs a module loader in the worker, with the remote's entry and type sent at start. The ADR decides that. It ships in `0.2.0` if accepted in time, otherwise `0.3.0`; the editor moves to `mf:` in a later tag.
+16. **Source schemes** (amended 2026-12-02): isolate mode loads each remote with `src: 'mf:<remote>/<expose>'`, through a **source scheme** registered in `KernelConfig.sources` and the `mf` scheme from a new `@isoloop/federation`, `@experimental`, behind our own interface with conformance tests ([ADR 0027](../adr/0027-source-schemes.md), accepted 2026-12-02). The first spike found that `mf:` can't be resolved to a URL in the host's loader, so a scheme's loader module runs in the worker in place of `import(src)`. Both ship in `0.3.0`, and so does the editor, so it uses `mf:` from its first tag. The app's own bootstrap (the first spike's wiring) stays in the editor's README as the way to load a remote without the scheme. This replaces the shop's plan of the bootstrap first and `resolveRemote` later.
 
 ### Where it lives
 
@@ -126,7 +126,7 @@ The shop's decisions of 2026-11-26 are replaced by these, except those carried o
     1. #471: review, the note, merge;
     2. this plan, the roadmap, the plans index and the history, as one PR to the maintainer;
     3. the second spike (done 2026-11-30, grilled 2026-12-02);
-    4. the `resolveRemote` ADR, from both spikes;
+    4. the source-schemes ADR, from both spikes ([ADR 0027](../adr/0027-source-schemes.md), accepted 2026-12-02);
     5. the task list.
 
 ### From the second spike (2026-12-02, grilled; maintainer, yes to all)
@@ -144,11 +144,11 @@ Where the editor's next stages land. Each is a new `editor-v*` tag after its mil
 
 | Release | Milestone | What the editor gains |
 | --- | --- | --- |
-| `0.2.0` | M9 (this plan), with [M8 Watchers](m8-watchers.md) W1 | `editor-v0.1.0`: the shell, the editor, the TypeScript engine, the three builds, watchers on progress and stats. `mf:` and `@isoloop/federation` here or in `0.3.0` |
-| After `0.2.0` | [M13 Benchmark gate](m13-benchmark-gate.md) | The 60 MB parse, typing and scrolling during a parse as gate scenarios, with a `0.2.0` baseline. Decided in M13's grilling |
-| `0.3.0` | [M5b](m5b-delivery-batching.md), [M10 Bus pacing](m10-bus-pacing.md), M8 Watchers W2 | Fewer messages for bursts of `parse.errors` and `parse.progress`; one watch per engine pool, waking from a snapshot. Measured again on the same scenarios |
+| After `0.2.0` | [M13 Benchmark gate](m13-benchmark-gate.md) | Once the editor exists, the 60 MB parse, typing and scrolling during a parse as gate scenarios, with an `editor-v0.1.0` baseline. Decided in M13's grilling |
+| `0.3.0` | M9 (this plan), with [ADR 0027](../adr/0027-source-schemes.md) | `editor-v0.1.0`: the shell, the editor, the TypeScript engine on `mf:`, the three builds, watchers on progress and stats |
+| `0.3.0` | [M5b](m5b-delivery-batching.md), [M10 Bus pacing](m10-bus-pacing.md), M8 Watchers W2 | Fewer messages for bursts of `parse.errors` and `parse.progress`; one watch per engine pool, waking from a snapshot. In the first tag if they land first, otherwise measured again in the next |
 | `0.4.0` | [M5 Shared-memory engine](m5-shared-memory-engine.md), M8 Watchers W3 | A Rust/WASM engine remote behind the same `Engine` interface, passing the same suite; `parse.stats` in shared slots. Needs COOP and COEP headers, which GitHub Pages can't send, so it runs in dev and on the bench, and the live site keeps the TypeScript engine |
-| `0.4.0` | [M12 Tauri](m12-tauri.md) | A desktop build reading files from disk, with no OPFS copy, compared with the OPFS cost from `0.2.0` |
+| `0.4.0` | [M12 Tauri](m12-tauri.md) | A desktop build reading files from disk, with no OPFS copy, compared with the file hand-off cost from `editor-v0.1.0` |
 | `0.4.0` | [M15 Derived topics](m15-derived-topics.md) | The query box's plan becomes a derived topic, kept by a derive isolate; the TypeScript and Rust derive engines compared on the editor's files at 1 to 200 MB |
 | `0.5.0` | [M7 WebMCP to stable](m7-webmcp-stable.md) | The engine's queries as agent tools, if WebMCP has shipped |
 | `0.6.0`–`0.8.0` | [M6 adapters](m6-adapters.md) | Optional: an editor remote rebuilt in Vue, Svelte or Solid, swapped in through Module Federation |
