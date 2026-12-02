@@ -4,15 +4,9 @@
     "statement": "A manifest `src` of the form `<scheme>:<rest>`, with `<scheme>` registered in `KernelConfig.sources`, is resolved by that scheme instead of as a URL. Each scheme gives a loader module URL and plain data.",
     "status": "decided",
     "experimental": true,
-    "related": [
-      "source.loader-module",
-      "source.core-generic"
-    ],
+    "related": ["source.loader-module", "source.core-generic"],
     "target": "0.3.0",
-    "keywords": [
-      "host-api",
-      "lifecycle"
-    ],
+    "keywords": ["host-api", "lifecycle"],
     "events": [
       {
         "type": "decided",
@@ -27,13 +21,9 @@
     "statement": "Core knows no loader by name: Module Federation is the `mf` scheme, provided by `@isoloop/federation`.",
     "status": "decided",
     "experimental": true,
-    "related": [
-      "source.mf-package"
-    ],
+    "related": ["source.mf-package"],
     "target": "0.3.0",
-    "keywords": [
-      "own-stack"
-    ],
+    "keywords": ["own-stack"],
     "events": [
       {
         "type": "decided",
@@ -48,14 +38,9 @@
     "statement": "A scheme name is lowercase letters, digits and `-`. `http`, `https`, `blob`, `data`, `file` and `isoloop` are reserved, and `createKernel` rejects them in `sources` with `invalid_config`.",
     "status": "decided",
     "experimental": true,
-    "related": [
-      "source.unknown-scheme"
-    ],
+    "related": ["source.unknown-scheme"],
     "target": "0.3.0",
-    "keywords": [
-      "reserved-names",
-      "errors"
-    ],
+    "keywords": ["reserved-names", "errors"],
     "events": [
       {
         "type": "decided",
@@ -70,13 +55,9 @@
     "statement": "A `src` whose scheme isn't registered and isn't a URL scheme makes `spawn` throw `invalid_manifest`, naming the scheme.",
     "status": "decided",
     "experimental": true,
-    "related": [
-      "source.scheme-names"
-    ],
+    "related": ["source.scheme-names"],
     "target": "0.3.0",
-    "keywords": [
-      "errors"
-    ],
+    "keywords": ["errors"],
     "events": [
       {
         "type": "decided",
@@ -91,15 +72,9 @@
     "statement": "The host's loader passes a scheme `src` through as written and sends the scheme's loader URL and data with `init`; the bootstrap imports the loader module and calls `load(rest, data)` in place of `import(src)`. A pool's worker imports each loader module once.",
     "status": "decided",
     "experimental": true,
-    "related": [
-      "source.scheme-src",
-      "source.loader-data-plain"
-    ],
+    "related": ["source.scheme-src", "source.loader-data-plain"],
     "target": "0.3.0",
-    "keywords": [
-      "lifecycle",
-      "pools"
-    ],
+    "keywords": ["lifecycle", "pools"],
     "events": [
       {
         "type": "decided",
@@ -114,13 +89,9 @@
     "statement": "A scheme's data must survive structured clone, so it carries no functions.",
     "status": "decided",
     "experimental": true,
-    "related": [
-      "source.mf-shared-in-loader"
-    ],
+    "related": ["source.mf-shared-in-loader"],
     "target": "0.3.0",
-    "keywords": [
-      "host-api"
-    ],
+    "keywords": ["host-api"],
     "events": [
       {
         "type": "decided",
@@ -135,14 +106,9 @@
     "statement": "A loader that throws or rejects fails the isolate as a failed `import(src)` does, with the same supervision and no new kernel event; its message names what failed in the scheme's terms.",
     "status": "decided",
     "experimental": true,
-    "related": [
-      "source.mf-errors-name-remote"
-    ],
+    "related": ["source.mf-errors-name-remote"],
     "target": "0.3.0",
-    "keywords": [
-      "errors",
-      "restart"
-    ],
+    "keywords": ["errors", "restart"],
     "events": [
       {
         "type": "decided",
@@ -157,15 +123,9 @@
     "statement": "`@isoloop/federation` provides the `mf` scheme: `mfSource({ loader, remotes })` on the host, `defineMfLoader({ shared })` for the app's worker loader entry, and `src` of the form `mf:<remote>/<expose>`.",
     "status": "decided",
     "experimental": true,
-    "related": [
-      "source.core-generic",
-      "source.mf-shared-in-loader"
-    ],
+    "related": ["source.core-generic", "source.mf-shared-in-loader"],
     "target": "0.3.0",
-    "keywords": [
-      "host-api",
-      "frameworks"
-    ],
+    "keywords": ["host-api", "frameworks"],
     "events": [
       {
         "type": "decided",
@@ -180,15 +140,9 @@
     "statement": "The shared modules come from the app's loader entry (`defineMfLoader({ shared })`), built as a worker module, never from config. A shared module it doesn't provide comes from the first remote that has it, with a dev warning naming the module and the remote.",
     "status": "decided",
     "experimental": true,
-    "related": [
-      "source.loader-data-plain",
-      "source.mf-instance-per-worker"
-    ],
+    "related": ["source.loader-data-plain", "source.mf-instance-per-worker"],
     "target": "0.3.0",
-    "keywords": [
-      "frameworks",
-      "dev-only"
-    ],
+    "keywords": ["frameworks", "dev-only"],
     "events": [
       {
         "type": "decided",
@@ -203,15 +157,9 @@
     "statement": "The `mf` loader creates one federation instance per worker on its first load; a pool's members share it and its shared modules. A restarted isolate on its own worker starts a new one.",
     "status": "decided",
     "experimental": true,
-    "related": [
-      "source.mf-shared-in-loader"
-    ],
+    "related": ["source.mf-shared-in-loader"],
     "target": "0.3.0",
-    "keywords": [
-      "pools",
-      "memory-use",
-      "restart"
-    ],
+    "keywords": ["pools", "memory-use", "restart"],
     "events": [
       {
         "type": "decided",
@@ -226,14 +174,9 @@
     "statement": "The `mf` loader refuses a remote whose entry isn't ESM before loading it, with a message naming the remote and saying to build it with an ESM entry.",
     "status": "decided",
     "experimental": true,
-    "related": [
-      "source.mf-errors-name-remote"
-    ],
+    "related": ["source.mf-errors-name-remote"],
     "target": "0.3.0",
-    "keywords": [
-      "errors",
-      "browsers"
-    ],
+    "keywords": ["errors", "browsers"],
     "events": [
       {
         "type": "decided",
@@ -248,14 +191,9 @@
     "statement": "A failed `mf` load names the remote, the expose and the entry URL.",
     "status": "decided",
     "experimental": true,
-    "related": [
-      "source.load-failure",
-      "source.mf-esm-only"
-    ],
+    "related": ["source.load-failure", "source.mf-esm-only"],
     "target": "0.3.0",
-    "keywords": [
-      "errors"
-    ],
+    "keywords": ["errors"],
     "events": [
       {
         "type": "decided",
@@ -270,13 +208,9 @@
     "statement": "`@isoloop/federation` loads remotes into isolates only; on the main thread, apps use the federation runtime's own `loadRemote`.",
     "status": "decided",
     "experimental": true,
-    "related": [
-      "source.mf-package"
-    ],
+    "related": ["source.mf-package"],
     "target": "0.3.0",
-    "keywords": [
-      "main-thread"
-    ],
+    "keywords": ["main-thread"],
     "events": [
       {
         "type": "decided",
@@ -291,15 +225,9 @@
     "statement": "`@module-federation/runtime` is a pinned dependency of `@isoloop/federation`, wrapped in `createRemoteLoader({ remotes, shared })`, with a conformance suite against a fake remote and real Vite and Rsbuild remotes on three engines that every bump must pass.",
     "status": "decided",
     "experimental": true,
-    "related": [
-      "source.mf-package"
-    ],
+    "related": ["source.mf-package"],
     "target": "0.3.0",
-    "keywords": [
-      "own-stack",
-      "ci",
-      "browsers"
-    ],
+    "keywords": ["own-stack", "ci", "browsers"],
     "events": [
       {
         "type": "decided",
@@ -314,13 +242,9 @@
     "statement": "Source schemes change the host's config and its `init` to its own bootstrap, not the isolate seam: isolate code doesn't change.",
     "status": "decided",
     "experimental": true,
-    "related": [
-      "source.experimental"
-    ],
+    "related": ["source.experimental"],
     "target": "0.3.0",
-    "keywords": [
-      "compatibility"
-    ],
+    "keywords": ["compatibility"],
     "events": [
       {
         "type": "decided",
@@ -335,13 +259,9 @@
     "statement": "`KernelConfig.sources` and `@isoloop/federation` ship in `0.3.0` as `@experimental`.",
     "status": "decided",
     "experimental": true,
-    "related": [
-      "source.not-seam"
-    ],
+    "related": ["source.not-seam"],
     "target": "0.3.0",
-    "keywords": [
-      "releases"
-    ],
+    "keywords": ["releases"],
     "events": [
       {
         "type": "decided",
@@ -358,9 +278,7 @@
     "experimental": true,
     "related": [],
     "target": "0.3.0",
-    "keywords": [
-      "observability"
-    ],
+    "keywords": ["observability"],
     "events": [
       {
         "type": "decided",
@@ -374,12 +292,8 @@
     "id": "source.no-host-resolve",
     "statement": "There's no `resolveRemote` hook that turns a remote into a URL on the host.",
     "status": "rejected",
-    "related": [
-      "source.loader-module"
-    ],
-    "keywords": [
-      "host-api"
-    ],
+    "related": ["source.loader-module"],
+    "keywords": ["host-api"],
     "events": [
       {
         "type": "rejected",
@@ -393,12 +307,8 @@
     "id": "source.no-config-shared",
     "statement": "Shared modules aren't given in the kernel's config.",
     "status": "rejected",
-    "related": [
-      "source.mf-shared-in-loader"
-    ],
-    "keywords": [
-      "host-api"
-    ],
+    "related": ["source.mf-shared-in-loader"],
+    "keywords": ["host-api"],
     "events": [
       {
         "type": "rejected",
@@ -412,12 +322,8 @@
     "id": "source.no-peer-runtime",
     "statement": "`@module-federation/runtime` isn't a peer dependency.",
     "status": "rejected",
-    "related": [
-      "source.mf-runtime-wrapped"
-    ],
-    "keywords": [
-      "own-stack"
-    ],
+    "related": ["source.mf-runtime-wrapped"],
+    "keywords": ["own-stack"],
     "events": [
       {
         "type": "rejected",
