@@ -102,6 +102,8 @@ A subscription runs its handler for one record at a time, in order, and waits fo
 
 From the host, `kernel.subscribe(topic, fn, { from })` reads a topic on the main thread and `kernel.publish(topic, value, { key? })` writes to it. They take no consumer group and no commit options. Every call that sends takes the value itself, then its options: `ctx.bus.publish(topic, n, { key })`, `ctx.bus.request(topic, n, { key, timeoutMs })`, `ctx.bus.reply(record, n)`, and `usePublish`'s function in React and Preact.
 
+**Upgrading from 0.1:** `publish` took a record, `{ value, key? }`, before 0.2. `npx isoloop@latest migrate 0.2 --write` rewrites the calls and your own types for the bus ([From 0.1 to 0.2](getting-started.md#from-01-to-02)).
+
 ## Publishing many records at once
 
 `publish` rejects with `bus_unavailable` once 1,000 calls are waiting for an answer, and a publish that has not resolved is waiting. In an isolate that holds at any time, for `ctx.bus.publish` and `ctx.bus.request` together. A catch-up burst after a block, such as a tab coming back or a long task ending, can reach it. The error message names the limit.
