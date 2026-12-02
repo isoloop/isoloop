@@ -4,7 +4,7 @@ What was decided and shipped, by date, newest first. The order ahead is in the [
 
 ## 2026-12-02
 
-- Source schemes and `@isoloop/federation` were grilled (Q1–Q13, yes to all) and written up as [ADR 0027](../adr/0027-source-schemes.md), Proposed. The maintainer moved them to `0.3.0`, and the M9 Large-file editor with them, so the editor uses `mf:` from its first tag and `0.2.0` carries only M8 Watchers W1 and its issues.
+- Source schemes and `@isoloop/federation` were grilled (Q1–Q13, yes to all) and written up as [ADR 0027](../adr/0027-source-schemes.md), accepted the same day. The maintainer moved them to `0.3.0`, and the M9 Large-file editor with them, so the editor uses `mf:` from its first tag and `0.2.0` carries only M8 Watchers W1 and its issues.
 - The M9 Large-file editor's second spike ([m9-spike-2.md](m9-spike-2.md)) was grilled (Q1–Q9, yes to all): a dropped `File` goes over a memory topic as a handle, read by the engine directly, with no OPFS copy unless kept for later; parse slices of at most 10 ms; in-memory caps where OPFS is missing; storage checks; a second tab; `jitless` contracts ([plan](m9-large-file-editor.md#from-the-second-spike-2026-12-02-grilled-maintainer-yes-to-all)). Issues #555 (guide), #556 and #557 (`0.3`).
 
 ## 2026-12-01

@@ -15,13 +15,13 @@
 **Depends on:**
 
 - [M8 Watchers](m8-watchers.md) W1, for `useWatch`, `ctx.bus.watch` and `kernel.watch` ([ADR 0023](../adr/0023-watchers.md) and its 2026-11-26 amendment), published since `0.2.0-next.0` (tag `v0.2.0-next.0`). The app is built on `0.2.0`.
-- [ADR 0027](../adr/0027-source-schemes.md), *Proposed*: source schemes in core and the `mf` scheme in `@isoloop/federation`, both in `0.3.0` (decision 16).
+- [ADR 0027](../adr/0027-source-schemes.md), accepted 2026-12-02: source schemes in core and the `mf` scheme in `@isoloop/federation`, both in `0.3.0` (decision 16).
 - [ADR 0012](../adr/0012-isolates-built-apart.md) (isolates built apart from the host) and [ADR 0018](../adr/0018-tools-for-agents.md) (`request` and `reply`, used for output pages).
 - [ADR 0024](../adr/0024-derived-topics.md), *Proposed*, for the shape of the query plan (decision 13).
 
 **Ships:** as `editor-v0.1.0` in `isoloop/web`, built on `0.3.0` with `mf:` from the start, and announced with it if it's ready (the [releases table](roadmap.md#releases); moved from `0.2.0` on 2026-12-02). `0.3.0` doesn't wait for it. Later stages land as new `editor-v*` tags after the milestones in [Later](#later).
 
-**Status:** the shop version was grilled 2026-11-26 (Q1–Q31). The first spike ran 2026-11-26 ([m9-spike.md](m9-spike.md), isoloop#471). On 2026-11-30 the example moved from the shop to this editor, grilled the same day (Q1–Q20, yes to all). The second spike ran 2026-11-30 ([m9-spike-2.md](m9-spike-2.md)): everything works on all three engines, and its changes were grilled 2026-12-02 (Q1–Q9, yes to all) and applied below (decisions 9, 10, 11, 15, 26 to 31). [ADR 0027](../adr/0027-source-schemes.md) is Proposed, and on 2026-12-02 the editor moved to `0.3.0` with it. The task list is next, once the ADR is accepted.
+**Status:** the shop version was grilled 2026-11-26 (Q1–Q31). The first spike ran 2026-11-26 ([m9-spike.md](m9-spike.md), isoloop#471). On 2026-11-30 the example moved from the shop to this editor, grilled the same day (Q1–Q20, yes to all). The second spike ran 2026-11-30 ([m9-spike-2.md](m9-spike-2.md)): everything works on all three engines, and its changes were grilled 2026-12-02 (Q1–Q9, yes to all) and applied below (decisions 9, 10, 11, 15, 26 to 31). [ADR 0027](../adr/0027-source-schemes.md) was accepted on 2026-12-02, and the editor moved to `0.3.0` with it. The task list is next.
 
 ## Decisions (2026-11-30, grilled; maintainer, yes to all)
 
@@ -95,7 +95,7 @@ The shop's decisions of 2026-11-26 are replaced by these, except those carried o
 
 ### Wiring
 
-16. **Source schemes** (amended 2026-12-02): isolate mode loads each remote with `src: 'mf:<remote>/<expose>'`, through a **source scheme** registered in `KernelConfig.sources` and the `mf` scheme from a new `@isoloop/federation`, `@experimental`, behind our own interface with conformance tests ([ADR 0027](../adr/0027-source-schemes.md), *Proposed*). The first spike found that `mf:` can't be resolved to a URL in the host's loader, so a scheme's loader module runs in the worker in place of `import(src)`. Both ship in `0.3.0`, and so does the editor, so it uses `mf:` from its first tag. The app's own bootstrap (the first spike's wiring) stays in the editor's README as the way to load a remote without the scheme. This replaces the shop's plan of the bootstrap first and `resolveRemote` later.
+16. **Source schemes** (amended 2026-12-02): isolate mode loads each remote with `src: 'mf:<remote>/<expose>'`, through a **source scheme** registered in `KernelConfig.sources` and the `mf` scheme from a new `@isoloop/federation`, `@experimental`, behind our own interface with conformance tests ([ADR 0027](../adr/0027-source-schemes.md), accepted 2026-12-02). The first spike found that `mf:` can't be resolved to a URL in the host's loader, so a scheme's loader module runs in the worker in place of `import(src)`. Both ship in `0.3.0`, and so does the editor, so it uses `mf:` from its first tag. The app's own bootstrap (the first spike's wiring) stays in the editor's README as the way to load a remote without the scheme. This replaces the shop's plan of the bootstrap first and `resolveRemote` later.
 
 ### Where it lives
 
@@ -126,7 +126,7 @@ The shop's decisions of 2026-11-26 are replaced by these, except those carried o
     1. #471: review, the note, merge;
     2. this plan, the roadmap, the plans index and the history, as one PR to the maintainer;
     3. the second spike (done 2026-11-30, grilled 2026-12-02);
-    4. the source-schemes ADR, from both spikes ([ADR 0027](../adr/0027-source-schemes.md), Proposed 2026-12-02);
+    4. the source-schemes ADR, from both spikes ([ADR 0027](../adr/0027-source-schemes.md), accepted 2026-12-02);
     5. the task list.
 
 ### From the second spike (2026-12-02, grilled; maintainer, yes to all)
