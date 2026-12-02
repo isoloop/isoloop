@@ -21,7 +21,7 @@
 
 **Ships:** as `editor-v0.1.0` in `isoloop/web`, built on `0.2.0` and announced with it if it's ready (the [releases table](roadmap.md#releases)). `0.2.0` doesn't wait for it. Later stages land as new `editor-v*` tags after the milestones in [Later](#later).
 
-**Status:** the shop version was grilled 2026-11-26 (Q1–Q31). The first spike ran 2026-11-26 ([m9-spike.md](m9-spike.md), isoloop#471). On 2026-11-30 the example moved from the shop to this editor, grilled the same day (Q1–Q20, yes to all). Second spike next, then the `resolveRemote` ADR and the task list.
+**Status:** the shop version was grilled 2026-11-26 (Q1–Q31). The first spike ran 2026-11-26 ([m9-spike.md](m9-spike.md), isoloop#471). On 2026-11-30 the example moved from the shop to this editor, grilled the same day (Q1–Q20, yes to all). The second spike ran 2026-11-30 ([m9-spike-2.md](m9-spike-2.md)): everything works on all three engines, and it suggests changes to decisions 5, 9, 10 and 11 that aren't applied yet. Next the `resolveRemote` ADR and the task list.
 
 ## Decisions (2026-11-30, grilled; maintainer, yes to all)
 
