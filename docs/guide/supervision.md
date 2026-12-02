@@ -30,7 +30,7 @@ The runtime in each worker sends a **heartbeat** every `heartbeat.everyMs` (100 
 - **After `blockedAfterMs` (400 ms) without a beat,** the isolate is `blocked`. A beat that arrives brings it back to `running`.
 - **After `killAfterMs` (10 000 ms) without a beat,** the kernel terminates the worker and counts a crash with reason `unresponsive`.
 
-**Time the page's main thread was late doesn't count.** Beats are heard on the main thread, so on a CPU-starved page a worker can beat on time while the kernel can't hear it. The kernel adds up how late its own 50 ms check ran and leaves that time out of the silence it compares with `killAfterMs`, and out of the time it gives a worker to send `ready`. A silence of 3 × `killAfterMs` in wall-clock time terminates the worker anyway, and a start of 3 × `readyTimeoutMs` times it out, so a hung worker on a starved page is caught at most 3 times later. On a page that isn't starved the check runs on time and nothing changes. `blockedAfterMs`, the busy overlay and the restart limit use wall-clock time.
+**Time the page's main thread was late doesn't count.** Beats are heard on the main thread, so on a CPU-starved page a worker can beat on time while the kernel can't hear it. The kernel adds up how late its own 50 ms check ran and leaves that time out of the silence it compares with `killAfterMs`, and out of the time it gives a worker to send `ready`. A silence of 3 × `killAfterMs` in wall-clock time terminates the worker anyway, and a start of 3 × `readyTimeoutMs` times it out, so a hung worker on a starved page is caught at most 3 times later. On a page that isn't starved the check runs on time and nothing changes. Any lateness counts, including a few milliseconds per check from a busy page or a test runner polling it, so the kill comes later by their sum. `blockedAfterMs`, the busy overlay and the restart limit use wall-clock time.
 
 `lagMs` comes with a beat, so a block shows in it only once the block ends and the late beat arrives; while the block lasts, `lagMs` keeps the last beat's value, often 0. To see a block in progress, read `state` and the time since `lastBeatAt` (`sinceBeatMs` in the dev MCP's `isoloop_isolates`).
 
@@ -228,6 +228,13 @@ Suspension never touches the restart window. A pool suspends only as a whole, wh
 - At 2000 ms, half as many heartbeat kills, no ready timeout, and 4 pages of 24 with the pool of 72 in `failed`, against 22. On this machine a starved page went quiet for longer than the 6 s cap.
 - Chromium had no crash on either host at either setting.
 - **A truly hung worker is caught later on a starved page.** A 600 s busy loop started in plant's pool of 72 by a click: on a page that isn't starved, the lag clock killed it 1976 ms after the click at 2000 and 10 058 ms at 10 000. On the starved Firefox pages (16 per setting), the median was 7.97 s (3.8 to 18.9 s) at 2000 and 31.8 s (24.9 to 53.9 s) at 10 000. The time includes the click's own delay in reaching the starved worker. On starved Chromium (8 pages), it was 3.8 s and 14.2 s.
+
+**2026-12-02, 0.2.0-next.1, `killAfterMs` 2000, a polled page** ([#552](https://github.com/isoloop/isoloop/issues/552)). An x64 CPU, 4 cores capped at 2.0 GHz, Linux, Playwright 1.65 with Firefox 159, plant with all 105 isolates on one worker (`placement=one`) at 5 kHz, and a 3 s block in one isolate. Playwright reads three widgets every 50 ms from the click on, to time recovery.
+
+- While the page is polled, the kernel's 50 ms check runs 50 to 157 ms late per 500 ms, against 2 to 25 ms before the click. The lag clock leaves that out, so the heartbeat kill came 2,349 to 2,433 ms after the last beat, against 2,000 to 2,068 ms on the 0.1 host (3 rounds each). Restart and recovery after the kill took the same time on both.
+- Recovery measured this way was 3.69 s on the 0.1 host and 4.15 s on the lag clock (medians, 10 rounds each).
+- With the polling held back until after the block, the kill came 2,046 and 2,056 ms after the last beat on the lag clock, against 2,017 and 2,030 ms on the 0.1 host (2 rounds each).
+- Chromium's recovery didn't move.
 
 Earlier sets of runs, all on wall-clock time, of the plant dashboard's Isoloop page (12 workers, one pool of 72 isolates), with nothing watching the page but a probe that samples it every 2 s. In all of them, the browser's workers were runnable but waiting for a CPU.
 
