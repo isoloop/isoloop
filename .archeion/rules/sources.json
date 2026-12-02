@@ -1,0 +1,336 @@
+[
+  {
+    "id": "source.scheme-src",
+    "statement": "A manifest `src` of the form `<scheme>:<rest>`, with `<scheme>` registered in `KernelConfig.sources`, is resolved by that scheme instead of as a URL. Each scheme gives a loader module URL and plain data.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["source.loader-module", "source.core-generic"],
+    "target": "0.3.0",
+    "keywords": ["host-api", "lifecycle"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-02",
+        "ref": "adr/0027#1-a-src-may-name-a-source-scheme",
+        "why": "Module Federation remotes can't be loaded by URL alone; other loaders may need the same."
+      }
+    ]
+  },
+  {
+    "id": "source.core-generic",
+    "statement": "Core knows no loader by name: Module Federation is the `mf` scheme, provided by `@isoloop/federation`.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["source.mf-package"],
+    "target": "0.3.0",
+    "keywords": ["own-stack"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-02",
+        "ref": "adr/0027#1-a-src-may-name-a-source-scheme",
+        "why": "Core shouldn't be tied to one way of loading code."
+      }
+    ]
+  },
+  {
+    "id": "source.scheme-names",
+    "statement": "A scheme name is lowercase letters, digits and `-`. `http`, `https`, `blob`, `data`, `file` and `isoloop` are reserved, and `createKernel` rejects them in `sources` with `invalid_config`.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["source.unknown-scheme"],
+    "target": "0.3.0",
+    "keywords": ["reserved-names", "errors"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-02",
+        "ref": "adr/0027#2-scheme-names",
+        "why": "Schemes mustn't shadow URLs or Isoloop's own names."
+      }
+    ]
+  },
+  {
+    "id": "source.unknown-scheme",
+    "statement": "A `src` whose scheme isn't registered and isn't a URL scheme makes `spawn` throw `invalid_manifest`, naming the scheme.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["source.scheme-names"],
+    "target": "0.3.0",
+    "keywords": ["errors"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-02",
+        "ref": "adr/0027#2-scheme-names",
+        "why": "A typo in a scheme should fail at spawn, not as a failed fetch."
+      }
+    ]
+  },
+  {
+    "id": "source.loader-module",
+    "statement": "The host's loader passes a scheme `src` through as written and sends the scheme's loader URL and data with `init`; the bootstrap imports the loader module and calls `load(rest, data)` in place of `import(src)`. A pool's worker imports each loader module once.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["source.scheme-src", "source.loader-data-plain"],
+    "target": "0.3.0",
+    "keywords": ["lifecycle", "pools"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-02",
+        "ref": "adr/0027#3-the-worker-loads-through-the-schemes-loader-module",
+        "why": "The work of resolving a remote happens in the worker, where its runtime lives."
+      }
+    ]
+  },
+  {
+    "id": "source.loader-data-plain",
+    "statement": "A scheme's data must survive structured clone, so it carries no functions.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["source.mf-shared-in-loader"],
+    "target": "0.3.0",
+    "keywords": ["host-api"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-02",
+        "ref": "adr/0027#3-the-worker-loads-through-the-schemes-loader-module",
+        "why": "It travels in `init` to the worker."
+      }
+    ]
+  },
+  {
+    "id": "source.load-failure",
+    "statement": "A loader that throws or rejects fails the isolate as a failed `import(src)` does, with the same supervision and no new kernel event; its message names what failed in the scheme's terms.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["source.mf-errors-name-remote"],
+    "target": "0.3.0",
+    "keywords": ["errors", "restart"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-02",
+        "ref": "adr/0027#4-a-failed-load-is-the-load-failure-that-exists-today",
+        "why": "Supervision shouldn't depend on how code was loaded."
+      }
+    ]
+  },
+  {
+    "id": "source.mf-package",
+    "statement": "`@isoloop/federation` provides the `mf` scheme: `mfSource({ loader, remotes })` on the host, `defineMfLoader({ shared })` for the app's worker loader entry, and `src` of the form `mf:<remote>/<expose>`.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["source.core-generic", "source.mf-shared-in-loader"],
+    "target": "0.3.0",
+    "keywords": ["host-api", "frameworks"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-02",
+        "ref": "adr/0027#5-isoloopfederation-provides-the-mf-scheme",
+        "why": "Teams keep their remotes and run one as an isolate by changing one manifest field."
+      }
+    ]
+  },
+  {
+    "id": "source.mf-shared-in-loader",
+    "statement": "The shared modules come from the app's loader entry (`defineMfLoader({ shared })`), built as a worker module, never from config. A shared module it doesn't provide comes from the first remote that has it, with a dev warning naming the module and the remote.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["source.loader-data-plain", "source.mf-instance-per-worker"],
+    "target": "0.3.0",
+    "keywords": ["frameworks", "dev-only"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-02",
+        "ref": "adr/0027#5-isoloopfederation-provides-the-mf-scheme",
+        "why": "Config can't carry functions, and without a provider the first remote's own copy is downloaded."
+      }
+    ]
+  },
+  {
+    "id": "source.mf-instance-per-worker",
+    "statement": "The `mf` loader creates one federation instance per worker on its first load; a pool's members share it and its shared modules. A restarted isolate on its own worker starts a new one.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["source.mf-shared-in-loader"],
+    "target": "0.3.0",
+    "keywords": ["pools", "memory-use", "restart"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-02",
+        "ref": "adr/0027#6-one-federation-instance-per-worker",
+        "why": "Shared modules are held once per worker, and a pool shares them."
+      }
+    ]
+  },
+  {
+    "id": "source.mf-esm-only",
+    "statement": "The `mf` loader refuses a remote whose entry isn't ESM before loading it, with a message naming the remote and saying to build it with an ESM entry.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["source.mf-errors-name-remote"],
+    "target": "0.3.0",
+    "keywords": ["errors", "browsers"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-02",
+        "ref": "adr/0027#7-esm-entries-only-and-errors-that-name-the-remote",
+        "why": "A `var` entry fails in a worker with an error that names neither the remote nor the cause."
+      }
+    ]
+  },
+  {
+    "id": "source.mf-errors-name-remote",
+    "statement": "A failed `mf` load names the remote, the expose and the entry URL.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["source.load-failure", "source.mf-esm-only"],
+    "target": "0.3.0",
+    "keywords": ["errors"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-02",
+        "ref": "adr/0027#7-esm-entries-only-and-errors-that-name-the-remote",
+        "why": "The runtime's own error names the bootstrap's URL and `#RUNTIME-008`."
+      }
+    ]
+  },
+  {
+    "id": "source.mf-isolates-only",
+    "statement": "`@isoloop/federation` loads remotes into isolates only; on the main thread, apps use the federation runtime's own `loadRemote`.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["source.mf-package"],
+    "target": "0.3.0",
+    "keywords": ["main-thread"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-02",
+        "ref": "adr/0027#8-isolates-only",
+        "why": "The runtime already does that."
+      }
+    ]
+  },
+  {
+    "id": "source.mf-runtime-wrapped",
+    "statement": "`@module-federation/runtime` is a pinned dependency of `@isoloop/federation`, wrapped in `createRemoteLoader({ remotes, shared })`, with a conformance suite against a fake remote and real Vite and Rsbuild remotes on three engines that every bump must pass.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["source.mf-package"],
+    "target": "0.3.0",
+    "keywords": ["own-stack", "ci", "browsers"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-02",
+        "ref": "adr/0027#9-the-federation-runtime-behind-our-own-interface",
+        "why": "We own the stack: a dependency sits behind our own interface with conformance tests."
+      }
+    ]
+  },
+  {
+    "id": "source.not-seam",
+    "statement": "Source schemes change the host's config and its `init` to its own bootstrap, not the isolate seam: isolate code doesn't change.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["source.experimental"],
+    "target": "0.3.0",
+    "keywords": ["compatibility"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-02",
+        "ref": "adr/0027#10-new-host-api-not-a-seam-change",
+        "why": "The bootstrap ships with the host (ADR 0016, point 6)."
+      }
+    ]
+  },
+  {
+    "id": "source.experimental",
+    "statement": "`KernelConfig.sources` and `@isoloop/federation` ship in `0.3.0` as `@experimental`.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["source.not-seam"],
+    "target": "0.3.0",
+    "keywords": ["releases"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-02",
+        "ref": "adr/0027#10-new-host-api-not-a-seam-change",
+        "why": "New API starts experimental, and the runtime's worker support is recent."
+      }
+    ]
+  },
+  {
+    "id": "source.inspect-source",
+    "statement": "The inspection feed gains `source: { scheme, detail }` for an isolate loaded through a scheme (for `mf`, the remote's entry URL), and devtools shows it in the isolate's row; the snapshot keeps `src` as written.",
+    "status": "decided",
+    "experimental": true,
+    "related": [],
+    "target": "0.3.0",
+    "keywords": ["observability"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-02",
+        "ref": "adr/0027#11-the-inspection-feed-shows-the-source",
+        "why": "Devtools should show where an isolate's code came from."
+      }
+    ]
+  },
+  {
+    "id": "source.no-host-resolve",
+    "statement": "There's no `resolveRemote` hook that turns a remote into a URL on the host.",
+    "status": "rejected",
+    "related": ["source.loader-module"],
+    "keywords": ["host-api"],
+    "events": [
+      {
+        "type": "rejected",
+        "date": "2026-12-02",
+        "ref": "adr/0027#alternatives-considered",
+        "why": "An exposed module can't be resolved to a URL on the host."
+      }
+    ]
+  },
+  {
+    "id": "source.no-config-shared",
+    "statement": "Shared modules aren't given in the kernel's config.",
+    "status": "rejected",
+    "related": ["source.mf-shared-in-loader"],
+    "keywords": ["host-api"],
+    "events": [
+      {
+        "type": "rejected",
+        "date": "2026-12-02",
+        "ref": "adr/0027#alternatives-considered",
+        "why": "Config travels in `init` and can't carry functions."
+      }
+    ]
+  },
+  {
+    "id": "source.no-peer-runtime",
+    "statement": "`@module-federation/runtime` isn't a peer dependency.",
+    "status": "rejected",
+    "related": ["source.mf-runtime-wrapped"],
+    "keywords": ["own-stack"],
+    "events": [
+      {
+        "type": "rejected",
+        "date": "2026-12-02",
+        "ref": "adr/0027#alternatives-considered",
+        "why": "Our suite would test a different version than the app runs."
+      }
+    ]
+  }
+]

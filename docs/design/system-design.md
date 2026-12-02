@@ -258,7 +258,7 @@ With `suspend` set, an isolate subscribed to a `last-n` or `time` topic gets a c
 
 Turns a manifest into a running worker.
 
-1. Resolve `src`. A URL is used as is. A Module Federation remote (`mf:<remote>/<expose>`) is resolved through a pluggable `resolveRemote` hook (M3+).
+1. Resolve `src`. A URL is used as is. A `src` of the form `<scheme>:<rest>` whose scheme is registered in `KernelConfig.sources` (a **source scheme**, such as `mf:<remote>/<expose>` for a Module Federation remote) is passed through as written, with the scheme's loader module URL and data, and the bootstrap loads it through that module ([ADR 0027](../adr/0027-source-schemes.md), `0.3.0`).
 2. Ask the bus controller for a bus port: it sends `attach` with the other end to the bus worker first, so the port is wired before the isolate starts.
 3. Without `pool`, create `new Worker(isolateBootstrap, { type: 'module', name: isolateId })`. With `pool`, join that pool's worker, creating it (`name: 'pool:<name>'`) if this is its first member. Workers must be same-origin, so isolate code is never the worker script itself. The bootstrap `import()`s the isolate module at `init.src`. That works cross-origin when the isolate CDN sends CORS headers.
 4. Post `init` with the bus port transferred; in a pool it names the member in `isolate`.

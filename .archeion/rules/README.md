@@ -5766,3 +5766,206 @@ History:
 History:
 
 - 2026-11-18 · proposed · [ADR 0022 · 5. A config helper and a doc page](../../docs/adr/0022-tauri.md#5-a-config-helper-and-a-doc-page) · Cross-origin isolation costs a Tauri app nothing, since it loads only its own assets.
+
+## Source schemes
+
+How an isolate's code is loaded when `src` isn't a URL, and the `mf` scheme for Module Federation remotes. Prefix `source`.
+
+| Rule | Statement | Values | Status | Version |
+| --- | --- | --- | --- | --- |
+| `source.scheme-src` | A manifest `src` of the form `<scheme>:<rest>`, with `<scheme>` registered in `KernelConfig.sources`, is resolved by that scheme instead of as a URL. Each scheme gives a loader module URL and plain data. |  | decided, experimental | target `0.3.0` |
+| `source.core-generic` | Core knows no loader by name: Module Federation is the `mf` scheme, provided by `@isoloop/federation`. |  | decided, experimental | target `0.3.0` |
+| `source.scheme-names` | A scheme name is lowercase letters, digits and `-`. `http`, `https`, `blob`, `data`, `file` and `isoloop` are reserved, and `createKernel` rejects them in `sources` with `invalid_config`. |  | decided, experimental | target `0.3.0` |
+| `source.unknown-scheme` | A `src` whose scheme isn't registered and isn't a URL scheme makes `spawn` throw `invalid_manifest`, naming the scheme. |  | decided, experimental | target `0.3.0` |
+| `source.loader-module` | The host's loader passes a scheme `src` through as written and sends the scheme's loader URL and data with `init`; the bootstrap imports the loader module and calls `load(rest, data)` in place of `import(src)`. A pool's worker imports each loader module once. |  | decided, experimental | target `0.3.0` |
+| `source.loader-data-plain` | A scheme's data must survive structured clone, so it carries no functions. |  | decided, experimental | target `0.3.0` |
+| `source.load-failure` | A loader that throws or rejects fails the isolate as a failed `import(src)` does, with the same supervision and no new kernel event; its message names what failed in the scheme's terms. |  | decided, experimental | target `0.3.0` |
+| `source.mf-package` | `@isoloop/federation` provides the `mf` scheme: `mfSource({ loader, remotes })` on the host, `defineMfLoader({ shared })` for the app's worker loader entry, and `src` of the form `mf:<remote>/<expose>`. |  | decided, experimental | target `0.3.0` |
+| `source.mf-shared-in-loader` | The shared modules come from the app's loader entry (`defineMfLoader({ shared })`), built as a worker module, never from config. A shared module it doesn't provide comes from the first remote that has it, with a dev warning naming the module and the remote. |  | decided, experimental | target `0.3.0` |
+| `source.mf-instance-per-worker` | The `mf` loader creates one federation instance per worker on its first load; a pool's members share it and its shared modules. A restarted isolate on its own worker starts a new one. |  | decided, experimental | target `0.3.0` |
+| `source.mf-esm-only` | The `mf` loader refuses a remote whose entry isn't ESM before loading it, with a message naming the remote and saying to build it with an ESM entry. |  | decided, experimental | target `0.3.0` |
+| `source.mf-errors-name-remote` | A failed `mf` load names the remote, the expose and the entry URL. |  | decided, experimental | target `0.3.0` |
+| `source.mf-isolates-only` | `@isoloop/federation` loads remotes into isolates only; on the main thread, apps use the federation runtime's own `loadRemote`. |  | decided, experimental | target `0.3.0` |
+| `source.mf-runtime-wrapped` | `@module-federation/runtime` is a pinned dependency of `@isoloop/federation`, wrapped in `createRemoteLoader({ remotes, shared })`, with a conformance suite against a fake remote and real Vite and Rsbuild remotes on three engines that every bump must pass. |  | decided, experimental | target `0.3.0` |
+| `source.not-seam` | Source schemes change the host's config and its `init` to its own bootstrap, not the isolate seam: isolate code doesn't change. |  | decided, experimental | target `0.3.0` |
+| `source.experimental` | `KernelConfig.sources` and `@isoloop/federation` ship in `0.3.0` as `@experimental`. |  | decided, experimental | target `0.3.0` |
+| `source.inspect-source` | The inspection feed gains `source: { scheme, detail }` for an isolate loaded through a scheme (for `mf`, the remote's entry URL), and devtools shows it in the isolate's row; the snapshot keeps `src` as written. |  | decided, experimental | target `0.3.0` |
+| `source.no-host-resolve` | There's no `resolveRemote` hook that turns a remote into a URL on the host. |  | rejected |  |
+| `source.no-config-shared` | Shared modules aren't given in the kernel's config. |  | rejected |  |
+| `source.no-peer-runtime` | `@module-federation/runtime` isn't a peer dependency. |  | rejected |  |
+
+### `source.scheme-src`
+
+- **Related:** `source.loader-module`, `source.core-generic`
+- **Why:** Module Federation remotes can't be loaded by URL alone; other loaders may need the same.
+
+History:
+
+- 2026-12-02 · decided · [ADR 0027 · 1. A src may name a source scheme](../../docs/adr/0027-source-schemes.md#1-a-src-may-name-a-source-scheme) · Module Federation remotes can't be loaded by URL alone; other loaders may need the same.
+
+### `source.core-generic`
+
+- **Related:** `source.mf-package`
+- **Why:** Core shouldn't be tied to one way of loading code.
+
+History:
+
+- 2026-12-02 · decided · [ADR 0027 · 1. A src may name a source scheme](../../docs/adr/0027-source-schemes.md#1-a-src-may-name-a-source-scheme) · Core shouldn't be tied to one way of loading code.
+
+### `source.scheme-names`
+
+- **Related:** `source.unknown-scheme`
+- **Why:** Schemes mustn't shadow URLs or Isoloop's own names.
+
+History:
+
+- 2026-12-02 · decided · [ADR 0027 · 2. Scheme names](../../docs/adr/0027-source-schemes.md#2-scheme-names) · Schemes mustn't shadow URLs or Isoloop's own names.
+
+### `source.unknown-scheme`
+
+- **Related:** `source.scheme-names`
+- **Why:** A typo in a scheme should fail at spawn, not as a failed fetch.
+
+History:
+
+- 2026-12-02 · decided · [ADR 0027 · 2. Scheme names](../../docs/adr/0027-source-schemes.md#2-scheme-names) · A typo in a scheme should fail at spawn, not as a failed fetch.
+
+### `source.loader-module`
+
+- **Related:** `source.scheme-src`, `source.loader-data-plain`
+- **Why:** The work of resolving a remote happens in the worker, where its runtime lives.
+
+History:
+
+- 2026-12-02 · decided · [ADR 0027 · 3. The worker loads through the scheme's loader module](../../docs/adr/0027-source-schemes.md#3-the-worker-loads-through-the-schemes-loader-module) · The work of resolving a remote happens in the worker, where its runtime lives.
+
+### `source.loader-data-plain`
+
+- **Related:** `source.mf-shared-in-loader`
+- **Why:** It travels in `init` to the worker.
+
+History:
+
+- 2026-12-02 · decided · [ADR 0027 · 3. The worker loads through the scheme's loader module](../../docs/adr/0027-source-schemes.md#3-the-worker-loads-through-the-schemes-loader-module) · It travels in `init` to the worker.
+
+### `source.load-failure`
+
+- **Related:** `source.mf-errors-name-remote`
+- **Why:** Supervision shouldn't depend on how code was loaded.
+
+History:
+
+- 2026-12-02 · decided · [ADR 0027 · 4. A failed load is the load failure that exists today](../../docs/adr/0027-source-schemes.md#4-a-failed-load-is-the-load-failure-that-exists-today) · Supervision shouldn't depend on how code was loaded.
+
+### `source.mf-package`
+
+- **Related:** `source.core-generic`, `source.mf-shared-in-loader`
+- **Why:** Teams keep their remotes and run one as an isolate by changing one manifest field.
+
+History:
+
+- 2026-12-02 · decided · [ADR 0027 · 5. @isoloop/federation provides the mf scheme](../../docs/adr/0027-source-schemes.md#5-isoloopfederation-provides-the-mf-scheme) · Teams keep their remotes and run one as an isolate by changing one manifest field.
+
+### `source.mf-shared-in-loader`
+
+- **Related:** `source.loader-data-plain`, `source.mf-instance-per-worker`
+- **Why:** Config can't carry functions, and without a provider the first remote's own copy is downloaded.
+
+History:
+
+- 2026-12-02 · decided · [ADR 0027 · 5. @isoloop/federation provides the mf scheme](../../docs/adr/0027-source-schemes.md#5-isoloopfederation-provides-the-mf-scheme) · Config can't carry functions, and without a provider the first remote's own copy is downloaded.
+
+### `source.mf-instance-per-worker`
+
+- **Related:** `source.mf-shared-in-loader`
+- **Why:** Shared modules are held once per worker, and a pool shares them.
+
+History:
+
+- 2026-12-02 · decided · [ADR 0027 · 6. One federation instance per worker](../../docs/adr/0027-source-schemes.md#6-one-federation-instance-per-worker) · Shared modules are held once per worker, and a pool shares them.
+
+### `source.mf-esm-only`
+
+- **Related:** `source.mf-errors-name-remote`
+- **Why:** A `var` entry fails in a worker with an error that names neither the remote nor the cause.
+
+History:
+
+- 2026-12-02 · decided · [ADR 0027 · 7. ESM entries only, and errors that name the remote](../../docs/adr/0027-source-schemes.md#7-esm-entries-only-and-errors-that-name-the-remote) · A `var` entry fails in a worker with an error that names neither the remote nor the cause.
+
+### `source.mf-errors-name-remote`
+
+- **Related:** `source.load-failure`, `source.mf-esm-only`
+- **Why:** The runtime's own error names the bootstrap's URL and `#RUNTIME-008`.
+
+History:
+
+- 2026-12-02 · decided · [ADR 0027 · 7. ESM entries only, and errors that name the remote](../../docs/adr/0027-source-schemes.md#7-esm-entries-only-and-errors-that-name-the-remote) · The runtime's own error names the bootstrap's URL and `#RUNTIME-008`.
+
+### `source.mf-isolates-only`
+
+- **Related:** `source.mf-package`
+- **Why:** The runtime already does that.
+
+History:
+
+- 2026-12-02 · decided · [ADR 0027 · 8. Isolates only](../../docs/adr/0027-source-schemes.md#8-isolates-only) · The runtime already does that.
+
+### `source.mf-runtime-wrapped`
+
+- **Related:** `source.mf-package`
+- **Why:** We own the stack: a dependency sits behind our own interface with conformance tests.
+
+History:
+
+- 2026-12-02 · decided · [ADR 0027 · 9. The federation runtime behind our own interface](../../docs/adr/0027-source-schemes.md#9-the-federation-runtime-behind-our-own-interface) · We own the stack: a dependency sits behind our own interface with conformance tests.
+
+### `source.not-seam`
+
+- **Related:** `source.experimental`
+- **Why:** The bootstrap ships with the host (ADR 0016, point 6).
+
+History:
+
+- 2026-12-02 · decided · [ADR 0027 · 10. New host API, not a seam change](../../docs/adr/0027-source-schemes.md#10-new-host-api-not-a-seam-change) · The bootstrap ships with the host (ADR 0016, point 6).
+
+### `source.experimental`
+
+- **Related:** `source.not-seam`
+- **Why:** New API starts experimental, and the runtime's worker support is recent.
+
+History:
+
+- 2026-12-02 · decided · [ADR 0027 · 10. New host API, not a seam change](../../docs/adr/0027-source-schemes.md#10-new-host-api-not-a-seam-change) · New API starts experimental, and the runtime's worker support is recent.
+
+### `source.inspect-source`
+
+- **Why:** Devtools should show where an isolate's code came from.
+
+History:
+
+- 2026-12-02 · decided · [ADR 0027 · 11. The inspection feed shows the source](../../docs/adr/0027-source-schemes.md#11-the-inspection-feed-shows-the-source) · Devtools should show where an isolate's code came from.
+
+### `source.no-host-resolve`
+
+- **Related:** `source.loader-module`
+
+History:
+
+- 2026-12-02 · rejected · [ADR 0027 · Alternatives considered](../../docs/adr/0027-source-schemes.md#alternatives-considered) · An exposed module can't be resolved to a URL on the host.
+
+### `source.no-config-shared`
+
+- **Related:** `source.mf-shared-in-loader`
+
+History:
+
+- 2026-12-02 · rejected · [ADR 0027 · Alternatives considered](../../docs/adr/0027-source-schemes.md#alternatives-considered) · Config travels in `init` and can't carry functions.
+
+### `source.no-peer-runtime`
+
+- **Related:** `source.mf-runtime-wrapped`
+
+History:
+
+- 2026-12-02 · rejected · [ADR 0027 · Alternatives considered](../../docs/adr/0027-source-schemes.md#alternatives-considered) · Our suite would test a different version than the app runs.

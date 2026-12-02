@@ -117,5 +117,12 @@
     "name": "Tauri",
     "description": "Isoloop inside a Tauri app.",
     "order": 17
+  },
+  {
+    "id": "sources",
+    "prefix": "source",
+    "name": "Source schemes",
+    "description": "How an isolate's code is loaded when `src` isn't a URL, and the `mf` scheme for Module Federation remotes.",
+    "order": 18
   }
 ]
