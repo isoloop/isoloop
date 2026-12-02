@@ -15,7 +15,17 @@
  * file sets from `createKernel(…)`. A receiver the file sets to `new …(…)`,
  * as a variable or a class field, is another library's and left alone. Any
  * other receiver (`this.#k`, a parameter, an import) can't be told apart,
- * so a call on it that would be rewritten or flagged is flagged instead.
+ * so a call on it that would be rewritten is flagged instead. A call whose
+ * topic is a string or template literal isn't Isoloop's (a topic is a
+ * `TopicRef`), and neither is a call on a receiver it can't name whose
+ * record has fields besides `value` and `key`, which a 0.1 record can't
+ * have: both are left alone (#551).
+ *
+ * Types too: a `publish` member of an interface or type literal with the
+ * 0.1 shape, `publish(topic, r: { key?: K; value: V })`, becomes
+ * `publish(topic, value: V, opts?: { key?: K })` when the file shows it
+ * stands in for the bus or kernel (its topic is a `TopicRef`, or the file
+ * rewrote an Isoloop call), and is flagged otherwise (#551).
  *
  * Which calls it rewrites: two arguments, the second an object literal
  * holding `value` and at most `key`, or a conditional whose two branches are
@@ -44,6 +54,7 @@ import type { Transform } from '../step';
 import { DEFAULT_STYLE, type Style } from '../style';
 
 const FLAG = 'publish takes (topic, value, { key }) since 0.2; check this call by hand';
+const TYPE_FLAG = 'publish takes (topic, value, { key }) since 0.2; check this type by hand';
 
 /** A property's name, for `value`, `'value'` and `value` shorthand; `undefined` when computed. */
 function keyName(prop: Node): string | undefined {
@@ -95,6 +106,23 @@ function hasValueProp(n: Node): boolean {
   return (
     n.type === 'ObjectExpression' && children(n, 'properties').some((p) => keyName(p) === 'value')
   );
+}
+
+/** An object literal that can't be a 0.1 record: a named field besides `value` and `key`, and no spread. */
+function notRecord(n: Node): boolean {
+  if (n.type !== 'ObjectExpression') return false;
+  const props = children(n, 'properties');
+  if (props.some((p) => p.type !== 'Property')) return false;
+  return props.some((p) => {
+    const name = keyName(p);
+    return name !== undefined && name !== 'value' && name !== 'key';
+  });
+}
+
+/** A string or template literal: a topic name, which Isoloop's `publish` never takes. */
+function isStringLiteral(n: Node): boolean {
+  const b = bare(n);
+  return b.type === 'TemplateLiteral' || (b.type === 'Literal' && typeof b['value'] === 'string');
 }
 
 /** An expression that may be one of several (`c ? a : b`, `a ?? b`, `a || b`): the ones it may be. */
@@ -200,6 +228,51 @@ const noNotes = (): Notes => ({
   keyTrail: [],
   other: [],
 });
+
+/** The type a parameter or property is annotated with (`x: T` → `T`). */
+const typeOf = (m: Node): Node | undefined =>
+  child(child(m, 'typeAnnotation') ?? m, 'typeAnnotation');
+
+/** A `publish` type member's topic and record parameters, with the record type's members. */
+type Signature = { readonly topic: Node; readonly rec: Node; readonly members: Node[] };
+
+/**
+ * A `publish` member of an interface or type literal with the 0.1 shape:
+ * two plain parameters, the second typed `{ value: V }` or
+ * `{ key?: K; value: V }` (`readonly` allowed). `undefined` otherwise.
+ */
+function publishSignature(node: Node): Signature | undefined {
+  if (node['computed'] === true) return undefined;
+  let params: Node[];
+  if (node.type === 'TSMethodSignature') params = children(node, 'params');
+  else if (node.type === 'TSPropertySignature') {
+    const fn = typeOf(node);
+    if (fn?.type !== 'TSFunctionType') return undefined;
+    params = children(fn, 'params');
+  } else return undefined;
+  if (propName(child(node, 'key')) !== 'publish') return undefined;
+  const [topic, rec] = params;
+  if (params.length !== 2 || topic?.type !== 'Identifier' || rec?.type !== 'Identifier') {
+    return undefined;
+  }
+  if (rec['optional'] === true) return undefined;
+  const lit = typeOf(rec);
+  if (lit?.type !== 'TSTypeLiteral') return undefined;
+  const members = children(lit, 'members');
+  const names = members.map((m) =>
+    m.type === 'TSPropertySignature' && m['computed'] !== true ? keyName(m) : undefined,
+  );
+  const value = members[names.indexOf('value')];
+  if (value === undefined || value['optional'] === true) return undefined;
+  if (!names.every((n) => n === 'value' || n === 'key')) return undefined;
+  if (
+    names.filter((n) => n === 'key').length > 1 ||
+    names.filter((n) => n === 'value').length > 1
+  ) {
+    return undefined;
+  }
+  return { topic, rec, members };
+}
 
 /** What a call's receiver is: Isoloop's, another library's, or not known. */
 type Whose = 'ours' | 'foreign' | 'unknown';
@@ -568,6 +641,7 @@ export const publish: Transform = {
 
     const edits: Edit[] = [];
     const flags: Flag[] = [];
+    let rewroteCall = false;
     walk(file.program, (node) => {
       if (node.type !== 'CallExpression') return;
       const callee = child(node, 'callee');
@@ -580,8 +654,12 @@ export const publish: Transform = {
       }
       const [topic, second] = args;
       if (args.length !== 2 || topic === undefined || second === undefined) return;
+      // A topic named by a string is another library's.
+      if (isStringLiteral(topic)) return;
       const parts = partsOf(second);
       if (parts === undefined) return;
+      // On a receiver it can't name, a record with other fields isn't a 0.1 one.
+      if (parts === 'flag' && who === 'unknown' && branches(second).every(notRecord)) return;
       // A receiver it can't name gets the flag where Isoloop's would be rewritten.
       if (parts === 'flag' || who === 'unknown') {
         flags.push({ at: node.start, message: FLAG });
@@ -592,6 +670,37 @@ export const publish: Transform = {
       const chain =
         last !== undefined && !last.text.includes('\n') ? joined(node, last) : undefined;
       edits.push(...(chain === undefined ? out : [...out.slice(0, -1), chain]));
+      rewroteCall = true;
+    });
+
+    // `publish` members of interfaces and type literals with the 0.1 shape.
+    walk(file.program, (node) => {
+      const sig = publishSignature(node);
+      if (sig === undefined) return;
+      const { topic, rec, members } = sig;
+      const valueMember = members.find((m) => keyName(m) === 'value');
+      const keyMember = members.find((m) => keyName(m) === 'key');
+      const valueType = valueMember === undefined ? undefined : typeOf(valueMember);
+      const literal = typeOf(rec);
+      const topicType = typeOf(topic);
+      const typeName =
+        topicType?.type === 'TSTypeReference' ? child(topicType, 'typeName') : undefined;
+      const last = typeName?.type === 'TSQualifiedName' ? child(typeName, 'right') : typeName;
+      const evident = nameOf(last) === 'TopicRef' || rewroteCall;
+      const commented =
+        literal !== undefined &&
+        commentsIn(text, literal.start + 1, literal.end - 1, []).length > 0;
+      if (valueType === undefined || !evident || commented) {
+        flags.push({ at: node.start, message: TYPE_FLAG });
+        return;
+      }
+      const name = nameOf(topic) === 'value' ? 'v' : 'value';
+      const keyText =
+        keyMember === undefined ? undefined : slice(keyMember).replace(/[;,]\s*$/, '');
+      const own = /^[ \t]*$/.test(text.slice(lineStart(text, rec.start), rec.start));
+      const sep = own ? `,\n${indentAt(text, rec.start)}` : ', ';
+      const out = `${name}: ${slice(valueType)}${keyText === undefined ? '' : `${sep}opts?: { ${keyText} }`}`;
+      edits.push({ start: rec.start, end: rec.end, text: out });
     });
     return { edits, flags };
   },
