@@ -1,0 +1,127 @@
+# ADR 0027: Source schemes, and Module Federation remotes as isolates
+
+- **Status:** Proposed (2026-12-02), from a grilling with the maintainer (Q1–Q13, yes to all), with `0.3.0` as the release for this and for the editor, decided the same day.
+- **Date:** 2026-12-02
+- **Plan:** [M9 Large-file editor](../plans/m9-large-file-editor.md), decisions 1 to 3 and 16. Ships in `0.3.0` as `@experimental` ([releases](../plans/roadmap.md#releases)), and the editor's first tag ships on `0.3.0` with `mf:` from the start; the app's own bootstrap stays as the example in its README of loading a remote without the scheme.
+- **Touches:** [ADR 0001](0001-one-worker-per-isolate.md) (a pool's members share a worker, so they share its loader), [ADR 0012](0012-isolates-built-apart.md) (isolates built apart from the host; the `requires` stamp), [ADR 0016](0016-fewer-messages-per-record.md) (point 6: the bootstrap ships with the host), [ADR 0020](0020-inspection-feed.md) (decision 7: the feed only grows). Replaces the "pluggable `resolveRemote` hook" sketched in the [system design](../design/system-design.md) §4.2.
+
+## Context
+
+A manifest's `src` is a URL today. The host's loader resolves it against the page (`new URL(src, document.baseURI)` in `packages/host/src/kernel/loader.ts`), and the worker's bootstrap runs `import(init.src)` (`packages/runtime/src/bootstrap.ts`).
+
+Teams that combine parts with Module Federation load them with the federation runtime, not by URL. The [first M9 spike](../plans/m9-spike.md) ran Module Federation remotes inside Isoloop workers on Chromium, Firefox and WebKit, with remotes built by the Vite plugin and by Rsbuild, and found:
+
+- **An exposed module can't be resolved to a URL on the host.** The remote's `init` has to run with a share scope first; then `get('<expose>')` returns a factory. That work happens where the federation instance lives, in the worker.
+- **Someone has to provide the shared modules in the worker.** Without that, the first remote's own copy of React is downloaded and used.
+- **One federation instance per worker** is enough, and pool members can share it.
+- **Only ESM entries work in a worker.** A `var` entry fails with the runtime's `document.getElementsByTagName is not a function`, because the worker's DOM subset makes the runtime think it's on a page.
+- **Errors name the wrong thing.** A failed load reports the bootstrap's URL and `#RUNTIME-008`, not the remote.
+- **`requires` passes through.** The definition comes from the remote's build, which is the stamp ADR 0012 checks.
+
+The system design sketched a `resolveRemote` hook in the host's loader. That can't work alone, by the first finding.
+
+The forces:
+
+- **Core shouldn't know about Module Federation.** It's one way to load code; an import map or a checker for signed bundles are others.
+- **We own the stack.** A dependency sits behind an interface of our own, with conformance tests.
+- **Isolate code shouldn't change.** A remote's `./X.isolate` is an ordinary `defineIsolate` module.
+- **New API starts `@experimental`** ([ADR 0019](0019-versioning-and-releases.md)).
+
+## Decision
+
+### 1. A `src` may name a source scheme
+
+A manifest `src` of the form `<scheme>:<rest>`, where `<scheme>` is registered in `KernelConfig.sources`, is resolved by that scheme instead of as a URL. Each scheme gives a **loader module** (a URL) and plain data. Core knows nothing about Module Federation: `mf` is one scheme, provided by a package.
+
+Rules: `source.scheme-src`, `source.core-generic`
+
+### 2. Scheme names
+
+A scheme name is lowercase letters, digits and `-`. `http`, `https`, `blob`, `data`, `file` and `isoloop` are reserved: `createKernel` rejects them in `sources` with `invalid_config`. A `src` whose scheme isn't registered, and isn't a URL scheme, makes `spawn` throw `invalid_manifest`, naming the scheme.
+
+Rules: `source.scheme-names`, `source.unknown-scheme`
+
+### 3. The worker loads through the scheme's loader module
+
+The host's loader passes such a `src` through as written and sends the scheme's loader URL and data with `init`. The bootstrap imports the loader module and calls its `load(rest, data)`, which returns the isolate module, in place of `import(src)`. The data must survive structured clone, so it carries no functions. A pool's worker imports each loader module once, and its members share it.
+
+Rules: `source.loader-module`, `source.loader-data-plain`
+
+### 4. A failed load is the load failure that exists today
+
+A loader that throws or rejects fails the isolate the way a failed `import(src)` does, with the same supervision and no new kernel event. Its message should name what failed in the scheme's own terms.
+
+Rules: `source.load-failure`
+
+### 5. `@isoloop/federation` provides the `mf` scheme
+
+- **On the host:** `mfSource({ loader, remotes })` returns the scheme's config: the loader module's URL and `remotes`, each with its `entry` URL. Under `@isoloop/vite`, `import mfLoader from './mf-loader?isolate'` gives the loader module's URL; with another bundler, the app passes it.
+- **In the worker:** the app writes its own loader entry with `defineMfLoader({ shared })`, giving the shared modules (`react: () => import('react')`, and so on), and its bundler builds it as a worker module. The package's docs list what a React isolate needs (`react`, `react-dom`, `react-dom/client`, `react/jsx-runtime`) and what a Preact one needs. A shared module the loader doesn't provide comes from the first remote that has it, with a dev warning naming the module and the remote.
+- **`src`:** `mf:<remote>/<expose>`, for example `mf:editor/Editor.isolate`.
+
+Rules: `source.mf-package`, `source.mf-shared-in-loader`
+
+### 6. One federation instance per worker
+
+The `mf` loader creates one federation instance per worker, on its first load. A pool's members share it and its shared modules; two members from one remote share one `init`. A restarted isolate on its own worker starts a new instance, and the entry loads again, from the HTTP cache.
+
+Rules: `source.mf-instance-per-worker`
+
+### 7. ESM entries only, and errors that name the remote
+
+The `mf` loader refuses a remote whose entry isn't ESM before loading it, with a message that names the remote and says to build it with an ESM entry (`library: { type: 'module' }`). A failed load names the remote, the expose and the entry URL.
+
+Rules: `source.mf-esm-only`, `source.mf-errors-name-remote`
+
+### 8. Isolates only
+
+`@isoloop/federation` loads remotes into isolates. On the main thread, apps use the federation runtime's own `loadRemote`, as they do without Isoloop.
+
+Rules: `source.mf-isolates-only`
+
+### 9. The federation runtime behind our own interface
+
+`@module-federation/runtime` is a pinned dependency of `@isoloop/federation`, not a peer. The package wraps it in `createRemoteLoader({ remotes, shared })` with `load('<remote>/<expose>')`, and a conformance suite runs against a fake remote and against real remotes built with the Vite plugin and with Rsbuild, in Chromium, Firefox and WebKit. Dependabot's bumps of the runtime must pass the suite.
+
+Rules: `source.mf-runtime-wrapped`
+
+### 10. New host API, not a seam change
+
+Isolate code doesn't change. What changes is the host's config (`sources`) and the `init` message between the host and its own bootstrap, which ship together (ADR 0016, point 6). So isolates built with an older version load through a scheme unchanged. `KernelConfig.sources` and `@isoloop/federation` ship in `0.3.0` as `@experimental`.
+
+Rules: `source.not-seam`, `source.experimental`
+
+### 11. The inspection feed shows the source
+
+An isolate's snapshot keeps `src` as written. The inspection feed gains `source: { scheme, detail }` for an isolate loaded through a scheme; for `mf`, `detail` is the remote's entry URL. The devtools panel shows it in the isolate's row. This adds to the feed under ADR 0020's decision 7.
+
+Rules: `source.inspect-source`
+
+## Consequences
+
+**Good:**
+
+- Teams keep their Module Federation remotes and run any of them as an isolate by changing one manifest field.
+- Core gains one small, general mechanism, with no dependency on Module Federation.
+- Shared modules are downloaded once per page and held once per worker, and a pool shares them.
+- Load errors name the remote, the expose and the entry.
+
+**Costs, each with what limits it:**
+
+- **A shared module is held once per worker,** not once per page: the first spike measured about 2.1 MB of heap per worker against 1.3 MB for a plain isolate. *Limited by* pools, whose members share one instance (point 6), and by the write-ups reporting the figure.
+- **The app writes a loader entry** listing its shared modules. *Limited by* the documented lists for React and Preact, and the dev warning for a missing one (point 5).
+- **Only ESM entries.** Teams on a `var` entry rebuild their remote. *Limited by* the refusal message saying how (point 7).
+- **A pinned dependency we don't control.** *Limited by* our interface and the conformance suite gating every bump (point 9).
+- **The CSP needs more.** The remotes' origins go in `script-src` and `connect-src`, and in `worker-src` for Firefox's checks on a worker's static imports (isoloop#470). A worker doesn't get the page's meta CSP, so the policy is a header. Hosts that can't send headers, such as GitHub Pages, run the workers without a policy. *Limited by* the guide giving the exact policy.
+- **Experimental.** The runtime's worker support is recent. *Limited by* `@experimental` on both the config and the package.
+
+## Alternatives considered
+
+- **A `resolveRemote` hook in the host's loader** (the system design's sketch). An exposed module can't be resolved to a URL on the host, so it can't work alone. Not taken.
+- **A hook named for Module Federation in core.** It would tie core to one loader and its terms. Not taken; source schemes are general.
+- **Shared modules from config.** Config travels in `init` and can't carry functions. Not taken; they come from the app's loader entry.
+- **`@module-federation/runtime` as a peer dependency.** The app would pick the version, and our suite would test a different one than the app runs. Not taken.
+- **A main-thread helper in `@isoloop/federation`.** The runtime's `loadRemote` already does it. Not taken.
+- **`0.2.0` if ready, otherwise `0.3.0`** (M9's first plan), with the editor on `0.2.0` and its own bootstrap first. The maintainer chose `0.3.0` for both, so `0.2.0` carries only M8 Watchers W1 and its issues, and the editor ships once, on `mf:`.
+
+Rules: `source.no-host-resolve`, `source.no-config-shared`, `source.no-peer-runtime`
