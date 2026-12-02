@@ -1,6 +1,6 @@
 # ADR 0027: Source schemes, and Module Federation remotes as isolates
 
-- **Status:** Proposed (2026-12-02), from a grilling with the maintainer (Q1–Q13, yes to all), with `0.3.0` as the release for this and for the editor, decided the same day.
+- **Status:** Accepted 2026-12-02 (proposed the same day), from a grilling with the maintainer (Q1–Q13, yes to all), with `0.3.0` as the release for this and for the editor, decided the same day.
 - **Date:** 2026-12-02
 - **Plan:** [M9 Large-file editor](../plans/m9-large-file-editor.md), decisions 1 to 3 and 16. Ships in `0.3.0` as `@experimental` ([releases](../plans/roadmap.md#releases)), and the editor's first tag ships on `0.3.0` with `mf:` from the start; the app's own bootstrap stays as the example in its README of loading a remote without the scheme.
 - **Touches:** [ADR 0001](0001-one-worker-per-isolate.md) (a pool's members share a worker, so they share its loader), [ADR 0012](0012-isolates-built-apart.md) (isolates built apart from the host; the `requires` stamp), [ADR 0016](0016-fewer-messages-per-record.md) (point 6: the bootstrap ships with the host), [ADR 0020](0020-inspection-feed.md) (decision 7: the feed only grows). Replaces the "pluggable `resolveRemote` hook" sketched in the [system design](../design/system-design.md) §4.2.
