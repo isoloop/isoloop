@@ -21,7 +21,7 @@
 
 **Ships:** as `editor-v0.1.0` in `isoloop/web`, built on `0.2.0` and announced with it if it's ready (the [releases table](roadmap.md#releases)). `0.2.0` doesn't wait for it. Later stages land as new `editor-v*` tags after the milestones in [Later](#later).
 
-**Status:** the shop version was grilled 2026-11-26 (Q1–Q31). The first spike ran 2026-11-26 ([m9-spike.md](m9-spike.md), isoloop#471). On 2026-11-30 the example moved from the shop to this editor, grilled the same day (Q1–Q20, yes to all). The second spike ran 2026-11-30 ([m9-spike-2.md](m9-spike-2.md)): everything works on all three engines, and it suggests changes to decisions 5, 9, 10 and 11 that aren't applied yet. Next the `resolveRemote` ADR and the task list.
+**Status:** the shop version was grilled 2026-11-26 (Q1–Q31). The first spike ran 2026-11-26 ([m9-spike.md](m9-spike.md), isoloop#471). On 2026-11-30 the example moved from the shop to this editor, grilled the same day (Q1–Q20, yes to all). The second spike ran 2026-11-30 ([m9-spike-2.md](m9-spike-2.md)): everything works on all three engines, and its changes were grilled 2026-12-02 (Q1–Q9, yes to all) and applied below (decisions 9, 10, 11, 15, 26 to 31). Next the `resolveRemote` ADR and the task list.
 
 ## Decisions (2026-11-30, grilled; maintainer, yes to all)
 
@@ -49,12 +49,12 @@ The shop's decisions of 2026-11-26 are replaced by these, except those carried o
 
 ### Data and topics
 
-9. **Files go through OPFS, never the bus** (Q3). The shell writes a dropped file to OPFS and publishes `{ id, path, size }`; the engine reads it in its own worker with a sync access handle, in chunks. No library change; the cost is one write to disk, measured. A topic's records are at most 256 KiB, and the bus carries the file's id, the query, progress, stats, errors, the checkpoint and output pages, not the bulk data. The second spike checks whether a record holding a `File` (a handle, not a copy) passes the bus's size estimate; if it does, that's a cheaper hand-off.
+9. **A dropped file travels over the bus as a handle; the bulk data never does** (Q3, amended 2026-12-02, Q1 and Q2). The shell publishes the dropped `File` on `file.opened`, a memory topic with `last-n: 1` retention, and the engine reads it directly with `slice().arrayBuffer()` in 1 MB pieces, off the main thread. Structured clone hands over the handle, not the bytes, and the bus counts it as about 8 bytes, so it passes `maxRecordBytes` (the second spike: 2–7 ms from publish to delivery for 60 MB and 200 MB). There's no copy into OPFS by default: page reads come from the `File` through a line index of byte offsets, and a restarted engine gets the same `File` back from the log. A **"keep for later"** action copies the file into OPFS in the engine's worker with a sync access handle (about 0.2 s for 60 MB), so a reload can reopen it. The generator's files live in OPFS, and their `file.opened` carries `path` instead of `file` (decision 5). The bus carries the file's handle or path, the query, progress, stats, errors, the checkpoint and output pages. The shell's main-thread write to OPFS, which the first version of this decision chose, measured 3.1 s for 60 MB on Firefox and isn't used.
 10. **The topics** (Q9):
 
     | Topic | Published by | Read by | Read with |
     | --- | --- | --- | --- |
-    | `file.opened` (`{ id, path, size }`) | the shell, the generator | the engine | `subscribe` |
+    | `file.opened` (`{ id, name, size }` plus either `file`, a `Blob`, or `path`; memory, `last-n: 1`) | the shell, the generator | the engine | `subscribe` from `earliest` |
     | `query` (the current plan, compacted) | the editor's query box | the engine | `subscribe` |
     | `parse.progress` (bytes, lines, ms) | the engine | the shell's status bar, the editor | `kernel.watch`, `useWatch` |
     | `parse.stats` (counts keyed by level, service, field) | the engine | the editor's summary panel | `useWatch` |
@@ -63,7 +63,7 @@ The shop's decisions of 2026-11-26 are replaced by these, except those carried o
     | `results.page` (requestable) | the editor's viewer asks, the engine replies | the viewer | `request`, `reply` |
 
     `parse.stats` changes thousands of times a second during a parse, so watchers skip most of it.
-11. **Output in pages** (Q10): the engine writes its JSON output to OPFS too. The viewer asks for the lines it shows with `request` on `results.page` (`{ from, count }` in, those lines out), each page under 256 KiB. A scroll asks for a page and never loads the whole output.
+11. **Output in pages** (Q10, amended 2026-12-02): the engine writes its JSON output to OPFS (in memory where OPFS is missing, decision 28), and serves input pages from the `File` itself. The viewer asks for the lines it shows with `request` on `results.page` (`{ from, count }` in, those lines out), each page under 256 KiB. A scroll asks for a page and never loads the whole output.
 12. **Crash and block** (Q11): the engine and the editor each have `block` (3 s) and `crash`. A crashed engine resumes from `parse.checkpoint`, and the write-up reports the bytes parsed again. A crashed editor leaves the shell working and comes back with its watched values filled from the snapshot.
 13. **The engine's contract** (Q13): a TypeScript `Engine` interface (`open`, `parse` a chunk, `query` a plan, `page`) with a conformance suite, so the TypeScript engine now and the WASM, Rust and native engines later must give the same output on the same files. The query plan is shaped like ADR 0024's (filter, map, groupBy, aggregate). ADR 0024 is Proposed; if it changes, the example follows.
 
@@ -88,7 +88,8 @@ The shop's decisions of 2026-11-26 are replaced by these, except those carried o
     - main-thread CPU and CPU across all threads
     - peak memory
     - time to the first output rows
-    - the OPFS write, for a dropped file and from the generator
+    - the file hand-off (amended 2026-12-02, Q9): the `File` over the bus, the engine's first pass reading it, the "keep for later" copy, and the generator writing to OPFS; the main-thread write is shown once in the write-up, with the second spike's figures, as the path not taken
+    - page-read latency during a parse, p50 and p95
     - the engine's restart time and the bytes parsed again
     - messages with `useWatch` against `useTopic` on `parse.stats`
 
@@ -124,9 +125,18 @@ The shop's decisions of 2026-11-26 are replaced by these, except those carried o
 25. **The order** (Q20):
     1. #471: review, the note, merge;
     2. this plan, the roadmap, the plans index and the history, as one PR to the maintainer;
-    3. the second spike;
+    3. the second spike (done 2026-11-30, grilled 2026-12-02);
     4. the `resolveRemote` ADR, from both spikes;
     5. the task list.
+
+### From the second spike (2026-12-02, grilled; maintainer, yes to all)
+
+26. **Parse slices of at most 10 ms** (Q3). The engine yields after each, so page replies stay near 25–50 ms during a parse (100 ms slices measured 155–320 ms). It's a line in the `Engine` contract (decision 13), so later WASM and Rust engines keep it and the comparison stays fair.
+27. **Restart without a copy** (Q2): a crashed engine subscribes to `file.opened` from `earliest`, gets the same `File` back and resumes from `parse.checkpoint`. A reload loses a file that wasn't kept for later, since memory topics don't survive a reload, and the page says so.
+28. **Where OPFS is missing** (Q4), as in WebKit's temporary sessions and maybe private windows: dropped files still work (decision 9); the generator writes to memory, capped at 60 MB; output is kept in memory, capped at 60 MB, above which the viewer shows stats and errors but no output pages, with a message; "keep for later" is hidden. WebKit's E2E runs in a persistent profile, plus one spec in a temporary session for this path.
+29. **Space** (Q5): the generator and "keep for later" check `navigator.storage.estimate()` first and refuse with a clear message (WebKit's quota measured about 1 GB, Chromium's and Firefox's about 11 GB). Sizes stay 1, 10, 60 and 200 MB. "Clear stored files" empties `editor/`, which is kept apart from the bus's `isoloop/topics/`.
+30. **A second tab** (Q6): the engine opens a sync access handle only while it reads or writes. If opening fails because another tab holds the file (`NoModificationAllowedError` on Chromium and Firefox, `InvalidStateError` on WebKit), the editor says the file is open in another tab and offers to read a copy. The status bar shows `bus:durability_degraded`.
+31. **Contracts with `jitless: true`** (Q7): the editor's contracts call `z.config({ jitless: true })`, so Zod never probes `new Function` and Firefox logs no CSP violation. The guide side is isoloop#555. The two bus points the spike found, a `Blob` counted as a handle and a retained record keeping its file alive, are isoloop#556 and #557 for `0.3` (Q8); neither blocks the editor.
 
 ## Later
 
@@ -147,7 +157,7 @@ Where the editor's next stages land. Each is a new `editor-v*` tag after its mil
 
 ## Open risks
 
-- **The bus isn't for bulk data.** The editor depends on OPFS for files and output; where OPFS or its sync access handles are missing, the editor can't open large files. The second spike checks each engine.
+- **The bus isn't for bulk data.** It carries a `File` as a handle on memory topics only; persistent topics reject it with `not_encodable`. Output and kept files depend on OPFS, with the in-memory caps of decision 28 where it's missing.
 - **`shared` singletons don't reach across workers.** A shared React is downloaded once but held once per isolate; the write-up shows the memory figure.
 - **An isolate entry targets the render bridge.** The editor's `./Editor.isolate` goes through the Preact adapter; a component written for the DOM directly doesn't run in a worker unchanged.
 - **The runtime's worker support is recent.** Rsbuild's `var` entry already fails in workers; the example pins its versions.
