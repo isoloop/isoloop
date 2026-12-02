@@ -2,6 +2,10 @@
 
 What was decided and shipped, by date, newest first. The order ahead is in the [roadmap](roadmap.md), and each milestone's status in the [plans index](README.md#milestones). Until 2026-11-25 this was one paragraph in the plans index; it was split into dates with its wording kept.
 
+## 2026-12-02
+
+- The M9 Large-file editor's second spike ([m9-spike-2.md](m9-spike-2.md)) was grilled (Q1–Q9, yes to all): a dropped `File` goes over a memory topic as a handle, read by the engine directly, with no OPFS copy unless kept for later; parse slices of at most 10 ms; in-memory caps where OPFS is missing; storage checks; a second tab; `jitless` contracts ([plan](m9-large-file-editor.md#from-the-second-spike-2026-12-02-grilled-maintainer-yes-to-all)). Issues #555 (guide), #556 and #557 (`0.3`).
+
 ## 2026-12-01
 
 - The bus's 1,000-call limit was grilled after isoloop/web#366 lost records to `void bus.publish` in a burst (Q1–Q8, yes to all):
