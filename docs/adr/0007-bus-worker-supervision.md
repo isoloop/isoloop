@@ -98,19 +98,19 @@ Rules: `sup.bus-restart-limit`
 
 The bus worker's restart limit follows [ADR 0001](0001-one-worker-per-isolate.md)'s *Restart limit: short runs*: a crash after a healthy run shorter than `withinMs` counts, measured from the bus's `ready` to its last beat, and the sliding window stays as well. The bus has no fallback: when the limit is met it fails as it does today, and isolates get `bus_unavailable` ([#390](https://github.com/isoloop/isoloop/issues/390)).
 
-Rules: `sup.short-runs`
+Rules: (bears on) `sup.short-runs`
 
 ### Amended: the healthy run is `healthyAfterMs` (2026-11-26)
 
 The healthy run that clears the bus worker's count of short runs is `supervisor.healthyAfterMs`, not `withinMs`, which is the sliding window only ([ADR 0001](0001-one-worker-per-isolate.md), *Restart limit: `healthyAfterMs`*; [#409](https://github.com/isoloop/isoloop/issues/409)). The bus worker reads it from the kernel's `supervisor` config like the other options, with no separate setting; the default, 60 000 ms, keeps today's behaviour.
 
-Rules: `sup.healthy-after`
+Rules: (bears on) `sup.healthy-after`
 
 ### Amended: the heartbeat clock is the host's lag (2026-11-26)
 
 The bus worker's heartbeat kill and ready timeout run on the host's lag clock with a wall-clock cap of 3 × their limit, as isolates' do ([ADR 0001](0001-one-worker-per-isolate.md), *Heartbeat clock: the host's lag*; [#389](https://github.com/isoloop/isoloop/issues/389)); its restart limit stays on wall-clock time.
 
-Rules: `sup.lag-clock`, `sup.lag-clock-cap`
+Rules: (bears on) `sup.lag-clock`, `sup.lag-clock-cap`
 
 ## Consequences
 

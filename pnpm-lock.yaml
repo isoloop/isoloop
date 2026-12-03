@@ -268,8 +268,8 @@ importers:
         specifier: 'catalog:'
         version: 1.65.1
       '@sabbz/archeion':
-        specifier: 0.1.0-next.1
-        version: 0.1.0-next.1
+        specifier: 0.2.0
+        version: 0.2.0
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
@@ -1449,8 +1449,8 @@ packages:
   '@rolldown/pluginutils@1.0.1':
     resolution: {integrity: sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==}
 
-  '@sabbz/archeion@0.1.0-next.1':
-    resolution: {integrity: sha512-vUYRcraybuFrsC1fPxUGgCugZS9Li2doiS+TIXCU1u5i3H0jYGI6sBMDRWlPkdX+ELCATfApDto8detWM+QVTA==}
+  '@sabbz/archeion@0.2.0':
+    resolution: {integrity: sha512-PJcCGJz7J+U3jyLexsE0lgPh6D5Z0SyOtY/fukXYFPuZa0EH/LZe4MonANis/AZcdwbQbP9tar2qgDA0yK/KCg==}
     engines: {node: '>=22.12'}
     hasBin: true
 
@@ -3214,7 +3214,7 @@ snapshots:
 
   '@rolldown/pluginutils@1.0.1': {}
 
-  '@sabbz/archeion@0.1.0-next.1': {}
+  '@sabbz/archeion@0.2.0': {}
 
   '@tsrs/darwin-arm64@7.1.0-beta.tsrs3':
     optional: true

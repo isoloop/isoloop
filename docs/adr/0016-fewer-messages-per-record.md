@@ -112,7 +112,8 @@ Found by the processor example (isoloop/web#130) and reproduced in `packages/bus
     - `seq` is per connection and isn't stored. After a bus restart (ADR 0007), a reattaching connection starts again at 1, and the client still sends no commits first on the new port (point 3).
     - `PROTOCOL` stays `{ v: 1, min: 1 }`: both ends of the bus port come from one build (point 6), and `ctx.bus` doesn't change.
 
-    Rules: `bus.group-commit-seq`, `bus.redelivery-window`
+    Rules: `bus.group-commit-seq`
+    Rules: (bears on) `bus.redelivery-window`
 
 14. **A group that has committed resumes from its committed offset, whatever `from` says.** Until now a group that every member had left and that rejoined with `from: 'earliest'` started at the topic's tail and replayed it (the processor did 117 files twice). Now `from` applies only when the group has no committed offset yet: on its first join, or after its offsets were dropped with the topic. Its committed offset is kept, as before, under the consumer id `group:<name>`. `from` on a member joining a group that already has members changes nothing either way: the member takes records from where the group is. The design's "Subscriptions and consumers" and "Groups" paragraphs and the bus guide say so, and that group members don't need `from: 'committed'` for this.
 

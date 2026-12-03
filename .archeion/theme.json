@@ -1,0 +1,27 @@
+{
+  "brand": {
+    "background": "#f6f7f9",
+    "surface": "#ffffff",
+    "text": "#14161c",
+    "muted": "#4a5160",
+    "border": "#d5dae2",
+    "accent": "#2f57cc",
+    "accentText": "#ffffff",
+    "success": "#23793f",
+    "warning": "#b75400",
+    "danger": "#b3261e",
+    "fontSans": "Archivo, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+  },
+  "dark": {
+    "background": "#171b26",
+    "surface": "#1f232d",
+    "text": "#e9ecf3",
+    "muted": "#aab2c3",
+    "border": "#343945",
+    "accent": "#8aa5ff",
+    "accentText": "#0d1222",
+    "success": "#6fcf87",
+    "warning": "#f9aa60",
+    "danger": "#ff8f86"
+  }
+}

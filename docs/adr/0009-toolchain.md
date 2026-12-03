@@ -85,7 +85,9 @@ Until this amendment every pull request ran every job, and the full set also ran
 - **A failed nightly is an issue.** It opens one labelled `nightly-failure`, or comments on the open one, with the failed jobs and the commits since the last green nightly. The next green nightly closes it. Only the reporting job may write issues.
 - **Pushes to `main` and `release/0.1` don't change:** `check` and `cli-node24`.
 
-Rules: `tool.ci-docs-only`, `tool.ci-docs-only-paths`, `tool.ci-docs-only-required-checks`, `tool.ci-docs-only-pr-events`, `tool.ci-nightly`, `tool.ci-nightly-quiet-skip`, `tool.ci-nightly-issue`, `tool.no-ci-paths-ignore`
+Rules: `tool.ci-docs-only`, `tool.ci-docs-only-paths`, `tool.ci-docs-only-required-checks`, `tool.ci-docs-only-pr-events`, `tool.ci-nightly`, `tool.ci-nightly-quiet-skip`, `tool.ci-nightly-issue`
+
+Rules: (bears on) `tool.no-ci-paths-ignore`
 
 ### Pre-agreed fallback
 
