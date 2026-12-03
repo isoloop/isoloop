@@ -50,6 +50,15 @@ import contractsUrl from './contracts?isolate';
 const kernel = createKernel({ contracts: { url: contractsUrl, list }, workers });
 ```
 
+**Under a strict CSP, turn off Zod's compiler.** Zod 4 tries `new Function("")` once to see whether it can compile schemas. Under a `script-src` without `'unsafe-eval'`, as in the [hosting guide's policy](hosting.md#content-security-policy), the attempt fails and Zod carries on, but Firefox still logs a CSP violation and sends a report. Call `z.config({ jitless: true })` at the top of the contracts module, so it runs in every place that imports the module: the bus worker, the host and each isolate.
+
+```ts
+// contracts.ts
+import { z } from 'zod';
+
+z.config({ jitless: true });
+```
+
 `contracts` and `workers.bus` go together: `createKernel` throws when only one of them is set. Without either, there's no bus worker: isolates get a bus port that isn't connected, and `kernel.publish` rejects with `bus_unavailable`.
 
 `contracts()` checks the list when the module loads, and throws a `ContractsError` whose `topics` names the topics at fault:
