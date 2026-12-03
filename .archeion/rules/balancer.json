@@ -192,7 +192,7 @@
       {
         "type": "decided",
         "date": "2026-11-16",
-        "ref": "adr/0017#how-work-is-attributed-to-a-member-decided-2026-11-16",
+        "ref": "adr/0017#2-busyms-a-public-load-signal-per-member",
         "why": "Pool members call the shared timers directly and React renders in its scheduler's tasks, so without wrapping the heavy member would look light."
       },
       {
@@ -221,7 +221,7 @@
       {
         "type": "decided",
         "date": "2026-11-16",
-        "ref": "adr/0017#how-work-is-attributed-to-a-member-decided-2026-11-16",
+        "ref": "adr/0017#2-busyms-a-public-load-signal-per-member",
         "why": "Production React builds don't call `<Profiler>`'s `onRender`, and Preact's internals are mangled."
       },
       {
@@ -249,7 +249,7 @@
       {
         "type": "decided",
         "date": "2026-11-16",
-        "ref": "adr/0017#how-work-is-attributed-to-a-member-decided-2026-11-16",
+        "ref": "adr/0017#2-busyms-a-public-load-signal-per-member",
         "why": "`busyMs` is a placement guide, not a profiler."
       },
       {
@@ -270,7 +270,7 @@
       {
         "type": "decided",
         "date": "2026-11-16",
-        "ref": "adr/0017#how-work-is-attributed-to-a-member-decided-2026-11-16",
+        "ref": "adr/0017#2-busyms-a-public-load-signal-per-member",
         "why": "One code path measures every placement; it becomes a kernel option only if its cost shows beyond the measurement's spread."
       },
       {
@@ -295,7 +295,7 @@
       {
         "type": "decided",
         "date": "2026-11-16",
-        "ref": "adr/0017#how-work-is-attributed-to-a-member-decided-2026-11-16",
+        "ref": "adr/0017#2-busyms-a-public-load-signal-per-member",
         "why": "It bounds the cost of a wrong attribution."
       },
       {
@@ -307,7 +307,7 @@
       {
         "type": "amended",
         "date": "2026-11-17",
-        "ref": "adr/0017#how-work-is-attributed-to-a-member-decided-2026-11-16",
+        "ref": "adr/0017#2-busyms-a-public-load-signal-per-member",
         "why": "The app can report busy time the wrapping misses, so the balancer bisects only when neither figure explains the lag.",
         "prev": "The 50 % rule counted the beat's `busyMs` only."
       },

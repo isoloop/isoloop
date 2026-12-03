@@ -1415,10 +1415,10 @@
   },
   {
     "id": "tool.rules-theme",
-    "statement": "Isoloop's palette is one theme, `.archeion/isoloop.css`, named in `.archeion/archeion.json`; a theme sets only the semantic tokens and may bring a webfont.",
+    "statement": "Isoloop's palette is one theme, `.archeion/theme.json`, which `.archeion/archeion.json` picks with `\"theme\": \"custom\"`; it sets the brand colours for light and dark and the font, and the rest of the palette is derived from them.",
     "status": "active",
     "repo": true,
-    "code": [".archeion/isoloop.css", ".archeion/archeion.json"],
+    "code": [".archeion/theme.json", ".archeion/archeion.json"],
     "events": [
       {
         "type": "decided",
@@ -1438,6 +1438,13 @@
         "ref": "adr/0026#amended-2026-11-28-the-move-to-archeion",
         "why": "The registry moved to `.archeion/`, and the tool to Archeion.",
         "prev": "Isoloop's palette is one theme, chosen in `rules.config.json`; a theme sets only the semantic tokens and may bring a webfont."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-03",
+        "ref": "adr/0026#amended-2026-12-03-the-theme-is-themejson",
+        "why": "Archeion 0.2.0 reads a custom theme only from theme.json, as brand colours it derives the palette from; a CSS theme file no longer works.",
+        "prev": "Isoloop's palette is one theme, `.archeion/isoloop.css`, named in `.archeion/archeion.json`; a theme sets only the semantic tokens and may bring a webfont."
       }
     ]
   }

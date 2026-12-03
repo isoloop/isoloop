@@ -44,7 +44,7 @@ The forces:
 
 5. **A key's version is its record's offset** (Q14). The bus sends it with each value. Apps don't see it; the client uses it to reattach (point 20).
 
-   Rules: `watch.version-pointers`
+   Rules: (bears on) `watch.version-pointers`
 
 6. **Values go through the same codec and checks as a `deliver`** (Q14). They aren't frozen, since freezing costs time on every value. The TSDoc says to treat them as read-only.
 
@@ -109,7 +109,8 @@ The forces:
     - **Clears.** The retained records of a `last-n` or `time` topic are one range, from the oldest retained offset to the tail. A key whose last sent version is below the oldest retained offset, with no newer record in the range read, is cleared in the next view. For a `time` topic, whose retention pass runs once a second with or without appends, the pass marks the watches whose oldest sent version fell out of the range, so a clear goes out without a new record. This costs memory per watch per key, bounded by `keys` and shown in devtools.
     - **Snapshot.** On the first watch of a topic, the bus reads the whole retained log once, newest per key, into a map that points at records the same way. Later watches of the topic within the grace (point 19) read their snapshot from it. That map exists only for snapshots: views never update it.
 
-    Rules: `watch.version-pointers`, `watch.key-clears`
+    Rules: `watch.version-pointers`
+    Rules: (bears on) `watch.key-clears`
 
 17. **At most one view is in flight per watch** (Q4). After sending a view, the bus sends the next only once it has the `seen` for it. So a watcher never gets values faster than it uses them.
 
@@ -169,7 +170,7 @@ The forces:
 
 27. **`kernel.watch` on the host** (Q8) waits for a use case. The host has `kernel.subscribe`, and the devtools panel is an isolate. *(Amended 2026-11-26: the use case is the M9 shop, whose header on the main thread shows the cart count from the `cart` topic. `kernel.watch` ships in W1, and is described under "The host's watch" below.)*
 
-    Rules: `watch.kernel-watch`
+    Rules: (bears on) `watch.kernel-watch`
 
 28. **W2, pools and wake:** one watch per pool worker, with values handed to its members read-only, and waking from a snapshot. In W1 each pool member watches on its own. W2 is grilled before `0.3.0`.
 

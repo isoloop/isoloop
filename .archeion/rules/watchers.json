@@ -653,6 +653,13 @@
       },
       {
         "type": "amended",
+        "date": "2026-11-26",
+        "ref": "adr/0023#the-hosts-watch-amended-2026-11-26",
+        "why": "`kernel.watch` runs as a host connection to the bus, so it reattaches as an isolate does.",
+        "prev": "After a bus restart, an isolate sends `watch` again with the versions it holds, and the new bus sends only the keys that differ and clears the rest."
+      },
+      {
+        "type": "amended",
         "date": "2026-11-27",
         "ref": "adr/0023#restart-and-wake",
         "why": "A memory topic's offsets start again from 0 on the new bus, so a version could name a different record.",
