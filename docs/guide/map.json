@@ -254,6 +254,10 @@
         "@isoloop/runtime/testing": ["TestContext", "TestContextOptions", "createTestContext"],
         "@isoloop/bus/testing": ["ContractProblem", "TopicSamples", "testContracts"]
       }
+    },
+    "rules": {
+      "paths": [".archeion/"],
+      "exports": {}
     }
   },
   "referenceOnly": {

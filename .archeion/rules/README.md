@@ -4253,7 +4253,7 @@ History:
 
 History:
 
-- 2026-11-25 · proposed · [ADR 0023 · Not in this ADR](../../docs/adr/0023-watchers.md#not-in-this-adr) · In W1 each pool member watches on its own; W2 is grilled before 0.3.0.
+- 2026-11-25 · proposed · [ADR 0023 · Not in this ADR](../../docs/adr/0023-watchers.md#not-in-this-adr) · In W1 each pool member watches on its own; W2 is decided before 0.3.0.
 
 ### `watch.w3-shared-slots`
 
@@ -4898,6 +4898,7 @@ Tools, source layout, checks and the repo's own process. Prefix `tool`.
 | `tool.rules-product-neutral` | The rules registry runs on Archeion, a product-neutral tool with its own design system; nothing in Archeion's code, tokens or components is about Isoloop, and Isoloop uses it only as dev tooling. |  | active, repo | in force since [#510](https://github.com/isoloop/isoloop/issues/510) |
 | `tool.rules-own-repo` | Archeion lives in its own repo, sabbz-dev/archeion, and isoloop installs it as `@sabbz/archeion`, a root devDependency; Isoloop's published packages never depend on it. |  | active, repo | in force since [#534](https://github.com/isoloop/isoloop/issues/534) |
 | `tool.rules-theme` | Isoloop's palette is one theme, `.archeion/theme.json`, which `.archeion/archeion.json` picks with `"theme": "custom"`; it sets the brand colours for light and dark and the font, and the rest of the palette is derived from them. |  | active, repo | in force since [#510](https://github.com/isoloop/isoloop/issues/510) |
+| `tool.rules-on-site` | isoloop.dev serves the rules board at `/rules/`, built from this repo's `.archeion/` at the commit the site pins, and links it from the footer and one docs page. The board is Archeion's page as the package writes it, with inline script and style, so it's the one page outside the site's `default-src 'self'` policy. Rule statements and event reasons follow `docs/writing.md`. |  | decided, repo |  |
 
 ### `tool.rules-lines`
 
@@ -5548,6 +5549,15 @@ History:
 - 2026-11-28 · clarified · [ADR 0026 · Amended 2026-11-28: the move to Archeion](../../docs/adr/0026-rules-registry.md#amended-2026-11-28-the-move-to-archeion) · The registry moved to `.archeion/`, and the tool to Archeion. Before: Isoloop's palette is one theme, chosen in `rules.config.json`; a theme sets only the semantic tokens and may bring a webfont.
 - 2026-12-03 · amended · [ADR 0026 · Amended 2026-12-03: the theme is theme.json](../../docs/adr/0026-rules-registry.md#amended-2026-12-03-the-theme-is-themejson) · Archeion 0.2.0 reads a custom theme only from theme.json, as brand colours it derives the palette from; a CSS theme file no longer works. Before: Isoloop's palette is one theme, `.archeion/isoloop.css`, named in `.archeion/archeion.json`; a theme sets only the semantic tokens and may bring a webfont.
 
+### `tool.rules-on-site`
+
+- **Related:** `tool.rules-theme`, `tool.rules-own-repo`
+- **Why:** The maintainer wants users to read what holds and why, from the 0.2.0 release.
+
+History:
+
+- 2026-12-03 · decided · [ADR 0026 · Amended 2026-12-03: the board on isoloop.dev](../../docs/adr/0026-rules-registry.md#amended-2026-12-03-the-board-on-isoloopdev) · The maintainer wants users to read what holds and why, from the 0.2.0 release.
+
 ## Derived topics
 
 Topics defined by a plan over other topics. Prefix `derive`.
@@ -5590,7 +5600,7 @@ History:
 
 History:
 
-- 2026-11-25 · proposed · [ADR 0024 · 3. Derive isolates are placed like other isolates](../../docs/adr/0024-derived-topics.md#3-derive-isolates-are-placed-like-other-isolates) · Derive isolates cost a worker each unless they share; the kernel picking a pool goes against ADR 0001 and is still to grill.
+- 2026-11-25 · proposed · [ADR 0024 · 3. Derive isolates are placed like other isolates](../../docs/adr/0024-derived-topics.md#3-derive-isolates-are-placed-like-other-isolates) · Derive isolates cost a worker each unless they share; the kernel picking a pool goes against ADR 0001 and is still to be decided.
 
 ### `derive.supervised`
 
@@ -5656,7 +5666,7 @@ History:
 
 History:
 
-- 2026-11-25 · proposed · [ADR 0025 · 3. The bus moves to the core in a Tauri app that uses native runtimes](../../docs/adr/0025-native-runtimes.md#3-the-bus-moves-to-the-core-in-a-tauri-app-that-uses-native-runtimes) · Native isolates have no `MessageChannel`; this reopens ADR 0022's rejection of the log engine in the Rust core and is still to grill.
+- 2026-11-25 · proposed · [ADR 0025 · 3. The bus moves to the core in a Tauri app that uses native runtimes](../../docs/adr/0025-native-runtimes.md#3-the-bus-moves-to-the-core-in-a-tauri-app-that-uses-native-runtimes) · Native isolates have no `MessageChannel`; this reopens ADR 0022's rejection of the log engine in the Rust core and is still to be decided.
 
 ### `native.three-runtimes`
 

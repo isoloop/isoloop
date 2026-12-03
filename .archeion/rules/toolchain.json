@@ -1447,5 +1447,20 @@
         "prev": "Isoloop's palette is one theme, `.archeion/isoloop.css`, named in `.archeion/archeion.json`; a theme sets only the semantic tokens and may bring a webfont."
       }
     ]
+  },
+  {
+    "id": "tool.rules-on-site",
+    "statement": "isoloop.dev serves the rules board at `/rules/`, built from this repo's `.archeion/` at the commit the site pins, and links it from the footer and one docs page. The board is Archeion's page as the package writes it, with inline script and style, so it's the one page outside the site's `default-src 'self'` policy. Rule statements and event reasons follow `docs/writing.md`.",
+    "status": "decided",
+    "repo": true,
+    "related": ["tool.rules-theme", "tool.rules-own-repo"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-03",
+        "ref": "adr/0026#amended-2026-12-03-the-board-on-isoloopdev",
+        "why": "The maintainer wants users to read what holds and why, from the 0.2.0 release."
+      }
+    ]
   }
 ]
