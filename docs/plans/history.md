@@ -26,6 +26,12 @@ What was decided and shipped, by date, newest first. The order ahead is in the [
 - Decided in the same session: [M15 Derived topics](m15-derived-topics.md) ships in `0.4.0`, next to M5.
 - The M9 Large-file editor's second spike ran on `0.2.0-next.1` ([m9-spike-2.md](m9-spike-2.md)): OPFS writes and sync-handle reads, a `File` handed over the bus (no copy, delivered in milliseconds; rejected on a persistent topic), a generator writing to OPFS, and page reads by `request` during a parse, on Chromium, Firefox and WebKit. It suggests handing dropped files to the engine as a `File` rather than writing them to OPFS on the main thread, which took 3.1 s for 60 MB on Firefox, and notes that WebKit has no OPFS in an ephemeral session.
 
+## 2026-12-02
+
+- #552 was grilled (Q1–Q14, yes to all). Plant-bench's slower Firefox recovery after a block on `0.2.0-next.1` starts at 62713d1, #389's lag clock: on Firefox the kernel's check runs late, and the lag clock leaves that time out of the heartbeat kill, so the kill comes 300 ms to 1.1 s later. Playwright's 50 ms poll causes most of the lateness under `one` and `matched`; under `split` the page's own workers cause it without the poll. The 4.4 s rounds (isoloop/web#381) are the same delay, missing one of the stats engine's once-a-second records. It's how the lag clock is meant to work, not a regression, so the library doesn't change in #552 (Q12–Q14). What follows:
+  - a separate issue measures a floor per check below which lateness doesn't count, against #389's starvation runs, outside `0.2`;
+  - plant-bench stays as it is until its `1.0` generation, which times recovery inside the page;
+
 ## 2026-11-27
 
 - A rules registry was grilled (Q1–Q31, yes to all) and written up as [ADR 0026](../adr/0026-rules-registry.md), accepted the same day: what holds today, one fact per rule, in `docs/rules/`, with each rule's history of decisions and amendments, checked in CI and shown on a local board. It's internal tooling, not a milestone, and runs beside M8 Watchers W1.
