@@ -1,10 +1,10 @@
-# Rules
+# Archeion board
 
-How to read the rules board, which lists every fact that holds in Isoloop today and each decision that changed it.
+How to read the Archeion board, which lists every fact that holds in Isoloop today and each decision that changed it.
 
 ## When to use it
 
-Open the [rules board](https://isoloop.dev/rules/) when you want to know whether something is decided, since when it holds, or what it replaced. A default, a limit, an error code or an alternative that was turned down is each a rule. To learn how to use a feature, read its guide: the guides are the reference, and the board is the record behind them.
+Open the [Archeion board](https://isoloop.dev/rules/) when you want to know whether something is decided, since when it holds, or what it replaced. A default, a limit, an error code or an alternative that was turned down is each a rule. To learn how to use a feature, read its guide: the guides are the reference, and the board is the record behind them.
 
 ## What a rule is
 
@@ -45,7 +45,7 @@ The search and the filters work across every tab. The range at the top narrows t
 
 - **The board shows one version.** isoloop.dev shows the rules of the release these docs describe. Rules for the next release appear on the board as `decided`.
 - **A rule isn't a promise beyond the docs.** An `active` rule describes the released behaviour. If a guide and a rule disagree, the guide is wrong or the rule is: please open an issue.
-- **The board is built with [Archeion](https://github.com/sabbz-dev/archeion),** a separate tool. Isoloop's packages don't depend on it.
+- **[Archeion](https://github.com/sabbz-dev/archeion) is a separate tool** that builds the board from the rules in the Isoloop repository. Isoloop's packages don't depend on it.
 
 ## See also
 
