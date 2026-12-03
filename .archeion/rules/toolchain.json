@@ -1450,7 +1450,7 @@
   },
   {
     "id": "tool.rules-on-site",
-    "statement": "isoloop.dev serves the rules board at `/rules/`, built from this repo's `.archeion/` at the commit the site pins, and links it from the footer and one docs page. Rule statements and event reasons follow `docs/writing.md`.",
+    "statement": "isoloop.dev serves the rules board at `/rules/`, built from this repo's `.archeion/` at the commit the site pins, and links it from the footer and one docs page. The board is Archeion's page as the package writes it, with inline script and style, so it's the one page outside the site's `default-src 'self'` policy. Rule statements and event reasons follow `docs/writing.md`.",
     "status": "decided",
     "repo": true,
     "related": ["tool.rules-theme", "tool.rules-own-repo"],
