@@ -4898,7 +4898,7 @@ Tools, source layout, checks and the repo's own process. Prefix `tool`.
 | `tool.rules-product-neutral` | The rules registry runs on Archeion, a product-neutral tool with its own design system; nothing in Archeion's code, tokens or components is about Isoloop, and Isoloop uses it only as dev tooling. |  | active, repo | in force since [#510](https://github.com/isoloop/isoloop/issues/510) |
 | `tool.rules-own-repo` | Archeion lives in its own repo, sabbz-dev/archeion, and isoloop installs it as `@sabbz/archeion`, a root devDependency; Isoloop's published packages never depend on it. |  | active, repo | in force since [#534](https://github.com/isoloop/isoloop/issues/534) |
 | `tool.rules-theme` | Isoloop's palette is one theme, `.archeion/theme.json`, which `.archeion/archeion.json` picks with `"theme": "custom"`; it sets the brand colours for light and dark and the font, and the rest of the palette is derived from them. |  | active, repo | in force since [#510](https://github.com/isoloop/isoloop/issues/510) |
-| `tool.rules-on-site` | isoloop.dev serves the rules board at `/rules/`, built from this repo's `.archeion/` at the commit the site pins, and links it from the footer and one docs page. The board is Archeion's page as the package writes it, with inline script and style, so it's the one page outside the site's `default-src 'self'` policy. Rule statements and event reasons follow `docs/writing.md`. |  | decided, repo |  |
+| `tool.rules-on-site` | isoloop.dev serves the rules board at `/rules/`, built from this repo's `.archeion/` at the commit the site pins, and links it from the footer and one docs page. The board is Archeion's page as the package writes it, with inline script and style, so it's the one page outside the site's `default-src 'self'` policy; the site only adds a `noindex` robots meta tag, which keeps it out of search. Rule statements and event reasons follow `docs/writing.md`. |  | decided, repo |  |
 
 ### `tool.rules-lines`
 
@@ -5552,11 +5552,12 @@ History:
 ### `tool.rules-on-site`
 
 - **Related:** `tool.rules-theme`, `tool.rules-own-repo`
-- **Why:** The maintainer wants users to read what holds and why, from the 0.2.0 release.
+- **Why:** Every page on the site is in the sitemap or says noindex, and the board can't be indexed well without a description, canonical link or preview image.
 
 History:
 
 - 2026-12-03 · decided · [ADR 0026 · Amended 2026-12-03: the board on isoloop.dev](../../docs/adr/0026-rules-registry.md#amended-2026-12-03-the-board-on-isoloopdev) · The maintainer wants users to read what holds and why, from the 0.2.0 release.
+- 2026-12-03 · clarified · [ADR 0026 · Amended 2026-12-03: the board on isoloop.dev](../../docs/adr/0026-rules-registry.md#amended-2026-12-03-the-board-on-isoloopdev) · Every page on the site is in the sitemap or says noindex, and the board can't be indexed well without a description, canonical link or preview image. Before: isoloop.dev serves the rules board at `/rules/`, built from this repo's `.archeion/` at the commit the site pins, and links it from the footer and one docs page. The board is Archeion's page as the package writes it, with inline script and style, so it's the one page outside the site's `default-src 'self'` policy. Rule statements and event reasons follow `docs/writing.md`.
 
 ## Derived topics
 
