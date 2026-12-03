@@ -10,8 +10,8 @@ Open the [rules board](https://isoloop.dev/rules/) when you want to know whether
 
 A **rule** is one fact, as it holds today: one default, one behaviour or one answer to "why not do it another way?". Each rule has:
 
-- **An id:** a prefix for its area and a short name, such as `sup.restart-limit`. An id never changes, so a link to a rule keeps working.
-- **A statement:** the fact in a sentence or two, with its values (`3 restarts in 60 s`) and the option that changes it, when there is one.
+- **An id:** a prefix for its area and a short name, such as `sup.restart-window`. An id never changes, so a link to a rule keeps working.
+- **A statement:** the fact in a sentence or two, with its values (`3 restarts`, `60 000 ms`) and the option that changes it, when there is one.
 - **A status:** where the fact stands.
 - **Its history:** each event that touched it, newest last, with the date, a one-line reason and a link to the pull request, issue or release it came from.
 
