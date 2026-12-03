@@ -22,10 +22,9 @@ What was decided and shipped, by date, newest first. The order ahead is in the [
 
 ## 2026-12-02
 
-- #552 was grilled (Q1–Q11, yes to all). Plant-bench's slower Firefox recovery after a block on `0.2.0-next.1` starts at 62713d1, #389's lag clock: Playwright's 50 ms poll makes the kernel's check run late on Firefox, and the lag clock leaves that time out of the heartbeat kill, so the kill comes about 400 ms later. It's how the lag clock is meant to work, not a regression, so the library doesn't change in #552. What follows:
+- #552 was grilled (Q1–Q14, yes to all). Plant-bench's slower Firefox recovery after a block on `0.2.0-next.1` starts at 62713d1, #389's lag clock: on Firefox the kernel's check runs late, and the lag clock leaves that time out of the heartbeat kill, so the kill comes 300 ms to 1.1 s later. Playwright's 50 ms poll causes most of the lateness under `one` and `matched`; under `split` the page's own workers cause it without the poll. The 4.4 s rounds (isoloop/web#381) are the same delay, missing one of the stats engine's once-a-second records. It's how the lag clock is meant to work, not a regression, so the library doesn't change in #552 (Q12–Q14). What follows:
   - a separate issue measures a floor per check below which lateness doesn't count, against #389's starvation runs, outside `0.2`;
   - plant-bench stays as it is until its `1.0` generation, which times recovery inside the page;
-  - the two recovery values on Firefox (about 3.6 s and 4.4 s, isoloop/web#377) get their own issue in isoloop/web.
 
 ## 2026-11-27
 

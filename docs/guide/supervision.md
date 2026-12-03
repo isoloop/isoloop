@@ -229,12 +229,15 @@ Suspension never touches the restart window. A pool suspends only as a whole, wh
 - Chromium had no crash on either host at either setting.
 - **A truly hung worker is caught later on a starved page.** A 600 s busy loop started in plant's pool of 72 by a click: on a page that isn't starved, the lag clock killed it 1976 ms after the click at 2000 and 10 058 ms at 10 000. On the starved Firefox pages (16 per setting), the median was 7.97 s (3.8 to 18.9 s) at 2000 and 31.8 s (24.9 to 53.9 s) at 10 000. The time includes the click's own delay in reaching the starved worker. On starved Chromium (8 pages), it was 3.8 s and 14.2 s.
 
-**2026-12-02, 0.2.0-next.1, `killAfterMs` 2000, a polled page** ([#552](https://github.com/isoloop/isoloop/issues/552)). An x64 CPU, 4 cores capped at 2.0 GHz, Linux, Playwright 1.65 with Firefox 159, plant with all 105 isolates on one worker (`placement=one`) at 5 kHz, and a 3 s block in one isolate. Playwright reads three widgets every 50 ms from the click on, to time recovery.
+**2026-12-02, 0.2.0-next.1, `killAfterMs` 2000, a polled page and a busy page** ([#552](https://github.com/isoloop/isoloop/issues/552)). An x64 CPU, 4 cores capped at 2.0 GHz, Linux, Playwright 1.65 with Firefox 159, plant with all 105 isolates on one worker (`placement=one`) at 5 kHz, and a 3 s block in one isolate. Playwright reads three widgets every 50 ms from the click on, to time recovery.
 
 - While the page is polled, the kernel's 50 ms check runs 50 to 157 ms late per 500 ms, against 2 to 25 ms before the click. The lag clock leaves that out, so the heartbeat kill came 2,349 to 2,433 ms after the last beat, against 2,000 to 2,068 ms on the 0.1 host (3 rounds each). Restart and recovery after the kill took the same time on both.
 - Recovery measured this way was 3.69 s on the 0.1 host and 4.15 s on the lag clock (medians, 10 rounds each).
 - With the polling held back until after the block, the kill came 2,046 and 2,056 ms after the last beat on the lag clock, against 2,017 and 2,030 ms on the 0.1 host (2 rounds each).
 - Chromium's recovery didn't move.
+- **The page's own load does the same.** The same page with its 72 widgets in one pool beside nine data workers (`placement=matched`, 10 workers), and with the widgets split into pools per machine (`placement=split`, about 18 workers), 15 rounds per host each:
+  - While polled, the check runs 59 to 97 ms late per 500 ms under `matched` and 113 to 176 ms under `split`. The kill came 2,304 to 2,511 ms (`matched`) and 2,647 to 3,121 ms (`split`) after the last beat, against 2,004 to 2,116 ms on the 0.1 host.
+  - Without the polling, `matched` runs 5 to 10 ms late and the kill times match the 0.1 host's. `split` still runs 49 to 79 ms late per 500 ms, and the kill came 2,257 to 2,419 ms after the last beat, against 2,004 to 2,037 ms on the 0.1 host (3 rounds each).
 
 Earlier sets of runs, all on wall-clock time, of the plant dashboard's Isoloop page (12 workers, one pool of 72 isolates), with nothing watching the page but a probe that samples it every 2 s. In all of them, the browser's workers were runnable but waiting for a CPU.
 
