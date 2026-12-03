@@ -1,5 +1,12 @@
 # @isoloop/webmcp
 
+## 0.2.0-next.2
+
+### Patch Changes
+
+- Updated dependencies [f6c5820]
+  - @isoloop/host@0.2.0-next.2
+
 ## 0.2.0-next.1
 
 ### Patch Changes

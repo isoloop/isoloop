@@ -1,5 +1,13 @@
 # @isoloop/preact
 
+## 0.2.0-next.2
+
+### Patch Changes
+
+- Updated dependencies [f6c5820]
+  - @isoloop/runtime@0.2.0-next.2
+  - @isoloop/protocol@0.2.0-next.2
+
 ## 0.2.0-next.1
 
 ### Patch Changes
