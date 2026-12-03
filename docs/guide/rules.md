@@ -43,7 +43,7 @@ The search and the filters work across every tab. The range at the top narrows t
 
 ## Limits
 
-- **The board shows one version.** isoloop.dev shows the rules of the release these docs describe. Rules for the next release appear on the board as `decided`.
+- **The board shows one version:** the same one as these docs. On isoloop.dev that's the current release, and rules decided for a later release show as `decided`. On next.isoloop.dev it's the next version in progress.
 - **A rule isn't a promise beyond the docs.** An `active` rule describes the released behaviour. If a guide and a rule disagree, the guide is wrong or the rule is: please open an issue.
 - **[Archeion](https://github.com/sabbz-dev/archeion) is a separate tool** that builds the board from the rules in the Isoloop repository. Isoloop's packages don't depend on it.
 
