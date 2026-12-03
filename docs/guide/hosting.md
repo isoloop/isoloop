@@ -73,6 +73,8 @@ Content-Security-Policy: default-src 'self'; worker-src 'self'; script-src 'self
 
 Without a `style-src` directive, `default-src 'self'` applies to styles, which is enough as well.
 
+With Zod schemas, call `z.config({ jitless: true })` in the contracts module. Otherwise Zod's one-off `new Function` check shows up in Firefox as a violation of this policy ([Under a strict CSP](contracts.md#the-contracts-module)).
+
 ## CORS for cross-origin isolates
 
 An isolate module on another origin is fetched in CORS mode, like any cross-origin module script. Its server must answer with:
