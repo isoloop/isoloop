@@ -43,7 +43,7 @@
         "type": "proposed",
         "date": "2026-11-25",
         "ref": "adr/0025#3-the-bus-moves-to-the-core-in-a-tauri-app-that-uses-native-runtimes",
-        "why": "Native isolates have no `MessageChannel`; this reopens ADR 0022's rejection of the log engine in the Rust core and is still to grill."
+        "why": "Native isolates have no `MessageChannel`; this reopens ADR 0022's rejection of the log engine in the Rust core and is still to be decided."
       }
     ]
   },

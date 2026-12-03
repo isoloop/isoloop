@@ -1,6 +1,6 @@
 # ADR 0026: Rules registry
 
-- **Status:** Accepted 2026-11-27 (proposed the same day), from a grilling with the maintainer (Q1–Q31, yes to all), with a `superseded` event and `Rules:` lines required from ADR 0026 on, added in review. Amended 2026-11-27 (accepted the same day), from the four open points of the infrastructure PR (#483), grilled yes to all: every ADR ref names a heading (decision 6), rules about the repo (decisions 2, 5 and 10), when `rules:ship` is due (decision 13) and what counts as a decision (decision 9). Amended 2026-11-28 (accepted the same day), from the maintainer's review of the view prototypes: the views and their tabs, an "as of" option, derived links, keywords, a config file and one module per view (decisions 2 and 15). Amended again 2026-11-28 (accepted the same day), from a grilling on the design system (Q1–Q11 and Q15, yes to all): the tool becomes Archeion, a product-neutral tool with its own design system, Isoloop's palette as one theme, token layers, a literal ban, components, layout and type rules, a chart toolkit, a specimen page and its tests (decision 15). Amended 2026-11-28 (accepted the same day, #534): the move to Archeion. Amended 2026-11-29 (proposed): pairing in `archeion check`, and the skill. Amended 2026-12-03 (proposed): the theme is `.archeion/theme.json`, for Archeion 0.2.0.
+- **Status:** Accepted 2026-11-27 (proposed the same day), from a grilling with the maintainer (Q1–Q31, yes to all), with a `superseded` event and `Rules:` lines required from ADR 0026 on, added in review. Amended 2026-11-27 (accepted the same day), from the four open points of the infrastructure PR (#483), grilled yes to all: every ADR ref names a heading (decision 6), rules about the repo (decisions 2, 5 and 10), when `rules:ship` is due (decision 13) and what counts as a decision (decision 9). Amended 2026-11-28 (accepted the same day), from the maintainer's review of the view prototypes: the views and their tabs, an "as of" option, derived links, keywords, a config file and one module per view (decisions 2 and 15). Amended again 2026-11-28 (accepted the same day), from a grilling on the design system (Q1–Q11 and Q15, yes to all): the tool becomes Archeion, a product-neutral tool with its own design system, Isoloop's palette as one theme, token layers, a literal ban, components, layout and type rules, a chart toolkit, a specimen page and its tests (decision 15). Amended 2026-11-28 (accepted the same day, #534): the move to Archeion. Amended 2026-11-29 (proposed): pairing in `archeion check`, and the skill. Amended 2026-12-03 (proposed): the theme is `.archeion/theme.json`, for Archeion 0.2.0. Amended 2026-12-03 (proposed): the board on isoloop.dev.
 - **Date:** 2026-11-27
 - **Plan:** none. This is internal tooling for the repo, not a milestone, and it ships nothing to npm.
 - **Touches:** every ADR (each decision gains a `Rules:` line), [ADR 0019](0019-versioning-and-releases.md) (version PRs run `rules:ship`), [ADR 0009](0009-toolchain.md) (scripts run on Node with no new dependency).
@@ -321,6 +321,17 @@ Rules: `tool.adr-pairing`, `tool.rule-ids-kept`, `tool.rules-lines-from-0026`, `
 Archeion 0.2.0 no longer reads a CSS theme. Isoloop's theme moves from `.archeion/isoloop.css` to `.archeion/theme.json`, which `archeion.json` picks with `"theme": "custom"`. It sets the brand colours from isoloop.dev's palette for light and dark, and Archivo as the font with a system fallback; Archeion derives the rest of the palette from them, so the chart and status colours no longer match the old file one for one.
 
 Rules: `tool.rules-theme`
+
+### Amended 2026-12-03: the board on isoloop.dev
+
+The maintainer wants the registry where users can read it, from the 0.2.0 release. This reverses "it isn't published on isoloop.dev" (Context), the rejected alternative "a page on isoloop.dev", and the consequence that the docs don't link the registry.
+
+- **isoloop.dev serves the board at `/rules/`.** The site build runs `archeion build --base /rules/` on this repo's `.archeion/` at the commit the site pins, so the board shows what holds in the release the site documents, and next.isoloop.dev shows `main`'s. The page is linked from the site's footer, not its main navigation.
+- **The docs gain one short page** on what a rule is and how to read the board, with a link to it. It names Archeion once, as the tool that builds the board, and doesn't document Archeion itself.
+- **Rule statements and event reasons are public copy** from then on: [`docs/writing.md`](../writing.md) applies to them, as to the docs. The registry was checked before it went public for device and brand names, private repos and internal wording.
+- **A rule still isn't a promise beyond the docs.** The docs stay the reference for using Isoloop; the board is the record of what was decided and why.
+
+Rules: `tool.rules-on-site`
 
 ## Consequences
 

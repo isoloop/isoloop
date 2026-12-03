@@ -812,7 +812,7 @@
         "type": "proposed",
         "date": "2026-11-25",
         "ref": "adr/0023#not-in-this-adr",
-        "why": "In W1 each pool member watches on its own; W2 is grilled before 0.3.0."
+        "why": "In W1 each pool member watches on its own; W2 is decided before 0.3.0."
       }
     ]
   },
