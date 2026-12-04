@@ -32,6 +32,7 @@ Added 2026-11-20 as a note; given an id on 2026-11-24; grilled on 2026-12-04.
 13. **Accepting a regression:** the maintainer accepts it in the same place they ask for runs, the session that runs the gate, naming the metric and the reason; the session sets the status to green and the comment records "accepted by the maintainer: <reason>", so the PR keeps the reason. The PR's figures don't become a baseline; baselines move only at releases.
 14. **Docs:** `bench/README.md` (how a run starts, how to read the comment, a run by hand on bench machine 1, re-recording a baseline) and a two-line pointer in `CONTRIBUTING.md`. Nothing on the public docs site.
 15. **No ADR:** the trigger no longer touches CI security, so these decisions live here and in the [history](history.md).
+16. **A crash fails the gate:** a gated bench that crashes in any round fails the gate, shown as crashed in round N, apart from regressions. (Added 2026-12-04, Q18.)
 
 ## Tasks
 
@@ -41,7 +42,7 @@ Added 2026-11-20 as a note; given an id on 2026-11-24; grilled on 2026-12-04.
 | 2 | Gate runner `bench/gate/`: the gated benches in the pinned Playwright image, 5 rounds, median and spread, JSON out; `server-run.sh` with bench mode, the trap, the lock and `--network none` | fork | #575 |
 | 3 | Budgets and compare: `bench/gate/budgets.json`, the baseline comparison, pass or fail, the comment's markdown | Sonnet agent | #576 |
 | 4 | Baseline on `v0.2.0`, recorded on bench machine 1 | fork (bench run) | Not started |
-| 5 | Post script: the `bench-gate` status and the PR comment through `gh` | Sonnet agent | Not started |
+| 5 | Post script: the `bench-gate` status and the PR comment through `gh` | Sonnet agent | #578 |
 | 6 | Docs: `bench/README.md` and the `CONTRIBUTING.md` pointer | Sonnet agent | Not started |
 | 7 | First gate run on a real PR | fork | Not started |
 

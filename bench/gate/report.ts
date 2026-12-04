@@ -64,7 +64,11 @@ export function render(v: Verdict): string {
     findings.push(`- In the baseline only: ${v.missing.onlyBaseline.join(', ')}.`);
   if (v.missing.onlyCurrent.length > 0)
     findings.push(`- In this run only: ${v.missing.onlyCurrent.join(', ')}.`);
-  for (const f of v.runFailures)
+  for (const f of v.crashes)
+    findings.push(
+      `- Bench \`${f.bench}\` crashed in round ${f.round} (exit ${f.exitCode ?? 'signal'}), which fails the gate; its figures miss that round.`,
+    );
+  for (const f of v.runFailures.filter((x) => !v.crashes.includes(x)))
     findings.push(
       `- Bench \`${f.bench}\` failed in round ${f.round} (exit ${f.exitCode ?? 'signal'}); its figures miss that round.`,
     );

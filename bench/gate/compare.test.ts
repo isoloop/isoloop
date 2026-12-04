@@ -161,6 +161,56 @@ describe('accept and missing', () => {
   });
 });
 
+const withFailures = (failures: GateResult['failures']) =>
+  compare(run([metric(T, 1000)]), run([metric(T, 1000)], { failures }), budgets);
+
+describe('crashes', () => {
+  const crash = { bench: 'throughput', round: 3, exitCode: 1 };
+
+  it('fails the gate when a gated bench crashed in a round, whatever its figures say', () => {
+    const v = withFailures([crash]);
+    expect(v.pass).toBe(false);
+    expect(v.crashes).toEqual([crash]);
+    expect(v.metrics[0]?.status).toBe('pass');
+  });
+
+  it('is not covered by --accept', () => {
+    const v = compare(
+      run([metric(T, 1000)]),
+      run([metric(T, 1000)], { failures: [crash] }),
+      budgets,
+      { accept: [parseAccept(`${T}: ok`)] },
+    );
+    expect(v.pass).toBe(false);
+  });
+
+  it('keeps a crash of a bench with no gated metric as a note only', () => {
+    const v = withFailures([{ bench: 'codec', round: 2, exitCode: null }]);
+    expect(v.pass).toBe(true);
+    expect(v.crashes).toEqual([]);
+    expect(v.runFailures).toHaveLength(1);
+  });
+
+  it('counts a bench that crashed in every round, with no current figures', () => {
+    const v = compare(
+      run([metric(T, 1000)]),
+      run([], {
+        failures: [1, 2, 3, 4, 5].map((round) => ({ bench: 'throughput', round, exitCode: 1 })),
+      }),
+      budgets,
+    );
+    expect(v.pass).toBe(false);
+    expect(v.crashes).toHaveLength(5);
+  });
+
+  it('renders as crashed in round N, apart from regressions', () => {
+    const md = render(withFailures([crash]));
+    expect(md).toContain('**bench-gate: fail**');
+    expect(md).toContain('- Bench `throughput` crashed in round 3 (exit 1), which fails the gate');
+    expect(md).not.toContain('failed in round');
+  });
+});
+
 describe('report', () => {
   const v = compare(
     run([
