@@ -39,7 +39,7 @@ Added 2026-11-20 as a note; given an id on 2026-11-24; grilled on 2026-12-04.
 | --- | --- | --- | --- |
 | 1 | This plan, the history entry, and the roadmap, plans index and M5b wording | the session that ran the grill; maintainer review on the PR | #574 |
 | 2 | Gate runner `bench/gate/`: the gated benches in the pinned Playwright image, 5 rounds, median and spread, JSON out; `server-run.sh` with bench mode, the trap, the lock and `--network none` | fork | #575 |
-| 3 | Budgets and compare: `bench/gate/budgets.json`, the baseline comparison, pass or fail, the comment's markdown | Sonnet agent | #PRNUM |
+| 3 | Budgets and compare: `bench/gate/budgets.json`, the baseline comparison, pass or fail, the comment's markdown | Sonnet agent | #576 |
 | 4 | Baseline on `v0.2.0`, recorded on bench machine 1 | fork (bench run) | Not started |
 | 5 | Post script: the `bench-gate` status and the PR comment through `gh` | Sonnet agent | Not started |
 | 6 | Docs: `bench/README.md` and the `CONTRIBUTING.md` pointer | Sonnet agent | Not started |
