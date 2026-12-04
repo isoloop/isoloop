@@ -29,7 +29,7 @@ Added 2026-11-20 as a note; given an id on 2026-11-24; grilled on 2026-12-04.
 10. **Device class:** one for now, the base profile: 4 pinned cores (`--cpuset-cpus=2,4,6,8`) at 2.0 GHz in bench mode. jsbench's two-core and quota profiles are added later as named classes if M5b or M10 needs them. The browsers come from the official Playwright image at the exact version in the lockfile; a Playwright bump re-records the baseline in the same PR.
 11. **Run safety:** dependencies install in one container step; the bench then runs with `--network none` and no token mounted, on the PR's exact head SHA, which the comment records.
 12. **How results read:** plain ops/s (or ms, or MB) first, then the budget, the change against the baseline, and the native ratio last. The ratio is reported, never asserted. Neutral wording, whichever way a figure goes.
-13. **Accepting a regression:** the maintainer tells me in chat which metric and why; the status turns green and the comment says "accepted by the maintainer: <reason>". The PR's figures don't become a baseline; baselines move only at releases.
+13. **Accepting a regression:** the maintainer accepts it in the same place they ask for runs, the session that runs the gate, naming the metric and the reason; the session sets the status to green and the comment records "accepted by the maintainer: <reason>", so the PR keeps the reason. The PR's figures don't become a baseline; baselines move only at releases.
 14. **Docs:** `bench/README.md` (how a run starts, how to read the comment, a run by hand on bench machine 1, re-recording a baseline) and a two-line pointer in `CONTRIBUTING.md`. Nothing on the public docs site.
 15. **No ADR:** the trigger no longer touches CI security, so these decisions live here and in the [history](history.md).
 
@@ -37,12 +37,12 @@ Added 2026-11-20 as a note; given an id on 2026-11-24; grilled on 2026-12-04.
 
 | # | Task | Built by | Status |
 | --- | --- | --- | --- |
-| 1 | This plan, the history entry, and the roadmap, plans index and M5b wording | me; maintainer review on the PR | |
-| 2 | Gate runner `bench/gate/`: the gated benches in the pinned Playwright image, 5 rounds, median and spread, JSON out; `server-run.sh` with bench mode, the trap, the lock and `--network none` | fork | |
-| 3 | Budgets and compare: `bench/gate/budgets.json`, the baseline comparison, pass or fail, the comment's markdown | Sonnet agent | |
-| 4 | Baseline on `v0.2.0`, recorded on bench machine 1 | fork (bench run) | |
-| 5 | Post script: the `bench-gate` status and the PR comment through `gh` | Sonnet agent | |
-| 6 | Docs: `bench/README.md` and the `CONTRIBUTING.md` pointer | Sonnet agent | |
-| 7 | First gate run on a real PR | fork | |
+| 1 | This plan, the history entry, and the roadmap, plans index and M5b wording | the session that ran the grill; maintainer review on the PR | #574 |
+| 2 | Gate runner `bench/gate/`: the gated benches in the pinned Playwright image, 5 rounds, median and spread, JSON out; `server-run.sh` with bench mode, the trap, the lock and `--network none` | fork | Not started |
+| 3 | Budgets and compare: `bench/gate/budgets.json`, the baseline comparison, pass or fail, the comment's markdown | Sonnet agent | Not started |
+| 4 | Baseline on `v0.2.0`, recorded on bench machine 1 | fork (bench run) | Not started |
+| 5 | Post script: the `bench-gate` status and the PR comment through `gh` | Sonnet agent | Not started |
+| 6 | Docs: `bench/README.md` and the `CONTRIBUTING.md` pointer | Sonnet agent | Not started |
+| 7 | First gate run on a real PR | fork | Not started |
 
 M5b Delivery batching can start once tasks 2–4 merge.
