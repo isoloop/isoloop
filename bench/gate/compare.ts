@@ -3,7 +3,7 @@
 //   node bench/gate/compare.ts <baseline.json> <current.json> [--out verdict.json]
 //        [--baseline-version 0.2.0] [--accept "<metric>: <reason>"]...
 //
-// Exit code 0 on pass, 1 on fail, 2 when the two files can't be compared.
+// Exit code 0 on pass, 1 on fail (a regression, or a gated bench that crashed in a round), 2 when the two files can't be compared.
 // Prints the verdict JSON (or writes it to --out). report.ts renders it.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
@@ -68,7 +68,13 @@ export type Verdict = {
   accepted: { metric: string; reason: string }[];
   /** `--accept` entries that matched no failing metric. */
   unusedAccepts: string[];
+  /** Every bench run that failed in a round, gated or not. */
   runFailures: GateResult['failures'];
+  /**
+   * The run failures of benches with a gated metric (decision 16): a crash fails
+   * the gate whatever the surviving rounds say, and `--accept` doesn't cover it.
+   */
+  crashes: GateResult['failures'];
   reports: Record<string, string>;
 };
 
@@ -243,9 +249,15 @@ export function compare(
       used,
     );
   });
+  const gatedBenches = new Set(
+    [...baseline.metrics, ...current.metrics]
+      .filter((m) => ruleFor(budgets, m.id, m.engine)?.gated)
+      .map((m) => m.bench),
+  );
+  const crashes = current.failures.filter((f) => gatedBenches.has(f.bench));
   return {
     schema: 1,
-    pass: metrics.every((m) => m.status !== 'fail'),
+    pass: metrics.every((m) => m.status !== 'fail') && crashes.length === 0,
     baseline: info(baseline, opts.baselineVersion),
     current: info(current),
     regressionThreshold: budgets.regressionThreshold,
@@ -259,6 +271,7 @@ export function compare(
       .map((m) => ({ metric: keyOf(m), reason: accept.find((a) => accepts(a, m))?.reason ?? '' })),
     unusedAccepts: accept.filter((a) => !used.has(a)).map((a) => a.metric),
     runFailures: current.failures,
+    crashes,
     reports: current.reports,
   };
 }
