@@ -32,8 +32,9 @@ The gate is a run of the benches on bench machine 1, with its cores pinned at a 
 ### What fails it
 
 - **A regression against the baseline.** A gated metric fails when its median is worse than the baseline's by more than the larger of 10% (`regressionThreshold` in `bench/gate/budgets.json`) and twice the baseline's spread between rounds. Which way is worse depends on the metric: lower records per second, higher latency or memory.
-- **A budget, once it has been met.** Each budget from [design §9](../docs/design/system-design.md#9-performance-budgets) is shown as met or not met. While its `met` flag in `budgets.json` is `false`, it fails nothing. Once a release has met it, the flag is set to `true` and from then on missing it fails.
+- **A budget, once it has been met.** Each budget from [design §9](../docs/design/system-design.md#9-performance-budgets) is shown as met or not met. While its `met` flag in `budgets.json` is `false`, it fails nothing. A budget the `0.2.0` baseline meets is marked `met: true`, and from then on missing it fails. Today that is the three memory budgets (vanilla, Preact, React); the throughput and click-to-paint budgets aren't met yet and fail nothing.
 - **Report only:** codec, the throughput variants other than delivered records per second, the click-to-paint figures other than p95 overhead, and the persistent throughput on WebKit (its ephemeral session has no OPFS). They appear in the report and never fail it. The native ratio is reported next to a figure and never asserted.
+- **A crash.** A bench with a gated metric that crashes in any round fails the gate, shown as crashed in round N, whatever the other rounds say. `--accept` doesn't cover a crash.
 - **A run that can't compare.** A bench that fails in a round is listed in the report, and its metrics miss that round. A metric missing from the current run or from the baseline shows as `missing`. Figures from two machines or two device classes are never compared.
 
 ## Running it
@@ -59,7 +60,7 @@ A local run is for finding out whether a change moves something. Its figures com
 
 1. Copy the code of the PR's head to the machine with `git archive` and `scp`, and unpack it. The copy has no `.git`, so pass the two commits yourself.
 2. Run the script with the environment variables below. Anything after the script name goes to `run.ts`.
-3. Copy `gate-results/gate.json` back to the dev machine.
+3. Copy `gate-results/gate.json` back to the dev machine, and post it from there (see below). The bench machine holds no GitHub credentials.
 
 ```sh
 GATE_HEAD_SHA=<PR head sha> GATE_BENCH_COMMIT=<last commit touching bench/> \
@@ -75,7 +76,7 @@ The result file is the run's JSON (`bench/gate/result.ts`): every metric with it
 
 ## Comparing and reading the result
 
-Compare a run with a baseline, then render the verdict. No baseline is recorded yet, so there's no file under `bench/baselines/` to compare with:
+Compare a run with a baseline, then render the verdict:
 
 ```sh
 node bench/gate/compare.ts bench/baselines/<version>.json gate-results/gate.json --out verdict.json
@@ -88,7 +89,7 @@ node bench/gate/report.ts verdict.json
 - **`--baseline-version <v>`:** the version shown in the report. It defaults to the baseline's file name.
 - **`--budgets <file>`:** another budgets file (default `bench/gate/budgets.json`).
 - **`--accept "<metric>: <reason>"`:** see below. It can be repeated.
-- **Exit code:** 0 on pass, 1 on fail, 2 when the two files can't be compared (wrong schema, different machine or device class, bad arguments).
+- **Exit code:** 0 on pass, 1 on fail (a regression, or a crash), 2 when the two files can't be compared (wrong schema, different machine or device class, bad arguments).
 
 `report.ts` prints the PR comment as markdown. It leads with the findings: failed metrics and why, accepted regressions with their reasons, budgets not met, metrics in only one run, failed bench runs, and whether the bench code differs from the baseline's. Then one table of the gated metrics: figure, budget, change against the baseline, and the native ratio last. Report-only figures, the codec output and the per-round values are folded under it.
 
@@ -102,15 +103,27 @@ A metric's status is one of:
 | `report-only` | Not gated. Shown, never failing. |
 | `missing` | In only one of the two runs. |
 
+### Posting to the PR
+
+`bench/gate/post.ts` runs on the dev machine, where `gh` is signed in. It compares the run with the baseline, sets the `bench-gate` commit status on the PR's head and posts the report as a comment. A later post edits the same comment.
+
+```sh
+node bench/gate/post.ts --pr <number> --baseline bench/baselines/0.2.0.json --current gate-results/gate.json
+```
+
+- **`--rerun <gate.json>`:** the second run. A failing run is rerun once before it's posted, so a failing verdict without `--rerun` posts nothing. With `--rerun`, the second run's verdict is the one posted, and the comment says it's a second run. If the first run passed, `--rerun` is ignored.
+- **`--accept "<metric>: <reason>"`:** as for `compare.ts`.
+- **`--dry-run`:** print the status and the comment, post nothing.
+- **`--budgets <file>`:** another budgets file.
+- **Exit code:** 0 posted (or printed), 2 bad input or a failed `gh` call, 3 the verdict fails and needs the rerun first, 4 the PR's head isn't the SHA that was measured (nothing is posted).
+
 ### Accepting a regression
 
-The maintainer accepts a regression in the session that runs the gate, naming the metric and the reason. The session then runs `compare.ts` again with `--accept "<metric>: <reason>"`. The metric is an id such as `throughput.memory.deliveredPerSec` (every engine) or `id@engine` (one engine). The status becomes `accepted` and the report records "accepted by the maintainer: <reason>". An `--accept` that matches no failing metric is listed in the report as unused. Accepting doesn't change the baseline: baselines move only as described next.
+The maintainer accepts a regression in the session that runs the gate, naming the metric and the reason. The session then runs `compare.ts` or `post.ts` again with `--accept "<metric>: <reason>"`. The metric is an id such as `throughput.memory.deliveredPerSec` (every engine) or `id@engine` (one engine). The status becomes `accepted` and the report records "accepted by the maintainer: <reason>". An `--accept` that matches no failing metric is listed in the report as unused. Accepting doesn't change the baseline: baselines move only as described next.
 
 ## Baselines
 
-A baseline is the JSON of a gate run on bench machine 1, kept at `bench/baselines/<version>.json`. It records the bench code's commit, the Playwright version and the device class.
-
-- **The first** is the gate run at `v0.2.0`. Until it's merged, the folder doesn't exist.
+A baseline is the JSON of a gate run on bench machine 1, kept at `bench/baselines/<version>.json`. It records the bench code's commit, the Playwright version and the device class. `bench/baselines/0.2.0.json` is the gate run at `v0.2.0`.
 - **A change to a gated bench** re-records that bench's baseline on the same version, in the same PR: the new bench code against that version's packages.
 - **A minor release** moves the baseline to that release.
 - **A Playwright bump** re-records the baseline in the same PR, since the browsers change with it.
