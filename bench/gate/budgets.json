@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "regressionThreshold": 0.1,
+  "rules": [
+    {
+      "match": "throughput.persistent.*",
+      "engine": "webkit",
+      "gated": false,
+      "note": "WebKit's ephemeral session has no OPFS, so persistent falls back to memory there."
+    },
+    {
+      "match": "throughput.memory.deliveredPerSec",
+      "gated": true,
+      "budget": {
+        "op": "min",
+        "limit": 50000,
+        "unit": "records/s",
+        "met": false,
+        "source": "design §9: bus throughput, 10 subscribers, 200-byte records"
+      }
+    },
+    { "match": "throughput.*.deliveredPerSec", "gated": true },
+    { "match": "throughput.*", "gated": false },
+    {
+      "match": "click-to-paint.*.overheadP95",
+      "gated": true,
+      "budget": {
+        "op": "max",
+        "limit": 16.7,
+        "unit": "ms",
+        "met": false,
+        "source": "design §9: click-to-paint p95 overhead of at most one frame"
+      }
+    },
+    { "match": "click-to-paint.*", "gated": false },
+    {
+      "match": "memory.vanilla.perIsolateMB",
+      "gated": true,
+      "budget": {
+        "op": "max",
+        "limit": 3,
+        "unit": "MB",
+        "met": false,
+        "source": "design §9: idle isolate memory, vanilla"
+      }
+    },
+    {
+      "match": "memory.preact.perIsolateMB",
+      "gated": true,
+      "budget": {
+        "op": "max",
+        "limit": 5,
+        "unit": "MB",
+        "met": false,
+        "source": "design §9: idle isolate memory, Preact"
+      }
+    },
+    {
+      "match": "memory.react.perIsolateMB",
+      "gated": true,
+      "budget": {
+        "op": "max",
+        "limit": 12,
+        "unit": "MB",
+        "met": false,
+        "source": "design §9: idle isolate memory, React"
+      }
+    },
+    { "match": "memory.*", "gated": true },
+    { "match": "pools.*", "gated": true },
+    {
+      "match": "codec.*",
+      "gated": false,
+      "note": "Codec mostly measures third-party libraries; its output is in the report."
+    }
+  ]
+}
