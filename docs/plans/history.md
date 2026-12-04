@@ -2,6 +2,14 @@
 
 What was decided and shipped, by date, newest first. The order ahead is in the [roadmap](roadmap.md), and each milestone's status in the [plans index](README.md#milestones). Until 2026-11-25 this was one paragraph in the plans index; it was split into dates with its wording kept.
 
+## 2026-12-04
+
+- `@isoloop/*` 0.2.0 released: [M8 Watchers](m8-watchers.md) W1 and the issues labelled `0.2`. `main` moves on to `0.3.0-next.N` previews; `release/0.2` replaces `release/0.1` as the live line.
+
+## 2026-12-03
+
+- The rules registry goes public: the Archeion board ships on isoloop.dev at `/rules/` with `0.2.0`, with a short guide, which reverses [ADR 0026](../adr/0026-rules-registry.md)'s "not published" (amended in #568, noindex in #570). Isoloop moved to Archeion 0.2.0 (`@sabbz/archeion`, #567). `0.2.0-next.2` was published so the site could pin it; isoloop/web#383 added the board to next.isoloop.dev.
+
 ## 2026-12-02
 
 - M9 Large-file editor's [task list](m9-large-file-editor.md#tasks): four library tasks for `0.3.0` (source schemes, the feed's `source`, `@isoloop/federation`, its docs) and ten app tasks for `editor-v0.1.0`, starting after `0.2.0`. Grilled 2026-12-03 (Q1–Q4, yes to all): the `Engine` contract stays in the app until M15, the viewer split into A5a and A5b, reviews and who builds each row; a [start guide](m9-large-file-editor.md#starting-the-work) for the conversation that picks it up.

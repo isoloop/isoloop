@@ -135,7 +135,7 @@
     "status": "active",
     "repo": true,
     "values": ["next", "latest"],
-    "code": [".changeset/pre.json", "scripts/release/rules.ts"],
+    "code": ["scripts/release/rules.ts"],
     "related": ["ver.pre-mode-counter"],
     "events": [
       {
@@ -938,12 +938,12 @@
   {
     "id": "ver.migrate-command",
     "statement": "`npx isoloop migrate` reads the installed `@isoloop/*` version and applies each codemod up to the latest; `npx isoloop migrate 0.2` names the target. It's a dry run that prints the diff unless given `--write`.",
-    "status": "decided",
+    "status": "active",
     "knob": "`--write`",
     "code": ["packages/cli/src/migrate/run.ts"],
-    "target": "0.2.0",
-    "related": ["ver.codemod-rule", "ver.migrate-comments", "ver.codemod-parser"],
     "keywords": ["migration"],
+    "since": "0.2.0",
+    "related": ["ver.codemod-rule", "ver.migrate-comments", "ver.codemod-parser"],
     "events": [
       {
         "type": "decided",
@@ -956,17 +956,23 @@
         "date": "2026-11-26",
         "ref": "#462",
         "why": "`isoloop migrate`, the codemod gate and the parser interface."
+      },
+      {
+        "type": "shipped",
+        "date": "2026-12-04",
+        "ref": "v0.2.0",
+        "why": "First released in 0.2.0."
       }
     ]
   },
   {
     "id": "ver.migrate-comments",
     "statement": "A behaviour change with no syntax to rewrite gets an `// isoloop-migrate:` comment where the code uses it, and a migration section in the guide.",
-    "status": "decided",
+    "status": "active",
     "code": ["packages/cli/src/migrate/"],
-    "target": "0.2.0",
-    "related": ["ver.migrate-command"],
     "keywords": ["migration"],
+    "since": "0.2.0",
+    "related": ["ver.migrate-command"],
     "events": [
       {
         "type": "decided",
@@ -979,17 +985,23 @@
         "date": "2026-11-26",
         "ref": "#462",
         "why": "`isoloop migrate`, the codemod gate and the parser interface."
+      },
+      {
+        "type": "shipped",
+        "date": "2026-12-04",
+        "ref": "v0.2.0",
+        "why": "First released in 0.2.0."
       }
     ]
   },
   {
     "id": "ver.codemod-parser",
     "statement": "Codemods parse TypeScript and JSX with `oxc-parser`, behind Isoloop's own `parse` and `edit` interface with conformance tests, and rewrite by text edits so the user's formatting is kept.",
-    "status": "decided",
+    "status": "active",
     "code": ["packages/cli/src/migrate/parser.ts", "packages/cli/src/migrate/edit.ts"],
-    "target": "0.2.0",
-    "related": ["ver.migrate-command"],
     "keywords": ["migration", "toolchain"],
+    "since": "0.2.0",
+    "related": ["ver.migrate-command"],
     "events": [
       {
         "type": "decided",
@@ -1002,6 +1014,12 @@
         "date": "2026-11-26",
         "ref": "#462",
         "why": "`isoloop migrate`, the codemod gate and the parser interface."
+      },
+      {
+        "type": "shipped",
+        "date": "2026-12-04",
+        "ref": "v0.2.0",
+        "why": "First released in 0.2.0."
       }
     ]
   },

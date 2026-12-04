@@ -192,13 +192,13 @@
   {
     "id": "sup.healthy-after",
     "statement": "`supervisor.healthyAfterMs` is the healthy run that clears the count of short runs. `withinMs` is the sliding window only, and either may be the larger. It applies to the bus worker too.",
-    "status": "decided",
+    "status": "active",
     "values": ["60 000 ms"],
     "knob": "`KernelConfig.supervisor.healthyAfterMs`",
     "code": ["packages/host/src/supervisor/machine.ts", "packages/host/src/kernel/kernel.ts"],
-    "target": "0.2.0",
-    "related": ["sup.short-runs", "sup.healthy-after-valid"],
     "keywords": ["crash-loop", "timeouts", "host-api"],
+    "since": "0.2.0",
+    "related": ["sup.short-runs", "sup.healthy-after-valid"],
     "events": [
       {
         "type": "decided",
@@ -211,19 +211,25 @@
         "date": "2026-11-26",
         "ref": "#466",
         "why": "Built on main; ships in 0.2.0."
+      },
+      {
+        "type": "shipped",
+        "date": "2026-12-04",
+        "ref": "v0.2.0",
+        "why": "First released in 0.2.0."
       }
     ]
   },
   {
     "id": "sup.healthy-after-valid",
     "statement": "`healthyAfterMs` must be a positive integer, with no upper limit. Any other value makes `createKernel` throw `invalid_config`.",
-    "status": "decided",
+    "status": "active",
     "knob": "`KernelConfig.supervisor.healthyAfterMs`",
     "errors": ["invalid_config"],
     "code": ["packages/host/src/kernel/kernel.ts"],
-    "target": "0.2.0",
-    "related": ["sup.healthy-after"],
     "keywords": ["crash-loop", "lifecycle", "timeouts", "errors"],
+    "since": "0.2.0",
+    "related": ["sup.healthy-after"],
     "events": [
       {
         "type": "decided",
@@ -236,6 +242,12 @@
         "date": "2026-11-26",
         "ref": "#466",
         "why": "Built on main; ships in 0.2.0."
+      },
+      {
+        "type": "shipped",
+        "date": "2026-12-04",
+        "ref": "v0.2.0",
+        "why": "First released in 0.2.0."
       }
     ]
   },
@@ -310,15 +322,15 @@
   {
     "id": "sup.lag-clock",
     "statement": "The heartbeat kill and the ready timeout measure silence on a lag clock: `performance.now()` minus the total time the host's 50 ms supervision tick fired late. Time in which the host couldn't hear a beat doesn't count. The bus worker's timers use it too.",
-    "status": "decided",
+    "status": "active",
     "code": [
       "packages/host/src/supervisor/machine.ts",
       "packages/host/src/kernel/kernel.ts",
       "packages/host/src/bus/controller.ts"
     ],
-    "target": "0.2.0",
-    "related": ["sup.lag-clock-cap", "sup.lag-clock-scope", "sup.kill-after", "sup.ready-timeout"],
     "keywords": ["blocked-worker", "lifecycle", "heartbeat", "measurement"],
+    "since": "0.2.0",
+    "related": ["sup.lag-clock-cap", "sup.lag-clock-scope", "sup.kill-after", "sup.ready-timeout"],
     "events": [
       {
         "type": "decided",
@@ -331,18 +343,24 @@
         "date": "2026-11-27",
         "ref": "#472",
         "why": "Built on main; ships in 0.2.0."
+      },
+      {
+        "type": "shipped",
+        "date": "2026-12-04",
+        "ref": "v0.2.0",
+        "why": "First released in 0.2.0."
       }
     ]
   },
   {
     "id": "sup.lag-clock-cap",
     "statement": "A worker silent for 3 × `killAfterMs` of wall-clock time is killed whatever the lag clock says. The ready timeout has the same cap on its own limit, 3 × `readyTimeoutMs`. The factor isn't an option.",
-    "status": "decided",
+    "status": "active",
     "values": ["3 × killAfterMs", "3 × readyTimeoutMs (30 s)"],
     "code": ["packages/host/src/supervisor/machine.ts"],
-    "target": "0.2.0",
-    "related": ["sup.lag-clock"],
     "keywords": ["blocked-worker", "budgets", "lifecycle", "heartbeat"],
+    "since": "0.2.0",
+    "related": ["sup.lag-clock"],
     "events": [
       {
         "type": "decided",
@@ -355,17 +373,23 @@
         "date": "2026-11-27",
         "ref": "#472",
         "why": "Built on main; ships in 0.2.0."
+      },
+      {
+        "type": "shipped",
+        "date": "2026-12-04",
+        "ref": "v0.2.0",
+        "why": "First released in 0.2.0."
       }
     ]
   },
   {
     "id": "sup.lag-clock-scope",
     "statement": "Only the heartbeat kill and the ready timeout use the lag clock. `blockedAfterMs`, the restart window, the healthy run and the backoff stay on wall-clock time.",
-    "status": "decided",
+    "status": "active",
     "code": ["packages/host/src/supervisor/machine.ts"],
-    "target": "0.2.0",
-    "related": ["sup.lag-clock"],
     "keywords": ["crash-loop", "blocked-worker", "lifecycle", "heartbeat"],
+    "since": "0.2.0",
+    "related": ["sup.lag-clock"],
     "events": [
       {
         "type": "decided",
@@ -378,6 +402,12 @@
         "date": "2026-11-27",
         "ref": "#472",
         "why": "Built on main; ships in 0.2.0."
+      },
+      {
+        "type": "shipped",
+        "date": "2026-12-04",
+        "ref": "v0.2.0",
+        "why": "First released in 0.2.0."
       }
     ]
   },
