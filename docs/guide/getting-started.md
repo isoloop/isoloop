@@ -218,6 +218,8 @@ An isolate built in a separate project on 0.1 keeps the old `ctx.bus.publish` in
 - **What it leaves alone:** a `.publish` call whose topic is a string or template literal, since an Isoloop topic is always a `TopicRef`, and a call on a receiver it can't name whose object has fields besides `value` and `key`, since a 0.1 record can't have them.
 - **What it can't see:** a record passed in a variable from elsewhere, such as a function parameter, looks the same as a 0.2 value, so the call is left as it is. TypeScript reports those calls when the topic has a type, and at run time a topic whose schema doesn't accept `{ value }` rejects them with `invalid`. Code inside strings isn't rewritten either.
 
+`supervisor.withinMs` is now only the restart window; the healthy run that clears the count of short runs is the new `supervisor.healthyAfterMs` (default 60 000 ms). The same command sets `healthyAfterMs` to your `withinMs` wherever a `createKernel` config sets only `withinMs`, and marks a config it can't rewrite with a `// isoloop-migrate:` comment ([Supervision](supervision.md#configuring-it)).
+
 ## Limits
 
 - **No server-side rendering.** An isolate's content appears once its worker has started and rendered, so anything that must be there at first paint goes in the page's own HTML ([What Isoloop can't hide](limits.md#browsers-and-the-first-paint)).
