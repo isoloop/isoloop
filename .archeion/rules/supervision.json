@@ -3,12 +3,23 @@
     "id": "sup.heartbeat-interval",
     "statement": "Each worker sends a heartbeat to the host every `heartbeat.everyMs`.",
     "status": "active",
-    "values": ["100 ms"],
+    "values": [
+      "100 ms"
+    ],
     "knob": "`KernelConfig.heartbeat.everyMs`",
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": [
+      "packages/host/src/kernel/kernel.ts"
+    ],
     "since": "0.1.0",
-    "related": ["sup.blocked-after", "sup.kill-after"],
-    "keywords": ["heartbeat", "timeouts", "host-api"],
+    "related": [
+      "sup.blocked-after",
+      "sup.kill-after"
+    ],
+    "keywords": [
+      "heartbeat",
+      "timeouts",
+      "host-api"
+    ],
     "events": [
       {
         "type": "decided",
@@ -34,12 +45,23 @@
     "id": "sup.blocked-after",
     "statement": "A worker with no beat for `blockedAfterMs` marks its isolates `blocked`, and their surfaces show the busy overlay. Nothing is restarted.",
     "status": "active",
-    "values": ["400 ms"],
+    "values": [
+      "400 ms"
+    ],
     "knob": "`KernelConfig.heartbeat.blockedAfterMs`",
-    "code": ["packages/host/src/supervisor/machine.ts"],
+    "code": [
+      "packages/host/src/supervisor/machine.ts"
+    ],
     "since": "0.1.0",
-    "related": ["sup.kill-after"],
-    "keywords": ["heartbeat", "blocked-worker", "timeouts", "restart"],
+    "related": [
+      "sup.kill-after"
+    ],
+    "keywords": [
+      "heartbeat",
+      "blocked-worker",
+      "timeouts",
+      "restart"
+    ],
     "events": [
       {
         "type": "decided",
@@ -65,13 +87,27 @@
     "id": "sup.kill-after",
     "statement": "A worker with no beat for `killAfterMs` is terminated, and its isolates crash with reason `unresponsive`.",
     "status": "active",
-    "values": ["10 000 ms"],
+    "values": [
+      "10 000 ms"
+    ],
     "knob": "`KernelConfig.heartbeat.killAfterMs`",
-    "errors": ["unresponsive"],
-    "code": ["packages/host/src/supervisor/machine.ts"],
+    "errors": [
+      "unresponsive"
+    ],
+    "code": [
+      "packages/host/src/supervisor/machine.ts"
+    ],
     "since": "0.1.0",
-    "related": ["sup.lag-clock", "sup.restart-window"],
-    "keywords": ["heartbeat", "blocked-worker", "timeouts", "host-api"],
+    "related": [
+      "sup.lag-clock",
+      "sup.restart-window"
+    ],
+    "keywords": [
+      "heartbeat",
+      "blocked-worker",
+      "timeouts",
+      "host-api"
+    ],
     "events": [
       {
         "type": "decided",
@@ -97,13 +133,26 @@
     "id": "sup.ready-timeout",
     "statement": "An isolate that sends no `ready` within `readyTimeoutMs` of its spawn crashes with reason `ready_timeout`.",
     "status": "active",
-    "values": ["10 000 ms"],
+    "values": [
+      "10 000 ms"
+    ],
     "knob": "`KernelConfig.heartbeat.readyTimeoutMs`",
-    "errors": ["ready_timeout"],
-    "code": ["packages/host/src/supervisor/machine.ts"],
+    "errors": [
+      "ready_timeout"
+    ],
+    "code": [
+      "packages/host/src/supervisor/machine.ts"
+    ],
     "since": "0.1.0",
-    "related": ["sup.lag-clock"],
-    "keywords": ["lifecycle", "heartbeat", "timeouts", "errors"],
+    "related": [
+      "sup.lag-clock"
+    ],
+    "keywords": [
+      "lifecycle",
+      "heartbeat",
+      "timeouts",
+      "errors"
+    ],
     "events": [
       {
         "type": "decided",
@@ -129,13 +178,30 @@
     "id": "sup.restart-window",
     "statement": "An isolate that crashes after `maxRestarts` restarts within `withinMs` is `failed`: the kernel emits `isolate:failed`, its surface shows the fallback, and the rest of the app keeps running.",
     "status": "active",
-    "values": ["3 restarts", "60 000 ms"],
+    "values": [
+      "3 restarts",
+      "60 000 ms"
+    ],
     "knob": "`KernelConfig.supervisor.maxRestarts`, `KernelConfig.supervisor.withinMs`",
-    "errors": ["isolate:failed"],
-    "code": ["packages/host/src/supervisor/machine.ts", "packages/host/src/supervisor/timers.ts"],
+    "errors": [
+      "isolate:failed"
+    ],
+    "code": [
+      "packages/host/src/supervisor/machine.ts",
+      "packages/host/src/supervisor/timers.ts"
+    ],
     "since": "0.1.0",
-    "related": ["sup.short-runs", "sup.backoff", "sup.bus-restart-limit"],
-    "keywords": ["crash-loop", "observability", "timeouts", "restart"],
+    "related": [
+      "sup.short-runs",
+      "sup.backoff",
+      "sup.bus-restart-limit"
+    ],
+    "keywords": [
+      "crash-loop",
+      "observability",
+      "timeouts",
+      "restart"
+    ],
     "events": [
       {
         "type": "decided",
@@ -161,13 +227,28 @@
     "id": "sup.short-runs",
     "statement": "A crash after a healthy run shorter than 60 s, from `ready` to the last beat, counts toward `maxRestarts` however long the runs took. A crash after a longer run clears the count first. The isolate fails on this rule or the sliding window, whichever is met first. The bus worker follows the same rule.",
     "status": "active",
-    "values": ["60 000 ms healthy run"],
+    "values": [
+      "60 000 ms healthy run"
+    ],
     "knob": "`KernelConfig.supervisor.withinMs`",
-    "errors": ["isolate:failed"],
-    "code": ["packages/host/src/supervisor/machine.ts"],
+    "errors": [
+      "isolate:failed"
+    ],
+    "code": [
+      "packages/host/src/supervisor/machine.ts"
+    ],
     "since": "0.1.1",
-    "related": ["sup.restart-window", "sup.healthy-after", "sup.failed-message"],
-    "keywords": ["crash-loop", "lifecycle", "heartbeat", "timeouts"],
+    "related": [
+      "sup.restart-window",
+      "sup.healthy-after",
+      "sup.failed-message"
+    ],
+    "keywords": [
+      "crash-loop",
+      "lifecycle",
+      "heartbeat",
+      "timeouts"
+    ],
     "events": [
       {
         "type": "decided",
@@ -192,13 +273,25 @@
   {
     "id": "sup.healthy-after",
     "statement": "`supervisor.healthyAfterMs` is the healthy run that clears the count of short runs. `withinMs` is the sliding window only, and either may be the larger. It applies to the bus worker too.",
-    "status": "decided",
-    "values": ["60 000 ms"],
+    "status": "active",
+    "values": [
+      "60 000 ms"
+    ],
     "knob": "`KernelConfig.supervisor.healthyAfterMs`",
-    "code": ["packages/host/src/supervisor/machine.ts", "packages/host/src/kernel/kernel.ts"],
-    "target": "0.2.0",
-    "related": ["sup.short-runs", "sup.healthy-after-valid"],
-    "keywords": ["crash-loop", "timeouts", "host-api"],
+    "code": [
+      "packages/host/src/supervisor/machine.ts",
+      "packages/host/src/kernel/kernel.ts"
+    ],
+    "keywords": [
+      "crash-loop",
+      "timeouts",
+      "host-api"
+    ],
+    "since": "0.2.0",
+    "related": [
+      "sup.short-runs",
+      "sup.healthy-after-valid"
+    ],
     "events": [
       {
         "type": "decided",
@@ -211,19 +304,36 @@
         "date": "2026-11-26",
         "ref": "#466",
         "why": "Built on main; ships in 0.2.0."
+      },
+      {
+        "type": "shipped",
+        "date": "2026-12-04",
+        "ref": "v0.2.0",
+        "why": "First released in 0.2.0."
       }
     ]
   },
   {
     "id": "sup.healthy-after-valid",
     "statement": "`healthyAfterMs` must be a positive integer, with no upper limit. Any other value makes `createKernel` throw `invalid_config`.",
-    "status": "decided",
+    "status": "active",
     "knob": "`KernelConfig.supervisor.healthyAfterMs`",
-    "errors": ["invalid_config"],
-    "code": ["packages/host/src/kernel/kernel.ts"],
-    "target": "0.2.0",
-    "related": ["sup.healthy-after"],
-    "keywords": ["crash-loop", "lifecycle", "timeouts", "errors"],
+    "errors": [
+      "invalid_config"
+    ],
+    "code": [
+      "packages/host/src/kernel/kernel.ts"
+    ],
+    "keywords": [
+      "crash-loop",
+      "lifecycle",
+      "timeouts",
+      "errors"
+    ],
+    "since": "0.2.0",
+    "related": [
+      "sup.healthy-after"
+    ],
     "events": [
       {
         "type": "decided",
@@ -236,6 +346,12 @@
         "date": "2026-11-26",
         "ref": "#466",
         "why": "Built on main; ships in 0.2.0."
+      },
+      {
+        "type": "shipped",
+        "date": "2026-12-04",
+        "ref": "v0.2.0",
+        "why": "First released in 0.2.0."
       }
     ]
   },
@@ -243,12 +359,26 @@
     "id": "sup.backoff",
     "statement": "Each restart waits `initialMs × factorⁿ`, capped at `maxMs`, where n is the larger of the window count and the short-run count. *Retry* clears both.",
     "status": "active",
-    "values": ["250 ms", "× 2", "max 4 000 ms"],
+    "values": [
+      "250 ms",
+      "× 2",
+      "max 4 000 ms"
+    ],
     "knob": "`KernelConfig.supervisor.backoff`",
-    "code": ["packages/host/src/supervisor/timers.ts"],
+    "code": [
+      "packages/host/src/supervisor/timers.ts"
+    ],
     "since": "0.1.0",
-    "related": ["sup.restart-window", "sup.short-runs"],
-    "keywords": ["crash-loop", "budgets", "timeouts", "restart"],
+    "related": [
+      "sup.restart-window",
+      "sup.short-runs"
+    ],
+    "keywords": [
+      "crash-loop",
+      "budgets",
+      "timeouts",
+      "restart"
+    ],
     "events": [
       {
         "type": "decided",
@@ -281,11 +411,20 @@
     "id": "sup.failed-message",
     "statement": "`isolate:failed`'s `message` names the rule that was met, for example \"3 restarts in 60000 ms\" or \"4 crashes, each after less than 60000 ms of healthy running\".",
     "status": "active",
-    "errors": ["isolate:failed"],
-    "code": ["packages/host/src/supervisor/machine.ts"],
+    "errors": [
+      "isolate:failed"
+    ],
+    "code": [
+      "packages/host/src/supervisor/machine.ts"
+    ],
     "since": "0.1.1",
-    "related": ["sup.short-runs"],
-    "keywords": ["crash-loop", "restart"],
+    "related": [
+      "sup.short-runs"
+    ],
+    "keywords": [
+      "crash-loop",
+      "restart"
+    ],
     "events": [
       {
         "type": "decided",
@@ -310,15 +449,25 @@
   {
     "id": "sup.lag-clock",
     "statement": "The heartbeat kill and the ready timeout measure silence on a lag clock: `performance.now()` minus the total time the host's 50 ms supervision tick fired late. Time in which the host couldn't hear a beat doesn't count. The bus worker's timers use it too.",
-    "status": "decided",
+    "status": "active",
     "code": [
       "packages/host/src/supervisor/machine.ts",
       "packages/host/src/kernel/kernel.ts",
       "packages/host/src/bus/controller.ts"
     ],
-    "target": "0.2.0",
-    "related": ["sup.lag-clock-cap", "sup.lag-clock-scope", "sup.kill-after", "sup.ready-timeout"],
-    "keywords": ["blocked-worker", "lifecycle", "heartbeat", "measurement"],
+    "keywords": [
+      "blocked-worker",
+      "lifecycle",
+      "heartbeat",
+      "measurement"
+    ],
+    "since": "0.2.0",
+    "related": [
+      "sup.lag-clock-cap",
+      "sup.lag-clock-scope",
+      "sup.kill-after",
+      "sup.ready-timeout"
+    ],
     "events": [
       {
         "type": "decided",
@@ -331,18 +480,36 @@
         "date": "2026-11-27",
         "ref": "#472",
         "why": "Built on main; ships in 0.2.0."
+      },
+      {
+        "type": "shipped",
+        "date": "2026-12-04",
+        "ref": "v0.2.0",
+        "why": "First released in 0.2.0."
       }
     ]
   },
   {
     "id": "sup.lag-clock-cap",
     "statement": "A worker silent for 3 × `killAfterMs` of wall-clock time is killed whatever the lag clock says. The ready timeout has the same cap on its own limit, 3 × `readyTimeoutMs`. The factor isn't an option.",
-    "status": "decided",
-    "values": ["3 × killAfterMs", "3 × readyTimeoutMs (30 s)"],
-    "code": ["packages/host/src/supervisor/machine.ts"],
-    "target": "0.2.0",
-    "related": ["sup.lag-clock"],
-    "keywords": ["blocked-worker", "budgets", "lifecycle", "heartbeat"],
+    "status": "active",
+    "values": [
+      "3 × killAfterMs",
+      "3 × readyTimeoutMs (30 s)"
+    ],
+    "code": [
+      "packages/host/src/supervisor/machine.ts"
+    ],
+    "keywords": [
+      "blocked-worker",
+      "budgets",
+      "lifecycle",
+      "heartbeat"
+    ],
+    "since": "0.2.0",
+    "related": [
+      "sup.lag-clock"
+    ],
     "events": [
       {
         "type": "decided",
@@ -355,17 +522,32 @@
         "date": "2026-11-27",
         "ref": "#472",
         "why": "Built on main; ships in 0.2.0."
+      },
+      {
+        "type": "shipped",
+        "date": "2026-12-04",
+        "ref": "v0.2.0",
+        "why": "First released in 0.2.0."
       }
     ]
   },
   {
     "id": "sup.lag-clock-scope",
     "statement": "Only the heartbeat kill and the ready timeout use the lag clock. `blockedAfterMs`, the restart window, the healthy run and the backoff stay on wall-clock time.",
-    "status": "decided",
-    "code": ["packages/host/src/supervisor/machine.ts"],
-    "target": "0.2.0",
-    "related": ["sup.lag-clock"],
-    "keywords": ["crash-loop", "blocked-worker", "lifecycle", "heartbeat"],
+    "status": "active",
+    "code": [
+      "packages/host/src/supervisor/machine.ts"
+    ],
+    "keywords": [
+      "crash-loop",
+      "blocked-worker",
+      "lifecycle",
+      "heartbeat"
+    ],
+    "since": "0.2.0",
+    "related": [
+      "sup.lag-clock"
+    ],
     "events": [
       {
         "type": "decided",
@@ -378,6 +560,12 @@
         "date": "2026-11-27",
         "ref": "#472",
         "why": "Built on main; ships in 0.2.0."
+      },
+      {
+        "type": "shipped",
+        "date": "2026-12-04",
+        "ref": "v0.2.0",
+        "why": "First released in 0.2.0."
       }
     ]
   },
@@ -386,7 +574,12 @@
     "statement": "For `readyTimeoutMs` after an isolate's `ready`, a blocked isolate is killed only after `readyTimeoutMs` without a beat, not `killAfterMs`.",
     "status": "superseded",
     "supersededBy": "sup.lag-clock",
-    "keywords": ["blocked-worker", "lifecycle", "heartbeat", "timeouts"],
+    "keywords": [
+      "blocked-worker",
+      "lifecycle",
+      "heartbeat",
+      "timeouts"
+    ],
     "events": [
       {
         "type": "decided",
@@ -418,7 +611,9 @@
     "id": "sup.no-sibling-detector",
     "statement": "The supervisor doesn't judge a silent worker against its siblings (holding kills while most workers are silent).",
     "status": "rejected",
-    "keywords": ["blocked-worker"],
+    "keywords": [
+      "blocked-worker"
+    ],
     "events": [
       {
         "type": "rejected",
@@ -432,7 +627,9 @@
     "id": "sup.no-cpu-beat",
     "statement": "Workers don't send a beat counted in CPU time.",
     "status": "rejected",
-    "keywords": ["heartbeat"],
+    "keywords": [
+      "heartbeat"
+    ],
     "events": [
       {
         "type": "rejected",
@@ -446,13 +643,29 @@
     "id": "sup.worker-budget",
     "statement": "When the count of live workers passes the soft budget, the kernel warns once with `workers:budget`. A pool counts as one worker. The budget never refuses a spawn or suspends an isolate.",
     "status": "active",
-    "values": ["32 workers", "warning only"],
+    "values": [
+      "32 workers",
+      "warning only"
+    ],
     "knob": "`KernelConfig.workers.budget`",
-    "errors": ["workers:budget"],
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "errors": [
+      "workers:budget"
+    ],
+    "code": [
+      "packages/host/src/kernel/kernel.ts"
+    ],
     "since": "0.1.0",
-    "related": ["sup.no-device-budget", "sup.no-hard-worker-limit", "sup.no-budget-suspend"],
-    "keywords": ["dev-only", "budgets", "suspension", "host-api"],
+    "related": [
+      "sup.no-device-budget",
+      "sup.no-hard-worker-limit",
+      "sup.no-budget-suspend"
+    ],
+    "keywords": [
+      "dev-only",
+      "budgets",
+      "suspension",
+      "host-api"
+    ],
     "events": [
       {
         "type": "decided",
@@ -478,11 +691,24 @@
     "id": "sup.spawn-failed",
     "statement": "If the browser fails to create a worker, the isolate crashes with reason `spawn_failed` and gets the usual backoff and restart limit. Before each retry the supervisor suspends every idle suspendable isolate, to free memory.",
     "status": "active",
-    "errors": ["spawn_failed"],
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/supervisor/machine.ts"],
+    "errors": [
+      "spawn_failed"
+    ],
+    "code": [
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/supervisor/machine.ts"
+    ],
     "since": "0.1.0",
-    "related": ["sup.worker-budget", "sup.restart-window"],
-    "keywords": ["memory-use", "crash-loop", "suspension", "errors"],
+    "related": [
+      "sup.worker-budget",
+      "sup.restart-window"
+    ],
+    "keywords": [
+      "memory-use",
+      "crash-loop",
+      "suspension",
+      "errors"
+    ],
     "events": [
       {
         "type": "decided",
@@ -508,7 +734,9 @@
     "id": "sup.no-device-budget",
     "statement": "The worker budget isn't derived from the device (for example cores × 4).",
     "status": "rejected",
-    "keywords": ["budgets"],
+    "keywords": [
+      "budgets"
+    ],
     "events": [
       {
         "type": "rejected",
@@ -535,7 +763,11 @@
     "id": "sup.no-budget-suspend",
     "statement": "Passing the worker budget doesn't suspend isolates. Memory is freed only after a real `spawn_failed`.",
     "status": "rejected",
-    "keywords": ["budgets", "suspension", "errors"],
+    "keywords": [
+      "budgets",
+      "suspension",
+      "errors"
+    ],
     "events": [
       {
         "type": "rejected",
@@ -549,10 +781,18 @@
     "id": "sup.hidden-tab",
     "statement": "While `document.hidden` is true, the supervisor doesn't judge hangs: no busy overlay and no kills. Worker errors are still handled.",
     "status": "active",
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": [
+      "packages/host/src/kernel/kernel.ts"
+    ],
     "since": "0.1.0",
-    "related": ["sup.clocks-reset-on-show"],
-    "keywords": ["tabs", "browsers", "blocked-worker"],
+    "related": [
+      "sup.clocks-reset-on-show"
+    ],
+    "keywords": [
+      "tabs",
+      "browsers",
+      "blocked-worker"
+    ],
     "events": [
       {
         "type": "decided",
@@ -578,10 +818,19 @@
     "id": "sup.clocks-reset-on-show",
     "statement": "On `visibilitychange` to visible and on the Page Lifecycle `resume` event, every heartbeat clock, the isolates' and the bus worker's, restarts from zero.",
     "status": "active",
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": [
+      "packages/host/src/kernel/kernel.ts"
+    ],
     "since": "0.1.0",
-    "related": ["sup.hidden-tab"],
-    "keywords": ["browsers", "replay", "heartbeat", "restart"],
+    "related": [
+      "sup.hidden-tab"
+    ],
+    "keywords": [
+      "browsers",
+      "replay",
+      "heartbeat",
+      "restart"
+    ],
     "events": [
       {
         "type": "decided",
@@ -607,11 +856,23 @@
     "id": "sup.bus-supervised",
     "statement": "The bus worker sends `beat` on its control port, and the supervisor judges it with the same blocked and kill timeouts as an isolate. The kernel emits `bus:ready { first }`, `bus:crash`, `bus:restart` and `bus:failed`.",
     "status": "active",
-    "errors": ["bus:crash", "bus:restart"],
-    "code": ["packages/host/src/bus/controller.ts"],
+    "errors": [
+      "bus:crash",
+      "bus:restart"
+    ],
+    "code": [
+      "packages/host/src/bus/controller.ts"
+    ],
     "since": "0.1.0",
-    "related": ["sup.bus-restart-limit"],
-    "keywords": ["blocked-worker", "bus-restart", "lifecycle", "heartbeat"],
+    "related": [
+      "sup.bus-restart-limit"
+    ],
+    "keywords": [
+      "blocked-worker",
+      "bus-restart",
+      "lifecycle",
+      "heartbeat"
+    ],
     "events": [
       {
         "type": "decided",
@@ -637,13 +898,31 @@
     "id": "sup.bus-restart-limit",
     "statement": "The bus worker restarts under the kernel's `supervisor` config, like an isolate. Past the limit the kernel emits `bus:failed`; isolates keep running, and every publish rejects with `bus_unavailable`.",
     "status": "active",
-    "values": ["3 restarts", "60 000 ms"],
+    "values": [
+      "3 restarts",
+      "60 000 ms"
+    ],
     "knob": "`KernelConfig.supervisor`",
-    "errors": ["bus:failed", "bus_unavailable"],
-    "code": ["packages/host/src/bus/controller.ts", "packages/host/src/kernel/kernel.ts"],
+    "errors": [
+      "bus:failed",
+      "bus_unavailable"
+    ],
+    "code": [
+      "packages/host/src/bus/controller.ts",
+      "packages/host/src/kernel/kernel.ts"
+    ],
     "since": "0.1.0",
-    "related": ["sup.bus-supervised", "sup.restart-window", "sup.short-runs"],
-    "keywords": ["crash-loop", "bus-restart", "observability", "errors"],
+    "related": [
+      "sup.bus-supervised",
+      "sup.restart-window",
+      "sup.short-runs"
+    ],
+    "keywords": [
+      "crash-loop",
+      "bus-restart",
+      "observability",
+      "errors"
+    ],
     "events": [
       {
         "type": "decided",
