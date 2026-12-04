@@ -24,6 +24,7 @@
     {
       "match": "click-to-paint.*.overheadP95",
       "gated": true,
+      "minAbsChange": 2,
       "budget": {
         "op": "max",
         "limit": 16.7,

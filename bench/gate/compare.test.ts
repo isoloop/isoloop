@@ -45,6 +45,30 @@ const T = 'throughput.memory.deliveredPerSec';
 const verdictFor = (b: Metric, c: Metric, accept: Accept[] = [], bud = budgets) =>
   compare(run([b]), run([c]), bud, { accept, baselineVersion: '0.2.0' });
 
+describe('minimum absolute change (decision 18)', () => {
+  const C = 'click-to-paint.random.overheadP95';
+  const ms = (median: number) =>
+    metric(C, median, { engine: 'webkit', unit: 'ms', better: 'lower' });
+
+  it('passes a 1 ms reading against a 0 ms baseline', () => {
+    const v = verdictFor(ms(0), ms(1));
+    expect(v.pass).toBe(true);
+    expect(v.metrics[0]?.reasons.join()).toMatch(/under the minimum change of 2 ms/);
+  });
+
+  it('fails a 3 ms reading against a 0 ms baseline', () => {
+    expect(verdictFor(ms(0), ms(3)).pass).toBe(false);
+  });
+
+  it('fails a 2 ms change, which is not under the minimum', () => {
+    expect(verdictFor(ms(1), ms(3)).pass).toBe(false);
+  });
+
+  it('leaves metrics without a minimum on the percentage alone', () => {
+    expect(verdictFor(metric(T, 1000), metric(T, 899)).pass).toBe(false);
+  });
+});
+
 describe('threshold', () => {
   it('uses 10% when the baseline is steady', () => {
     expect(verdictFor(metric(T, 1000), metric(T, 905)).pass).toBe(true);
@@ -60,7 +84,7 @@ describe('threshold', () => {
   it('reads direction from better', () => {
     const id = 'click-to-paint.aligned.overheadP95';
     const low = (v: number) => metric(id, v, { unit: 'ms', better: 'lower' });
-    expect(verdictFor(low(10), low(11.5)).metrics[0]?.status).toBe('fail');
+    expect(verdictFor(low(10), low(13)).metrics[0]?.status).toBe('fail');
     expect(verdictFor(low(10), low(8)).metrics[0]?.status).toBe('pass');
     expect(verdictFor(metric(T, 1000), metric(T, 2000)).metrics[0]?.status).toBe('pass');
     expect(worseBy('lower', 10, 12)).toBeCloseTo(0.2);

@@ -25,6 +25,12 @@ export type Rule = {
   engine?: string;
   gated: boolean;
   budget?: Budget;
+  /**
+   * The smallest change, in the metric's unit, that can fail it (decision 18).
+   * A smaller change never fails, whatever the percentage: for benches that
+   * measure in whole units against a baseline near zero.
+   */
+  minAbsChange?: number;
   note?: string;
 };
 
@@ -187,7 +193,13 @@ function judge(
     const allowed = Math.max(threshold, 2 * base.spread.relative);
     v.worse = worse;
     v.allowedWorse = allowed;
-    if (worse > allowed)
+    const absWorse = cur.better === 'higher' ? base.median - cur.median : cur.median - base.median;
+    const belowMin = rule?.minAbsChange !== undefined && absWorse < rule.minAbsChange;
+    if (worse > allowed && belowMin)
+      v.reasons.push(
+        `${absWorse} ${cur.unit} worse, under the minimum change of ${rule?.minAbsChange} ${cur.unit} that can fail it`,
+      );
+    if (worse > allowed && !belowMin)
       failures.push(
         `${pct(worse)} worse than the baseline; allowed ${pct(allowed)} (the larger of ${pct(threshold)} and twice the baseline spread of ${pct(base.spread.relative)})`,
       );
