@@ -58,7 +58,7 @@ The [releases](#releases) lead here. 1.0 previews start when the maintainer adds
 - Every API still marked `@experimental` has a recorded decision: it leaves `@experimental` in its ADR, or it stays experimental through 1.0 and the docs page that lists them says so (ADR 0019, decision 4). `@isoloop/webmcp` may stay experimental while WebMCP hasn't shipped, so 1.0 never waits on browser vendors.
 - The isolate seam's `FLOOR` for 1.0 is set, so semver's majors take over from the `major.minor` check ([ADR 0012](../adr/0012-isolates-built-apart.md), decision 4).
 - The support policy is decided again for 1.x, as ADR 0019's decision 9 asks, including whether a previous minor gets fixes.
-- [M13 Benchmark gate](m13-benchmark-gate.md) runs in CI, so performance figures compare from one 1.x release to the next.
+- [M13 Benchmark gate](m13-benchmark-gate.md) runs on request against PRs on its fixed machine, so performance figures compare from one 1.x release to the next.
 - The [M6 Vue, Svelte and Solid adapters](m6-adapters.md) have shipped.
 - Not required for 1.0: M5's engine winning (it ships only if it wins), M7, the Builder, and versioned docs, which [would-like](../would-like.md#docs) leaves until a 1.x line has users on more than one minor.
 
