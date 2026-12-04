@@ -40,7 +40,7 @@
         "op": "max",
         "limit": 3,
         "unit": "MB",
-        "met": false,
+        "met": true,
         "source": "design §9: idle isolate memory, vanilla"
       }
     },
@@ -51,7 +51,7 @@
         "op": "max",
         "limit": 5,
         "unit": "MB",
-        "met": false,
+        "met": true,
         "source": "design §9: idle isolate memory, Preact"
       }
     },
@@ -62,7 +62,7 @@
         "op": "max",
         "limit": 12,
         "unit": "MB",
-        "met": false,
+        "met": true,
         "source": "design §9: idle isolate memory, React"
       }
     },

@@ -33,6 +33,7 @@ Added 2026-11-20 as a note; given an id on 2026-11-24; grilled on 2026-12-04.
 14. **Docs:** `bench/README.md` (how a run starts, how to read the comment, a run by hand on bench machine 1, re-recording a baseline) and a two-line pointer in `CONTRIBUTING.md`. Nothing on the public docs site.
 15. **No ADR:** the trigger no longer touches CI security, so these decisions live here and in the [history](history.md).
 16. **A crash fails the gate:** a gated bench that crashes in any round fails the gate, shown as crashed in round N, apart from regressions. (Added 2026-12-04, Q18.)
+17. **Budgets met at 0.2.0 become floors:** each §9 budget the `0.2.0` baseline meets is marked met and fails the gate from then on. (Added 2026-12-04, Q21.)
 
 ## Tasks
 
@@ -41,7 +42,7 @@ Added 2026-11-20 as a note; given an id on 2026-11-24; grilled on 2026-12-04.
 | 1 | This plan, the history entry, and the roadmap, plans index and M5b wording | the session that ran the grill; maintainer review on the PR | #574 |
 | 2 | Gate runner `bench/gate/`: the gated benches in the pinned Playwright image, 5 rounds, median and spread, JSON out; `server-run.sh` with bench mode, the trap, the lock and `--network none` | fork | #575 |
 | 3 | Budgets and compare: `bench/gate/budgets.json`, the baseline comparison, pass or fail, the comment's markdown | Sonnet agent | #576 |
-| 4 | Baseline on `v0.2.0`, recorded on bench machine 1 | fork (bench run) | Not started |
+| 4 | Baseline on `v0.2.0`, recorded on bench machine 1 | fork (bench run) | #579 |
 | 5 | Post script: the `bench-gate` status and the PR comment through `gh` | Sonnet agent | #578 |
 | 6 | Docs: `bench/README.md` and the `CONTRIBUTING.md` pointer | Sonnet agent | Not started |
 | 7 | First gate run on a real PR | fork | Not started |
