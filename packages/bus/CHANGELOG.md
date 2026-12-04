@@ -1,5 +1,13 @@
 # @isoloop/bus
 
+## 0.3.0-next.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @isoloop/protocol@0.3.0-next.0
+  - @isoloop/codec@0.3.0-next.0
+
 ## 0.2.0
 
 ### Minor Changes

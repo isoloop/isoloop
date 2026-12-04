@@ -1,5 +1,11 @@
 # @isoloop/devtools
 
+## 0.3.0-next.0
+
+### Patch Changes
+
+- @isoloop/host@0.3.0-next.0
+
 ## 0.2.0
 
 ### Minor Changes

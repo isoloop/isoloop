@@ -1,5 +1,11 @@
 # @isoloop/protocol
 
+## 0.3.0-next.0
+
+### Minor Changes
+
+- The first 0.3 preview, with the same code as 0.2.0, so `@isoloop/*@next` is never older than `@isoloop/*@latest`.
+
 ## 0.2.0
 
 ### Minor Changes
