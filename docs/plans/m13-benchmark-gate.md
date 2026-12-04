@@ -42,7 +42,7 @@ Added 2026-11-20 as a note; given an id on 2026-11-24; grilled on 2026-12-04.
 | 2 | Gate runner `bench/gate/`: the gated benches in the pinned Playwright image, 5 rounds, median and spread, JSON out; `server-run.sh` with bench mode, the trap, the lock and `--network none` | fork | #575 |
 | 3 | Budgets and compare: `bench/gate/budgets.json`, the baseline comparison, pass or fail, the comment's markdown | Sonnet agent | #576 |
 | 4 | Baseline on `v0.2.0`, recorded on bench machine 1 | fork (bench run) | Not started |
-| 5 | Post script: the `bench-gate` status and the PR comment through `gh` | Sonnet agent | #PRNUM |
+| 5 | Post script: the `bench-gate` status and the PR comment through `gh` | Sonnet agent | #578 |
 | 6 | Docs: `bench/README.md` and the `CONTRIBUTING.md` pointer | Sonnet agent | Not started |
 | 7 | First gate run on a real PR | fork | Not started |
 
