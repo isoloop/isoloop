@@ -12,8 +12,8 @@
   <text x="120" y="47" font-size="13.5" fill="#9ca3af">Kernel, bus and durable log; worker pools;</text>
   <text x="120" y="67" font-size="13.5" fill="#9ca3af">devtools and agent tools.</text>
   <text x="76" y="113" text-anchor="end" font-size="13" fill="#9ca3af">0.2</text>
-  <circle cx="96" cy="108" r="6" fill="#0d1117" stroke="#4b5563" stroke-width="2"/>
-  <text x="120" y="113" font-size="15" font-weight="600" fill="#f3f4f6">Watchers</text>
+  <circle cx="96" cy="108" r="6" fill="#f3f4f6" stroke="#f3f4f6" stroke-width="2"/>
+  <text x="120" y="113" font-size="15" font-weight="600" fill="#f3f4f6">Watchers (out)</text>
   <text x="120" y="135" font-size="13.5" fill="#9ca3af">Current values beside streams.</text>
   <text x="76" y="181" text-anchor="end" font-size="13" fill="#9ca3af">0.3</text>
   <circle cx="96" cy="176" r="6" fill="#0d1117" stroke="#4b5563" stroke-width="2"/>
