@@ -3,15 +3,9 @@
     "id": "ver.project-name",
     "statement": "The project is Isoloop. Its packages are published under the `@isoloop/*` npm scope, and the CLI as the unscoped `isoloop`.",
     "status": "active",
-    "values": [
-      "@isoloop/*",
-      "isoloop"
-    ],
+    "values": ["@isoloop/*", "isoloop"],
     "since": "0.1.0",
-    "related": [
-      "ver.no-federa-name",
-      "ver.name-prefixes"
-    ],
+    "related": ["ver.no-federa-name", "ver.name-prefixes"],
     "events": [
       {
         "type": "decided",
@@ -31,9 +25,7 @@
     "id": "ver.no-federa-name",
     "statement": "The packages aren't published under the working name Federa.",
     "status": "rejected",
-    "related": [
-      "ver.project-name"
-    ],
+    "related": ["ver.project-name"],
     "events": [
       {
         "type": "rejected",
@@ -47,21 +39,11 @@
     "id": "ver.name-prefixes",
     "statement": "System topics are named `isoloop.*`, for example `isoloop.route.v1`, and the host's surface element is `<iso-surface>`.",
     "status": "active",
-    "values": [
-      "isoloop.*",
-      "<iso-surface>"
-    ],
-    "code": [
-      "packages/host/src/render/compositor.ts"
-    ],
+    "values": ["isoloop.*", "<iso-surface>"],
+    "code": ["packages/host/src/render/compositor.ts"],
     "since": "0.1.0",
-    "related": [
-      "ver.project-name"
-    ],
-    "keywords": [
-      "reserved-names",
-      "rendering"
-    ],
+    "related": ["ver.project-name"],
+    "keywords": ["reserved-names", "rendering"],
     "events": [
       {
         "type": "decided",
@@ -81,13 +63,9 @@
     "id": "ver.one-version",
     "statement": "Every `@isoloop/*` package and the `isoloop` CLI share one version, through one Changesets `fixed` group.",
     "status": "active",
-    "code": [
-      ".changeset/config.json"
-    ],
+    "code": [".changeset/config.json"],
     "since": "0.1.0",
-    "related": [
-      "ver.no-mixed-versions"
-    ],
+    "related": ["ver.no-mixed-versions"],
     "events": [
       {
         "type": "decided",
@@ -115,9 +93,7 @@
     "statement": "Each app in `isoloop/web` (`plant-v*`, `markets-v*`, `processor-v*`, `site-v*`) has its own version, apart from the library's, and the maintainer pushes its tags.",
     "status": "active",
     "repo": true,
-    "keywords": [
-      "own-stack"
-    ],
+    "keywords": ["own-stack"],
     "events": [
       {
         "type": "decided",
@@ -158,17 +134,9 @@
     "statement": "Previews are `x.y.z-next.N` versions under npm `next`, made in Changesets pre mode `next`. Releases are plain `x.y.z` under `latest`.",
     "status": "active",
     "repo": true,
-    "values": [
-      "next",
-      "latest"
-    ],
-    "code": [
-      ".changeset/pre.json",
-      "scripts/release/rules.ts"
-    ],
-    "related": [
-      "ver.pre-mode-counter"
-    ],
+    "values": ["next", "latest"],
+    "code": ["scripts/release/rules.ts"],
+    "related": ["ver.pre-mode-counter"],
     "events": [
       {
         "type": "decided",
@@ -189,12 +157,8 @@
     "statement": "In pre mode a version PR moves only the `-next.N` counter, whatever the changesets' bump types.",
     "status": "active",
     "repo": true,
-    "related": [
-      "ver.previews"
-    ],
-    "keywords": [
-      "placement"
-    ],
+    "related": ["ver.previews"],
+    "keywords": ["placement"],
     "events": [
       {
         "type": "decided",
@@ -215,16 +179,8 @@
     "statement": "On 0.x a minor may contain anything: breaking changes, and additions to the isolate seam (`IsolateContext`, `defineIsolate`, the DOM subset, the adapter hooks).",
     "status": "active",
     "since": "0.1.0",
-    "related": [
-      "ver.patch-on-0x",
-      "ver.codemod-rule"
-    ],
-    "keywords": [
-      "compatibility",
-      "migration",
-      "frameworks",
-      "rendering"
-    ],
+    "related": ["ver.patch-on-0x", "ver.codemod-rule"],
+    "keywords": ["compatibility", "migration", "frameworks", "rendering"],
     "events": [
       {
         "type": "decided",
@@ -245,13 +201,8 @@
     "statement": "On 0.x a patch holds fixes plus compatible additions outside the isolate seam: the host API, `KernelConfig` and new packages.",
     "status": "active",
     "since": "0.1.0",
-    "related": [
-      "ver.minor-on-0x"
-    ],
-    "keywords": [
-      "compatibility",
-      "host-api"
-    ],
+    "related": ["ver.minor-on-0x"],
+    "keywords": ["compatibility", "host-api"],
     "events": [
       {
         "type": "decided",
@@ -272,12 +223,8 @@
     "statement": "From 1.0 the versions are plain semver: a major breaks, a minor adds, the isolate seam included, and a patch fixes.",
     "status": "decided",
     "target": "1.0.0",
-    "related": [
-      "ver.no-major-below-1"
-    ],
-    "keywords": [
-      "compatibility"
-    ],
+    "related": ["ver.no-major-below-1"],
+    "keywords": ["compatibility"],
     "events": [
       {
         "type": "decided",
@@ -292,10 +239,7 @@
     "statement": "An `@experimental` API may change or be removed in any minor, before and after 1.0.",
     "status": "active",
     "since": "0.1.0",
-    "related": [
-      "ver.experimental-marked",
-      "ver.experimental-codemods"
-    ],
+    "related": ["ver.experimental-marked", "ver.experimental-codemods"],
     "events": [
       {
         "type": "decided",
@@ -316,9 +260,7 @@
     "statement": "Each `@experimental` API is marked `@experimental` in its TSDoc, and a change to it is called out in the changelog.",
     "status": "active",
     "since": "0.1.0",
-    "related": [
-      "ver.experimental"
-    ],
+    "related": ["ver.experimental"],
     "events": [
       {
         "type": "decided",
@@ -339,9 +281,7 @@
     "statement": "An API leaves `@experimental` through a decision recorded in its ADR. From then on it follows the minor and patch rules.",
     "status": "active",
     "repo": true,
-    "related": [
-      "ver.experimental"
-    ],
+    "related": ["ver.experimental"],
     "events": [
       {
         "type": "decided",
@@ -362,9 +302,7 @@
     "statement": "A patch to the current release comes from its `release/0.N` branch, cut at `v0.N.0` when the minor ships. Fixes collect there as cherry-picks from `main`, and a patch ships when the maintainer stages it.",
     "status": "active",
     "repo": true,
-    "code": [
-      "scripts/release/rules.ts"
-    ],
+    "code": ["scripts/release/rules.ts"],
     "related": [
       "ver.fix-main-first",
       "ver.release-branch-admitted",
@@ -404,13 +342,8 @@
     "statement": "A fix goes to `main` first. It reaches the release branch as a cherry-pick, or the same fix redone by hand where the pick doesn't apply, in its own PR that links the `main` PR, with its own regression test.",
     "status": "active",
     "repo": true,
-    "related": [
-      "ver.patch-branch",
-      "ver.small-backports"
-    ],
-    "keywords": [
-      "own-stack"
-    ],
+    "related": ["ver.patch-branch", "ver.small-backports"],
+    "keywords": ["own-stack"],
     "events": [
       {
         "type": "decided",
@@ -444,9 +377,7 @@
     "statement": "Only a small, reviewable backport goes to a release branch. A larger fix ships in the next minor, brought forward if it's urgent.",
     "status": "active",
     "repo": true,
-    "related": [
-      "ver.fix-main-first"
-    ],
+    "related": ["ver.fix-main-first"],
     "events": [
       {
         "type": "decided",
@@ -467,20 +398,10 @@
     "statement": "A release branch can stage only once it's admitted: added to the `npm` environment by its exact name, with a ruleset of its own. `release.yml` accepts `main` and that branch by exact name.",
     "status": "active",
     "repo": true,
-    "values": [
-      "main",
-      "release/0.1"
-    ],
-    "code": [
-      "scripts/release/rules.ts",
-      ".github/workflows/release.yml"
-    ],
-    "related": [
-      "ver.patch-branch"
-    ],
-    "keywords": [
-      "own-stack"
-    ],
+    "values": ["main", "release/0.1"],
+    "code": ["scripts/release/rules.ts", ".github/workflows/release.yml"],
+    "related": ["ver.patch-branch"],
+    "keywords": ["own-stack"],
     "events": [
       {
         "type": "decided",
@@ -501,9 +422,7 @@
     "statement": "One release branch exists at a time. It's deleted when the next minor takes `latest`, keeps its tags, and is never merged back into `main`.",
     "status": "active",
     "repo": true,
-    "related": [
-      "ver.patch-branch"
-    ],
+    "related": ["ver.patch-branch"],
     "events": [
       {
         "type": "decided",
@@ -524,15 +443,9 @@
     "statement": "No patch is released for an older line. `release.yml` refuses a version that would move `latest` or `next` back.",
     "status": "active",
     "repo": true,
-    "code": [
-      "scripts/release/rules.ts"
-    ],
-    "related": [
-      "ver.latest-only"
-    ],
-    "keywords": [
-      "placement"
-    ],
+    "code": ["scripts/release/rules.ts"],
+    "related": ["ver.latest-only"],
+    "keywords": ["placement"],
     "events": [
       {
         "type": "decided",
@@ -552,9 +465,7 @@
     "id": "ver.no-standing-branches",
     "statement": "There's no standing `release/0.x` branch for every minor.",
     "status": "superseded",
-    "related": [
-      "ver.patch-branch"
-    ],
+    "related": ["ver.patch-branch"],
     "events": [
       {
         "type": "rejected",
@@ -576,17 +487,9 @@
     "statement": "Every published version has an annotated tag `v<version>` on the commit it was built from, made by the `finish` run after the publish. Pushing a tag starts nothing.",
     "status": "active",
     "repo": true,
-    "code": [
-      "scripts/release/finish.ts",
-      ".github/workflows/release.yml"
-    ],
-    "related": [
-      "ver.release-workflow",
-      "ver.no-tag-first"
-    ],
-    "keywords": [
-      "commits"
-    ],
+    "code": ["scripts/release/finish.ts", ".github/workflows/release.yml"],
+    "related": ["ver.release-workflow", "ver.no-tag-first"],
+    "keywords": ["commits"],
     "events": [
       {
         "type": "decided",
@@ -613,9 +516,7 @@
     "id": "ver.no-tag-first",
     "statement": "A release isn't started by pushing its tag.",
     "status": "rejected",
-    "related": [
-      "ver.tag-per-version"
-    ],
+    "related": ["ver.tag-per-version"],
     "events": [
       {
         "type": "rejected",
@@ -630,10 +531,7 @@
     "statement": "Each release from 0.1.0 on gets a GitHub Release, made by `finish`; previews get none. Its text is `.github/releases/<version>.md` where that file exists, and the changelog sections otherwise.",
     "status": "active",
     "repo": true,
-    "code": [
-      "scripts/release/notes.ts",
-      ".github/releases/0.1.0.md"
-    ],
+    "code": ["scripts/release/notes.ts", ".github/releases/0.1.0.md"],
     "events": [
       {
         "type": "decided",
@@ -661,19 +559,10 @@
     "statement": "Every version, preview or release, is published by one workflow, `release.yml`. It's started by hand, it's a dry run unless told otherwise, and the npm dist-tag comes from the version.",
     "status": "active",
     "repo": true,
-    "values": [
-      "dry run by default"
-    ],
-    "code": [
-      ".github/workflows/release.yml"
-    ],
-    "related": [
-      "ver.stage-approve-finish",
-      "ver.tag-per-version"
-    ],
-    "keywords": [
-      "ci"
-    ],
+    "values": ["dry run by default"],
+    "code": [".github/workflows/release.yml"],
+    "related": ["ver.stage-approve-finish", "ver.tag-per-version"],
+    "keywords": ["ci"],
     "events": [
       {
         "type": "decided",
@@ -694,18 +583,9 @@
     "statement": "A version is staged by `release.yml`, then the maintainer approves each of the 13 packages on npmjs.com with 2FA, then a `finish` run checks every package's version, dist-tag and provenance before it tags.",
     "status": "active",
     "repo": true,
-    "values": [
-      "13 packages",
-      "2FA approval"
-    ],
-    "code": [
-      ".github/workflows/release.yml",
-      "scripts/release/finish.ts"
-    ],
-    "related": [
-      "ver.approval-order",
-      "ver.stage-only-trust"
-    ],
+    "values": ["13 packages", "2FA approval"],
+    "code": [".github/workflows/release.yml", "scripts/release/finish.ts"],
+    "related": ["ver.approval-order", "ver.stage-only-trust"],
     "events": [
       {
         "type": "decided",
@@ -726,15 +606,9 @@
     "statement": "The maintainer approves the staged packages in dependency order: protocol, codec, dom and vite; then bus and runtime; then host, react and preact; then balancer, devtools, webmcp and the `isoloop` CLI. None is approved until all 13 are staged.",
     "status": "active",
     "repo": true,
-    "code": [
-      "scripts/release/rules.ts"
-    ],
-    "related": [
-      "ver.stage-approve-finish"
-    ],
-    "keywords": [
-      "observability"
-    ],
+    "code": ["scripts/release/rules.ts"],
+    "related": ["ver.stage-approve-finish"],
+    "keywords": ["observability"],
     "events": [
       {
         "type": "decided",
@@ -755,11 +629,7 @@
     "statement": "Each package trusts only `release.yml` in the `npm` environment, allowed to stage and not to publish or change dist-tags. Tokens are disallowed, and there's no fallback publish.",
     "status": "active",
     "repo": true,
-    "related": [
-      "ver.stage-approve-finish",
-      "ver.no-direct-publish",
-      "ver.no-cli-approval"
-    ],
+    "related": ["ver.stage-approve-finish", "ver.no-direct-publish", "ver.no-cli-approval"],
     "events": [
       {
         "type": "decided",
@@ -779,9 +649,7 @@
     "id": "ver.no-direct-publish",
     "statement": "Packages aren't published directly from a GitHub environment, for releases or previews.",
     "status": "rejected",
-    "related": [
-      "ver.stage-only-trust"
-    ],
+    "related": ["ver.stage-only-trust"],
     "events": [
       {
         "type": "rejected",
@@ -795,9 +663,7 @@
     "id": "ver.no-cli-approval",
     "statement": "Staged packages are approved in the browser, not with the npm CLI.",
     "status": "rejected",
-    "related": [
-      "ver.stage-only-trust"
-    ],
+    "related": ["ver.stage-only-trust"],
     "events": [
       {
         "type": "rejected",
@@ -812,9 +678,7 @@
     "statement": "GitHub Pages isn't part of a release. It serves a redirect to isoloop.dev, and `pages.yml` is run by hand when that changes.",
     "status": "active",
     "repo": true,
-    "code": [
-      ".github/workflows/pages.yml"
-    ],
+    "code": [".github/workflows/pages.yml"],
     "events": [
       {
         "type": "decided",
@@ -835,20 +699,10 @@
     "statement": "The changeset check fails a changeset that asks for a `major` bump while the version is below 1.0.0, unless the PR has the `release-1.0` label.",
     "status": "active",
     "repo": true,
-    "values": [
-      "label: release-1.0"
-    ],
-    "code": [
-      "scripts/ci/changeset-check.ts",
-      ".github/workflows/changeset.yml"
-    ],
-    "related": [
-      "ver.minor-on-0x",
-      "ver.semver-from-1"
-    ],
-    "keywords": [
-      "ci"
-    ],
+    "values": ["label: release-1.0"],
+    "code": ["scripts/ci/changeset-check.ts", ".github/workflows/changeset.yml"],
+    "related": ["ver.minor-on-0x", "ver.semver-from-1"],
+    "keywords": ["ci"],
     "events": [
       {
         "type": "decided",
@@ -869,9 +723,7 @@
     "statement": "A PR whose diff only consumes changesets passes the changeset check without the `no-changeset` label. The check reads the diff, not the branch name.",
     "status": "active",
     "repo": true,
-    "code": [
-      "scripts/ci/changeset-check.ts"
-    ],
+    "code": ["scripts/ci/changeset-check.ts"],
     "events": [
       {
         "type": "decided",
@@ -892,12 +744,8 @@
     "statement": "`release.yml` stages only when every package has the same version: a `-next.N` in pre mode, or a plain `x.y.z` out of it.",
     "status": "active",
     "repo": true,
-    "code": [
-      "scripts/release/packages.ts"
-    ],
-    "related": [
-      "ver.one-version"
-    ],
+    "code": ["scripts/release/packages.ts"],
+    "related": ["ver.one-version"],
     "events": [
       {
         "type": "decided",
@@ -944,18 +792,10 @@
     "id": "ver.latest-only",
     "statement": "Only the version on npm `latest` is supported. `next` previews are never supported.",
     "status": "active",
-    "values": [
-      "latest only"
-    ],
-    "code": [
-      "SECURITY.md"
-    ],
+    "values": ["latest only"],
+    "code": ["SECURITY.md"],
     "since": "0.1.0",
-    "related": [
-      "ver.no-older-line-patch",
-      "ver.security-advisory",
-      "ver.no-support-window"
-    ],
+    "related": ["ver.no-older-line-patch", "ver.security-advisory", "ver.no-support-window"],
     "events": [
       {
         "type": "decided",
@@ -975,14 +815,9 @@
     "id": "ver.security-advisory",
     "statement": "A security bug in an unsupported version is fixed in `latest` and published as a GitHub security advisory that names the affected range and the fixed version.",
     "status": "active",
-    "code": [
-      "SECURITY.md"
-    ],
+    "code": ["SECURITY.md"],
     "since": "0.1.0",
-    "related": [
-      "ver.latest-only",
-      "ver.deprecate-known-bug"
-    ],
+    "related": ["ver.latest-only", "ver.deprecate-known-bug"],
     "events": [
       {
         "type": "decided",
@@ -1002,13 +837,9 @@
     "id": "ver.deprecate-known-bug",
     "statement": "A version range is deprecated on npm, with the message \"Upgrade to latest\", only for a known security or data-loss bug.",
     "status": "active",
-    "code": [
-      "SECURITY.md"
-    ],
+    "code": ["SECURITY.md"],
     "since": "0.1.0",
-    "related": [
-      "ver.security-advisory"
-    ],
+    "related": ["ver.security-advisory"],
     "events": [
       {
         "type": "decided",
@@ -1028,9 +859,7 @@
     "id": "ver.no-support-window",
     "statement": "The previous minor gets no support window on 0.x.",
     "status": "rejected",
-    "related": [
-      "ver.latest-only"
-    ],
+    "related": ["ver.latest-only"],
     "events": [
       {
         "type": "rejected",
@@ -1045,10 +874,7 @@
     "statement": "Each minor's changesets name its breaking changes and how to migrate. The steward checks it.",
     "status": "active",
     "repo": true,
-    "keywords": [
-      "migration",
-      "ci"
-    ],
+    "keywords": ["migration", "ci"],
     "events": [
       {
         "type": "decided",
@@ -1069,14 +895,8 @@
     "statement": "A breaking change to a stable API ships with a codemod that migrates it, in the same release, or it doesn't ship. Stable means every export the API check compares, except `@internal` ones.",
     "status": "active",
     "repo": true,
-    "related": [
-      "ver.codemod-gate",
-      "ver.migrate-command",
-      "ver.experimental-codemods"
-    ],
-    "keywords": [
-      "migration"
-    ],
+    "related": ["ver.codemod-gate", "ver.migrate-command", "ver.experimental-codemods"],
+    "keywords": ["migration"],
     "events": [
       {
         "type": "decided",
@@ -1097,16 +917,9 @@
     "statement": "A changeset whose summary starts with `breaking:` fails the changeset check unless the PR adds codemod fixtures under `packages/cli/src/migrate/<version>/fixtures/`.",
     "status": "active",
     "repo": true,
-    "code": [
-      "scripts/ci/changeset-check.ts"
-    ],
-    "related": [
-      "ver.codemod-rule"
-    ],
-    "keywords": [
-      "migration",
-      "source-layout"
-    ],
+    "code": ["scripts/ci/changeset-check.ts"],
+    "related": ["ver.codemod-rule"],
+    "keywords": ["migration", "source-layout"],
     "events": [
       {
         "type": "decided",
@@ -1127,18 +940,10 @@
     "statement": "`npx isoloop migrate` reads the installed `@isoloop/*` version and applies each codemod up to the latest; `npx isoloop migrate 0.2` names the target. It's a dry run that prints the diff unless given `--write`.",
     "status": "active",
     "knob": "`--write`",
-    "code": [
-      "packages/cli/src/migrate/run.ts"
-    ],
-    "keywords": [
-      "migration"
-    ],
+    "code": ["packages/cli/src/migrate/run.ts"],
+    "keywords": ["migration"],
     "since": "0.2.0",
-    "related": [
-      "ver.codemod-rule",
-      "ver.migrate-comments",
-      "ver.codemod-parser"
-    ],
+    "related": ["ver.codemod-rule", "ver.migrate-comments", "ver.codemod-parser"],
     "events": [
       {
         "type": "decided",
@@ -1164,16 +969,10 @@
     "id": "ver.migrate-comments",
     "statement": "A behaviour change with no syntax to rewrite gets an `// isoloop-migrate:` comment where the code uses it, and a migration section in the guide.",
     "status": "active",
-    "code": [
-      "packages/cli/src/migrate/"
-    ],
-    "keywords": [
-      "migration"
-    ],
+    "code": ["packages/cli/src/migrate/"],
+    "keywords": ["migration"],
     "since": "0.2.0",
-    "related": [
-      "ver.migrate-command"
-    ],
+    "related": ["ver.migrate-command"],
     "events": [
       {
         "type": "decided",
@@ -1199,18 +998,10 @@
     "id": "ver.codemod-parser",
     "statement": "Codemods parse TypeScript and JSX with `oxc-parser`, behind Isoloop's own `parse` and `edit` interface with conformance tests, and rewrite by text edits so the user's formatting is kept.",
     "status": "active",
-    "code": [
-      "packages/cli/src/migrate/parser.ts",
-      "packages/cli/src/migrate/edit.ts"
-    ],
-    "keywords": [
-      "migration",
-      "toolchain"
-    ],
+    "code": ["packages/cli/src/migrate/parser.ts", "packages/cli/src/migrate/edit.ts"],
+    "keywords": ["migration", "toolchain"],
     "since": "0.2.0",
-    "related": [
-      "ver.migrate-command"
-    ],
+    "related": ["ver.migrate-command"],
     "events": [
       {
         "type": "decided",
@@ -1237,13 +1028,8 @@
     "statement": "A change to an `@experimental` API gets a codemod when the change is mechanical, and a migration note otherwise.",
     "status": "active",
     "repo": true,
-    "related": [
-      "ver.experimental",
-      "ver.codemod-rule"
-    ],
-    "keywords": [
-      "migration"
-    ],
+    "related": ["ver.experimental", "ver.codemod-rule"],
+    "keywords": ["migration"],
     "events": [
       {
         "type": "decided",
@@ -1264,13 +1050,8 @@
     "statement": "`isoloop/web`'s plant-bench runs the codemods on every run branch that needs them, and a codemod that fails there blocks the release.",
     "status": "decided",
     "repo": true,
-    "related": [
-      "ver.codemod-rule"
-    ],
-    "keywords": [
-      "migration",
-      "measurement"
-    ],
+    "related": ["ver.codemod-rule"],
+    "keywords": ["migration", "measurement"],
     "events": [
       {
         "type": "decided",

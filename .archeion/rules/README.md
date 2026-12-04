@@ -4445,7 +4445,7 @@ History:
 
 ### `ver.previews`
 
-- **Code:** `.changeset/pre.json`, `scripts/release/rules.ts`
+- **Code:** `scripts/release/rules.ts`
 - **Related:** `ver.pre-mode-counter`
 - **Why:** `0.0.0-next.<sha>` didn't sort by time and led to no release.
 

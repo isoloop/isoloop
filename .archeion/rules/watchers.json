@@ -4,18 +4,10 @@
     "statement": "A watcher gets the current value per key, never the stream: a snapshot when it starts, then only the keys that changed. When several values arrive for a key between two views, only the newest is sent.",
     "status": "active",
     "experimental": true,
-    "code": [
-      "packages/bus/src/broker/watch.ts"
-    ],
-    "keywords": [
-      "keys"
-    ],
+    "code": ["packages/bus/src/broker/watch.ts"],
+    "keywords": ["keys"],
     "since": "0.2.0",
-    "related": [
-      "watch.use-topic-unchanged",
-      "watch.key-clears",
-      "watch.bus-watch"
-    ],
+    "related": ["watch.use-topic-unchanged", "watch.key-clears", "watch.bus-watch"],
     "events": [
       {
         "type": "decided",
@@ -41,15 +33,9 @@
     "id": "watch.use-topic-unchanged",
     "statement": "`useTopic` stays a stream with the same options and result; `useWatch` sits beside it, with no break and no codemod.",
     "status": "active",
-    "keywords": [
-      "migration",
-      "frameworks"
-    ],
+    "keywords": ["migration", "frameworks"],
     "since": "0.2.0",
-    "related": [
-      "watch.use-watch",
-      "watch.use-topic-not-watcher"
-    ],
+    "related": ["watch.use-watch", "watch.use-topic-not-watcher"],
     "events": [
       {
         "type": "decided",
@@ -76,16 +62,10 @@
     "statement": "Records with no key share one key, `null`. On a topic without keys, that key holds the newest value.",
     "status": "active",
     "experimental": true,
-    "code": [
-      "packages/bus/src/broker/watch.ts"
-    ],
-    "keywords": [
-      "keys"
-    ],
+    "code": ["packages/bus/src/broker/watch.ts"],
+    "keywords": ["keys"],
     "since": "0.2.0",
-    "related": [
-      "watch.current-value"
-    ],
+    "related": ["watch.current-value"],
     "events": [
       {
         "type": "decided",
@@ -112,18 +92,10 @@
     "statement": "A key leaves the view when retention removes its newest record. On a compacted topic a key's newest record stays, so its key stays. On a quiet bus a watcher holds the same value per key as a stream reader that started from `earliest`.",
     "status": "active",
     "experimental": true,
-    "code": [
-      "packages/bus/src/broker/watch.ts"
-    ],
-    "keywords": [
-      "retention",
-      "keys"
-    ],
+    "code": ["packages/bus/src/broker/watch.ts"],
+    "keywords": ["retention", "keys"],
     "since": "0.2.0",
-    "related": [
-      "watch.key-kept-after-retention",
-      "watch.version-pointers"
-    ],
+    "related": ["watch.key-kept-after-retention", "watch.version-pointers"],
     "events": [
       {
         "type": "decided",
@@ -156,13 +128,9 @@
     "statement": "A watcher's values go through the same codec and checks as a delivered record, and aren't frozen; treat them as read-only.",
     "status": "active",
     "experimental": true,
-    "keywords": [
-      "trust-boundary"
-    ],
+    "keywords": ["trust-boundary"],
     "since": "0.2.0",
-    "related": [
-      "watch.current-value"
-    ],
+    "related": ["watch.current-value"],
     "events": [
       {
         "type": "decided",
@@ -189,20 +157,10 @@
     "statement": "`ctx.bus.watch(topic, onView, { keys? })` calls `onView(view, changed)` with the whole map and the keys added, updated or cleared, and returns `unwatch()`. It has no `from`, no group, no `onGap` and nothing to commit.",
     "status": "active",
     "experimental": true,
-    "code": [
-      "packages/runtime/src/bus/bus-client.ts",
-      "packages/protocol/src/topics/watches.ts"
-    ],
-    "keywords": [
-      "keys",
-      "commits"
-    ],
+    "code": ["packages/runtime/src/bus/bus-client.ts", "packages/protocol/src/topics/watches.ts"],
+    "keywords": ["keys", "commits"],
     "since": "0.2.0",
-    "related": [
-      "watch.current-value",
-      "watch.kernel-watch",
-      "watch.many-watches"
-    ],
+    "related": ["watch.current-value", "watch.kernel-watch", "watch.many-watches"],
     "events": [
       {
         "type": "decided",
@@ -229,20 +187,10 @@
     "statement": "`useWatch(topic)` returns the map of current values, empty before the first view; `useWatch(topic, { key })` returns that key's value or `undefined`. It reads through the same external store as `useTopic`, so concurrent renders never tear.",
     "status": "active",
     "experimental": true,
-    "code": [
-      "packages/react/src/hooks/watch.ts",
-      "packages/preact/src/hooks/shared-topic.ts"
-    ],
-    "keywords": [
-      "keys",
-      "frameworks",
-      "rendering"
-    ],
+    "code": ["packages/react/src/hooks/watch.ts", "packages/preact/src/hooks/shared-topic.ts"],
+    "keywords": ["keys", "frameworks", "rendering"],
     "since": "0.2.0",
-    "related": [
-      "watch.use-watch-shared",
-      "watch.use-topic-unchanged"
-    ],
+    "related": ["watch.use-watch-shared", "watch.use-topic-unchanged"],
     "events": [
       {
         "type": "decided",
@@ -276,20 +224,10 @@
     "statement": "Components that call `useWatch` on one topic and one key, or all with no key, share one watch entry, so a component that mounts later renders the current view at once.",
     "status": "active",
     "experimental": true,
-    "code": [
-      "packages/react/src/hooks/shared-topic.ts"
-    ],
-    "keywords": [
-      "source-layout",
-      "keys",
-      "frameworks",
-      "rendering"
-    ],
+    "code": ["packages/react/src/hooks/shared-topic.ts"],
+    "keywords": ["source-layout", "keys", "frameworks", "rendering"],
     "since": "0.2.0",
-    "related": [
-      "watch.use-watch",
-      "watch.many-watches"
-    ],
+    "related": ["watch.use-watch", "watch.many-watches"],
     "events": [
       {
         "type": "decided",
@@ -316,13 +254,9 @@
     "statement": "The first line of the TSDoc of `bus.watch` and `useWatch` says a watcher skips values, and the guide opens by sending code that needs history, sums or counts to `subscribe`.",
     "status": "active",
     "experimental": true,
-    "keywords": [
-      "frameworks"
-    ],
+    "keywords": ["frameworks"],
     "since": "0.2.0",
-    "related": [
-      "watch.current-value"
-    ],
+    "related": ["watch.current-value"],
     "events": [
       {
         "type": "decided",
@@ -349,12 +283,8 @@
     "statement": "A watch needs the subscribe grant for its topic; a refused watch fails the way a refused `subscribe` does.",
     "status": "active",
     "experimental": true,
-    "code": [
-      "packages/bus/src/broker/broker.ts"
-    ],
-    "keywords": [
-      "grants"
-    ],
+    "code": ["packages/bus/src/broker/broker.ts"],
+    "keywords": ["grants"],
     "since": "0.2.0",
     "events": [
       {
@@ -382,19 +312,10 @@
     "statement": "An isolate may have any number of watches on a topic; the client runs them over one bus watch per topic per port, with the union of their keys, and each `onView` gets only its own keys. Watches and subscriptions on a topic are independent.",
     "status": "active",
     "experimental": true,
-    "code": [
-      "packages/protocol/src/topics/watches.ts",
-      "packages/runtime/src/bus/bus-client.ts"
-    ],
-    "keywords": [
-      "keys",
-      "own-stack"
-    ],
+    "code": ["packages/protocol/src/topics/watches.ts", "packages/runtime/src/bus/bus-client.ts"],
+    "keywords": ["keys", "own-stack"],
     "since": "0.2.0",
-    "related": [
-      "watch.use-watch-shared",
-      "watch.host-shares"
-    ],
+    "related": ["watch.use-watch-shared", "watch.host-shares"],
     "events": [
       {
         "type": "decided",
@@ -421,22 +342,12 @@
     "statement": "With the kernel's `dev: true`, the bus warns once in the console when an unfiltered watch holds more than 1,000 keys.",
     "status": "active",
     "experimental": true,
-    "values": [
-      "1,000 keys"
-    ],
+    "values": ["1,000 keys"],
     "knob": "`KernelConfig.dev`",
-    "code": [
-      "packages/bus/src/broker/watch.ts"
-    ],
-    "keywords": [
-      "dev-only",
-      "keys",
-      "host-api"
-    ],
+    "code": ["packages/bus/src/broker/watch.ts"],
+    "keywords": ["dev-only", "keys", "host-api"],
     "since": "0.2.0",
-    "related": [
-      "watch.fixed-constants"
-    ],
+    "related": ["watch.fixed-constants"],
     "events": [
       {
         "type": "decided",
@@ -463,16 +374,10 @@
     "statement": "Watches add `watch`, `view` and `unwatch` messages and a `seen` field on `commits` to the bus port. `PROTOCOL` stays `{ v: 1, min: 1 }`.",
     "status": "active",
     "experimental": true,
-    "code": [
-      "packages/protocol/src/messages/control.ts"
-    ],
-    "keywords": [
-      "commits"
-    ],
+    "code": ["packages/protocol/src/messages/control.ts"],
+    "keywords": ["commits"],
     "since": "0.2.0",
-    "related": [
-      "watch.snapshot-parts"
-    ],
+    "related": ["watch.snapshot-parts"],
     "events": [
       {
         "type": "decided",
@@ -506,14 +411,9 @@
     "statement": "Before it sends a new `watch` on a topic, the client drops that topic's unsent `seen`, and the bus ignores a `seen` above the last view number it sent.",
     "status": "active",
     "experimental": true,
-    "code": [
-      "packages/protocol/src/topics/watches.ts",
-      "packages/bus/src/broker/watch.ts"
-    ],
+    "code": ["packages/protocol/src/topics/watches.ts", "packages/bus/src/broker/watch.ts"],
     "since": "0.2.0",
-    "related": [
-      "watch.replaced-watch-views"
-    ],
+    "related": ["watch.replaced-watch-views"],
     "events": [
       {
         "type": "decided",
@@ -540,13 +440,9 @@
     "statement": "A view that arrives while a newer `watch` on its topic is still unanswered belongs to the replaced watch: its values are applied, but it gets no `seen`.",
     "status": "active",
     "experimental": true,
-    "code": [
-      "packages/protocol/src/topics/watches.ts"
-    ],
+    "code": ["packages/protocol/src/topics/watches.ts"],
     "since": "0.2.0",
-    "related": [
-      "watch.new-watch-drops-seen"
-    ],
+    "related": ["watch.new-watch-drops-seen"],
     "events": [
       {
         "type": "decided",
@@ -573,14 +469,9 @@
     "statement": "An append doesn't touch any watch's state; the bus only notes that the topic has news for watches with no view in flight.",
     "status": "active",
     "experimental": true,
-    "code": [
-      "packages/bus/src/broker/watch.ts"
-    ],
+    "code": ["packages/bus/src/broker/watch.ts"],
     "since": "0.2.0",
-    "related": [
-      "watch.view-built-when-sent",
-      "watch.no-slots-on-append"
-    ],
+    "related": ["watch.view-built-when-sent", "watch.no-slots-on-append"],
     "events": [
       {
         "type": "decided",
@@ -607,17 +498,10 @@
     "statement": "The bus builds a view when it sends it, reading the log from the watch's last sent offset to the tail and keeping the newest record per watched key.",
     "status": "active",
     "experimental": true,
-    "code": [
-      "packages/bus/src/broker/watch.ts"
-    ],
-    "keywords": [
-      "keys",
-      "commits"
-    ],
+    "code": ["packages/bus/src/broker/watch.ts"],
+    "keywords": ["keys", "commits"],
     "since": "0.2.0",
-    "related": [
-      "watch.no-work-on-append"
-    ],
+    "related": ["watch.no-work-on-append"],
     "events": [
       {
         "type": "decided",
@@ -644,18 +528,10 @@
     "statement": "For each watch, the bus keeps the version it last sent per key as pointers into the log, with no copied values. They decide clears and reattach.",
     "status": "active",
     "experimental": true,
-    "code": [
-      "packages/bus/src/broker/watch.ts"
-    ],
-    "keywords": [
-      "bus-restart",
-      "keys"
-    ],
+    "code": ["packages/bus/src/broker/watch.ts"],
+    "keywords": ["bus-restart", "keys"],
     "since": "0.2.0",
-    "related": [
-      "watch.key-clears",
-      "watch.reattach-have"
-    ],
+    "related": ["watch.key-clears", "watch.reattach-have"],
     "events": [
       {
         "type": "decided",
@@ -682,16 +558,10 @@
     "statement": "At most one view is in flight per watch: the bus sends the next only after the `seen` for the last.",
     "status": "active",
     "experimental": true,
-    "values": [
-      "1 view in flight"
-    ],
-    "code": [
-      "packages/bus/src/broker/watch.ts"
-    ],
+    "values": ["1 view in flight"],
+    "code": ["packages/bus/src/broker/watch.ts"],
     "since": "0.2.0",
-    "related": [
-      "watch.burst-rule"
-    ],
+    "related": ["watch.burst-rule"],
     "events": [
       {
         "type": "decided",
@@ -718,21 +588,11 @@
     "statement": "A watch's first view carries every key it asked for, in parts of at most 512 values sent back to back; every part but the last carries `more`, and `onView` runs once after the last.",
     "status": "active",
     "experimental": true,
-    "values": [
-      "512 values per part"
-    ],
-    "code": [
-      "packages/bus/src/broker/watch.ts"
-    ],
-    "keywords": [
-      "keys",
-      "budgets"
-    ],
+    "values": ["512 values per part"],
+    "code": ["packages/bus/src/broker/watch.ts"],
+    "keywords": ["keys", "budgets"],
     "since": "0.2.0",
-    "related": [
-      "watch.wire-messages",
-      "watch.snapshot-grace"
-    ],
+    "related": ["watch.wire-messages", "watch.snapshot-grace"],
     "events": [
       {
         "type": "decided",
@@ -766,20 +626,11 @@
     "statement": "The bus drops a topic's snapshot map 5 s after its last watch leaves, so a remount or a reattach within that time doesn't read the log again.",
     "status": "active",
     "experimental": true,
-    "values": [
-      "5 s"
-    ],
-    "code": [
-      "packages/bus/src/broker/watch.ts"
-    ],
-    "keywords": [
-      "bus-restart",
-      "lifecycle"
-    ],
+    "values": ["5 s"],
+    "code": ["packages/bus/src/broker/watch.ts"],
+    "keywords": ["bus-restart", "lifecycle"],
     "since": "0.2.0",
-    "related": [
-      "watch.snapshot-parts"
-    ],
+    "related": ["watch.snapshot-parts"],
     "events": [
       {
         "type": "decided",
@@ -806,14 +657,8 @@
     "statement": "The watch constants are fixed and internal: one view in flight, 512 values per part, 5 s of grace and 1,000 keys for the warning. There is no `KernelConfig.bus` setting for them.",
     "status": "active",
     "experimental": true,
-    "code": [
-      "packages/bus/src/broker/watch.ts"
-    ],
-    "keywords": [
-      "keys",
-      "lifecycle",
-      "host-api"
-    ],
+    "code": ["packages/bus/src/broker/watch.ts"],
+    "keywords": ["keys", "lifecycle", "host-api"],
     "since": "0.2.0",
     "related": [
       "watch.one-view-in-flight",
@@ -853,15 +698,9 @@
       "packages/react/src/hooks/shared-topic.ts",
       "packages/preact/src/hooks/shared-topic.ts"
     ],
-    "keywords": [
-      "frameworks",
-      "commits",
-      "rendering"
-    ],
+    "keywords": ["frameworks", "commits", "rendering"],
     "since": "0.2.0",
-    "related": [
-      "watch.burst-rule"
-    ],
+    "related": ["watch.burst-rule"],
     "events": [
       {
         "type": "decided",
@@ -908,20 +747,10 @@
     "status": "active",
     "experimental": true,
     "knob": "`KernelConfig.bus.commitIntervalMs`",
-    "code": [
-      "packages/protocol/src/topics/watches.ts"
-    ],
-    "keywords": [
-      "timeouts",
-      "commits",
-      "own-stack",
-      "host-api"
-    ],
+    "code": ["packages/protocol/src/topics/watches.ts"],
+    "keywords": ["timeouts", "commits", "own-stack", "host-api"],
     "since": "0.2.0",
-    "related": [
-      "watch.one-view-in-flight",
-      "watch.no-seen-message"
-    ],
+    "related": ["watch.one-view-in-flight", "watch.no-seen-message"],
     "events": [
       {
         "type": "decided",
@@ -955,20 +784,10 @@
     "statement": "After a bus restart, isolates and the host send `watch` again with the versions they hold, and the new bus sends only the keys that differ and clears the rest. For a memory topic it ignores those versions and sends a full snapshot, which resets the view.",
     "status": "active",
     "experimental": true,
-    "code": [
-      "packages/bus/src/broker/watch.ts",
-      "packages/protocol/src/topics/watches.ts"
-    ],
-    "keywords": [
-      "memory-topic",
-      "bus-restart",
-      "keys",
-      "restart"
-    ],
+    "code": ["packages/bus/src/broker/watch.ts", "packages/protocol/src/topics/watches.ts"],
+    "keywords": ["memory-topic", "bus-restart", "keys", "restart"],
     "since": "0.2.0",
-    "related": [
-      "watch.version-pointers"
-    ],
+    "related": ["watch.version-pointers"],
     "events": [
       {
         "type": "decided",
@@ -1009,17 +828,10 @@
     "statement": "A woken isolate watches from scratch and gets a full snapshot. A changed key on a watched topic wakes a suspended headless isolate, as a subscription does.",
     "status": "active",
     "experimental": true,
-    "code": [
-      "packages/bus/src/broker/broker.ts"
-    ],
-    "keywords": [
-      "keys",
-      "suspension"
-    ],
+    "code": ["packages/bus/src/broker/broker.ts"],
+    "keywords": ["keys", "suspension"],
     "since": "0.2.0",
-    "related": [
-      "watch.w2-pools-wake"
-    ],
+    "related": ["watch.w2-pools-wake"],
     "events": [
       {
         "type": "decided",
@@ -1046,19 +858,10 @@
     "statement": "The bus metrics have a row per watched topic: the number of watches, live keys, the transport, and totals since the bus worker started of the records on the topic and the values sent to watchers. The devtools show the ratio in words, such as \"showed 1 of every 40 records on the topic\".",
     "status": "active",
     "experimental": true,
-    "code": [
-      "packages/bus/src/server/server.ts",
-      "packages/devtools/src/index.ts"
-    ],
-    "keywords": [
-      "keys",
-      "measurement",
-      "observability"
-    ],
+    "code": ["packages/bus/src/server/server.ts", "packages/devtools/src/index.ts"],
+    "keywords": ["keys", "measurement", "observability"],
     "since": "0.2.0",
-    "related": [
-      "watch.host-shares"
-    ],
+    "related": ["watch.host-shares"],
     "events": [
       {
         "type": "decided",
@@ -1092,13 +895,8 @@
     "statement": "An isolate that uses watches needs a host of the same minor; an older host fails it at start, and there is no fallback over `subscribe`.",
     "status": "active",
     "experimental": true,
-    "errors": [
-      "runtime-too-old"
-    ],
-    "keywords": [
-      "compatibility",
-      "releases"
-    ],
+    "errors": ["runtime-too-old"],
+    "keywords": ["compatibility", "releases"],
     "since": "0.2.0",
     "events": [
       {
@@ -1120,20 +918,10 @@
     "statement": "`kernel.watch(topic, onView, { keys? })` on the host has the same signature as `ctx.bus.watch`, needs no grant, throws without contracts, and settles a view when `onView` returns.",
     "status": "active",
     "experimental": true,
-    "code": [
-      "packages/host/src/bus/controller.ts"
-    ],
-    "keywords": [
-      "grants",
-      "keys",
-      "errors",
-      "host-api"
-    ],
+    "code": ["packages/host/src/bus/controller.ts"],
+    "keywords": ["grants", "keys", "errors", "host-api"],
     "since": "0.2.0",
-    "related": [
-      "watch.bus-watch",
-      "watch.host-shares"
-    ],
+    "related": ["watch.bus-watch", "watch.host-shares"],
     "events": [
       {
         "type": "decided",
@@ -1160,16 +948,9 @@
     "statement": "The host's watches on a topic share one bus watch, run the same watch code as isolates, and are counted in the same watcher rows with no label of their own.",
     "status": "active",
     "experimental": true,
-    "code": [
-      "packages/protocol/src/topics/watches.ts",
-      "packages/host/src/bus/controller.ts"
-    ],
+    "code": ["packages/protocol/src/topics/watches.ts", "packages/host/src/bus/controller.ts"],
     "since": "0.2.0",
-    "related": [
-      "watch.kernel-watch",
-      "watch.many-watches",
-      "watch.metrics-rows"
-    ],
+    "related": ["watch.kernel-watch", "watch.many-watches", "watch.metrics-rows"],
     "events": [
       {
         "type": "decided",
@@ -1204,14 +985,8 @@
     "status": "proposed",
     "experimental": true,
     "target": "0.3.0",
-    "related": [
-      "watch.wake-from-scratch"
-    ],
-    "keywords": [
-      "replay",
-      "suspension",
-      "pools"
-    ],
+    "related": ["watch.wake-from-scratch"],
+    "keywords": ["replay", "suspension", "pools"],
     "events": [
       {
         "type": "proposed",
@@ -1227,9 +1002,7 @@
     "status": "proposed",
     "experimental": true,
     "target": "0.4.0",
-    "related": [
-      "watch.metrics-rows"
-    ],
+    "related": ["watch.metrics-rows"],
     "events": [
       {
         "type": "proposed",
@@ -1243,12 +1016,8 @@
     "id": "watch.use-topic-not-watcher",
     "statement": "`useTopic` doesn't become a watcher.",
     "status": "rejected",
-    "related": [
-      "watch.use-topic-unchanged"
-    ],
-    "keywords": [
-      "frameworks"
-    ],
+    "related": ["watch.use-topic-unchanged"],
+    "keywords": ["frameworks"],
     "events": [
       {
         "type": "rejected",
@@ -1262,12 +1031,8 @@
     "id": "watch.no-seen-message",
     "statement": "`seen` doesn't always travel on its own message.",
     "status": "rejected",
-    "related": [
-      "watch.burst-rule"
-    ],
-    "keywords": [
-      "own-stack"
-    ],
+    "related": ["watch.burst-rule"],
+    "keywords": ["own-stack"],
     "events": [
       {
         "type": "rejected",
@@ -1281,9 +1046,7 @@
     "id": "watch.no-slots-on-append",
     "statement": "Watches aren't updated on every append.",
     "status": "rejected",
-    "related": [
-      "watch.no-work-on-append"
-    ],
+    "related": ["watch.no-work-on-append"],
     "events": [
       {
         "type": "rejected",
@@ -1297,13 +1060,8 @@
     "id": "watch.key-kept-after-retention",
     "statement": "A key doesn't keep its last value after retention removes its record.",
     "status": "rejected",
-    "related": [
-      "watch.key-clears"
-    ],
-    "keywords": [
-      "retention",
-      "keys"
-    ],
+    "related": ["watch.key-clears"],
+    "keywords": ["retention", "keys"],
     "events": [
       {
         "type": "rejected",
