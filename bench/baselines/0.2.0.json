@@ -1,0 +1,584 @@
+{
+  "schema": 1,
+  "finishedAt": "2026-12-04T14:54:44.314Z",
+  "headSha": "e3b3c28e5dc91e16e350b69826fcdc434769b27a",
+  "benchCommit": "6e8c9aedbcbc1b2b65b96ab19fd827213f8fb3b9",
+  "playwright": "1.65.1",
+  "node": "v26.13.1",
+  "deviceClass": "base",
+  "machine": "bench-machine-1",
+  "rounds": 5,
+  "metrics": [
+    {
+      "id": "throughput.memory.deliveredPerSec",
+      "bench": "throughput",
+      "engine": "chromium",
+      "unit": "records/s",
+      "better": "higher",
+      "values": [70644, 70549, 70589, 70716, 70341],
+      "median": 70589,
+      "spread": {
+        "min": 70341,
+        "max": 70716,
+        "range": 375,
+        "relative": 0.005
+      },
+      "notes": ["storage: memory"]
+    },
+    {
+      "id": "throughput.memory.latencyP95",
+      "bench": "throughput",
+      "engine": "chromium",
+      "unit": "ms",
+      "better": "lower",
+      "values": [83.6, 84, 84.1, 88.5, 94],
+      "median": 84.1,
+      "spread": {
+        "min": 83.6,
+        "max": 94,
+        "range": 10.4,
+        "relative": 0.124
+      },
+      "notes": ["storage: memory"]
+    },
+    {
+      "id": "throughput.memory.deliveredPerSec",
+      "bench": "throughput",
+      "engine": "firefox",
+      "unit": "records/s",
+      "better": "higher",
+      "values": [27192, 26846, 27163, 27241, 26731],
+      "median": 27163,
+      "spread": {
+        "min": 26731,
+        "max": 27241,
+        "range": 510,
+        "relative": 0.019
+      },
+      "notes": ["storage: memory"]
+    },
+    {
+      "id": "throughput.memory.latencyP95",
+      "bench": "throughput",
+      "engine": "firefox",
+      "unit": "ms",
+      "better": "lower",
+      "values": [233, 241, 246, 239, 254],
+      "median": 241,
+      "spread": {
+        "min": 233,
+        "max": 254,
+        "range": 21,
+        "relative": 0.087
+      },
+      "notes": ["storage: memory"]
+    },
+    {
+      "id": "throughput.memory.deliveredPerSec",
+      "bench": "throughput",
+      "engine": "webkit",
+      "unit": "records/s",
+      "better": "higher",
+      "values": [102407, 97276, 90868, 115141, 118835],
+      "median": 102407,
+      "spread": {
+        "min": 90868,
+        "max": 118835,
+        "range": 27967,
+        "relative": 0.273
+      },
+      "notes": ["storage: memory"]
+    },
+    {
+      "id": "throughput.memory.latencyP95",
+      "bench": "throughput",
+      "engine": "webkit",
+      "unit": "ms",
+      "better": "lower",
+      "values": [76, 79, 87, 83, 75],
+      "median": 79,
+      "spread": {
+        "min": 75,
+        "max": 87,
+        "range": 12,
+        "relative": 0.152
+      },
+      "notes": ["storage: memory"]
+    },
+    {
+      "id": "throughput.persistent.deliveredPerSec",
+      "bench": "throughput",
+      "engine": "chromium",
+      "unit": "records/s",
+      "better": "higher",
+      "values": [61730, 62226, 61704, 61751, 61805],
+      "median": 61751,
+      "spread": {
+        "min": 61704,
+        "max": 62226,
+        "range": 522,
+        "relative": 0.008
+      },
+      "notes": ["storage: opfs"]
+    },
+    {
+      "id": "throughput.persistent.latencyP95",
+      "bench": "throughput",
+      "engine": "chromium",
+      "unit": "ms",
+      "better": "lower",
+      "values": [63.6, 62.9, 63, 63.9, 56.5],
+      "median": 63,
+      "spread": {
+        "min": 56.5,
+        "max": 63.9,
+        "range": 7.4,
+        "relative": 0.117
+      },
+      "notes": ["storage: opfs"]
+    },
+    {
+      "id": "throughput.persistent.deliveredPerSec",
+      "bench": "throughput",
+      "engine": "firefox",
+      "unit": "records/s",
+      "better": "higher",
+      "values": [12969, 12137, 13164, 13257, 13017],
+      "median": 13017,
+      "spread": {
+        "min": 12137,
+        "max": 13257,
+        "range": 1120,
+        "relative": 0.086
+      },
+      "notes": ["storage: opfs"]
+    },
+    {
+      "id": "throughput.persistent.latencyP95",
+      "bench": "throughput",
+      "engine": "firefox",
+      "unit": "ms",
+      "better": "lower",
+      "values": [444, 455, 421, 426, 444],
+      "median": 444,
+      "spread": {
+        "min": 421,
+        "max": 455,
+        "range": 34,
+        "relative": 0.077
+      },
+      "notes": ["storage: opfs"]
+    },
+    {
+      "id": "throughput.persistent.deliveredPerSec",
+      "bench": "throughput",
+      "engine": "webkit",
+      "unit": "records/s",
+      "better": "higher",
+      "values": [79302, 103466, 97276, 83822, 83507],
+      "median": 83822,
+      "spread": {
+        "min": 79302,
+        "max": 103466,
+        "range": 24164,
+        "relative": 0.288
+      },
+      "notes": ["storage: memory (open_failed)"]
+    },
+    {
+      "id": "throughput.persistent.latencyP95",
+      "bench": "throughput",
+      "engine": "webkit",
+      "unit": "ms",
+      "better": "lower",
+      "values": [87, 88, 84, 84, 90],
+      "median": 87,
+      "spread": {
+        "min": 84,
+        "max": 90,
+        "range": 6,
+        "relative": 0.069
+      },
+      "notes": ["storage: memory (open_failed)"]
+    },
+    {
+      "id": "click-to-paint.aligned.p95",
+      "bench": "click-to-paint",
+      "engine": "chromium",
+      "unit": "ms",
+      "better": "lower",
+      "values": [29.8, 29.8, 30.3, 29.7, 29.8],
+      "median": 29.8,
+      "spread": {
+        "min": 29.7,
+        "max": 30.3,
+        "range": 0.6,
+        "relative": 0.02
+      },
+      "native": {
+        "label": "main thread",
+        "values": [12.6, 12.9, 12.7, 12.7, 12.9],
+        "median": 12.7
+      }
+    },
+    {
+      "id": "click-to-paint.aligned.overheadP95",
+      "bench": "click-to-paint",
+      "engine": "chromium",
+      "unit": "ms",
+      "better": "lower",
+      "values": [17.2, 16.9, 17.6, 17, 16.9],
+      "median": 17,
+      "spread": {
+        "min": 16.9,
+        "max": 17.6,
+        "range": 0.7,
+        "relative": 0.041
+      }
+    },
+    {
+      "id": "click-to-paint.random.p95",
+      "bench": "click-to-paint",
+      "engine": "chromium",
+      "unit": "ms",
+      "better": "lower",
+      "values": [29.9, 29.6, 29.9, 30, 29.9],
+      "median": 29.9,
+      "spread": {
+        "min": 29.6,
+        "max": 30,
+        "range": 0.4,
+        "relative": 0.013
+      },
+      "native": {
+        "label": "main thread",
+        "values": [12.9, 12.7, 13, 12.8, 12.6],
+        "median": 12.8
+      }
+    },
+    {
+      "id": "click-to-paint.random.overheadP95",
+      "bench": "click-to-paint",
+      "engine": "chromium",
+      "unit": "ms",
+      "better": "lower",
+      "values": [17, 16.9, 16.9, 17.2, 17.3],
+      "median": 17,
+      "spread": {
+        "min": 16.9,
+        "max": 17.3,
+        "range": 0.4,
+        "relative": 0.024
+      }
+    },
+    {
+      "id": "click-to-paint.aligned.p95",
+      "bench": "click-to-paint",
+      "engine": "firefox",
+      "unit": "ms",
+      "better": "lower",
+      "values": [17, 17, 18, 17, 18],
+      "median": 17,
+      "spread": {
+        "min": 17,
+        "max": 18,
+        "range": 1,
+        "relative": 0.059
+      },
+      "native": {
+        "label": "main thread",
+        "values": [3, 4, 4, 4, 4],
+        "median": 4
+      }
+    },
+    {
+      "id": "click-to-paint.aligned.overheadP95",
+      "bench": "click-to-paint",
+      "engine": "firefox",
+      "unit": "ms",
+      "better": "lower",
+      "values": [14, 13, 14, 13, 14],
+      "median": 14,
+      "spread": {
+        "min": 13,
+        "max": 14,
+        "range": 1,
+        "relative": 0.071
+      }
+    },
+    {
+      "id": "click-to-paint.random.p95",
+      "bench": "click-to-paint",
+      "engine": "firefox",
+      "unit": "ms",
+      "better": "lower",
+      "values": [17, 18, 17, 17, 17],
+      "median": 17,
+      "spread": {
+        "min": 17,
+        "max": 18,
+        "range": 1,
+        "relative": 0.059
+      },
+      "native": {
+        "label": "main thread",
+        "values": [4, 4, 4, 4, 4],
+        "median": 4
+      }
+    },
+    {
+      "id": "click-to-paint.random.overheadP95",
+      "bench": "click-to-paint",
+      "engine": "firefox",
+      "unit": "ms",
+      "better": "lower",
+      "values": [13, 14, 13, 13, 13],
+      "median": 13,
+      "spread": {
+        "min": 13,
+        "max": 14,
+        "range": 1,
+        "relative": 0.077
+      }
+    },
+    {
+      "id": "click-to-paint.aligned.p95",
+      "bench": "click-to-paint",
+      "engine": "webkit",
+      "unit": "ms",
+      "better": "lower",
+      "values": [13, 13, 13, 14, 13],
+      "median": 13,
+      "spread": {
+        "min": 13,
+        "max": 14,
+        "range": 1,
+        "relative": 0.077
+      },
+      "native": {
+        "label": "main thread",
+        "values": [12, 12, 12, 12, 12],
+        "median": 12
+      }
+    },
+    {
+      "id": "click-to-paint.aligned.overheadP95",
+      "bench": "click-to-paint",
+      "engine": "webkit",
+      "unit": "ms",
+      "better": "lower",
+      "values": [1, 1, 1, 2, 1],
+      "median": 1,
+      "spread": {
+        "min": 1,
+        "max": 2,
+        "range": 1,
+        "relative": 1
+      }
+    },
+    {
+      "id": "click-to-paint.random.p95",
+      "bench": "click-to-paint",
+      "engine": "webkit",
+      "unit": "ms",
+      "better": "lower",
+      "values": [13, 13, 13, 12, 13],
+      "median": 13,
+      "spread": {
+        "min": 12,
+        "max": 13,
+        "range": 1,
+        "relative": 0.077
+      },
+      "native": {
+        "label": "main thread",
+        "values": [13, 13, 13, 12, 13],
+        "median": 13
+      }
+    },
+    {
+      "id": "click-to-paint.random.overheadP95",
+      "bench": "click-to-paint",
+      "engine": "webkit",
+      "unit": "ms",
+      "better": "lower",
+      "values": [0, 0, 0, 0, 0],
+      "median": 0,
+      "spread": {
+        "min": 0,
+        "max": 0,
+        "range": 0,
+        "relative": 0
+      }
+    },
+    {
+      "id": "memory.vanilla.perIsolateMB",
+      "bench": "memory",
+      "engine": "chromium",
+      "unit": "MB",
+      "better": "lower",
+      "values": [0.5, 0.5, 0.5, 0.5, 0.5],
+      "median": 0.5,
+      "spread": {
+        "min": 0.5,
+        "max": 0.5,
+        "range": 0,
+        "relative": 0
+      }
+    },
+    {
+      "id": "memory.preact.perIsolateMB",
+      "bench": "memory",
+      "engine": "chromium",
+      "unit": "MB",
+      "better": "lower",
+      "values": [0.55, 0.55, 0.55, 0.55, 0.55],
+      "median": 0.55,
+      "spread": {
+        "min": 0.55,
+        "max": 0.55,
+        "range": 0,
+        "relative": 0
+      }
+    },
+    {
+      "id": "memory.react.perIsolateMB",
+      "bench": "memory",
+      "engine": "chromium",
+      "unit": "MB",
+      "better": "lower",
+      "values": [1.08, 1.08, 1.08, 1.08, 1.08],
+      "median": 1.08,
+      "spread": {
+        "min": 1.08,
+        "max": 1.08,
+        "range": 0,
+        "relative": 0
+      }
+    },
+    {
+      "id": "pools.pooled.startMs",
+      "bench": "pools",
+      "engine": "chromium",
+      "unit": "ms",
+      "better": "lower",
+      "values": [46, 46, 44, 45, 46],
+      "median": 46,
+      "spread": {
+        "min": 44,
+        "max": 46,
+        "range": 2,
+        "relative": 0.043
+      },
+      "native": {
+        "label": "own workers",
+        "values": [146, 143, 145, 145, 143],
+        "median": 145
+      }
+    },
+    {
+      "id": "pools.pooled.pssMB",
+      "bench": "pools",
+      "engine": "chromium",
+      "unit": "MB",
+      "better": "lower",
+      "values": [9.1, 9, 8.2, 9.1, 9.4],
+      "median": 9.1,
+      "spread": {
+        "min": 8.2,
+        "max": 9.4,
+        "range": 1.2,
+        "relative": 0.132
+      },
+      "native": {
+        "label": "own workers",
+        "values": [66.4, 65.6, 66.4, 66.1, 66],
+        "median": 66.1
+      }
+    },
+    {
+      "id": "pools.pooled.startMs",
+      "bench": "pools",
+      "engine": "firefox",
+      "unit": "ms",
+      "better": "lower",
+      "values": [79, 80, 79, 77, 80],
+      "median": 79,
+      "spread": {
+        "min": 77,
+        "max": 80,
+        "range": 3,
+        "relative": 0.038
+      },
+      "native": {
+        "label": "own workers",
+        "values": [223, 212, 217, 225, 216],
+        "median": 217
+      }
+    },
+    {
+      "id": "pools.pooled.pssMB",
+      "bench": "pools",
+      "engine": "firefox",
+      "unit": "MB",
+      "better": "lower",
+      "values": [23.1, 22.7, 23.4, 22.9, 23.3],
+      "median": 23.1,
+      "spread": {
+        "min": 22.7,
+        "max": 23.4,
+        "range": 0.7,
+        "relative": 0.03
+      },
+      "native": {
+        "label": "own workers",
+        "values": [83.3, 82.8, 83.5, 84.7, 84],
+        "median": 83.5
+      }
+    },
+    {
+      "id": "pools.pooled.startMs",
+      "bench": "pools",
+      "engine": "webkit",
+      "unit": "ms",
+      "better": "lower",
+      "values": [43, 42, 42, 45, 42],
+      "median": 42,
+      "spread": {
+        "min": 42,
+        "max": 45,
+        "range": 3,
+        "relative": 0.071
+      },
+      "native": {
+        "label": "own workers",
+        "values": [108, 112, 104, 100, 106],
+        "median": 106
+      }
+    },
+    {
+      "id": "pools.pooled.pssMB",
+      "bench": "pools",
+      "engine": "webkit",
+      "unit": "MB",
+      "better": "lower",
+      "values": [13.4, 13.3, 12.9, 13.6, 13.4],
+      "median": 13.4,
+      "spread": {
+        "min": 12.9,
+        "max": 13.6,
+        "range": 0.7,
+        "relative": 0.052
+      },
+      "native": {
+        "label": "own workers",
+        "values": [60.4, 59.4, 59.5, 62, 59.2],
+        "median": 59.5
+      }
+    }
+  ],
+  "reports": {
+    "codec": "\n RUN  v5.0.5 /work/bench/codec\n\nstdout | codec.browser-bench.ts > speed and size\n[Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15]\n\ntrades (100,000 records, best of 5)\ncodec                       encode/s    decode/s   bytes\n@isoloop/codec             1,492,537   2,083,333    90.8\nJSON + UTF-8                 520,833   1,041,667   122.6\n@msgpack/msgpack             420,168     621,118    91.8\nmsgpackr                   1,123,596     775,194    93.8\ncbor-x                     1,754,386     534,759    93.8\n\nbook updates (100,000 records, best of 5)\ncodec                       encode/s    decode/s   bytes\n@isoloop/codec               434,783     371,747   443.5\nJSON + UTF-8                 158,983     240,385   448.8\n@msgpack/msgpack             173,913     265,957   445.4\nmsgpackr                     348,432     307,692   447.4\ncbor-x                       418,410     307,692   447.4\n\nfour-loops (100,000 records, best of 5)\ncodec                       encode/s    decode/s   bytes\n@isoloop/codec             4,347,826   4,761,905    19.1\nJSON + UTF-8                 970,874   1,818,182    22.2\n@msgpack/msgpack             735,294   1,562,500    19.3\nmsgpackr                   3,030,303   4,166,667    20.3\ncbor-x                     3,703,704   2,702,703    20.5\n\nspeed relative to @isoloop/codec (encode, decode)\ntrades        @msgpack/msgpack      0.28×   0.30×\ntrades        msgpackr              0.75×   0.37×\ntrades        cbor-x                1.18×   0.26×\nbook updates  @msgpack/msgpack      0.40×   0.72×\nbook updates  msgpackr              0.80×   0.83×\nbook updates  cbor-x                0.96×   0.83×\nfour-loops    @msgpack/msgpack      0.17×   0.33×\nfour-loops    msgpackr              0.70×   0.88×\nfour-loops    cbor-x                0.85×   0.57×\n ✓  webkit  codec.browser-bench.ts (1 test) 35994ms\n   ✓ speed and size 35988ms\nstdout | codec.browser-bench.ts > speed and size\n[Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.8154.6 Safari/537.36]\n\ntrades (100,000 records, best of 5)\ncodec                       encode/s    decode/s   bytes\n@isoloop/codec             1,226,994   1,748,252    90.8\nJSON + UTF-8                 286,205     774,593   122.6\n@msgpack/msgpack             234,247     775,194    91.8\nmsgpackr                   1,329,787   1,086,957    93.8\ncbor-x                       997,009   1,030,928    93.8\n\nbook updates (100,000 records, best of 5)\ncodec                       encode/s    decode/s   bytes\n@isoloop/codec               335,796     387,147   443.5\nJSON + UTF-8                 121,773     260,960   448.8\n@msgpack/msgpack             147,710     386,847   445.4\nmsgpackr                     320,102     535,045   447.4\ncbor-x                       250,564     514,668   447.4\n\nfour-loops (100,000 records, best of 5)\ncodec                       encode/s    decode/s   bytes\n@isoloop/codec             4,291,845   6,410,256    19.1\nJSON + UTF-8                 467,290   1,228,501    22.2\n@msgpack/msgpack             400,962   1,934,236    19.3\nmsgpackr                   4,000,000   4,566,210    20.3\ncbor-x                     2,906,977   3,968,254    20.5\n\nspeed relative to @isoloop/codec (encode, decode)\ntrades        @msgpack/msgpack      0.19×   0.44×\ntrades        msgpackr              1.08×   0.62×\ntrades        cbor-x                0.81×   0.59×\nbook updates  @msgpack/msgpack      0.44×   1.00×\nbook updates  msgpackr              0.95×   1.38×\nbook updates  cbor-x                0.75×   1.33×\nfour-loops    @msgpack/msgpack      0.09×   0.30×\nfour-loops    msgpackr              0.93×   0.71×\nfour-loops    cbor-x                0.68×   0.62×\n ✓  chromium  codec.browser-bench.ts (1 test) 39960ms\n   ✓ speed and size 39959ms\nstdout | codec.browser-bench.ts > speed and size\n[Mozilla/5.0 (X11; Linux x86_64; rv:159.0) Gecko/20100101 Firefox/159.0]\n\ntrades (100,000 records, best of 5)\ncodec                       encode/s    decode/s   bytes\n@isoloop/codec               769,231     621,118    90.8\nJSON + UTF-8                 383,142     518,135   122.6\n@msgpack/msgpack             257,732     282,486    91.8\nmsgpackr                   1,075,269     568,182    93.8\ncbor-x                     1,030,928     632,911    93.8\n\nbook updates (100,000 records, best of 5)\ncodec                       encode/s    decode/s   bytes\n@isoloop/codec               302,115     217,391   443.5\nJSON + UTF-8                 102,564     149,925   448.8\n@msgpack/msgpack             157,480     123,916   445.4\nmsgpackr                     355,872     327,869   447.4\ncbor-x                       328,947     324,675   447.4\n\nfour-loops (100,000 records, best of 5)\ncodec                       encode/s    decode/s   bytes\n@isoloop/codec             2,325,581   2,777,778    19.1\nJSON + UTF-8               1,204,819   1,176,471    22.2\n@msgpack/msgpack             418,410     666,667    19.3\nmsgpackr                   2,777,778   3,333,333    20.3\ncbor-x                     2,325,581   2,439,024    20.5\n\nspeed relative to @isoloop/codec (encode, decode)\ntrades        @msgpack/msgpack      0.34×   0.45×\ntrades        msgpackr              1.40×   0.91×\ntrades        cbor-x                1.34×   1.02×\nbook updates  @msgpack/msgpack      0.52×   0.57×\nbook updates  msgpackr              1.18×   1.51×\nbook updates  cbor-x                1.09×   1.49×\nfour-loops    @msgpack/msgpack      0.18×   0.24×\nfour-loops    msgpackr              1.19×   1.20×\nfour-loops    cbor-x                1.00×   0.88×\n ✓  firefox  codec.browser-bench.ts (1 test) 47860ms\n   ✓ speed and size 47858ms\n\n Test Files  3 passed (3)\n      Tests  3 passed (3)\n   Start at  14:53:52\n   Duration  51.52s (tests 99%, worker 1%)\n\n$ vitest run --config bench/codec/vitest.config.ts\n"
+  },
+  "failures": []
+}

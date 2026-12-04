@@ -6,6 +6,7 @@ What was decided and shipped, by date, newest first. The order ahead is in the [
 
 - [M13 Benchmark gate](m13-benchmark-gate.md) was grilled (Q1–Q17, yes to all, with Q2, Q4, Q12–Q14 and Q17 revised in the same session). The gate runs the `bench/` set on bench machine 1 on request, never on its own, since bench mode pauses the server's other containers; a fork runs it and posts a `bench-gate` status and comment on the PR with `gh`, so the server still holds no GitHub credentials. A regression against the `0.2.0` baseline fails it (5 rounds, median, more than 10% or twice the spread); the design §9 budgets are shown as met or not met and become floors once a release meets them. No ADR. M5b Delivery batching starts once the runner, budgets and baseline merge, not after the PR posting.
 - M13 Benchmark gate, Q18: a gated bench that crashes in any round fails the gate, shown as crashed in round N apart from regressions (decision 16).
+- M13 Benchmark gate, Q21: the §9 budgets the `0.2.0` baseline meets on every engine they apply to (idle memory per isolate for vanilla, Preact and React) are marked met and fail the gate from then on; throughput and click-to-paint overhead are not met yet (decision 17).
 - `@isoloop/*` 0.2.0 released: [M8 Watchers](m8-watchers.md) W1 and the issues labelled `0.2`. `main` moves on to `0.3.0-next.N` previews; `release/0.2` replaces `release/0.1` as the live line.
 
 ## 2026-12-03
