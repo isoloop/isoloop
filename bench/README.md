@@ -75,10 +75,10 @@ The result file is the run's JSON (`bench/gate/result.ts`): every metric with it
 
 ## Comparing and reading the result
 
-Compare a run with a baseline, then render the verdict:
+Compare a run with a baseline, then render the verdict. No baseline is recorded yet, so there's no file under `bench/baselines/` to compare with:
 
 ```sh
-node bench/gate/compare.ts bench/baselines/0.2.0.json gate-results/gate.json --out verdict.json
+node bench/gate/compare.ts bench/baselines/<version>.json gate-results/gate.json --out verdict.json
 node bench/gate/report.ts verdict.json
 ```
 
@@ -110,7 +110,7 @@ The maintainer accepts a regression in the session that runs the gate, naming th
 
 A baseline is the JSON of a gate run on bench machine 1, kept at `bench/baselines/<version>.json`. It records the bench code's commit, the Playwright version and the device class.
 
-- **The first** is recorded on `v0.2.0`.
+- **The first** is the gate run at `v0.2.0`. Until it's merged, the folder doesn't exist.
 - **A change to a gated bench** re-records that bench's baseline on the same version, in the same PR: the new bench code against that version's packages.
 - **A minor release** moves the baseline to that release.
 - **A Playwright bump** re-records the baseline in the same PR, since the browsers change with it.
