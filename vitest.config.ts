@@ -83,11 +83,15 @@ export default defineConfig({
       node('vite'),
       node('cli'),
       node('webmcp'),
-      // The CI scripts' logic (scripts/ci), and the bundle guard's (bench/bundle-size).
+      // The CI scripts' logic (scripts/ci), and the bundle guard's (bench/bundle-size), the benchmark gate's (bench/gate).
       {
         test: {
           name: 'scripts',
-          include: ['scripts/**/*.test.ts', 'bench/bundle-size/**/*.test.ts'],
+          include: [
+            'scripts/**/*.test.ts',
+            'bench/bundle-size/**/*.test.ts',
+            'bench/gate/**/*.test.ts',
+          ],
           environment: 'node',
         },
       },

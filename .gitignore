@@ -39,3 +39,5 @@ bench-results/
 /.claude/worktrees/
 /.claude/settings.local.json
 /.claude/.cc-writes/
+gate-results/
+.gate-home/
