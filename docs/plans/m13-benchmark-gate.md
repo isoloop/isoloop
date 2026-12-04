@@ -34,6 +34,7 @@ Added 2026-11-20 as a note; given an id on 2026-11-24; grilled on 2026-12-04.
 15. **No ADR:** the trigger no longer touches CI security, so these decisions live here and in the [history](history.md).
 16. **A crash fails the gate:** a gated bench that crashes in any round fails the gate, shown as crashed in round N, apart from regressions. (Added 2026-12-04, Q18.)
 17. **Budgets met at 0.2.0 become floors:** each §9 budget the `0.2.0` baseline meets is marked met and fails the gate from then on. (Added 2026-12-04, Q21.)
+18. **A minimum absolute change:** a gated metric may set a minimum change below which it never fails, 2 ms for click-to-paint, since that bench measures whole milliseconds and WebKit's overhead is 0–1 ms. (Added 2026-12-04, Q22.)
 
 ## Tasks
 
@@ -45,6 +46,6 @@ Added 2026-11-20 as a note; given an id on 2026-11-24; grilled on 2026-12-04.
 | 4 | Baseline on `v0.2.0`, recorded on bench machine 1 | fork (bench run) | #579 |
 | 5 | Post script: the `bench-gate` status and the PR comment through `gh` | Sonnet agent | #578 |
 | 6 | Docs: `bench/README.md` and the `CONTRIBUTING.md` pointer | Sonnet agent | Not started |
-| 7 | First gate run on a real PR | fork | Not started |
+| 7 | First gate run on a real PR | fork | #581 |
 
 M5b Delivery batching can start once tasks 2–4 merge.
