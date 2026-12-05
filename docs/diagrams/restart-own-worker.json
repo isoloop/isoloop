@@ -88,8 +88,8 @@
       "sources": [
         {
           "path": "packages/runtime/src/bus/bus-client.ts",
-          "line": 6,
-          "end_line": 13,
+          "line": 10,
+          "end_line": 17,
           "label": "at least once, commits per interval",
           "anchor": "* - `subscribe` runs handlers one record at a time, in order. With"
         }

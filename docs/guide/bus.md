@@ -121,6 +121,8 @@ From the host, `kernel.subscribe(topic, fn, { from })` reads a topic on the main
 
 ## Publishing many records at once
 
+The publishes an isolate makes in one microtask, such as a loop of `ctx.bus.publish` calls, reach the bus as one message, and their answers come back together. Each still resolves or rejects on its own: a record that fails its schema rejects only its own `publish`. Nothing changes in your code.
+
 `publish` rejects with `bus_unavailable` once 1,000 calls are waiting for an answer, and a publish that has not resolved is waiting. In an isolate that holds at any time, for `ctx.bus.publish` and `ctx.bus.request` together. A catch-up burst after a block, such as a tab coming back or a long task ending, can reach it. The error message names the limit.
 
 `kernel.publish` follows the same rule while the bus worker restarts: its publishes and requests wait in a buffer of 1,000, and new ones reject with `bus_unavailable` until the new bus answers.

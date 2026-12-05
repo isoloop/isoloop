@@ -3,6 +3,10 @@
  * worker over the port from `init`, never through the main thread (ADR 0005).
  *
  * - `publish` resolves on the broker's `result`, or rejects with a `BusError`.
+ *   The publishes made in one microtask go out together, as one `publishes`
+ *   message answered by one `results` (ADR 0028, decision 1); a lone one goes
+ *   as `publish`. Anything else sent meanwhile sends them first, so the bus
+ *   sees messages in the order they were made.
  * - `subscribe` runs handlers one record at a time, in order. With
  *   `autoCommit` (default) a record counts as settled once its handler
  *   returns, so delivery is at least once. A handler that throws stops the
@@ -43,6 +47,7 @@ import {
   type CommitPoint,
   type IsolateToBus,
   type OnView,
+  type PublishEntry,
   type StartPosition,
   type TopicRef,
   type TypedRecord,
@@ -263,7 +268,28 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
   /** Counts bus ports: a new one after each bus restart. */
   let ports = 0;
 
+  /** Publishes held to the end of the microtask, in the order they were made. */
+  let held: { msg: Pending['msg']; entry: PublishEntry }[] = [];
+  /** Sends the held publishes: one alone as a `publish`, several as a `publishes`. */
+  const flush = (): void => {
+    if (held.length === 0) return;
+    const out = held;
+    held = [];
+    const [only] = out;
+    if (out.length === 1 && only) {
+      port.postMessage(only.msg);
+      return;
+    }
+    port.postMessage({
+      v: 1,
+      t: 'publishes',
+      p: { records: out.map((h) => h.entry) },
+    } satisfies IsolateToBus);
+  };
+
   const send = (msg: IsolateToBus): void => {
+    // Held publishes were made first: they go first.
+    flush();
     port.postMessage(msg);
   };
 
@@ -278,7 +304,12 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
     return new Promise((settle) => {
       const withId = { ...msg, id };
       pending.set(id, { msg: withId, settle });
-      send(withId);
+      if (msg.t !== 'publish') {
+        send(withId);
+        return;
+      }
+      if (held.length === 0) queueMicrotask(flush);
+      held.push({ msg: withId, entry: { id, ...msg.p } });
     });
   };
 
@@ -377,6 +408,15 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
         if (!p || msg.re === undefined) return;
         pending.delete(msg.re);
         p.settle(msg.p);
+        return;
+      }
+      case 'results': {
+        for (const { re, p: r } of msg.p.results) {
+          const p = pending.get(re);
+          if (!p) continue;
+          pending.delete(re);
+          p.settle(r);
+        }
         return;
       }
       case 'deliver': {
@@ -526,6 +566,8 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
       ports++;
       old.close();
       listen(next);
+      // Held publishes are pending too: re-sent below, one by one, in order.
+      held = [];
       const unanswered = [...pending.values()];
       for (const p of unanswered) {
         if (p.msg.t !== 'subscribe' && p.msg.t !== 'watch') continue;

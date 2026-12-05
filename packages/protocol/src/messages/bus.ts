@@ -141,7 +141,20 @@ export type IsolateToBus =
       { topic: string; keys?: readonly WatchKey[]; have?: readonly [WatchKey, number][] }
     >
   /** Ends the port's watch on a topic (ADR 0023, point 13). @experimental */
-  | Envelope<'unwatch', { topic: string }>;
+  | Envelope<'unwatch', { topic: string }>
+  /**
+   * Several publishes made in one microtask, in the order they were made, each
+   * with its own `id`. The broker handles each record as if it came alone and
+   * answers with `results`, one entry per record.
+   * @internal
+   */
+  | Envelope<'publishes', { records: PublishEntry[] }>;
+
+/**
+ * One record of a `publishes` message: what a `publish` carries, plus its `id`.
+ * @internal
+ */
+export type PublishEntry = { id: string; topic: string; key?: string; value: unknown } & PublishId;
 
 /** Bus port: bus worker → isolate. */
 export type BusToIsolate =
@@ -157,6 +170,12 @@ export type BusToIsolate =
   /** A memory topic was lost in a bus restart (ADR 0007). */
   | Envelope<'reset', { topic: string; reason: 'bus_restart' }>
   | Envelope<'result', CallResult>
+  /**
+   * The answers to `publishes` records settled in the same microtask, one
+   * entry per record, `re` its `id`.
+   * @internal
+   */
+  | Envelope<'results', { results: { re: string; p: CallResult }[] }>
   /**
    * The keys of a watched topic that changed (ADR 0023, points 13 and 15 to
    * 18). `values` holds the newest value per changed key, `cleared` the keys
@@ -189,12 +208,14 @@ export const ISOLATE_TO_BUS: MessageTypes<IsolateToBus> = {
   reply: true,
   watch: true,
   unwatch: true,
+  publishes: true,
 };
 
 export const BUS_TO_ISOLATE: MessageTypes<BusToIsolate> = {
   deliver: true,
   reset: true,
   result: true,
+  results: true,
   view: true,
 };
 

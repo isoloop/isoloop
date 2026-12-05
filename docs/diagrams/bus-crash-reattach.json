@@ -22,15 +22,15 @@
       "sources": [
         {
           "path": "packages/runtime/src/bus/bus-client.ts",
-          "line": 20,
-          "end_line": 26,
+          "line": 24,
+          "end_line": 30,
           "label": "reattach: re-subscribe, re-send",
           "anchor": "* - On `reattach` (a bus restart) it swaps the port, drops the commits still"
         },
         {
           "path": "packages/runtime/src/bus/bus-client.ts",
-          "line": 523,
-          "end_line": 552,
+          "line": 563,
+          "end_line": 592,
           "label": "reattach in order",
           "anchor": "reattach(next) {"
         }
@@ -73,8 +73,8 @@
       "sources": [
         {
           "path": "packages/bus/src/server/server.ts",
-          "line": 421,
-          "end_line": 428,
+          "line": 446,
+          "end_line": 453,
           "label": "the bus beats",
           "anchor": "const startBeat = (everyMs: number): void => {"
         }
@@ -88,15 +88,15 @@
       "sources": [
         {
           "path": "packages/bus/src/server/server.ts",
-          "line": 496,
-          "end_line": 524,
+          "line": 521,
+          "end_line": 549,
           "label": "boot: lock, OPFS or memory",
           "anchor": "const boot = async (p: Extract<HostToBus, { t: 'boot' }>['p']): Promise<void> => {"
         },
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1313,
-          "end_line": 1316,
+          "line": 1365,
+          "end_line": 1368,
           "label": "one reset per memory topic",
           "anchor": "if (conn.reset && !conn.reset.has(name) && !this.#durable(name)) {"
         }

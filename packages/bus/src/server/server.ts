@@ -185,6 +185,20 @@ function holdPort(
       return;
     }
     const msg = e.data;
+    if (isPublishes(msg)) {
+      // Each record counts against the limit, as if sent alone: the records
+      // that fit are held, the rest are answered `bus_unavailable` now.
+      const room = Math.max(0, limit - buffered);
+      const kept = msg.p.records.slice(0, room);
+      for (const r of msg.p.records.slice(room)) {
+        const id: unknown = typeof r === 'object' && r !== null ? Reflect.get(r, 'id') : undefined;
+        if (typeof id === 'string') reject(port, id);
+      }
+      if (kept.length === 0) return;
+      buffered += kept.length;
+      held.held.push({ ...msg, p: { ...msg.p, records: kept } });
+      return;
+    }
     if (isPublishLike(msg)) {
       if (buffered >= limit) {
         if (typeof msg.id === 'string') reject(port, msg.id);
@@ -197,6 +211,17 @@ function holdPort(
   port.start();
   return held;
 }
+
+const isPublishes = (m: unknown): m is { t: 'publishes'; p: { records: unknown[] } } =>
+  typeof m === 'object' &&
+  m !== null &&
+  't' in m &&
+  m.t === 'publishes' &&
+  'p' in m &&
+  typeof m.p === 'object' &&
+  m.p !== null &&
+  'records' in m.p &&
+  Array.isArray(m.p.records);
 
 const isPublishLike = (m: unknown): m is { t: string; id?: unknown } =>
   typeof m === 'object' && m !== null && 't' in m && (m.t === 'publish' || m.t === 'request');

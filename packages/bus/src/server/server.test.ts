@@ -61,6 +61,37 @@ describe('bus shell', () => {
     a.port1.close();
   });
 
+  it('counts each record of a publishes against the limit while contracts load', async () => {
+    const bus = shell(3);
+    const a = isolate();
+    bus.send({
+      v: 1,
+      t: 'attach',
+      p: { isolateId: 'A', grants: { publish: ['*'], subscribe: [] }, port: a.port2 },
+    });
+    a.port1.postMessage({ v: 1, t: 'publish', id: 'p1', p: { topic: 'counts.v1', value: 1 } });
+    a.port1.postMessage({
+      v: 1,
+      t: 'publishes',
+      p: {
+        records: ['p2', 'p3', 'p4'].map((id) => ({ id, topic: 'counts.v1', value: 1 })),
+      },
+    });
+    // Room for two more after p1: p2 and p3 are held, p4 is turned away now.
+    await vi.waitUntil(() => a.result('p4'));
+    expect(a.result('p4')).toMatchObject({ ok: false, error: { code: 'bus_unavailable' } });
+    expect(a.result('p2')).toBeUndefined();
+    bus.release();
+    await vi.waitUntil(() => a.inbox.some((m) => m.t === 'results'));
+    const results = a.inbox.flatMap((m) => (m.t === 'results' ? m.p.results : []));
+    expect(results.map((r) => [r.re, r.p])).toEqual([
+      ['p2', { ok: true, value: { offset: 1 } }],
+      ['p3', { ok: true, value: { offset: 2 } }],
+    ]);
+    expect(a.result('p1')).toEqual({ ok: true, value: { offset: 0 } });
+    a.port1.close();
+  });
+
   it('drops a port detached before contracts load', async () => {
     const bus = shell();
     const a = isolate();
