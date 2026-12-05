@@ -17,6 +17,7 @@ import {
   type BusToHost,
   type BusToIsolate,
   type CallResult,
+  type DeliveryConfig,
   type DurabilityDegraded,
   type ErrorCode,
   type HostToBus,
@@ -478,12 +479,14 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
     storage: LogStorage,
     stored: StoredState,
     dev: boolean,
+    delivery: DeliveryConfig | undefined,
   ): Promise<{ b: Broker; restored: { topic: string; head: number }[] }> => {
     const engine = new TsEngine({ storage });
     const b = new Broker({
       contracts: list,
       engine,
       dev,
+      ...(delivery ? { delivery } : {}),
       onWake: (isolateId, topic) => post({ v: 1, t: 'wake', p: { isolateId, topic } }),
       onSeed: (e) => post({ v: 1, t: 'seed', p: e }),
     });
@@ -534,7 +537,7 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
     let built: Awaited<ReturnType<typeof build>>;
     try {
       // Persistent topics come back from disk before anything is let in.
-      built = await build(list, storage, stored, dev);
+      built = await build(list, storage, stored, dev, p.delivery);
     } catch (e) {
       if (!(e instanceof DOMException)) {
         // A stored record broke the restore: a crash while loading. The host
@@ -550,7 +553,7 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
       // The files, not a record: run in memory, as when they don't open.
       console.warn('[isoloop] persistent topics are in memory: reading them back failed', e);
       storage = new MemoryStorage();
-      built = await build(list, storage, await storage.open(), dev);
+      built = await build(list, storage, await storage.open(), dev, p.delivery);
       degraded = 'open_failed';
     }
     const { b, restored } = built;
