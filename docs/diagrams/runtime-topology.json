@@ -51,8 +51,8 @@
       "sources": [
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 804,
-          "end_line": 810,
+          "line": 810,
+          "end_line": 816,
           "label": "unsupported_browser",
           "anchor": "export function createKernel(config: KernelConfig): Kernel {"
         },
@@ -82,8 +82,8 @@
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1116,
-          "end_line": 1137,
+          "line": 1122,
+          "end_line": 1143,
           "label": "pool fate",
           "anchor": "* A pool's members share fate (M2c, ADR 0001). When one crashes for a",
           "anchor_offset": 1
@@ -194,8 +194,8 @@
       "sources": [
         {
           "path": "packages/host/src/kernel/loader.ts",
-          "line": 135,
-          "end_line": 156,
+          "line": 138,
+          "end_line": 159,
           "label": "own worker",
           "anchor": "const loadOwn = (o: LoadOptions): LoadedWorker => {"
         },
@@ -219,8 +219,8 @@
       "sources": [
         {
           "path": "packages/host/src/kernel/loader.ts",
-          "line": 158,
-          "end_line": 204,
+          "line": 161,
+          "end_line": 207,
           "label": "members join one worker",
           "anchor": "const loadMember = (o: LoadOptions, name: string): LoadedWorker => {"
         },
@@ -293,8 +293,8 @@
         },
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1124,
-          "end_line": 1148,
+          "line": 1183,
+          "end_line": 1207,
           "label": "persistent values must encode",
           "anchor": "#check(name: string, r: Validated | undefined, persistent = false): CallResult {"
         }
@@ -310,22 +310,22 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 932,
-          "end_line": 988,
+          "line": 991,
+          "end_line": 1047,
           "label": "publish gates",
           "anchor": "#publish("
         },
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1020,
-          "end_line": 1059,
+          "line": 1079,
+          "end_line": 1118,
           "label": "dedup, check, append, fan out",
           "anchor": "#finish(name: string, topic: Topic, p: Pending): void {"
         },
         {
           "path": "packages/bus/src/server/server.ts",
-          "line": 426,
-          "end_line": 433,
+          "line": 449,
+          "end_line": 456,
           "label": "the bus worker's beat",
           "anchor": "const startBeat = (everyMs: number): void => {"
         }
@@ -341,8 +341,8 @@
       "sources": [
         {
           "path": "packages/bus/src/server/server.ts",
-          "line": 515,
-          "end_line": 529,
+          "line": 538,
+          "end_line": 552,
           "label": "OPFS or the memory fallback",
           "anchor": "const persistent = p.topics.some((t) => t.durability === 'persistent');"
         },

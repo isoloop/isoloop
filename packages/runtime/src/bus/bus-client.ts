@@ -43,6 +43,7 @@ import {
   type CommitPoint,
   type IsolateToBus,
   type OnView,
+  type PublishEntry,
   type StartPosition,
   type TopicRef,
   type TypedRecord,
@@ -194,6 +195,12 @@ export type BusClientOptions = {
   commitIntervalMs?: number;
   /** The broker's credit per subscription; commits go out early at half of it. Default 1,000. */
   credit?: number;
+  /**
+   * M5b spike (prototype A): publishes made in one microtask go out as one
+   * `publishes` message, answered by one `results`. Default false.
+   * @internal
+   */
+  batchPublish?: boolean;
 };
 
 /** A random epoch: a new isolate instance, so a new one per client. */
@@ -263,7 +270,26 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
   /** Counts bus ports: a new one after each bus restart. */
   let ports = 0;
 
+  /** Publishes waiting for the end of the microtask (`batchPublish`), in order. */
+  let batch: { msg: Pending['msg']; entry: PublishEntry }[] = [];
+  /** Sends the held publishes: alone as a `publish`, together as a `publishes`. */
+  const flushBatch = (): void => {
+    if (batch.length === 0) return;
+    const held = batch;
+    batch = [];
+    if (held.length === 1 && held[0]) {
+      port.postMessage(held[0].msg);
+      return;
+    }
+    port.postMessage({
+      v: 1,
+      t: 'publishes',
+      p: { records: held.map((h) => h.entry) },
+    } satisfies IsolateToBus);
+  };
   const send = (msg: IsolateToBus): void => {
+    // Anything else sent after held publishes goes after them, so order holds.
+    flushBatch();
     port.postMessage(msg);
   };
 
@@ -279,6 +305,23 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
       const withId = { ...msg, id };
       pending.set(id, { msg: withId, settle });
       send(withId);
+    });
+  };
+
+  /** `call` for a publish under `batchPublish`: held to the end of the microtask. */
+  const callBatched = (msg: Extract<IsolateToBus, { t: 'publish' }>): Promise<CallResult> => {
+    if (pending.size >= limit) {
+      return Promise.resolve({
+        ok: false,
+        error: { code: 'bus_unavailable', message: tooManyCalls(limit) },
+      });
+    }
+    const id = `b${++nextId}`;
+    return new Promise((settle) => {
+      const withId = { ...msg, id };
+      pending.set(id, { msg: withId, settle });
+      if (batch.length === 0) queueMicrotask(flushBatch);
+      batch.push({ msg: withId, entry: { id, ...msg.p } });
     });
   };
 
@@ -379,6 +422,15 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
         p.settle(msg.p);
         return;
       }
+      case 'results': {
+        for (const { re, p: r } of msg.p.results) {
+          const p = pending.get(re);
+          if (!p) continue;
+          pending.delete(re);
+          p.settle(r);
+        }
+        return;
+      }
       case 'deliver': {
         const sub = subs.get(msg.p.topic);
         if (!sub) return;
@@ -447,7 +499,8 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
         seq: ++seq,
       };
       if (opts.key !== undefined) p.key = opts.key;
-      check(await call({ v: 1, t: 'publish', p }));
+      const msg = { v: 1, t: 'publish', p } as const;
+      check(await (o.batchPublish ? callBatched(msg) : call(msg)));
     },
 
     subscribe(topic, fn, opts = {}) {
@@ -526,6 +579,8 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
       ports++;
       old.close();
       listen(next);
+      // Held publishes are pending too: re-sent below, one by one, in order.
+      batch = [];
       const unanswered = [...pending.values()];
       for (const p of unanswered) {
         if (p.msg.t !== 'subscribe' && p.msg.t !== 'watch') continue;

@@ -82,9 +82,10 @@ type HarnessConfig = {
   routing?: boolean;
   basePath?: string;
   agents?: { expose: string[]; timeoutMs?: number };
-  /** M5b spike: `coalesce` is prototype B's switch. */
+  /** M5b spike: `batchPublish` is prototype A's switch, `coalesce` prototype B's. */
   bus?: {
     commitIntervalMs?: number;
+    batchPublish?: boolean;
     coalesce?: { mode: 'fixed' | 'adaptive'; window: 'tick' | number; max?: number };
   };
   onNavigate?: (req: {

@@ -190,7 +190,19 @@ function holdPort(
       return;
     }
     const msg = e.data;
-    if (isPublishLike(msg)) {
+    if (isPublishes(msg)) {
+      // M5b spike (prototype A): each record counts against the limit.
+      const ids = msg.p.records.flatMap((r) =>
+        typeof r === 'object' && r !== null && typeof Reflect.get(r, 'id') === 'string'
+          ? [String(Reflect.get(r, 'id'))]
+          : [],
+      );
+      if (buffered + ids.length > limit) {
+        for (const id of ids) reject(port, id);
+        return;
+      }
+      buffered += ids.length;
+    } else if (isPublishLike(msg)) {
       if (buffered >= limit) {
         if (typeof msg.id === 'string') reject(port, msg.id);
         return;
@@ -202,6 +214,17 @@ function holdPort(
   port.start();
   return held;
 }
+
+const isPublishes = (m: unknown): m is { t: 'publishes'; p: { records: unknown[] } } =>
+  typeof m === 'object' &&
+  m !== null &&
+  't' in m &&
+  m.t === 'publishes' &&
+  'p' in m &&
+  typeof m.p === 'object' &&
+  m.p !== null &&
+  'records' in m.p &&
+  Array.isArray(m.p.records);
 
 const isPublishLike = (m: unknown): m is { t: string; id?: unknown } =>
   typeof m === 'object' && m !== null && 't' in m && (m.t === 'publish' || m.t === 'request');

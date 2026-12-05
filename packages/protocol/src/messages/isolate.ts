@@ -34,6 +34,8 @@ export type InitPayload = {
   wake?: boolean;
   /** `KernelConfig.bus.commitIntervalMs` (ADR 0016, decision 1). Default 100. */
   commitIntervalMs?: number;
+  /** M5b spike (prototype A): `KernelConfig.bus.batchPublish`. @internal */
+  batchPublish?: boolean;
   /** `KernelConfig.dev`: the runtime warns when the isolate uses a deprecated shape (ADR 0012). Default `false`. */
   dev?: boolean;
 };

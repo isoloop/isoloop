@@ -44,16 +44,16 @@
       "sources": [
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1116,
-          "end_line": 1137,
+          "line": 1122,
+          "end_line": 1143,
           "label": "pool fate",
           "anchor": "* A pool's members share fate (M2c, ADR 0001). When one crashes for a",
           "anchor_offset": 1
         },
         {
           "path": "packages/host/src/kernel/loader.ts",
-          "line": 158,
-          "end_line": 204,
+          "line": 161,
+          "end_line": 207,
           "label": "join the pool, leave it",
           "anchor": "const loadMember = (o: LoadOptions, name: string): LoadedWorker => {"
         }

@@ -185,6 +185,12 @@ export type KernelConfig = {
      * @internal
      */
     coalesce?: { mode: 'fixed' | 'adaptive'; window: 'tick' | number; max?: number };
+    /**
+     * M5b spike (prototype A): isolates send the publishes made in one
+     * microtask as one message. Default false.
+     * @internal
+     */
+    batchPublish?: boolean;
   };
 };
 
@@ -1422,6 +1428,7 @@ export function createKernel(config: KernelConfig): Kernel {
         renderFmt: manifest.surface ? ISOLOOP_DOM_FMT : 'none',
         heartbeatMs: everyMs,
         commitIntervalMs,
+        ...(config.bus?.batchPublish ? { batchPublish: true } : {}),
         busPort,
         ...(o.wake ? { wake: true } : {}),
         ...(manifest.pool === undefined ? {} : { pool: manifest.pool }),

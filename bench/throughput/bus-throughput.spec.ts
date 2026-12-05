@@ -36,14 +36,24 @@ const RECORDS = 20_000;
 const WINDOW = 500;
 const MATRIX = process.env['BENCH_MATRIX'] === '1';
 const VARIANT = process.env['BENCH_VARIANT'] || 'main';
-/** M5b spike: the kernel config each variant runs with. `b-*` are prototype B (broker coalescing). */
-const BUS_CONFIGS: Record<string, object> = {
-  'b-fixed': { bus: { coalesce: { mode: 'fixed', window: 'tick' } } },
-  'b-adaptive': { bus: { coalesce: { mode: 'adaptive', window: 'tick' } } },
-  'b-fixed-1ms': { bus: { coalesce: { mode: 'fixed', window: 1 } } },
-  'b-adaptive-1ms': { bus: { coalesce: { mode: 'adaptive', window: 1 } } },
+/**
+ * M5b spike: the kernel config each variant runs with. `a` is prototype A
+ * (client publish batching), `b-*` prototype B (broker coalescing), `ab-*` both.
+ */
+const B: Record<string, object> = {
+  fixed: { mode: 'fixed', window: 'tick' },
+  adaptive: { mode: 'adaptive', window: 'tick' },
+  'fixed-1ms': { mode: 'fixed', window: 1 },
+  'adaptive-1ms': { mode: 'adaptive', window: 1 },
 };
-const BUS_CONFIG = BUS_CONFIGS[VARIANT] ?? {};
+const configFor = (v: string): object => {
+  if (v === 'a') return { bus: { batchPublish: true } };
+  const [, which = '', mode = ''] = /^(b|ab)-(.+)$/.exec(v) ?? [];
+  const coalesce = B[mode];
+  if (!coalesce) return {};
+  return { bus: { coalesce, ...(which === 'ab' ? { batchPublish: true } : {}) } };
+};
+const BUS_CONFIG = configFor(VARIANT);
 /** The matrix keeps total deliveries about the same: records per publisher shrink as subscribers grow. */
 const recordsFor = (subscribers: number): number => Math.min(20_000, 200_000 / subscribers);
 const SINGLE_RECORDS = 200;
