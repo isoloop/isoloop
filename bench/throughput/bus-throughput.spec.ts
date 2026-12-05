@@ -21,7 +21,8 @@
  *
  * With BENCH_MATRIX=1 the M5b matrix runs as well (plan m5b-delivery-batching,
  * work item 1), never gated: the memory topic at 1, 10, 50 and 100 subscribers
- * (`bus-matrix-memory-<n>-<engine>.json`), a single-record latency case
+ * (`bus-matrix-memory-<n>-<engine>.json`), one publish per task
+ * (`bus-matrix-pertask-<engine>.json`), a single-record latency case
  * (`bus-single-<engine>.json`) and a 10-subscriber case with a real Zod schema
  * (`bus-zod-<engine>.json`). None of these names match `bus-throughput-*`, which
  * is what the gate's extractor reads. BENCH_VARIANT labels every report.
@@ -141,6 +142,50 @@ export default {
         await ctx.bus.publish(tp, { seq, sentAt: abs(), pad });
         await new Promise((resolve) => setTimeout(resolve, gapMs));
       }
+      void ctx.bus.publish(ctl, { published: records, ms: abs() - t0 });
+    }, { from: 'latest' });
+  },
+};
+`;
+
+/**
+ * One publish per macrotask, as an app that publishes from an event handler does:
+ * a MessageChannel tick between publishes (setTimeout would be clamped to 4 ms),
+ * still at most `window` unanswered.
+ */
+const PERTASK_PUBLISHER = `
+const tp = { name: 'tp.v1' };
+const ctl = { name: 'tp.ctl.v1' };
+const abs = () => performance.timeOrigin + performance.now();
+export default {
+  start(ctx) {
+    const { records, window } = ctx.config;
+    const pad = 'x'.repeat(80);
+    const channel = new MessageChannel();
+    const tick = () =>
+      new Promise((resolve) => {
+        channel.port1.onmessage = () => resolve();
+        channel.port2.postMessage(0);
+      });
+    let started = false;
+    ctx.bus.subscribe(ctl, async (r) => {
+      if (started || r.value.go !== true) return;
+      started = true;
+      const t0 = abs();
+      let inFlight = 0;
+      let room = null;
+      for (let seq = 0; seq < records; seq++) {
+        while (inFlight >= window) await new Promise((resolve) => (room = resolve));
+        inFlight++;
+        ctx.bus.publish(tp, { seq, sentAt: abs(), pad }).then(() => {
+          inFlight--;
+          const wake = room;
+          room = null;
+          if (wake) wake();
+        });
+        await tick();
+      }
+      while (inFlight > 0) await new Promise((resolve) => (room = resolve));
       void ctx.bus.publish(ctl, { published: records, ms: abs() - t0 });
     }, { from: 'latest' });
   },
@@ -373,6 +418,42 @@ test.describe('M5b matrix', () => {
       expect(f.delivered).toBe(f.expected);
     });
   }
+
+  test('bus matrix, memory: 1 publisher, one publish per task, 10 subscribers', async ({
+    page,
+  }, info) => {
+    test.setTimeout(300_000);
+    const result = await run(page, {
+      durability: 'memory',
+      subscribers: SUBSCRIBERS,
+      records: RECORDS,
+      publisher: PERTASK_PUBLISHER,
+    });
+    const f = figures(result, SUBSCRIBERS, RECORDS);
+    const report = {
+      bench: 'bus-matrix-pertask',
+      variant: VARIANT,
+      browser: info.project.name,
+      durability: 'memory',
+      /** One publish per macrotask (a MessageChannel tick between them), at most `window` unanswered. */
+      publishShape: 'one per task',
+      subscribers: SUBSCRIBERS,
+      records: RECORDS,
+      window: WINDOW,
+      recordBytes: '≈200 (as the bus estimates them)',
+      deliveredPerSec: f.deliveredPerSec,
+      publishedPerSec: f.publishedPerSec,
+      latencyMs: f.latencyMs,
+      contractsLoadMs: round(result.busReadyMs),
+      mainThreadMessages: result.messages,
+    };
+    console.log(
+      `bus matrix, one publish per task: ${f.deliveredPerSec} records/s delivered, ${f.publishedPerSec} published, ` +
+        `latency p50 ${f.latencyMs.p50} / p95 ${f.latencyMs.p95} / p99 ${f.latencyMs.p99} ms`,
+    );
+    await write(info, 'bus-matrix-pertask', report);
+    expect(f.delivered).toBe(f.expected);
+  });
 
   test('bus single record: 1 publisher, 1 idle subscriber, memory', async ({ page }, info) => {
     test.setTimeout(120_000);

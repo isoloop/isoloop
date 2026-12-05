@@ -89,6 +89,7 @@ Without `BENCH_MATRIX` the bench runs the two gated cases as before. `BENCH_VARI
 | Case | Files in `bench-results/` | What it reports |
 | --- | --- | --- |
 | Memory topic at 1, 10, 50 and 100 subscribers | `bus-matrix-memory-<n>-<engine>.json` | 1 publisher, 200-byte records, window 500. Records per publisher are `min(20000, 200000 / n)`: 20,000, 20,000, 4,000 and 2,000. `deliveredPerSec`, `publishedPerSec`, delivery latency p50/p95/p99/max, `records`, `subscribers`. |
+| One publish per task | `bus-matrix-pertask-<engine>.json` | 1 publisher, 10 subscribers, memory topic, 200-byte records, window 500, 20,000 records. The publisher sends one record per macrotask (a `MessageChannel` tick between publishes), so records reach the bus one at a time, as from an app's event handlers; the other cases send many in one task. Same fields as the cases above, plus `publishShape`. |
 | Single record | `bus-single-<engine>.json` | 1 publisher, 1 idle subscriber, memory topic. One record, wait for its delivery, 50 ms gap, 200 times. Publish-to-delivery latency p50/p95/p99/max in ms: what a record costs when nothing else is in flight. |
 | Zod schema | `bus-zod-<engine>.json` | 10 subscribers, memory topic, 20,000 records, contracts with a real Zod schema instead of the hand-built validator. `deliveredPerSec` and `busReadyMs`, the time to a ready bus including loading Zod and the contracts. |
 
