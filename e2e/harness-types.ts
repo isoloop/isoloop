@@ -82,6 +82,11 @@ type HarnessConfig = {
   routing?: boolean;
   basePath?: string;
   agents?: { expose: string[]; timeoutMs?: number };
+  /** M5b spike: `coalesce` is prototype B's switch. */
+  bus?: {
+    commitIntervalMs?: number;
+    coalesce?: { mode: 'fixed' | 'adaptive'; window: 'tick' | number; max?: number };
+  };
   onNavigate?: (req: {
     href: string;
     replace: boolean;

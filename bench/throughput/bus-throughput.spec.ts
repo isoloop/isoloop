@@ -35,6 +35,14 @@ const RECORDS = 20_000;
 const WINDOW = 500;
 const MATRIX = process.env['BENCH_MATRIX'] === '1';
 const VARIANT = process.env['BENCH_VARIANT'] || 'main';
+/** M5b spike: the kernel config each variant runs with. `b-*` are prototype B (broker coalescing). */
+const BUS_CONFIGS: Record<string, object> = {
+  'b-fixed': { bus: { coalesce: { mode: 'fixed', window: 'tick' } } },
+  'b-adaptive': { bus: { coalesce: { mode: 'adaptive', window: 'tick' } } },
+  'b-fixed-1ms': { bus: { coalesce: { mode: 'fixed', window: 1 } } },
+  'b-adaptive-1ms': { bus: { coalesce: { mode: 'adaptive', window: 1 } } },
+};
+const BUS_CONFIG = BUS_CONFIGS[VARIANT] ?? {};
 /** The matrix keeps total deliveries about the same: records per publisher shrink as subscribers grow. */
 const recordsFor = (subscribers: number): number => Math.min(20_000, 200_000 / subscribers);
 const SINGLE_RECORDS = 200;
@@ -182,12 +190,21 @@ async function run(page: Page, r: Run): Promise<Result> {
   await expect(page.locator('body[data-ready]')).toBeAttached();
   const zodUrl = r.zod ? await page.evaluate(() => window.harness.zodUrl) : undefined;
   const out: unknown = await page.evaluate(
-    async ({ contracts, publisher, subscriber, subscribers, records, window: win, gapMs }) => {
+    async ({
+      contracts,
+      publisher,
+      subscriber,
+      subscribers,
+      records,
+      window: win,
+      gapMs,
+      busConfig,
+    }) => {
       // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the page
       const blob = (code: string) =>
         URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
       const t0 = performance.now();
-      const kernel = await window.harness.createBusKernel(blob(contracts));
+      const kernel = await window.harness.createBusKernel(blob(contracts), busConfig);
       let busReadyMs = -1;
       kernel.on('bus:ready', () => {
         busReadyMs = performance.now() - t0;
@@ -236,6 +253,7 @@ async function run(page: Page, r: Run): Promise<Result> {
       records: r.records,
       window: WINDOW,
       gapMs: r.gapMs ?? 0,
+      busConfig: BUS_CONFIG,
     },
   );
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the shape page.evaluate returned above

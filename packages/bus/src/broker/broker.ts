@@ -94,6 +94,38 @@ export type BrokerOptions = {
   onWake?: (isolateId: string, topic: string) => void;
   /** Seeding news for the host: rejected source records and ended seeds (ADR 0003, decision 18). */
   onSeed?: (e: SeedEvent) => void;
+  /**
+   * M5b spike (prototype B): coalesce `deliver`s across tasks. Off by default.
+   * @internal
+   */
+  coalesce?: CoalesceOptions;
+  /** Default: a `MessageChannel` round trip. The `'tick'` window; injectable for tests. */
+  tick?: (fn: () => void) => void;
+};
+
+/**
+ * M5b spike (prototype B). `fixed`: a subscription's records wait for the
+ * window (or until `max` are ready) before a `deliver` goes out. `adaptive`:
+ * a subscription that had no `deliver` in the current window gets its records
+ * at once; one that had waits for the window to end (or `max`), so a lone
+ * record never waits and a stream is sent once per window.
+ *
+ * @internal
+ */
+export type CoalesceOptions = {
+  mode: 'fixed' | 'adaptive';
+  /** `'tick'`: one `MessageChannel` round trip. A number: that many ms. */
+  window: 'tick' | number;
+  /** Records ready that send at once, whatever the window. Default 64. */
+  max?: number;
+};
+
+/** Per subscription or group: the coalescing window's state (prototype B). */
+type Window = {
+  /** A window is running; its end pumps. */
+  armed: boolean;
+  /** A `deliver` went out in the current window (adaptive: later records wait). */
+  hot: boolean;
 };
 
 /**
@@ -198,6 +230,8 @@ type Subscription = {
   seq: number;
   /** A pump is queued for the next microtask. */
   scheduled: boolean;
+  /** Prototype B's window. */
+  win: Window;
 };
 
 /** A delivered record's offset, the `seq` of the delivery it went out in, and its place in it. */
@@ -225,6 +259,8 @@ type Group = {
   /** Offsets a departed member left uncommitted, delivered again before anything new. */
   redeliver: number[];
   scheduled: boolean;
+  /** Prototype B's window. */
+  win: Window;
 };
 
 type Connection = {
@@ -314,6 +350,8 @@ export class Broker {
   readonly #batch: number;
   readonly #inboxLimit: number;
   readonly #timers: Timers;
+  readonly #coalesce: Required<CoalesceOptions> | undefined;
+  readonly #tick: (fn: () => void) => void;
   readonly #durable: (topic: string) => boolean;
   #storageFull = false;
   readonly #topics = new Map<string, Topic>();
@@ -352,6 +390,9 @@ export class Broker {
     this.#batch = opts.batchSize ?? 64;
     this.#inboxLimit = opts.inboxLimit ?? 1000;
     this.#timers = opts.timers ?? { set: (fn, ms) => void setTimeout(fn, ms) };
+    const coalesce = opts.coalesce ?? forcedCoalesce();
+    this.#coalesce = coalesce && { max: 64, ...coalesce };
+    this.#tick = opts.tick ?? channelTick();
     this.#durable = opts.durable ?? ((topic) => this.#engine.durable(topic));
     this.#onWake = opts.onWake ?? (() => {});
     this.#onSeed = opts.onSeed ?? (() => {});
@@ -1314,6 +1355,7 @@ export class Broker {
       unacked: [],
       seq: 0,
       scheduled: false,
+      win: { armed: false, hot: false },
     };
     conn.subs.set(name, sub);
     if (group === undefined) {
@@ -1347,6 +1389,7 @@ export class Broker {
         unacked: [],
         redeliver: [],
         scheduled: false,
+        win: { armed: false, hot: false },
       };
       this.#groups.set(id, g);
     }
@@ -1466,13 +1509,67 @@ export class Broker {
     queueMicrotask(() => {
       sub.scheduled = false;
       // The subscription may have been replaced, dropped or detached meanwhile.
-      if (
-        this.#conns.get(sub.conn.isolateId) === sub.conn &&
-        sub.conn.subs.get(sub.topic) === sub
-      ) {
-        this.#pump(sub);
-      }
+      if (!this.#live(sub)) return;
+      if (this.#hold(sub.win, sub.cursor, sub.topic, () => this.#live(sub) && this.#pumpSub(sub)))
+        return;
+      this.#pumpSub(sub);
     });
+  }
+
+  #live(sub: Subscription): boolean {
+    return this.#conns.get(sub.conn.isolateId) === sub.conn && sub.conn.subs.get(sub.topic) === sub;
+  }
+
+  #liveGroup(g: Group): boolean {
+    return this.#groups.get(`${g.topic}\u0000${g.name}`) === g;
+  }
+
+  /** Pumps, then opens a window if that sent anything (prototype B). */
+  #pumpSub(sub: Subscription): void {
+    const seq = sub.seq;
+    this.#pump(sub);
+    if (this.#coalesce && sub.seq !== seq)
+      this.#sent(sub.win, () => this.#live(sub) && this.#pumpSub(sub));
+  }
+
+  #pumpGroupWin(g: Group): void {
+    const seqs = g.members.reduce((n, m) => n + m.seq, 0);
+    this.#pumpGroup(g);
+    if (this.#coalesce && g.members.reduce((n, m) => n + m.seq, 0) !== seqs)
+      this.#sent(g.win, () => this.#liveGroup(g) && this.#pumpGroupWin(g));
+  }
+
+  /**
+   * Prototype B: true when this pump waits for the window's end, which then
+   * calls `pump`. `max` records ready always send at once.
+   */
+  #hold(w: Window, cursor: number, topic: string, pump: () => void, extra = 0): boolean {
+    const c = this.#coalesce;
+    if (!c) return false;
+    if (this.#engine.head(topic) - cursor + extra >= c.max) return false;
+    if (c.mode === 'adaptive' && !w.hot) return false;
+    this.#arm(w, pump);
+    return true;
+  }
+
+  /** A `deliver` went out: the window is hot until it ends. */
+  #sent(w: Window, pump: () => void): void {
+    w.hot = true;
+    this.#arm(w, pump);
+  }
+
+  #arm(w: Window, pump: () => void): void {
+    if (w.armed) return;
+    w.armed = true;
+    const end = (): void => {
+      w.armed = false;
+      // Cooled down unless the pump at the window's end sends again.
+      w.hot = false;
+      pump();
+    };
+    const c = this.#coalesce;
+    if (c?.window === 'tick') this.#tick(end);
+    else this.#timers.set(end, c?.window ?? 0);
   }
 
   /**
@@ -1491,7 +1588,18 @@ export class Broker {
     g.scheduled = true;
     queueMicrotask(() => {
       g.scheduled = false;
-      if (this.#groups.get(`${g.topic}\u0000${g.name}`) === g) this.#pumpGroup(g);
+      if (!this.#liveGroup(g)) return;
+      if (
+        this.#hold(
+          g.win,
+          g.cursor,
+          g.topic,
+          () => this.#liveGroup(g) && this.#pumpGroupWin(g),
+          g.redeliver.length,
+        )
+      )
+        return;
+      this.#pumpGroupWin(g);
     });
   }
 
@@ -1648,6 +1756,52 @@ export class Broker {
     }
     for (const m of batches.keys()) flush(m);
   }
+}
+
+/**
+ * Spike only: `ISOLOOP_M5B_COALESCE=fixed|adaptive|fixed-1ms|adaptive-1ms`
+ * turns prototype B on for every broker, so the existing unit tests run
+ * against it unchanged.
+ */
+function forcedCoalesce(): CoalesceOptions | undefined {
+  const proc: unknown = Reflect.get(globalThis, 'process');
+  const vars: unknown =
+    typeof proc === 'object' && proc !== null ? Reflect.get(proc, 'env') : undefined;
+  const env: unknown =
+    typeof vars === 'object' && vars !== null
+      ? Reflect.get(vars, 'ISOLOOP_M5B_COALESCE')
+      : undefined;
+  if (typeof env !== 'string' || env === '') return undefined;
+  const [mode, ms] = env.split('-');
+  if (mode !== 'fixed' && mode !== 'adaptive') return undefined;
+  return { mode, window: ms === '1ms' ? 1 : 'tick' };
+}
+
+/**
+ * One `MessageChannel` round trip per tick, shared by every waiting window:
+ * the next task, without `setTimeout`'s clamp (prototype B).
+ */
+function channelTick(): (fn: () => void) => void {
+  let queue: (() => void)[] = [];
+  let port: MessagePort | undefined;
+  return (fn) => {
+    if (!port) {
+      const ch = new MessageChannel();
+      ch.port2.addEventListener('message', () => {
+        const run = queue;
+        queue = [];
+        for (const f of run) f();
+      });
+      ch.port2.start();
+      // Node keeps a port with a handler alive; the bus worker doesn't care.
+      for (const end of [ch.port1, ch.port2]) {
+        const unref: unknown = Reflect.get(end, 'unref');
+        if (typeof unref === 'function') Reflect.apply(unref, end, []);
+      }
+      port = ch.port1;
+    }
+    if (queue.push(fn) === 1) port.postMessage(0);
+  };
 }
 
 /** Runs a Standard Schema, turning a throw or a rejection into a result. */

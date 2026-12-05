@@ -92,6 +92,8 @@ export type BusControllerOptions = {
   inboxLimit?: number;
   /** `KernelConfig.bus.commitIntervalMs` for the host's own subscriptions (ADR 0016). Default 100. */
   commitIntervalMs?: number;
+  /** M5b spike (prototype B): `KernelConfig.bus.coalesce`, passed to the bus at boot. */
+  coalesce?: Extract<HostToBus, { t: 'boot' }>['p']['coalesce'];
 };
 
 export type HostSubscription = {
@@ -399,6 +401,7 @@ export function createBusController(o: BusControllerOptions): BusController {
         dev: o.dev,
         ...(safeMode ? { safeMode: true } : {}),
         ...(mine > 0 ? { restart: true } : {}),
+        ...(o.coalesce ? { coalesce: o.coalesce } : {}),
       },
     } satisfies HostToBus);
     for (const q of queue.splice(0)) w.postMessage(q.msg, q.transfer);

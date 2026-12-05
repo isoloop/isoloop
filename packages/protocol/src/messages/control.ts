@@ -178,6 +178,11 @@ export type HostToBus =
         safeMode?: boolean;
         /** A bus restart: the worker it replaces may still hold the files' lock a moment. */
         restart?: boolean;
+        /**
+         * M5b spike (prototype B): coalesce `deliver`s across tasks.
+         * @internal
+         */
+        coalesce?: { mode: 'fixed' | 'adaptive'; window: 'tick' | number; max?: number };
       }
     >
   /**

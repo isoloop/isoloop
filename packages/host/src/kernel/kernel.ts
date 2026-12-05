@@ -179,6 +179,12 @@ export type KernelConfig = {
      * crash can redeliver up to one interval of records. Default 100.
      */
     commitIntervalMs?: number;
+    /**
+     * M5b spike (prototype B): the broker coalesces `deliver`s across tasks.
+     * Default off.
+     * @internal
+     */
+    coalesce?: { mode: 'fixed' | 'adaptive'; window: 'tick' | number; max?: number };
   };
 };
 
@@ -1491,6 +1497,7 @@ export function createKernel(config: KernelConfig): Kernel {
           contracts: config.contracts,
           heartbeatMs: everyMs,
           commitIntervalMs,
+          ...(config.bus?.coalesce ? { coalesce: config.bus.coalesce } : {}),
           supervisor: cfg,
           hostLagMs: () => hostLag.total(),
           dev: config.dev ?? false,

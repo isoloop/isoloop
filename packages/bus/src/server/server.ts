@@ -24,7 +24,13 @@ import {
   type TopicConfig,
   type TopicWatchMetrics,
 } from '@isoloop/protocol';
-import { Broker, publishId, type BrokerStats, type BusPort } from '../broker/broker';
+import {
+  Broker,
+  publishId,
+  type BrokerStats,
+  type BusPort,
+  type CoalesceOptions,
+} from '../broker/broker';
 import type { WatchStats } from '../broker/watch';
 import { MemoryStorage } from '../engine/memory-storage';
 import { TsEngine } from '../engine/ts-engine';
@@ -478,12 +484,14 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
     storage: LogStorage,
     stored: StoredState,
     dev: boolean,
+    coalesce?: CoalesceOptions,
   ): Promise<{ b: Broker; restored: { topic: string; head: number }[] }> => {
     const engine = new TsEngine({ storage });
     const b = new Broker({
       contracts: list,
       engine,
       dev,
+      ...(coalesce ? { coalesce } : {}),
       onWake: (isolateId, topic) => post({ v: 1, t: 'wake', p: { isolateId, topic } }),
       onSeed: (e) => post({ v: 1, t: 'seed', p: e }),
     });
@@ -534,7 +542,7 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
     let built: Awaited<ReturnType<typeof build>>;
     try {
       // Persistent topics come back from disk before anything is let in.
-      built = await build(list, storage, stored, dev);
+      built = await build(list, storage, stored, dev, p.coalesce);
     } catch (e) {
       if (!(e instanceof DOMException)) {
         // A stored record broke the restore: a crash while loading. The host
@@ -550,7 +558,7 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
       // The files, not a record: run in memory, as when they don't open.
       console.warn('[isoloop] persistent topics are in memory: reading them back failed', e);
       storage = new MemoryStorage();
-      built = await build(list, storage, await storage.open(), dev);
+      built = await build(list, storage, await storage.open(), dev, p.coalesce);
       degraded = 'open_failed';
     }
     const { b, restored } = built;
