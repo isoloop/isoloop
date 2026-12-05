@@ -6,7 +6,7 @@
 
 **Depends on:** `0.2.0`. Runs after it ships, alongside [M14 Big-file split](m14-big-file-split.md) and [M11 Pure kernel core](m11-pure-kernel-core.md), and blocks `0.3.0`: [M5b Delivery batching](m5b-delivery-batching.md)'s spike starts once the gate runner, its budgets and the `0.2.0` baseline are merged (tasks 2–4 below). Also part of the [1.0 done-when](roadmap.md#towards-10).
 
-Added 2026-11-20 as a note; given an id on 2026-11-24; grilled on 2026-12-04.
+Added 2026-11-20 as a note; given an id on 2026-11-24; grilled on 2026-12-04; done on 2026-12-05.
 
 ## What
 
@@ -40,12 +40,20 @@ Added 2026-11-20 as a note; given an id on 2026-11-24; grilled on 2026-12-04.
 
 | # | Task | Built by | Status |
 | --- | --- | --- | --- |
-| 1 | This plan, the history entry, and the roadmap, plans index and M5b wording | the session that ran the grill; maintainer review on the PR | #574 |
-| 2 | Gate runner `bench/gate/`: the gated benches in the pinned Playwright image, 5 rounds, median and spread, JSON out; `server-run.sh` with bench mode, the trap, the lock and `--network none` | fork | #575 |
-| 3 | Budgets and compare: `bench/gate/budgets.json`, the baseline comparison, pass or fail, the comment's markdown | Sonnet agent | #576 |
-| 4 | Baseline on `v0.2.0`, recorded on bench machine 1 | fork (bench run) | #579 |
-| 5 | Post script: the `bench-gate` status and the PR comment through `gh` | Sonnet agent | #578 |
-| 6 | Docs: `bench/README.md` and the `CONTRIBUTING.md` pointer | Sonnet agent | #577 |
-| 7 | First gate run on a real PR | fork | #581 |
+| 1 | This plan, the history entry, and the roadmap, plans index and M5b wording | the session that ran the grill; maintainer review on the PR | Done, #574 39e42ea |
+| 2 | Gate runner `bench/gate/`: the gated benches in the pinned Playwright image, 5 rounds, median and spread, JSON out; `server-run.sh` with bench mode, the trap, the lock and `--network none` | fork | Done, #575 3e60377 |
+| 3 | Budgets and compare: `bench/gate/budgets.json`, the baseline comparison, pass or fail, the comment's markdown | Sonnet agent | Done, #576 6e8c9ae |
+| 4 | Baseline on `v0.2.0`, recorded on bench machine 1 | fork (bench run) | Done, #579 2cc27c0 |
+| 5 | Post script: the `bench-gate` status and the PR comment through `gh` | Sonnet agent | Done, #578 b53553f |
+| 6 | Docs: `bench/README.md` and the `CONTRIBUTING.md` pointer | Sonnet agent | Done, #577 96d4ea3 |
+| 7 | First gate run on a real PR | fork | Done, #581 eef47dd |
 
 M5b Delivery batching can start once tasks 2–4 merge.
+
+## Done-when check, 2026-12-05
+
+- **The gate runs on request against a PR and posts pass or fail:** the first real run, on #581, posted "pass, 0.2.0 baseline" as the `bench-gate` status, with the comment on the PR. 5 rounds on bench machine 1, 21 minutes in bench mode, all 33 metrics, no failed runs.
+- **Native ratios reported next to the budgets:** the comment shows the native figure and ratio last on each row, never asserted (decision 12).
+- **Baseline on `0.2.0`:** `bench/baselines/0.2.0.json` (#579). The threshold stayed at 10%: most gated metrics vary by under 5% between rounds; WebKit throughput by 27–29%, which the twice-the-spread rule covers.
+
+M13 Benchmark gate is done. M5b Delivery batching can start. Follow-ups found on the way: the comment says whether a change is worse or better (#582), and a flaky host test seen during the baseline PR (#580).

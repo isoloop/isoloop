@@ -2,6 +2,10 @@
 
 What was decided and shipped, by date, newest first. The order ahead is in the [roadmap](roadmap.md), and each milestone's status in the [plans index](README.md#milestones). Until 2026-11-25 this was one paragraph in the plans index; it was split into dates with its wording kept.
 
+## 2026-12-05
+
+- [M13 Benchmark gate](m13-benchmark-gate.md) is done: the runner, budgets, compare, post script and docs merged (#575–#579), the `0.2.0` baseline recorded on bench machine 1, and the first real gate run posted "pass, 0.2.0 baseline" on #581. [M5b Delivery batching](m5b-delivery-batching.md) can start.
+
 ## 2026-12-04
 
 - [M13 Benchmark gate](m13-benchmark-gate.md) was grilled (Q1–Q17, yes to all, with Q2, Q4, Q12–Q14 and Q17 revised in the same session). The gate runs the `bench/` set on bench machine 1 on request, never on its own, since bench mode pauses the server's other containers; a fork runs it and posts a `bench-gate` status and comment on the PR with `gh`, so the server still holds no GitHub credentials. A regression against the `0.2.0` baseline fails it (5 rounds, median, more than 10% or twice the spread); the design §9 budgets are shown as met or not met and become floors once a release meets them. No ADR. M5b Delivery batching starts once the runner, budgets and baseline merge, not after the PR posting.
