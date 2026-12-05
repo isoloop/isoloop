@@ -21,8 +21,17 @@ function budgetCell(m: MetricVerdict): string {
   return `${b.op === 'min' ? 'at least' : 'at most'} ${withUnit(b.limit, b.unit)}: ${state} (${floor})`;
 }
 
+// The sign alone doesn't say which way is worse: lower is worse for
+// throughput, higher for latency, memory and start-up.
+function direction(m: MetricVerdict): string {
+  const change = m.change ?? 0;
+  if (change === 0 || !Number.isFinite(change)) return '';
+  const worse = m.better === 'higher' ? change < 0 : change > 0;
+  return worse ? ' (worse)' : ' (better)';
+}
+
 const changeCell = (m: MetricVerdict): string =>
-  m.change === undefined ? 'no baseline figure' : signed(m.change);
+  m.change === undefined ? 'no baseline figure' : `${signed(m.change)}${direction(m)}`;
 
 const nativeCell = (m: MetricVerdict): string =>
   m.native ? `${m.native.ratio}× ${m.native.label} (${withUnit(m.native.median, m.unit)})` : '';

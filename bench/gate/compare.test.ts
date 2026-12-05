@@ -267,11 +267,30 @@ describe('report', () => {
 
   it('orders a row as figure, budget, change, native', () => {
     expect(md).toContain(
-      '| throughput.memory.deliveredPerSec (chromium) | 30,000 records/s | at least 50,000 records/s: not met (not yet a floor) | -25.0% |  | fail |',
+      '| throughput.memory.deliveredPerSec (chromium) | 30,000 records/s | at least 50,000 records/s: not met (not yet a floor) | -25.0% (worse) |  | fail |',
     );
     expect(md).toContain(
-      '| click-to-paint.aligned.overheadP95 (chromium) | 11 ms | at most 16.7 ms: met (not yet a floor) | +10.0% | 1.38× main thread (8 ms) |  |',
+      '| click-to-paint.aligned.overheadP95 (chromium) | 11 ms | at most 16.7 ms: met (not yet a floor) | +10.0% (worse) | 1.38× main thread (8 ms) |  |',
     );
+  });
+
+  it('says which way a change went, since the sign depends on the metric', () => {
+    const improved = render(
+      compare(
+        run([
+          metric(T, 40_000),
+          metric('click-to-paint.aligned.overheadP95', 10, { unit: 'ms', better: 'lower' }),
+        ]),
+        run([
+          metric(T, 44_000),
+          metric('click-to-paint.aligned.overheadP95', 9, { unit: 'ms', better: 'lower' }),
+        ]),
+        budgets,
+        { baselineVersion: '0.2.0' },
+      ),
+    );
+    expect(improved).toContain('| +10.0% (better) |');
+    expect(improved).toContain('| -10.0% (better) |');
   });
 
   it('keeps codec and the per-round values in the details', () => {
