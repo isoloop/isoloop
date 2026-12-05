@@ -427,6 +427,17 @@ describe('bus controller', () => {
       ).toThrow(expect.objectContaining({ code: 'invalid_config' }));
   });
 
+  it('rejects a delivery setting outside its ranges (ADR 0028)', () => {
+    for (const delivery of [{ windowMs: -1 }, { windowMs: 1.5 }, { max: 0 }])
+      expect(() =>
+        createKernel({
+          contracts: { url: contractsUrl, list },
+          workers: { isolateBootstrap: bootstrap, bus: busWorker },
+          bus: { delivery },
+        }),
+      ).toThrow(expect.objectContaining({ code: 'invalid_config' }));
+  });
+
   it('a host subscription commits early at half its credit, so it never pauses for the interval (ADR 0016)', async () => {
     // 1,000 credit per subscription; with only the 1 s interval it would
     // pause at 1,000 records, and `count.v1` keeps the last 100, so records

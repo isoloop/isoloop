@@ -6,6 +6,7 @@
 import {
   commitIntervalProblem,
   DEFAULT_COMMIT_INTERVAL_MS,
+  deliveryProblem,
   BusError,
   isIsolateToHost,
   isSystemTopic,
@@ -13,6 +14,7 @@ import {
   ROUTE_KEY,
   routeTopic,
   type BusMetrics,
+  type DeliveryConfig,
   type DurabilityDegraded,
   type BusRecord,
   type CallResult,
@@ -179,6 +181,18 @@ export type KernelConfig = {
      * crash can redeliver up to one interval of records. Default 100.
      */
     commitIntervalMs?: number;
+    /**
+     * How the bus groups records into deliveries. A subscription that got
+     * nothing in the last `windowMs` gets a new record at once; while records
+     * keep arriving, they wait for the rest of the window, or until `max` are
+     * ready, and go out together. `windowMs` is an integer from 0 to 1,000
+     * (default 1; 0 sends records as soon as they're appended, with no window), `max` from 1 to 1,000
+     * (default 64). Browsers stretch the window to about 4 ms on a stream
+     * that stays busy, because they raise a timer set from inside another
+     * timer to at least 4 ms after a few rounds.
+     * @experimental
+     */
+    delivery?: DeliveryConfig;
   };
 };
 
@@ -815,6 +829,10 @@ export function createKernel(config: KernelConfig): Kernel {
     );
   if (config.bus?.commitIntervalMs !== undefined) {
     const problem = commitIntervalProblem(config.bus.commitIntervalMs);
+    if (problem) throw new KernelError('invalid_config', problem);
+  }
+  if (config.bus?.delivery !== undefined) {
+    const problem = deliveryProblem(config.bus.delivery);
     if (problem) throw new KernelError('invalid_config', problem);
   }
   const healthyAfterMs = config.supervisor?.healthyAfterMs;
@@ -1491,6 +1509,7 @@ export function createKernel(config: KernelConfig): Kernel {
           contracts: config.contracts,
           heartbeatMs: everyMs,
           commitIntervalMs,
+          ...(config.bus?.delivery ? { delivery: config.bus.delivery } : {}),
           supervisor: cfg,
           hostLagMs: () => hostLag.total(),
           dev: config.dev ?? false,

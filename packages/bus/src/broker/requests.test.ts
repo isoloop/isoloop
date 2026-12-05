@@ -24,6 +24,8 @@ function setup() {
     contracts: contracts(price, plain),
     engine: new TsEngine(),
     timers: { set: (fn, ms) => void timers.push({ fn, ms }) },
+    // These timers are request timeouts; no delivery window among them.
+    delivery: { windowMs: 0 },
   });
   /** Fires every pending timer, as if they all ran out. */
   const expire = () => {
@@ -267,6 +269,8 @@ describe('a burst of requests past the retention', () => {
       contracts: contracts(price, plain, wide),
       engine: new TsEngine(),
       timers: { set: (fn, ms) => void timers.push({ fn, ms }) },
+      // Request timeouts only: a delivery window would wait on a timer that never fires.
+      delivery: { windowMs: 0 },
       ...(opts.inboxLimit === undefined ? {} : { inboxLimit: opts.inboxLimit }),
     });
     const caller = connect(broker, 'C', all);

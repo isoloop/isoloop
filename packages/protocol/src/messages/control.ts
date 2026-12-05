@@ -2,6 +2,7 @@ import { envelopeGuard, type Envelope, type MessageTypes } from './envelope';
 import type { CallResult, ErrorCode, ErrorPayload, Issue } from '../errors/errors';
 import type { PublishId, RecordReq, RequestVia } from './bus';
 import type { Grants } from '../topics/grants';
+import type { DeliveryConfig } from '../topics/delivery';
 
 /**
  * What a topic's log keeps: `last-n`, the newest `n` records; `time`, the
@@ -178,6 +179,8 @@ export type HostToBus =
         safeMode?: boolean;
         /** A bus restart: the worker it replaces may still hold the files' lock a moment. */
         restart?: boolean;
+        /** `KernelConfig.bus.delivery`, checked by the host (ADR 0028, decision 5). */
+        delivery?: DeliveryConfig;
       }
     >
   /**

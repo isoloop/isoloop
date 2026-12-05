@@ -25,6 +25,7 @@ import {
   type DurabilityDegraded,
   type ErrorCode,
   type Grants,
+  type DeliveryConfig,
   type HostToBus,
   type IsolateToBus,
   type OnView,
@@ -92,6 +93,8 @@ export type BusControllerOptions = {
   inboxLimit?: number;
   /** `KernelConfig.bus.commitIntervalMs` for the host's own subscriptions (ADR 0016). Default 100. */
   commitIntervalMs?: number;
+  /** `KernelConfig.bus.delivery`, passed to the bus at boot (ADR 0028, decision 5). */
+  delivery?: DeliveryConfig;
 };
 
 export type HostSubscription = {
@@ -399,6 +402,7 @@ export function createBusController(o: BusControllerOptions): BusController {
         dev: o.dev,
         ...(safeMode ? { safeMode: true } : {}),
         ...(mine > 0 ? { restart: true } : {}),
+        ...(o.delivery ? { delivery: o.delivery } : {}),
       },
     } satisfies HostToBus);
     for (const q of queue.splice(0)) w.postMessage(q.msg, q.transfer);

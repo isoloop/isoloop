@@ -174,6 +174,26 @@ type CrashReason = "error" | "worker_error" | "ready_timeout" | "unresponsive" |
 
 **Guides:** [Supervision and restarts](../guide/supervision.md).
 
+### `DeliveryConfig`
+
+**Experimental.**
+
+How the bus groups records into deliveries: `KernelConfig.bus.delivery`.
+
+```ts nocheck
+type DeliveryConfig = {
+  windowMs?: number;
+  max?: number;
+};
+```
+
+| Field | Description |
+| --- | --- |
+| `windowMs?` | How long a busy subscription's records wait to go out together, in ms. A subscription that sent nothing in its current window gets a record at once. An integer from 0 to 1,000; 0 sends records as soon as they're appended, with no window. Browsers raise a timer set from inside another timer to at least 4 ms after a few rounds, so on a stream that stays busy the window is about 4 ms. Default 1. |
+| `max?` | Records ready that go out at once, whatever the window. An integer from 1 to 1,000. Default 64. |
+
+**Guides:** [The bus](../guide/bus.md).
+
 ### `FallbackInfo`
 
 What a failed isolate's fallback is given to show.
@@ -695,6 +715,7 @@ type KernelConfig = {
   agents?: AgentsConfig;
   bus?: {
     commitIntervalMs?: number;
+    delivery?: DeliveryConfig;
   };
 };
 ```

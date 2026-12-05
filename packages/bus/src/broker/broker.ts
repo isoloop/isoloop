@@ -1,5 +1,7 @@
 import { CodecError, encode } from '@isoloop/codec';
 import {
+  DEFAULT_DELIVERY_MAX,
+  DEFAULT_DELIVERY_WINDOW_MS,
   SYSTEM_TOPICS,
   isIsolateToBus,
   isSystemTopic,
@@ -8,6 +10,7 @@ import {
   type BusToIsolate,
   type CallError,
   type CallResult,
+  type DeliveryConfig,
   type ErrorCode,
   type Grants,
   type IsolateToBus,
@@ -17,6 +20,7 @@ import {
   type WatchKey,
 } from '@isoloop/protocol';
 import type { AppendId, LogEngine, NewRecord } from '../engine/types';
+import { createPacer, newWindow, type Pacer, type Window } from './pacing';
 import { estimateSize } from './size';
 import { WatchBook, type WatchStats } from './watch';
 import {
@@ -94,6 +98,11 @@ export type BrokerOptions = {
   onWake?: (isolateId: string, topic: string) => void;
   /** Seeding news for the host: rejected source records and ended seeds (ADR 0003, decision 18). */
   onSeed?: (e: SeedEvent) => void;
+  /**
+   * Adaptive delivery (ADR 0028, decision 2): `windowMs` default 1, 0 for
+   * every record at once; `max` default 64. The window's timer is `timers`.
+   */
+  delivery?: DeliveryConfig;
 };
 
 /**
@@ -198,6 +207,8 @@ type Subscription = {
   seq: number;
   /** A pump is queued for the next microtask. */
   scheduled: boolean;
+  /** Adaptive delivery's window (own subscriptions; a group keeps its own). */
+  win: Window;
 };
 
 /** A delivered record's offset, the `seq` of the delivery it went out in, and its place in it. */
@@ -225,6 +236,8 @@ type Group = {
   /** Offsets a departed member left uncommitted, delivered again before anything new. */
   redeliver: number[];
   scheduled: boolean;
+  /** Adaptive delivery's window, shared by the members. */
+  win: Window;
 };
 
 type Connection = {
@@ -314,6 +327,8 @@ export class Broker {
   readonly #batch: number;
   readonly #inboxLimit: number;
   readonly #timers: Timers;
+  /** Adaptive delivery (ADR 0028); `undefined` with a 0 ms window. */
+  readonly #pacer: Pacer | undefined;
   readonly #durable: (topic: string) => boolean;
   #storageFull = false;
   readonly #topics = new Map<string, Topic>();
@@ -352,6 +367,11 @@ export class Broker {
     this.#batch = opts.batchSize ?? 64;
     this.#inboxLimit = opts.inboxLimit ?? 1000;
     this.#timers = opts.timers ?? { set: (fn, ms) => void setTimeout(fn, ms) };
+    this.#pacer = createPacer({
+      windowMs: opts.delivery?.windowMs ?? DEFAULT_DELIVERY_WINDOW_MS,
+      max: opts.delivery?.max ?? DEFAULT_DELIVERY_MAX,
+      timers: this.#timers,
+    });
     this.#durable = opts.durable ?? ((topic) => this.#engine.durable(topic));
     this.#onWake = opts.onWake ?? (() => {});
     this.#onSeed = opts.onSeed ?? (() => {});
@@ -1314,6 +1334,7 @@ export class Broker {
       unacked: [],
       seq: 0,
       scheduled: false,
+      win: newWindow(),
     };
     conn.subs.set(name, sub);
     if (group === undefined) {
@@ -1347,6 +1368,7 @@ export class Broker {
         unacked: [],
         redeliver: [],
         scheduled: false,
+        win: newWindow(),
       };
       this.#groups.set(id, g);
     }
@@ -1458,21 +1480,32 @@ export class Broker {
 
   /**
    * Queues one pump per subscription per microtask, so records published in
-   * the same task go out together.
+   * the same task go out together. A busy subscription waits for its window
+   * instead (ADR 0028, decision 2).
    */
   #schedule(sub: Subscription): void {
     if (sub.scheduled) return;
     sub.scheduled = true;
     queueMicrotask(() => {
       sub.scheduled = false;
-      // The subscription may have been replaced, dropped or detached meanwhile.
-      if (
-        this.#conns.get(sub.conn.isolateId) === sub.conn &&
-        sub.conn.subs.get(sub.topic) === sub
-      ) {
-        this.#pump(sub);
-      }
+      if (!this.#live(sub)) return;
+      const ready = this.#engine.head(sub.topic) - sub.cursor;
+      if (this.#pacer?.hold(sub.win, ready, () => this.#paced(sub))) return;
+      this.#paced(sub);
     });
+  }
+
+  /** The subscription is still the one its connection holds: not replaced, dropped or detached. */
+  #live(sub: Subscription): boolean {
+    return this.#conns.get(sub.conn.isolateId) === sub.conn && sub.conn.subs.get(sub.topic) === sub;
+  }
+
+  /** Pumps a live subscription; a `deliver` sent makes its window busy. */
+  #paced(sub: Subscription): void {
+    if (!this.#live(sub)) return;
+    const seq = sub.seq;
+    this.#pump(sub);
+    if (sub.seq !== seq) this.#pacer?.sent(sub.win, () => this.#paced(sub));
   }
 
   /**
@@ -1491,8 +1524,24 @@ export class Broker {
     g.scheduled = true;
     queueMicrotask(() => {
       g.scheduled = false;
-      if (this.#groups.get(`${g.topic}\u0000${g.name}`) === g) this.#pumpGroup(g);
+      if (!this.#liveGroup(g)) return;
+      const ready = this.#engine.head(g.topic) - g.cursor + g.redeliver.length;
+      if (this.#pacer?.hold(g.win, ready, () => this.#pacedGroup(g))) return;
+      this.#pacedGroup(g);
     });
+  }
+
+  #liveGroup(g: Group): boolean {
+    return this.#groups.get(`${g.topic}\u0000${g.name}`) === g;
+  }
+
+  /** Pumps a live group; a `deliver` to any member makes the group's window busy. */
+  #pacedGroup(g: Group): void {
+    if (!this.#liveGroup(g)) return;
+    const sent = (): number => g.members.reduce((n, m) => n + m.seq, 0);
+    const before = sent();
+    this.#pumpGroup(g);
+    if (sent() !== before) this.#pacer?.sent(g.win, () => this.#pacedGroup(g));
   }
 
   /** Expired records between the cursor and the tail, as a gap. Compaction is not a gap. */
