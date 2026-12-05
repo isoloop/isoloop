@@ -53,7 +53,12 @@ else
   echo "== bench-mode on $(date -Is)"
 fi
 
-docker run "${FLAGS[@]}" "${RUN_AS[@]}" --network none \
+# BENCH_MATRIX=1 adds the M5b throughput matrix (never gated); BENCH_VARIANT labels the reports.
+EXTRA=()
+[ -n "${BENCH_MATRIX:-}" ] && EXTRA+=(-e "BENCH_MATRIX=$BENCH_MATRIX")
+[ -n "${BENCH_VARIANT:-}" ] && EXTRA+=(-e "BENCH_VARIANT=$BENCH_VARIANT")
+
+docker run "${FLAGS[@]}" "${RUN_AS[@]}" --network none "${EXTRA[@]}" \
   -e GATE_HEAD_SHA="$GATE_HEAD_SHA" -e GATE_BENCH_COMMIT="$GATE_BENCH_COMMIT" \
   -e GATE_MACHINE="$MACHINE" -e GATE_DEVICE_CLASS=base \
   isoloop-gate node bench/gate/run.ts "$@"

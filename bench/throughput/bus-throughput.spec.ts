@@ -16,20 +16,38 @@
  * (≥ 50k records/s delivered) and is the baseline for the M5 engine.
  *
  * Run twice: on a `memory` topic, and on a `persistent` one (M2b task 22),
- * where each publish is acknowledged once its group commit is in OPFS.
+ * where each publish is acknowledged once its group commit is in OPFS. Those
+ * two are the gated cases (bench/gate); their names and numbers stay as they are.
+ *
+ * With BENCH_MATRIX=1 the M5b matrix runs as well (plan m5b-delivery-batching,
+ * work item 1), never gated: the memory topic at 1, 10, 50 and 100 subscribers
+ * (`bus-matrix-memory-<n>-<engine>.json`), a single-record latency case
+ * (`bus-single-<engine>.json`) and a 10-subscriber case with a real Zod schema
+ * (`bus-zod-<engine>.json`). None of these names match `bus-throughput-*`, which
+ * is what the gate's extractor reads. BENCH_VARIANT labels every report.
  */
 import { mkdir, writeFile } from 'node:fs/promises';
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test, type TestInfo } from '@playwright/test';
 import { HARNESS } from '../../e2e/servers';
 
 const SUBSCRIBERS = 10;
 const RECORDS = 20_000;
 const WINDOW = 500;
+const MATRIX = process.env['BENCH_MATRIX'] === '1';
+const VARIANT = process.env['BENCH_VARIANT'] || 'main';
+/** The matrix keeps total deliveries about the same: records per publisher shrink as subscribers grow. */
+const recordsFor = (subscribers: number): number => Math.min(20_000, 200_000 / subscribers);
+const SINGLE_RECORDS = 200;
+const SINGLE_GAP_MS = 50;
 
 /** The contracts, as module source: a schema that only checks the shape. */
-const contractsFor = (durability: Durability) => `
-const schema = { '~standard': { version: 1, vendor: 'bench', validate: (value) =>
-  typeof value === 'object' && value !== null ? { value } : { issues: [{ message: 'object', path: [] }] } } };
+const contractsFor = (durability: Durability, zodUrl?: string) => `${
+  zodUrl === undefined
+    ? `const schema = { '~standard': { version: 1, vendor: 'bench', validate: (value) =>
+  typeof value === 'object' && value !== null ? { value } : { issues: [{ message: 'object', path: [] }] } } };`
+    : `import { z } from '${zodUrl}';
+const schema = z.object({ seq: z.number(), sentAt: z.number(), pad: z.string() });`
+}
 const any = { '~standard': { version: 1, vendor: 'bench', validate: (value) => ({ value }) } };
 const topics = [
   { name: 'tp.v1', schema, retention: { kind: 'last-n', n: 50000 }, durability: '${durability}' },
@@ -97,6 +115,30 @@ export default {
 };
 `;
 
+/** One publish at a time, a gap after each: an idle subscriber gets one record at a time. */
+const SINGLE_PUBLISHER = `
+const tp = { name: 'tp.v1' };
+const ctl = { name: 'tp.ctl.v1' };
+const abs = () => performance.timeOrigin + performance.now();
+export default {
+  start(ctx) {
+    const { records, gapMs } = ctx.config;
+    const pad = 'x'.repeat(80);
+    let started = false;
+    ctx.bus.subscribe(ctl, async (r) => {
+      if (started || r.value.go !== true) return;
+      started = true;
+      const t0 = abs();
+      for (let seq = 0; seq < records; seq++) {
+        await ctx.bus.publish(tp, { seq, sentAt: abs(), pad });
+        await new Promise((resolve) => setTimeout(resolve, gapMs));
+      }
+      void ctx.bus.publish(ctl, { published: records, ms: abs() - t0 });
+    }, { from: 'latest' });
+  },
+};
+`;
+
 type Durability = 'memory' | 'persistent';
 
 const round = (x: number): number => Math.round(x * 100) / 100;
@@ -116,78 +158,133 @@ const percentiles = (xs: number[]) => {
 type Done = { done: string; firstSent: number; lastRecv: number; latencies: number[] };
 type Published = { published: number; ms: number };
 
+type Result = {
+  done: Done[];
+  published: Published;
+  busReadyMs: number;
+  messages: Record<string, number>;
+  degraded?: string;
+};
+
+type Run = {
+  durability: Durability;
+  subscribers: number;
+  records: number;
+  publisher: string;
+  /** Extra publisher config, besides `records` and `window`. */
+  gapMs?: number;
+  zod?: boolean;
+};
+
+/** One bench run in the page: a kernel, N subscriber isolates and one publisher. */
+async function run(page: Page, r: Run): Promise<Result> {
+  await page.goto(HARNESS);
+  await expect(page.locator('body[data-ready]')).toBeAttached();
+  const zodUrl = r.zod ? await page.evaluate(() => window.harness.zodUrl) : undefined;
+  const out: unknown = await page.evaluate(
+    async ({ contracts, publisher, subscriber, subscribers, records, window: win, gapMs }) => {
+      // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the page
+      const blob = (code: string) =>
+        URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+      const t0 = performance.now();
+      const kernel = await window.harness.createBusKernel(blob(contracts));
+      let busReadyMs = -1;
+      kernel.on('bus:ready', () => {
+        busReadyMs = performance.now() - t0;
+      });
+      let degraded: string | undefined;
+      kernel.on('bus:durability_degraded', ({ reason }) => {
+        degraded = reason;
+      });
+      const ctl = { name: 'tp.ctl.v1' };
+      const ready = new Set<string>();
+      const done: unknown[] = [];
+      let published: unknown;
+      const all = new Promise<void>((resolve) => {
+        kernel.subscribe(ctl, (rec) => {
+          const v = rec.value;
+          if (typeof v !== 'object' || v === null) return;
+          if ('ready' in v) {
+            ready.add(String(v.ready));
+            if (ready.size === subscribers) void kernel.publish(ctl, { go: true });
+          }
+          if ('done' in v) done.push(v);
+          if ('published' in v) published = v;
+          if (done.length === subscribers && published) resolve();
+        });
+      });
+      const grants = { publish: ['tp.v1', 'tp.ctl.v1'], subscribe: ['tp.v1', 'tp.ctl.v1'] };
+      const sub = blob(subscriber);
+      for (let i = 0; i < subscribers; i++)
+        kernel.spawn({ id: `S${i}`, src: sub, grants, config: { records } });
+      kernel.spawn({
+        id: 'P',
+        src: blob(publisher),
+        grants,
+        config: { records, window: win, gapMs },
+      });
+      await all;
+      const messages = kernel.debug.messages();
+      await kernel.destroy();
+      return { done, published, busReadyMs, messages, degraded };
+    },
+    {
+      contracts: contractsFor(r.durability, zodUrl),
+      publisher: r.publisher,
+      subscriber: SUBSCRIBER,
+      subscribers: r.subscribers,
+      records: r.records,
+      window: WINDOW,
+      gapMs: r.gapMs ?? 0,
+    },
+  );
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the shape page.evaluate returned above
+  return out as Result;
+}
+
+const write = async (info: TestInfo, file: string, report: unknown): Promise<void> => {
+  console.log(JSON.stringify(report, null, 2));
+  await info.attach(`${file}.json`, {
+    body: JSON.stringify(report, null, 2),
+    contentType: 'application/json',
+  });
+  await mkdir('bench-results', { recursive: true });
+  await writeFile(
+    `bench-results/${file}-${info.project.name}.json`,
+    `${JSON.stringify(report, null, 2)}\n`,
+  );
+};
+
+/** The throughput figures shared by the gated and the matrix reports. */
+const figures = (result: Result, subscribers: number, records: number) => {
+  const first = Math.min(...result.done.map((d) => d.firstSent));
+  const last = Math.max(...result.done.map((d) => d.lastRecv));
+  const delivered = result.done.reduce((n, d) => n + d.latencies.length, 0);
+  const seconds = (last - first) / 1000;
+  return {
+    delivered,
+    expected: subscribers * records,
+    deliveredPerSec: Math.round(delivered / seconds),
+    publishedPerSec: Math.round(result.published.published / (result.published.ms / 1000)),
+    latencyMs: percentiles(result.done.flatMap((d) => d.latencies)),
+  };
+};
+
 for (const durability of ['memory', 'persistent'] as const) {
   test(`bus throughput, ${durability}: 1 publisher, 10 subscribers, 200-byte records`, async ({
     page,
   }, info) => {
     test.setTimeout(180_000);
-    await page.goto(HARNESS);
-    await expect(page.locator('body[data-ready]')).toBeAttached();
-    const out: unknown = await page.evaluate(
-      async ({ contracts, publisher, subscriber, subscribers, records, window: win }) => {
-        // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the page
-        const blob = (code: string) =>
-          URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
-        const t0 = performance.now();
-        const kernel = await window.harness.createBusKernel(blob(contracts));
-        let busReadyMs = -1;
-        kernel.on('bus:ready', () => {
-          busReadyMs = performance.now() - t0;
-        });
-        let degraded: string | undefined;
-        kernel.on('bus:durability_degraded', ({ reason }) => {
-          degraded = reason;
-        });
-        const ctl = { name: 'tp.ctl.v1' };
-        const ready = new Set<string>();
-        const done: unknown[] = [];
-        let published: unknown;
-        const all = new Promise<void>((resolve) => {
-          kernel.subscribe(ctl, (r) => {
-            const v = r.value;
-            if (typeof v !== 'object' || v === null) return;
-            if ('ready' in v) {
-              ready.add(String(v.ready));
-              if (ready.size === subscribers) void kernel.publish(ctl, { go: true });
-            }
-            if ('done' in v) done.push(v);
-            if ('published' in v) published = v;
-            if (done.length === subscribers && published) resolve();
-          });
-        });
-        const grants = { publish: ['tp.v1', 'tp.ctl.v1'], subscribe: ['tp.v1', 'tp.ctl.v1'] };
-        const sub = blob(subscriber);
-        for (let i = 0; i < subscribers; i++)
-          kernel.spawn({ id: `S${i}`, src: sub, grants, config: { records } });
-        kernel.spawn({ id: 'P', src: blob(publisher), grants, config: { records, window: win } });
-        await all;
-        const messages = kernel.debug.messages();
-        await kernel.destroy();
-        return { done, published, busReadyMs, messages, degraded };
-      },
-      {
-        contracts: contractsFor(durability),
-        publisher: PUBLISHER,
-        subscriber: SUBSCRIBER,
-        subscribers: SUBSCRIBERS,
-        records: RECORDS,
-        window: WINDOW,
-      },
-    );
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the shape page.evaluate returned above
-    const result = out as {
-      done: Done[];
-      published: Published;
-      busReadyMs: number;
-      messages: Record<string, number>;
-      degraded?: string;
-    };
-    const first = Math.min(...result.done.map((d) => d.firstSent));
-    const last = Math.max(...result.done.map((d) => d.lastRecv));
-    const delivered = result.done.reduce((n, d) => n + d.latencies.length, 0);
-    const seconds = (last - first) / 1000;
+    const result = await run(page, {
+      durability,
+      subscribers: SUBSCRIBERS,
+      records: RECORDS,
+      publisher: PUBLISHER,
+    });
+    const f = figures(result, SUBSCRIBERS, RECORDS);
     const report = {
       bench: 'bus-throughput',
+      variant: VARIANT,
       browser: info.project.name,
       durability,
       /** Where the topic lived: OPFS, or memory (a memory topic, or a degraded persistent one). */
@@ -201,9 +298,9 @@ for (const durability of ['memory', 'persistent'] as const) {
       records: RECORDS,
       window: WINDOW,
       recordBytes: '≈200 (as the bus estimates them)',
-      deliveredPerSec: Math.round(delivered / seconds),
-      publishedPerSec: Math.round(result.published.published / (result.published.ms / 1000)),
-      latencyMs: percentiles(result.done.flatMap((d) => d.latencies)),
+      deliveredPerSec: f.deliveredPerSec,
+      publishedPerSec: f.publishedPerSec,
+      latencyMs: f.latencyMs,
       contractsLoadMs: round(result.busReadyMs),
       /** Design §9: ≥ 50k records/s delivered. Report only. */
       budget: { deliveredPerSec: 50_000, enforced: false },
@@ -214,17 +311,110 @@ for (const durability of ['memory', 'persistent'] as const) {
       `bus throughput, ${durability} on ${report.storage}: ${report.deliveredPerSec} records/s delivered, ${report.publishedPerSec} published, ` +
         `latency p50 ${report.latencyMs.p50} / p95 ${report.latencyMs.p95} ms, contracts ${report.contractsLoadMs} ms`,
     );
-    console.log(JSON.stringify(report, null, 2));
-    await info.attach(`bus-throughput-${durability}.json`, {
-      body: JSON.stringify(report, null, 2),
-      contentType: 'application/json',
-    });
-    await mkdir('bench-results', { recursive: true });
-    await writeFile(
-      `bench-results/bus-throughput-${durability}-${info.project.name}.json`,
-      `${JSON.stringify(report, null, 2)}\n`,
-    );
-    expect(delivered).toBe(SUBSCRIBERS * RECORDS);
+    await write(info, `bus-throughput-${durability}`, report);
+    expect(f.delivered).toBe(f.expected);
     expect(result.messages['deliver'] ?? 0).toBe(0);
   });
 }
+
+// The M5b matrix: never gated, only with BENCH_MATRIX=1. File names start with
+// `bus-matrix-`, `bus-single-` and `bus-zod-`, which bench/gate/extract.ts ignores.
+test.describe('M5b matrix', () => {
+  test.skip(!MATRIX, 'set BENCH_MATRIX=1');
+
+  for (const subscribers of [1, 10, 50, 100]) {
+    const records = recordsFor(subscribers);
+    test(`bus matrix, memory: 1 publisher, ${subscribers} subscribers`, async ({ page }, info) => {
+      test.setTimeout(300_000);
+      const result = await run(page, {
+        durability: 'memory',
+        subscribers,
+        records,
+        publisher: PUBLISHER,
+      });
+      const f = figures(result, subscribers, records);
+      const report = {
+        bench: 'bus-matrix',
+        variant: VARIANT,
+        browser: info.project.name,
+        durability: 'memory',
+        subscribers,
+        records,
+        window: WINDOW,
+        recordBytes: '≈200 (as the bus estimates them)',
+        deliveredPerSec: f.deliveredPerSec,
+        publishedPerSec: f.publishedPerSec,
+        latencyMs: f.latencyMs,
+        contractsLoadMs: round(result.busReadyMs),
+        mainThreadMessages: result.messages,
+      };
+      console.log(
+        `bus matrix, ${subscribers} subscribers: ${f.deliveredPerSec} records/s delivered, ${f.publishedPerSec} published`,
+      );
+      await write(info, `bus-matrix-memory-${subscribers}`, report);
+      expect(f.delivered).toBe(f.expected);
+    });
+  }
+
+  test('bus single record: 1 publisher, 1 idle subscriber, memory', async ({ page }, info) => {
+    test.setTimeout(120_000);
+    const result = await run(page, {
+      durability: 'memory',
+      subscribers: 1,
+      records: SINGLE_RECORDS,
+      publisher: SINGLE_PUBLISHER,
+      gapMs: SINGLE_GAP_MS,
+    });
+    const latencyMs = percentiles(result.done.flatMap((d) => d.latencies));
+    const report = {
+      bench: 'bus-single',
+      variant: VARIANT,
+      browser: info.project.name,
+      durability: 'memory',
+      subscribers: 1,
+      records: SINGLE_RECORDS,
+      gapMs: SINGLE_GAP_MS,
+      /** Publish to delivery of one record, with nothing else in flight. */
+      latencyMs,
+      mainThreadMessages: result.messages,
+    };
+    console.log(
+      `bus single record: p50 ${latencyMs.p50} / p95 ${latencyMs.p95} / p99 ${latencyMs.p99} / max ${latencyMs.max} ms`,
+    );
+    await write(info, 'bus-single', report);
+    expect(result.done.reduce((n, d) => n + d.latencies.length, 0)).toBe(SINGLE_RECORDS);
+  });
+
+  test('bus zod: 1 publisher, 10 subscribers, memory, a Zod schema', async ({ page }, info) => {
+    test.setTimeout(180_000);
+    const result = await run(page, {
+      durability: 'memory',
+      subscribers: SUBSCRIBERS,
+      records: RECORDS,
+      publisher: PUBLISHER,
+      zod: true,
+    });
+    const f = figures(result, SUBSCRIBERS, RECORDS);
+    const report = {
+      bench: 'bus-zod',
+      variant: VARIANT,
+      browser: info.project.name,
+      durability: 'memory',
+      schema: 'zod',
+      subscribers: SUBSCRIBERS,
+      records: RECORDS,
+      window: WINDOW,
+      deliveredPerSec: f.deliveredPerSec,
+      publishedPerSec: f.publishedPerSec,
+      latencyMs: f.latencyMs,
+      /** Time to a ready bus, including loading Zod and the contracts. */
+      busReadyMs: round(result.busReadyMs),
+      mainThreadMessages: result.messages,
+    };
+    console.log(
+      `bus zod: ${f.deliveredPerSec} records/s delivered, bus ready in ${report.busReadyMs} ms`,
+    );
+    await write(info, 'bus-zod', report);
+    expect(f.delivered).toBe(f.expected);
+  });
+});

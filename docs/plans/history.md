@@ -4,6 +4,7 @@ What was decided and shipped, by date, newest first. The order ahead is in the [
 
 ## 2026-12-05
 
+- [M5b Delivery batching](m5b-delivery-batching.md) was grilled (Q1–Q9, yes to all): two prototypes (client publish batching; adaptive broker coalescing), then both together; a candidate is out if it adds more than 1 ms at the median for a single idle record; Chromium and Firefox decide, WebKit is reported; one block of runs on bench machine 1 on the maintainer's word. Work item 1, the bench matrix (1/10/50/100 subscribers, single record, Zod; not gated), is in `bench/throughput` behind `BENCH_MATRIX=1`.
 - [M13 Benchmark gate](m13-benchmark-gate.md) is done: the runner, budgets, compare, post script and docs merged (#575–#579), the `0.2.0` baseline recorded on bench machine 1, and the first real gate run posted "pass, 0.2.0 baseline" on #581. [M5b Delivery batching](m5b-delivery-batching.md) can start.
 
 ## 2026-12-04

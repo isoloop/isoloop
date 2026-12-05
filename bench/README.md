@@ -15,7 +15,7 @@ How the benches in this folder run, and how the benchmark gate uses some of them
 | `memory-ladder` | A bare page for the plant memory investigation. See its [README](memory-ladder/README.md). | by hand |
 | `memory-per-isolate` | Memory of an idle isolate (vanilla, Preact, React), in Chromium. | `pnpm bench:memory` |
 | `pools` | Memory and start-up of 20 headless isolates, as own workers or as one pool, in three engines. See its [README](pools/README.md). | `pnpm bench:pools` |
-| `throughput` | Bus throughput with one publisher and 10 subscribers, in three engines; also the engine and watcher micro-benches. | `pnpm bench:throughput`, `pnpm bench` |
+| `throughput` | Bus throughput with one publisher and 10 subscribers, in three engines, plus the [M5b matrix](#the-throughput-matrix-m5b) with `BENCH_MATRIX=1`; also the engine and watcher micro-benches. | `pnpm bench:throughput`, `pnpm bench` |
 | `visual-pools` | Widgets in one worker against own workers. See its [README](visual-pools/README.md). | `pnpm bench:visual-pools` |
 
 Every PR runs the `bench` job in `.github/workflows/ci.yml` on GitHub's runners: click-to-paint, throughput, memory, codec and pools. It's report only. It has no threshold, and its numbers are in the job log and the `bench-results` artifact. Those machines change from run to run, so its figures can't be compared between runs. The bundle guard (`pnpm bench:bundle`) runs in the `check` job and does fail.
@@ -73,6 +73,28 @@ GATE_HEAD_SHA=<PR head sha> GATE_BENCH_COMMIT=<last commit touching bench/> \
 - **If bench mode is already on,** because the other containers are paused, the script leaves it as it found it, but still switches it off at the end.
 
 The result file is the run's JSON (`bench/gate/result.ts`): every metric with its per-round values, median and spread, the native counterpart where the bench has one, the codec report, and any failed runs.
+
+## The throughput matrix (M5b)
+
+[M5b Delivery batching](../docs/plans/m5b-delivery-batching.md) needs more than the two gated throughput cases. `bench/throughput` has a matrix that runs only with `BENCH_MATRIX=1`. It is reported, never gated: the gate reads `bus-throughput-<durability>-<engine>.json` and nothing else, so the files below don't reach it (`gate.test.ts` checks that).
+
+```sh
+BENCH_MATRIX=1 BENCH_ENGINES=all pnpm bench:throughput        # the matrix, in three engines
+BENCH_MATRIX=1 BENCH_VARIANT=batch-a pnpm bench:throughput    # Chromium only, labelled
+BENCH_MATRIX=1 bench/gate/server-run.sh --only throughput      # on bench machine 1, when the maintainer asks
+```
+
+Without `BENCH_MATRIX` the bench runs the two gated cases as before. `BENCH_VARIANT` (default `main`) is written to every report as `variant`, so runs from different branches can be told apart. `server-run.sh` forwards both variables into the gate container when they are set.
+
+| Case | Files in `bench-results/` | What it reports |
+| --- | --- | --- |
+| Memory topic at 1, 10, 50 and 100 subscribers | `bus-matrix-memory-<n>-<engine>.json` | 1 publisher, 200-byte records, window 500. Records per publisher are `min(20000, 200000 / n)`: 20,000, 20,000, 4,000 and 2,000. `deliveredPerSec`, `publishedPerSec`, delivery latency p50/p95/p99/max, `records`, `subscribers`. |
+| Single record | `bus-single-<engine>.json` | 1 publisher, 1 idle subscriber, memory topic. One record, wait for its delivery, 50 ms gap, 200 times. Publish-to-delivery latency p50/p95/p99/max in ms: what a record costs when nothing else is in flight. |
+| Zod schema | `bus-zod-<engine>.json` | 10 subscribers, memory topic, 20,000 records, contracts with a real Zod schema instead of the hand-built validator. `deliveredPerSec` and `busReadyMs`, the time to a ready bus including loading Zod and the contracts. |
+
+The persistent topic at 10 subscribers is the gated case and isn't repeated here. All three engines run 100 subscriber workers.
+
+The Zod case imports Zod by URL, because a contracts module that comes from a blob can't resolve a bare `zod`. The e2e harness (`e2e/harness`) emits Zod as one standalone file, `zod.js`, next to its page and exposes the URL as `window.harness.zodUrl`.
 
 ## Comparing and reading the result
 

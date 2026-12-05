@@ -92,6 +92,8 @@ type HarnessConfig = {
 declare global {
   interface Window {
     harness: {
+      /** Absolute URL of a standalone ES build of zod (the throughput bench's Zod case). */
+      zodUrl: string;
       createKernel(config?: HarnessConfig): HarnessKernel;
       createBusKernel(contractsUrl: string, config?: HarnessConfig): Promise<HarnessKernel>;
       connectDevMCP(
