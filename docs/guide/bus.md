@@ -415,7 +415,7 @@ If the new bus crashes while it loads, or within 2 s of becoming ready, twice in
 
 ## Limits
 
-- **Consumer groups and request and reply are `@experimental` in 0.1,** and `bus.delivery` is too. They may change before 1.0.
+- **Consumer groups, request and reply, and `bus.delivery` are `@experimental`.** They may change before 1.0.
 - **At least once, not exactly once.** See [handlers must be idempotent](#handlers-must-be-idempotent).
 - **One bus per tab.** Tabs don't share a bus, and only one tab's bus owns the files. Persistent topics in other tabs run in memory.
 - **Memory topics are lost** on a reload, a discarded tab and a bus restart.
