@@ -45,7 +45,7 @@ Added 2026-11-20 as a note; given an id on 2026-11-24; grilled on 2026-12-04.
 | 3 | Budgets and compare: `bench/gate/budgets.json`, the baseline comparison, pass or fail, the comment's markdown | Sonnet agent | #576 |
 | 4 | Baseline on `v0.2.0`, recorded on bench machine 1 | fork (bench run) | #579 |
 | 5 | Post script: the `bench-gate` status and the PR comment through `gh` | Sonnet agent | #578 |
-| 6 | Docs: `bench/README.md` and the `CONTRIBUTING.md` pointer | Sonnet agent | Not started |
+| 6 | Docs: `bench/README.md` and the `CONTRIBUTING.md` pointer | Sonnet agent | #577 |
 | 7 | First gate run on a real PR | fork | #581 |
 
 M5b Delivery batching can start once tasks 2–4 merge.
