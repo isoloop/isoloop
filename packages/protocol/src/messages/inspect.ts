@@ -134,6 +134,13 @@ export type InspectBus = {
   restarts: number;
   /** The last `bus:metrics`, once one has arrived. */
   metrics?: BusMetrics;
+  /**
+   * `KernelConfig.bus.delivery` as the user set it, with both fields filled
+   * (`windowMs` 1 and `max` 64 where it left them out). Absent when the user
+   * didn't set it, whatever defaults apply.
+   * @experimental
+   */
+  delivery?: { windowMs: number; max: number };
 };
 
 /** What a reader gets first: the feed's state at one moment. @experimental */

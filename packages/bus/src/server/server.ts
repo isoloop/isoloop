@@ -25,7 +25,13 @@ import {
   type TopicConfig,
   type TopicWatchMetrics,
 } from '@isoloop/protocol';
-import { Broker, publishId, type BrokerStats, type BusPort } from '../broker/broker';
+import {
+  Broker,
+  publishId,
+  type BrokerStats,
+  type PortCounts,
+  type BusPort,
+} from '../broker/broker';
 import type { WatchStats } from '../broker/watch';
 import { MemoryStorage } from '../engine/memory-storage';
 import { TsEngine } from '../engine/ts-engine';
@@ -478,6 +484,8 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
       const t = now();
       const secs = Math.max(0.001, (t - at) / 1000);
       const before = new Map(prev.topics.map((x) => [x.topic, x]));
+      const beforeSubs = new Map(prev.subscriptions.map((x) => [`${x.consumer}\0${x.topic}`, x]));
+      const beforePorts = new Map(prev.ports.map((x) => [x.isolate, x.messages]));
       const watched = new Map(stats.watches.map((x) => [x.topic, x]));
       const metrics: BusMetrics = {
         topics: stats.topics.map((x) => ({
@@ -488,7 +496,31 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
           retained: x.retained,
           ...watchRow(watched.get(x.topic)),
         })),
-        subscriptions: stats.subscriptions,
+        subscriptions: stats.subscriptions.map((x) => {
+          const was = beforeSubs.get(`${x.consumer}\0${x.topic}`);
+          const deliveries = x.deliveries - (was?.deliveries ?? 0);
+          return {
+            consumer: x.consumer,
+            topic: x.topic,
+            lag: x.lag,
+            credit: x.credit,
+            deliveriesPerSec: deliveries / secs,
+            recordsPerDelivery:
+              deliveries > 0 ? (x.delivered - (was?.delivered ?? 0)) / deliveries : 0,
+          };
+        }),
+        ports: stats.ports.map((x) => {
+          const was = beforePorts.get(x.isolate);
+          const d = (k: keyof PortCounts): number => (x.messages[k] - (was?.[k] ?? 0)) / secs;
+          return {
+            isolate: x.isolate,
+            deliver: d('deliver'),
+            publish: d('publish'),
+            publishes: d('publishes'),
+            result: d('result'),
+            results: d('results'),
+          };
+        }),
         rejected: stats.rejected,
         ...(storage ? { storage } : {}),
       };

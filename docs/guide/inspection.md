@@ -40,7 +40,7 @@ Every message is plain, structured-cloneable data, the same for the host's `Insp
 **Messages** (`m.t`, with the payload in `m.p`):
 - `event`: a kernel event as it happens (`isolate:state`, `isolate:crash`, `isolate:failed`, `bus:crash`, `bus:recovered`, …), sent at once.
 - `beats`: each isolate's latest beat (lag, busy time), coalesced to about one message a second.
-- `metrics`: the bus's latest figures (per topic: rates, head offset, retained count; per subscription: lag and credit; rejected publishes), at most one a second.
+- `metrics`: the bus's latest figures (per topic: rates, head offset, retained count; per subscription: lag, credit, and experimental deliveries a second and records per delivery; per isolate port: messages a second by type; rejected publishes), at most one a second. The snapshot's `bus.delivery` is `{ windowMs, max }` when `KernelConfig.bus.delivery` was set, and absent otherwise.
 - `memory`: each isolate's memory after a measurement, at most one every 5 s, only where memory can be measured (below).
 
 The format is versioned and grows by additions only: a reader ignores fields and message types it doesn't know.

@@ -72,7 +72,7 @@ A control that fails shows its error under the table.
 
 The Bus tab shows the bus's state and how many times it has restarted. Once the first metrics have arrived (about once a second), it also has three tabs of its own:
 - **Topics:** records and bytes a second, the head (the next offset to be written), and how many records the topic still retains. Watched topics get a second table, described below.
-- **Subscriptions:** each consumer's lag (head minus its cursor), and its credit (records that may still be delivered before its next commit).
+- **Subscriptions:** each consumer's lag (head minus its cursor), and its credit (records that may still be delivered before its next commit). When you set `KernelConfig.bus.delivery`, a line above the table gives the window and cap, and each row also shows deliveries a second and records per delivery, averaged over the last sample. Without that setting those two columns and the line are hidden; the figures are still in the feed. These columns are experimental.
 - **Rejected publishes:** counts by error code, since the bus worker started. A bus restart starts them again from zero.
 - **Storage:** the origin's storage use, while the bus keeps files.
 

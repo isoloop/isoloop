@@ -146,12 +146,40 @@ export type BrokerStats = {
   /** `head` and `retained` are the engine's, at the time of the sample (ADR 0020, decision 2). */
   topics: { topic: string; records: number; bytes: number; head: number; retained: number }[];
   /** `lag` is `head − cursor`: records not yet delivered. */
-  subscriptions: { consumer: string; topic: string; lag: number; credit: number }[];
+  subscriptions: {
+    consumer: string;
+    topic: string;
+    lag: number;
+    credit: number;
+    /** `deliver`s sent since the broker started; a group's is its members' summed. */
+    deliveries: number;
+    /** Records those `deliver`s carried. */
+    delivered: number;
+  }[];
+  /** Messages by type on each isolate's port since the broker started (the host's request port included). */
+  ports: { isolate: string; messages: PortCounts }[];
   /** Rejected publishes and requests, by error code. */
   rejected: Partial<Record<ErrorCode, number>>;
   /** Topics watched now or since the broker started (ADR 0023, point 25). */
   watches: WatchStats[];
 };
+
+/** Messages counted on one port: the ones the bus sends and receives most. */
+export type PortCounts = {
+  deliver: number;
+  publish: number;
+  publishes: number;
+  result: number;
+  results: number;
+};
+
+const newCounts = (): PortCounts => ({
+  deliver: 0,
+  publish: 0,
+  publishes: 0,
+  result: 0,
+  results: 0,
+});
 
 type Validated = StandardSchemaV1.Result<unknown> | { thrown: unknown };
 
@@ -209,7 +237,12 @@ type Subscription = {
   scheduled: boolean;
   /** Adaptive delivery's window (own subscriptions; a group keeps its own). */
   win: Window;
+  /** The delivery counter: `deliver`s sent, and the records in them (a group member counts in its group). */
+  tally: Tally;
 };
+
+/** Plain counters behind `BusMetrics`' deliveries a second and records per delivery. */
+type Tally = { deliveries: number; records: number };
 
 /** A delivered record's offset, the `seq` of the delivery it went out in, and its place in it. */
 type Delivered = { offset: number; seq: number; i: number };
@@ -226,6 +259,8 @@ type Group = {
   cursor: number;
   /** Sorted by isolate id, so the key → member mapping is deterministic. */
   members: Subscription[];
+  /** The group's delivery counter, kept across member changes. */
+  tally: Tally;
   rr: number;
   /**
    * Delivered and not yet committed, ascending. `member` is unset while
@@ -245,6 +280,8 @@ type Connection = {
   grants: Grants;
   port: BusPort;
   subs: Map<string, Subscription>;
+  /** Messages by type, for the metrics. */
+  counts: PortCounts;
   /** Topics already warned about in dev for a repeated subscribe, so each warns once. */
   warned: Set<string>;
   /** Set when attached after a bus restart: memory topics not yet reset on this connection. */
@@ -445,6 +482,8 @@ export class Broker {
             topic: g.topic,
             lag: head - g.cursor,
             credit,
+            deliveries: g.tally.deliveries,
+            delivered: g.tally.records,
           });
           continue;
         }
@@ -453,10 +492,16 @@ export class Broker {
           topic: sub.topic,
           lag: head - sub.cursor,
           credit: sub.credit,
+          deliveries: sub.tally.deliveries,
+          delivered: sub.tally.records,
         });
       }
     }
     return {
+      ports: [...this.#conns.values()].map((c) => ({
+        isolate: c.isolateId,
+        messages: { ...c.counts },
+      })),
       topics: [...this.#topics].map(([topic, t]) => ({
         topic,
         records: t.records,
@@ -667,6 +712,7 @@ export class Broker {
       grants,
       port,
       subs: new Map(),
+      counts: newCounts(),
       warned: new Set(),
       reset: opts.reattach ? new Set() : undefined,
       rewatch: opts.reattach ? new Set() : undefined,
@@ -749,6 +795,7 @@ export class Broker {
         close: () => {},
       },
       subs: new Map(),
+      counts: newCounts(),
       warned: new Set(),
       reset: undefined,
       rewatch: undefined,
@@ -785,7 +832,9 @@ export class Broker {
       return;
     }
     const reply = (r: CallResult): void => {
-      if (msg.id !== undefined) conn.port.post({ v: 1, t: 'result', re: msg.id, p: r });
+      if (msg.id === undefined) return;
+      conn.counts.result++;
+      conn.port.post({ v: 1, t: 'result', re: msg.id, p: r });
     };
     this.#handle(conn, msg, reply);
   }
@@ -794,6 +843,7 @@ export class Broker {
     const self: Publisher = { kind: 'isolate', isolateId: conn.isolateId };
     switch (msg.t) {
       case 'publish': {
+        conn.counts.publish++;
         const key: unknown = msg.p.key;
         if (key !== undefined && typeof key !== 'string') {
           reply(fail('invalid', 'key must be a string'));
@@ -803,6 +853,7 @@ export class Broker {
         return;
       }
       case 'publishes': {
+        conn.counts.publishes++;
         // Each record goes through the publish pipeline in order, as if sent
         // alone; the answers settled together go back in one `results`.
         const records: unknown = msg.p.records;
@@ -955,6 +1006,7 @@ export class Broker {
     this.#results.set(conn, results);
     queueMicrotask(() => {
       this.#results.delete(conn);
+      conn.counts.results++;
       conn.port.post({ v: 1, t: 'results', p: { results } });
     });
   }
@@ -1306,6 +1358,7 @@ export class Broker {
   }
 
   #post(conn: Connection, re: string, r: CallResult): void {
+    conn.counts.result++;
     conn.port.post({ v: 1, t: 'result', re, p: r });
   }
 
@@ -1387,6 +1440,7 @@ export class Broker {
       seq: 0,
       scheduled: false,
       win: newWindow(),
+      tally: { deliveries: 0, records: 0 },
     };
     conn.subs.set(name, sub);
     if (group === undefined) {
@@ -1418,6 +1472,7 @@ export class Broker {
         members: [],
         rr: 0,
         unacked: [],
+        tally: { deliveries: 0, records: 0 },
         redeliver: [],
         scheduled: false,
         win: newWindow(),
@@ -1613,6 +1668,10 @@ export class Broker {
         this.#requests.get(reqKey(sub.topic, r.offset))?.recipients.add(sub.conn.isolateId);
     }
     sub.credit -= records.length;
+    const tally = (sub.group ?? sub).tally;
+    tally.deliveries++;
+    tally.records += records.length;
+    sub.conn.counts.deliver++;
     sub.conn.port.post({
       v: 1,
       t: 'deliver',

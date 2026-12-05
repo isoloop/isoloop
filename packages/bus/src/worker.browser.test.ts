@@ -151,12 +151,11 @@ describe('bus worker', () => {
     const notes = m.p.topics.find((t) => t.topic === 'notes.v1');
     expect(notes?.recordsPerSec).toBeGreaterThan(0);
     expect(notes?.bytesPerSec).toBeGreaterThan(0);
-    expect(m.p.subscriptions).toContainEqual({
-      consumer: 'D',
-      topic: 'notes.v1',
-      lag: 0,
-      credit: 999,
-    });
+    const row = m.p.subscriptions.find((x) => x.consumer === 'D');
+    expect(row).toMatchObject({ topic: 'notes.v1', lag: 0, credit: 999 });
+    expect(typeof row?.deliveriesPerSec).toBe('number');
+    expect(typeof row?.recordsPerDelivery).toBe('number');
+    expect(m.p.ports?.find((x) => x.isolate === 'A')?.publish).toBeGreaterThan(0);
     expect(m.p.rejected).toEqual({ invalid: 1 });
   });
 

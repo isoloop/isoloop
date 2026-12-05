@@ -25,8 +25,9 @@ afterEach(async () => {
   await Promise.all(kernels.splice(0).map((k) => k.destroy()));
 });
 
-function kernel(withBus = false): Kernel {
+function kernel(withBus = false, delivery?: { windowMs?: number; max?: number }): Kernel {
   const k = createKernel({
+    ...(delivery ? { bus: { delivery } } : {}),
     workers: { isolateBootstrap: bootstrap, ...(withBus ? { bus: busWorker } : {}) },
     ...(withBus ? { contracts: { url: contractsUrl, list } } : {}),
     supervisor: { maxRestarts: 1, backoff: { initialMs: 20 } },
@@ -140,6 +141,13 @@ describe('kernel.inspect() (ADR 0020)', () => {
     expect(ofType(got, 'event').some((m) => m.p.event === 'bus:restart')).toBe(true);
     // Metrics come coalesced, never as single events.
     expect(ofType(got, 'event').some((m) => m.p.event === 'bus:metrics')).toBe(false);
+  });
+
+  it('reports the delivery setting only when the user set it, with the defaults filled in', async () => {
+    const plain = kernel(true).inspect().snapshot().bus;
+    expect(plain.delivery).toBeUndefined();
+    const set = kernel(true, { windowMs: 5 }).inspect().snapshot().bus;
+    expect(set.delivery).toEqual({ windowMs: 5, max: 64 });
   });
 
   it('stops sending once closed, and its snapshot still works', async () => {
