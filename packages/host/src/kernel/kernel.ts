@@ -186,7 +186,7 @@ export type KernelConfig = {
      * nothing in the last `windowMs` gets a new record at once; while records
      * keep arriving, they wait for the rest of the window, or until `max` are
      * ready, and go out together. `windowMs` is an integer from 0 to 1,000
-     * (default 1; 0 sends every record at once), `max` from 1 to 1,000
+     * (default 1; 0 sends records as soon as they're appended, with no window), `max` from 1 to 1,000
      * (default 64). Browsers stretch the window to about 4 ms on a stream
      * that stays busy, because they raise a timer set from inside another
      * timer to at least 4 ms after a few rounds.

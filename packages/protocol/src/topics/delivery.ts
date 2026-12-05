@@ -34,8 +34,7 @@ export type DeliveryConfig = {
   /**
    * How long a busy subscription's records wait to go out together, in ms.
    * A subscription that sent nothing in its current window gets a record at
-   * once. An integer from 0 to 1,000; 0 sends every record as soon as it's
-   * appended, each in its own delivery. Browsers raise a timer set from inside
+   * once. An integer from 0 to 1,000; 0 sends records as soon as they're appended, with no window. Browsers raise a timer set from inside
    * another timer to at least 4 ms after a few rounds, so on a stream that
    * stays busy the window is about 4 ms. Default 1.
    */

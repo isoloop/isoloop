@@ -209,6 +209,7 @@
     },
     "bus": {
       "paths": [
+        "packages/bus/src/broker/pacing.ts",
         "packages/bus/src/contracts/topic.ts",
         "packages/bus/src/broker/broker.ts",
         "packages/bus/src/server/server.ts",
@@ -218,7 +219,7 @@
         "packages/host/src/bus/"
       ],
       "exports": {
-        "@isoloop/host": ["BusError"],
+        "@isoloop/host": ["BusError", "DeliveryConfig"],
         "@isoloop/bus": [
           "DEFAULT_REQUEST_TIMEOUT_MS",
           "HOST_PRODUCER",

@@ -100,6 +100,21 @@ A subscription runs its handler for one record at a time, in order, and waits fo
 - **A handler that throws** is reported to the host as a non-fatal error, and the subscription stops committing. It's redelivered from the failed record the next time it starts with `from: 'committed'`.
 - **Credit:** the bus sends at most 1,000 records that haven't been settled. At that point it pauses the subscription, keeps only its position, and reads on from the log when settled records give credit back. A handler that never settles holds the subscription at that limit.
 
+### How records are grouped into deliveries
+
+The bus sends records to a subscription in **deliveries**, and a delivery can hold several records. A subscription that got nothing in the last `windowMs` gets a new record at once, so a lone record, such as one published by a click, isn't delayed. Once it has been sent something, records that arrive within the window wait for the window's end, or until `max` are ready, and go out together. Your handler still runs once per record, in order, with the same offsets; what changes is that several records can reach it in the same task.
+
+- **The window on a busy stream** is about 4 ms in browsers, not 1 ms: the bus sets each window's timer from inside the previous one, and browsers raise such a timer to at least 4 ms after a few rounds.
+- **A consumer group** has one window for all its members, so a record for a member that got nothing can still wait if another member was sent one within the window.
+- **`bus.delivery`** in the kernel config (`@experimental`) sets the window and the cap: `windowMs` is an integer from 0 to 1,000, default 1, and `max` from 1 to 1,000, default 64. `windowMs: 0` sends records as soon as they're appended, with no window; records appended in the same task still go out together.
+
+```ts
+import type { KernelConfig } from '@isoloop/host';
+
+// No window: records go out as soon as they're appended.
+const bus: KernelConfig['bus'] = { delivery: { windowMs: 0 } };
+```
+
 From the host, `kernel.subscribe(topic, fn, { from })` reads a topic on the main thread and `kernel.publish(topic, value, { key? })` writes to it. They take no consumer group and no commit options. Every call that sends takes the value itself, then its options: `ctx.bus.publish(topic, n, { key })`, `ctx.bus.request(topic, n, { key, timeoutMs })`, `ctx.bus.reply(record, n)`, and `usePublish`'s function in React and Preact.
 
 **Upgrading from 0.1:** `publish` took a record, `{ value, key? }`, before 0.2. `npx isoloop@latest migrate 0.2 --write` rewrites the calls and your own types for the bus ([From 0.1 to 0.2](getting-started.md#from-01-to-02)).
@@ -400,6 +415,7 @@ If the new bus crashes while it loads, or within 2 s of becoming ready, twice in
 - **Order is per topic.** There's no order across topics. In a group, order holds per key while membership is stable.
 - **One subscription per topic per isolate.** A second `subscribe` replaces the first; with `dev: true` the bus warns in the console. `useTopic` shares one subscription, so this applies to `ctx.bus.subscribe`, including one beside a `useTopic` on the same topic.
 - **Values are structured data.** Functions, DOM nodes and class instances don't cross the bus, and the size limit is a rough estimate.
+- **Records on a busy stream wait up to a window.** About 4 ms in browsers, set by `bus.delivery`; see [how records are grouped into deliveries](#how-records-are-grouped-into-deliveries).
 - **1,000 calls waiting.** Past it, `publish` and `request` reject with `bus_unavailable`; see [publishing many records at once](#publishing-many-records-at-once).
 - **A restart limit.** Past the bus's [restart limit](#when-the-bus-worker-crashes) (by default, a 4th crash unless it ran 60 s or more before one of them), the bus is down for good until the page reloads.
 - **An isolate's own request doesn't check for a responder.** With nobody answering, it waits for its timeout. Only `kernel.request` fails at once with `no_responder`.
