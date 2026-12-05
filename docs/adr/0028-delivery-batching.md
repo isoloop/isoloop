@@ -1,6 +1,6 @@
 # ADR 0028: Batching bus traffic across tasks
 
-- **Status:** Accepted 2026-12-05 (proposed the same day), after the maintainer reviewed the bench machine 1 figures and the trade-offs (isoloop#586).
+- **Status:** Accepted 2026-12-05 (proposed the same day), after the maintainer reviewed the bench machine 1 figures and the trade-offs (isoloop#586). Amended 2026-12-05 (accepted the same day), from the M10 Bus pacing grilling (Q1–Q10, yes to all): the delivery setting, the window under sustained load, the delivery counter and hidden tabs (decision 5).
 - **Date:** 2026-12-05
 - **Amends:** [design §6.3](../design/system-design.md#63-broker), delivery and backpressure: `deliver` batches are coalesced across tasks under load, and publishes travel together. Adds to the bus port's messages in [design §3](../design/system-design.md#3-isoloopprotocol).
 - **Evidence:** [delivery batching investigation](../investigations/delivery-batching.md) (bench machine 1, 2026-12-05); the spike branches `spike/m5b-a`, `spike/m5b-b` and `spike/m5b-ab`, not merged.
@@ -58,15 +58,27 @@ Design §9 keeps its budget of at least 50,000 records/s delivered (TS engine, 1
 
 Rules: `bus.throughput-budget`
 
+### 5. Amended 2026-12-05: a setting, the real window, a counter and hidden tabs
+
+From the [M10 Bus pacing](../plans/m10-bus-pacing.md) grilling (Q1–Q10, yes to all).
+
+1. **One setting:** `KernelConfig.bus.delivery?: { windowMs?: number; max?: number }`, `@experimental`. It defaults to decision 2's values, 1 ms and 64. `windowMs: 0` turns adaptive delivery off, so every record goes out on today's microtask path. It replaces the internal switch the spike used. It's host configuration, not part of the isolate seam. Publish batching (decision 1) has no setting: it gathers one microtask, which leaves nothing to tune.
+2. **The window under sustained load is about 4 ms.** The window is a `setTimeout`. On a stream that stays busy, each window's timer is set from inside the previous one's callback, and browsers raise a nested timer under 4 ms to 4 ms once the nesting passes 5 levels, in workers too. So a busy stream runs on windows of about 4 ms, and the bench machine 1 figures were measured that way. The behaviour is kept and documented as it is; a lone record still goes out at once. M10's broker task measures the real gap between deliveries in a browser test.
+3. **A delivery counter:** the bus metrics gain, per subscription and group, deliveries per second and records per delivery, `@experimental`. They count on all three engines, which a browser trace of port messages doesn't.
+4. **Devtools shows pacing when it's set:** when `KernelConfig.bus.delivery` is set, the devtools bus view shows the window and cap, and two columns per subscription, deliveries per second and records per delivery. When it isn't set, the columns stay hidden; the numbers are still in the feed.
+5. **Hidden tabs:** browsers may slow timers in a hidden page, up to about 1 s. M10 measures, per engine, whether that reaches the bus worker's timers. If it does, adaptive delivery turns off while the page is hidden, so a slow stream never waits for a throttled timer.
+
+Rules: `bus.delivery-setting`, `bus.delivery-counter`, `bus.delivery-devtools`, `bus.adaptive-delivery` (amended)
+
 ## Consequences
 
 - **Throughput:** on bench machine 1, the gated case goes from 26,969 to 228,050 records/s on Firefox, and from 71,109 to 414,680 on Chromium. A publisher that sends one record per task goes from 26,571 to 68,705 on Firefox.
 - **Latency under load drops:** with one record per task, median delivery latency goes from 181 to 49 ms on Firefox and from 70 to 23 ms on Chromium.
-- **A busy stream waits up to 1 ms per delivery.** A record that arrives while its subscription's window is open is delivered up to 1 ms later than today. A lone record isn't.
+- **A busy stream waits up to about 4 ms per delivery.** A record that arrives while its subscription's window is open is delivered up to one window later than today: 1 ms as set, about 4 ms once browsers clamp a sustained stream's timer (decision 5). A lone record isn't.
 - **Two more message types** on the bus port, and a timer per busy subscription in the bus worker.
 - **Tests that count port messages** or read a record right after `publish` with no wait need updating; they assume one message per record.
-- **No codemod:** nothing public changes. The bus port's messages are internal, `KernelConfig` gains no option, and the seam is untouched ([ADR 0019](0019-versioning-and-releases.md), decision 10, applies to API breaks only).
-- **Not yet measured on apps:** plant and markets port messages, and CPU, are M10 Bus pacing's to measure on bench machine 1, with click-to-paint unchanged. M10's plan is rewritten from this ADR and decides whether its own candidates (pacing chosen by the subscriber, linger on the publisher) still add anything.
+- **No codemod:** nothing that exists changes. The bus port's messages are internal, and the seam is untouched ([ADR 0019](0019-versioning-and-releases.md), decision 10, applies to API breaks only). `KernelConfig` gains one `@experimental` option (decision 5), an addition.
+- **Not yet measured on apps:** plant and markets port messages, and CPU, are M10 Bus pacing's to measure on bench machine 1, with click-to-paint unchanged. M10's plan, rewritten from this ADR, defers its own candidates (pacing chosen by the subscriber, linger on the publisher) until those measurements show whether they still add anything.
 - **The shared-memory engine** (M5, `0.4.0`) is compared against this design on the same benches. Hosts that can't be cross-origin isolated keep this path whatever M5 finds.
 
 ## Alternatives considered

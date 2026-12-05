@@ -635,9 +635,12 @@ Topics, publishing, subscribing, requests and how records reach a reader. Prefix
 | `bus.no-port-batching` | Messages sent on one port in one task aren't batched into one message. |  | rejected |  |
 | `bus.no-fire-and-forget-publish` | A `publish` to a memory topic doesn't resolve as soon as it's sent with only failures reported later: it waits for the bus's result, like any publish. |  | rejected |  |
 | `bus.publish-batching` | The bus client sends the publishes an isolate makes in one microtask as one `publishes` message, and the broker answers the records it settles together with one `results` message, one entry per record. A lone publish still goes as `publish`. Each record is validated, appended and answered on its own, in order. | `one microtask` | decided | target `0.3.0` |
-| `bus.adaptive-delivery` | A subscription or consumer group that sent no `deliver` in its current 1 ms window gets a new record at once. Once it sends one, records arriving within the window wait for its end, or until 64 are ready, and go out in one `deliver`. Idle is judged from deliveries, not commits or credit. | `window 1 ms`, `64 records` | decided | target `0.3.0` |
+| `bus.adaptive-delivery` | A subscription or consumer group that sent no `deliver` in its current window gets a new record at once. Once it sends one, records arriving within the window wait for its end, or until 64 are ready, and go out in one `deliver`. The window is 1 ms by default; browsers stretch it to about 4 ms on a stream that stays busy. Idle is judged from deliveries, not commits or credit. | `window 1 ms`, `about 4 ms when sustained`, `64 records` | decided | target `0.3.0` |
 | `bus.batching-same-build` | `publishes` and `results` don't change `PROTOCOL.v`, and neither side checks whether the other knows them: the bus worker and the bus client always come from the host's build. |  | decided | target `0.3.0` |
 | `bus.throughput-budget` | The bus throughput budget stays at 50,000 records/s delivered or more (TS engine, 10 subscribers, 200-byte records). It becomes a floor of the benchmark gate once a release meets it on bench machine 1. | `≥ 50,000 records/s` | decided | target `0.3.0` |
+| `bus.delivery-setting` | `KernelConfig.bus.delivery?: { windowMs?, max? }` sets the adaptive delivery window and cap, defaulting to 1 ms and 64. `windowMs: 0` turns adaptive delivery off. Publish batching has no setting. | `windowMs 1`, `max 64`, `windowMs 0 = off` | decided, experimental | target `0.3.0` |
+| `bus.delivery-counter` | The bus metrics report, per subscription and consumer group, deliveries per second and records per delivery. |  | decided, experimental | target `0.3.0` |
+| `bus.delivery-devtools` | When `KernelConfig.bus.delivery` is set, the devtools bus view shows the window and cap, and deliveries per second and records per delivery for each subscription. When it isn't set, those columns are hidden; the numbers are still in the feed. |  | decided, experimental | target `0.3.0` |
 
 ### `bus.direct-ports`
 
@@ -899,13 +902,14 @@ History:
 
 ### `bus.adaptive-delivery`
 
-- **Related:** `bus.publish-batching`, `bus.commit-early`
-- **Why:** Accepted by the maintainer after reviewing the bench machine 1 figures and the trade-offs (isoloop#586).
+- **Related:** `bus.publish-batching`, `bus.commit-early`, `bus.delivery-setting`
+- **Why:** The window is a nested `setTimeout`, which browsers clamp to about 4 ms on a sustained stream; the bench figures were measured that way, so the behaviour is kept and documented.
 
 History:
 
 - 2026-12-05 · proposed · [ADR 0028 · 2. Deliveries wait only when a subscription is busy](../../docs/adr/0028-delivery-batching.md#2-deliveries-wait-only-when-a-subscription-is-busy) · Records arrive one per task, so per-microtask coalescing sent one record per `deliver`; waiting only while busy batches a stream without delaying a lone record.
 - 2026-12-05 · decided · [ADR 0028 · 2. Deliveries wait only when a subscription is busy](../../docs/adr/0028-delivery-batching.md#2-deliveries-wait-only-when-a-subscription-is-busy) · Accepted by the maintainer after reviewing the bench machine 1 figures and the trade-offs (isoloop#586).
+- 2026-12-05 · amended · [ADR 0028 · 5. Amended 2026-12-05: a setting, the real window, a counter and hidden tabs](../../docs/adr/0028-delivery-batching.md#5-amended-2026-12-05-a-setting-the-real-window-a-counter-and-hidden-tabs) · The window is a nested `setTimeout`, which browsers clamp to about 4 ms on a sustained stream; the bench figures were measured that way, so the behaviour is kept and documented. Before: The window was described as 1 ms in all cases.
 
 ### `bus.batching-same-build`
 
@@ -925,6 +929,33 @@ History:
 
 - 2026-12-05 · proposed · [ADR 0028 · 4. The throughput budget stays at 50,000 records/s](../../docs/adr/0028-delivery-batching.md#4-the-throughput-budget-stays-at-50000-recordss) · With publish batching and adaptive delivery it's met on all three engines, so it needs no recalibration.
 - 2026-12-05 · decided · [ADR 0028 · 4. The throughput budget stays at 50,000 records/s](../../docs/adr/0028-delivery-batching.md#4-the-throughput-budget-stays-at-50000-recordss) · Accepted by the maintainer after reviewing the bench machine 1 figures and the trade-offs (isoloop#586).
+
+### `bus.delivery-setting`
+
+- **Related:** `bus.adaptive-delivery`, `bus.delivery-devtools`
+- **Why:** The maintainer wants pacing visible and changeable; one host-level setting stays out of the isolate seam.
+
+History:
+
+- 2026-12-05 · decided · [ADR 0028 · 5. Amended 2026-12-05: a setting, the real window, a counter and hidden tabs](../../docs/adr/0028-delivery-batching.md#5-amended-2026-12-05-a-setting-the-real-window-a-counter-and-hidden-tabs) · The maintainer wants pacing visible and changeable; one host-level setting stays out of the isolate seam.
+
+### `bus.delivery-counter`
+
+- **Related:** `bus.adaptive-delivery`, `bus.delivery-devtools`
+- **Why:** Port messages can only be counted in a Chromium trace; a counter in the bus works on all three engines and shows what batching does.
+
+History:
+
+- 2026-12-05 · decided · [ADR 0028 · 5. Amended 2026-12-05: a setting, the real window, a counter and hidden tabs](../../docs/adr/0028-delivery-batching.md#5-amended-2026-12-05-a-setting-the-real-window-a-counter-and-hidden-tabs) · Port messages can only be counted in a Chromium trace; a counter in the bus works on all three engines and shows what batching does.
+
+### `bus.delivery-devtools`
+
+- **Related:** `bus.delivery-setting`, `bus.delivery-counter`
+- **Why:** Someone who changes the pacing can track its effect; everyone else sees the panel unchanged.
+
+History:
+
+- 2026-12-05 · decided · [ADR 0028 · 5. Amended 2026-12-05: a setting, the real window, a counter and hidden tabs](../../docs/adr/0028-delivery-batching.md#5-amended-2026-12-05-a-setting-the-real-window-a-counter-and-hidden-tabs) · Someone who changes the pacing can track its effect; everyone else sees the panel unchanged.
 
 ## Durability
 

@@ -579,10 +579,10 @@
   },
   {
     "id": "bus.adaptive-delivery",
-    "statement": "A subscription or consumer group that sent no `deliver` in its current 1 ms window gets a new record at once. Once it sends one, records arriving within the window wait for its end, or until 64 are ready, and go out in one `deliver`. Idle is judged from deliveries, not commits or credit.",
+    "statement": "A subscription or consumer group that sent no `deliver` in its current window gets a new record at once. Once it sends one, records arriving within the window wait for its end, or until 64 are ready, and go out in one `deliver`. The window is 1 ms by default; browsers stretch it to about 4 ms on a stream that stays busy. Idle is judged from deliveries, not commits or credit.",
     "status": "decided",
-    "values": ["window 1 ms", "64 records"],
-    "related": ["bus.publish-batching", "bus.commit-early"],
+    "values": ["window 1 ms", "about 4 ms when sustained", "64 records"],
+    "related": ["bus.publish-batching", "bus.commit-early", "bus.delivery-setting"],
     "target": "0.3.0",
     "keywords": ["delivery"],
     "events": [
@@ -597,6 +597,13 @@
         "date": "2026-12-05",
         "ref": "adr/0028#2-deliveries-wait-only-when-a-subscription-is-busy",
         "why": "Accepted by the maintainer after reviewing the bench machine 1 figures and the trade-offs (isoloop#586)."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-05",
+        "ref": "adr/0028#5-amended-2026-12-05-a-setting-the-real-window-a-counter-and-hidden-tabs",
+        "why": "The window is a nested `setTimeout`, which browsers clamp to about 4 ms on a sustained stream; the bench figures were measured that way, so the behaviour is kept and documented.",
+        "prev": "The window was described as 1 ms in all cases."
       }
     ]
   },
@@ -641,6 +648,58 @@
         "date": "2026-12-05",
         "ref": "adr/0028#4-the-throughput-budget-stays-at-50000-recordss",
         "why": "Accepted by the maintainer after reviewing the bench machine 1 figures and the trade-offs (isoloop#586)."
+      }
+    ]
+  },
+  {
+    "id": "bus.delivery-setting",
+    "statement": "`KernelConfig.bus.delivery?: { windowMs?, max? }` sets the adaptive delivery window and cap, defaulting to 1 ms and 64. `windowMs: 0` turns adaptive delivery off. Publish batching has no setting.",
+    "status": "decided",
+    "experimental": true,
+    "values": ["windowMs 1", "max 64", "windowMs 0 = off"],
+    "related": ["bus.adaptive-delivery", "bus.delivery-devtools"],
+    "target": "0.3.0",
+    "keywords": ["delivery", "host-api"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-05",
+        "ref": "adr/0028#5-amended-2026-12-05-a-setting-the-real-window-a-counter-and-hidden-tabs",
+        "why": "The maintainer wants pacing visible and changeable; one host-level setting stays out of the isolate seam."
+      }
+    ]
+  },
+  {
+    "id": "bus.delivery-counter",
+    "statement": "The bus metrics report, per subscription and consumer group, deliveries per second and records per delivery.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["bus.adaptive-delivery", "bus.delivery-devtools"],
+    "target": "0.3.0",
+    "keywords": ["delivery", "measurement"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-05",
+        "ref": "adr/0028#5-amended-2026-12-05-a-setting-the-real-window-a-counter-and-hidden-tabs",
+        "why": "Port messages can only be counted in a Chromium trace; a counter in the bus works on all three engines and shows what batching does."
+      }
+    ]
+  },
+  {
+    "id": "bus.delivery-devtools",
+    "statement": "When `KernelConfig.bus.delivery` is set, the devtools bus view shows the window and cap, and deliveries per second and records per delivery for each subscription. When it isn't set, those columns are hidden; the numbers are still in the feed.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["bus.delivery-setting", "bus.delivery-counter"],
+    "target": "0.3.0",
+    "keywords": ["delivery", "observability"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-05",
+        "ref": "adr/0028#5-amended-2026-12-05-a-setting-the-real-window-a-counter-and-hidden-tabs",
+        "why": "Someone who changes the pacing can track its effect; everyone else sees the panel unchanged."
       }
     ]
   }
