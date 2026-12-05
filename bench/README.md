@@ -14,6 +14,7 @@ How the benches in this folder run, and how the benchmark gate uses some of them
 | `gate` | The benchmark gate: runner, budgets, baseline comparison and report. | see below |
 | `memory-ladder` | A bare page for the plant memory investigation. See its [README](memory-ladder/README.md). | by hand |
 | `memory-per-isolate` | Memory of an idle isolate (vanilla, Preact, React), in Chromium. | `pnpm bench:memory` |
+| `pacing` | M10 Bus pacing: plant and markets from `isoloop/web`, as pinned and linked to this checkout, on bench machine 1. See its [README](pacing/README.md). | `bench/pacing/server-run.sh`, by hand |
 | `pools` | Memory and start-up of 20 headless isolates, as own workers or as one pool, in three engines. See its [README](pools/README.md). | `pnpm bench:pools` |
 | `throughput` | Bus throughput with one publisher and 10 subscribers, in three engines, plus the [M5b matrix](#the-throughput-matrix-m5b) with `BENCH_MATRIX=1`; also the engine and watcher micro-benches. | `pnpm bench:throughput`, `pnpm bench` |
 | `visual-pools` | Widgets in one worker against own workers. See its [README](visual-pools/README.md). | `pnpm bench:visual-pools` |
