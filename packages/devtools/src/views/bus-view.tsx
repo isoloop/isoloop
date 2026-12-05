@@ -105,7 +105,7 @@ function Watches(props: { metrics: BusMetrics }) {
   );
 }
 
-function Subscriptions(props: { metrics: BusMetrics }) {
+function Subscriptions(props: { metrics: BusMetrics; paced: boolean }) {
   const { subscriptions } = props.metrics;
   if (subscriptions.length === 0) return <p class="dt-muted">No subscriptions.</p>;
   return (
@@ -120,6 +120,16 @@ function Subscriptions(props: { metrics: BusMetrics }) {
           <th class="dt-num" title="Records that may still be delivered before its next commit">
             Credit
           </th>
+          {props.paced ? (
+            <>
+              <th class="dt-num" title="deliver messages sent a second, over the last sample">
+                Deliveries/s
+              </th>
+              <th class="dt-num" title="Records in each deliver, on average over the last sample">
+                Records/delivery
+              </th>
+            </>
+          ) : null}
         </tr>
       </thead>
       <tbody>
@@ -141,6 +151,16 @@ function Subscriptions(props: { metrics: BusMetrics }) {
             <td class="dt-num" data-credit={s.credit}>
               {s.credit}
             </td>
+            {props.paced ? (
+              <>
+                <td class="dt-num" data-deliveries={s.deliveriesPerSec}>
+                  {s.deliveriesPerSec === undefined ? '' : rate(s.deliveriesPerSec)}
+                </td>
+                <td class="dt-num" data-per-delivery={s.recordsPerDelivery}>
+                  {s.recordsPerDelivery === undefined ? '' : rate(s.recordsPerDelivery)}
+                </td>
+              </>
+            ) : null}
           </tr>
         ))}
       </tbody>
@@ -183,7 +203,17 @@ export function BusView(props: { bus: InspectBus; sub: BusSub }): JSX.Element {
               <Watches metrics={m} />
             </>
           ) : null}
-          {sub === 'subscriptions' ? <Subscriptions metrics={m} /> : null}
+          {sub === 'subscriptions' ? (
+            <>
+              {bus.delivery ? (
+                <p class="dt-muted" style="margin:0 0 4px;" data-delivery>
+                  Delivery: window {bus.delivery.windowMs} ms, cap {bus.delivery.max} (set in
+                  KernelConfig)
+                </p>
+              ) : null}
+              <Subscriptions metrics={m} paced={bus.delivery !== undefined} />
+            </>
+          ) : null}
           {sub === 'rejected' ? (
             <>
               <p class="dt-muted" style="margin:0 0 4px;">

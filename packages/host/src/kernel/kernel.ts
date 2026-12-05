@@ -6,6 +6,8 @@
 import {
   commitIntervalProblem,
   DEFAULT_COMMIT_INTERVAL_MS,
+  DEFAULT_DELIVERY_MAX,
+  DEFAULT_DELIVERY_WINDOW_MS,
   deliveryProblem,
   BusError,
   isIsolateToHost,
@@ -920,6 +922,15 @@ export function createKernel(config: KernelConfig): Kernel {
     isolates: (): InspectIsolate[] => [...slots.values()].map(snapshot),
     pools: () => kernel.pools(),
     busState: () => controller?.state ?? 'none',
+    delivery: () => {
+      const d = config.bus?.delivery;
+      return d === undefined
+        ? undefined
+        : {
+            windowMs: d.windowMs ?? DEFAULT_DELIVERY_WINDOW_MS,
+            max: d.max ?? DEFAULT_DELIVERY_MAX,
+          };
+    },
     tap: (spec, fn) => {
       if (!controller) {
         throw new BusError({

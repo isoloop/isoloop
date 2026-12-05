@@ -195,3 +195,50 @@ describe('adaptive delivery', () => {
     expect(delivers(a.inbox) + delivers(b.inbox)).toBeLessThan(30);
   });
 });
+
+const sub = (broker: Broker, consumer: string) => {
+  const row = broker.stats().subscriptions.find((x) => x.consumer === consumer);
+  return row && { deliveries: row.deliveries, delivered: row.delivered };
+};
+
+describe('delivery counter', () => {
+  it('counts deliveries and the records in them per subscription', async () => {
+    const { broker, end } = setup();
+    const p = connect(broker, 'P', all);
+    await subscriber(broker, 'S');
+    await publish(p, 'a');
+    await publish(p, 'b');
+    await publish(p, 'c');
+    expect(sub(broker, 'S')).toEqual({ deliveries: 1, delivered: 1 });
+    await end();
+    expect(sub(broker, 'S')).toEqual({ deliveries: 2, delivered: 3 });
+  });
+
+  it('counts a consumer group once, across its members', async () => {
+    const { broker } = setup({ windowMs: 0 });
+    const p = connect(broker, 'P', all);
+    await subscriber(broker, 'S1', 'g');
+    await subscriber(broker, 'S2', 'g');
+    await publish(p, 'a');
+    await publish(p, 'b');
+    expect(broker.stats().subscriptions).toHaveLength(1);
+    expect(sub(broker, 'group:g')).toEqual({ deliveries: 2, delivered: 2 });
+  });
+
+  it('counts messages by type on each port', async () => {
+    const { broker } = setup({ windowMs: 0 });
+    const p = connect(broker, 'P', all);
+    const s = await subscriber(broker, 'S');
+    await publish(p, 'a');
+    p.send({
+      v: 1,
+      t: 'publishes',
+      p: { records: [{ id: 'x', topic: 'notes.v1', value: 'b' }] },
+    });
+    await settle();
+    const ports = new Map(broker.stats().ports.map((x) => [x.isolate, x.messages]));
+    expect(ports.get('P')).toMatchObject({ publish: 1, publishes: 1, result: 1, results: 1 });
+    expect(ports.get('S')).toMatchObject({ deliver: 2 });
+    expect(s.values('notes.v1')).toEqual(['a', 'b']);
+  });
+});

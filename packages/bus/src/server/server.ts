@@ -34,6 +34,7 @@ import { takeBusLock } from '../storage/lock';
 import { OpfsStorage } from '../storage/opfs';
 import { recordPreview } from './preview';
 import { openTap } from './tap';
+import { deliveryRates } from './rates';
 import { isContracts, topicConfig, type Contracts } from '../contracts/topic';
 
 /** The part of a worker scope the bus uses. */
@@ -488,7 +489,7 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
           retained: x.retained,
           ...watchRow(watched.get(x.topic)),
         })),
-        subscriptions: stats.subscriptions,
+        ...deliveryRates(prev, stats, secs),
         rejected: stats.rejected,
         ...(storage ? { storage } : {}),
       };

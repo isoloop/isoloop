@@ -119,6 +119,8 @@ export type InspectSources = {
   pools(): InspectPool[];
   /** The bus supervisor's state, or `none` without contracts. */
   busState(): string;
+  /** `KernelConfig.bus.delivery` when the user set it, with defaults filled in. */
+  delivery?(): { windowMs: number; max: number } | undefined;
   tap(spec: { topics: string[]; maxPerSec?: number }, fn: (m: BusToTap) => void): () => void;
   read(topic: string, last: number): Promise<CallResult>;
   /** Restart, kill or block an isolate; throws for an unknown id. */
@@ -270,17 +272,21 @@ export function createInspectFeed(src: InspectSources): InspectFeed {
     return m === undefined ? i : { ...i, memory: m };
   };
 
-  const snapshot = (): InspectSnapshot => ({
-    at: performance.now(),
-    isolates: src.isolates().map(withMemory),
-    pools: src.pools(),
-    bus: {
-      state: src.busState(),
-      restarts,
-      ...(lastMetrics === undefined ? {} : { metrics: lastMetrics }),
-    },
-    events: [...ring],
-  });
+  const snapshot = (): InspectSnapshot => {
+    const delivery = src.delivery?.();
+    return {
+      at: performance.now(),
+      isolates: src.isolates().map(withMemory),
+      pools: src.pools(),
+      bus: {
+        state: src.busState(),
+        restarts,
+        ...(lastMetrics === undefined ? {} : { metrics: lastMetrics }),
+        ...(delivery === undefined ? {} : { delivery }),
+      },
+      events: [...ring],
+    };
+  };
 
   return {
     event(event, data) {

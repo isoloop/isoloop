@@ -284,6 +284,10 @@ type InspectBus = {
   state: string;
   restarts: number;
   metrics?: BusMetrics;
+  delivery?: {
+    windowMs: number;
+    max: number;
+  };
 };
 ```
 
@@ -292,6 +296,7 @@ type InspectBus = {
 | `state` | The bus supervisor's state, or `none`. |
 | `restarts` | Bus restarts since the kernel started. |
 | `metrics?` | The last `bus:metrics`, once one has arrived. |
+| `delivery?` | **Experimental.** `KernelConfig.bus.delivery` as the user set it, with both fields filled (`windowMs` 1 and `max` 64 where it left them out). Absent when the user didn't set it, whatever defaults apply. |
 
 **Guides:** [The inspection feed](../guide/inspection.md).
 

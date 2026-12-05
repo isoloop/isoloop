@@ -107,7 +107,38 @@ export type BusMetrics = {
    * Per consumer and topic: `lag` is `head − cursor`; `credit` is how many
    * records may still be delivered before its next commit.
    */
-  subscriptions: { consumer: string; topic: string; lag: number; credit: number }[];
+  subscriptions: {
+    consumer: string;
+    topic: string;
+    lag: number;
+    credit: number;
+    /**
+     * `deliver` messages sent a second, averaged over the last sample (about
+     * a second). A consumer group has one row, counting all its members.
+     * @experimental
+     */
+    deliveriesPerSec?: number;
+    /**
+     * Records in each `deliver` on average over the last sample; 0 when none
+     * went out.
+     * @experimental
+     */
+    recordsPerDelivery?: number;
+  }[];
+  /**
+   * Messages a second by type on each isolate's port, averaged over the last
+   * sample: `deliver` the bus sent, `publish` and `publishes` it received,
+   * `result` and `results` it sent back.
+   * @experimental
+   */
+  ports?: {
+    isolate: string;
+    deliver: number;
+    publish: number;
+    publishes: number;
+    result: number;
+    results: number;
+  }[];
   /** Rejected publishes by error code, since the bus worker started. */
   rejected: Partial<Record<ErrorCode, number>>;
   /** The origin's storage use, from `navigator.storage.estimate()`, while the bus keeps files. */
