@@ -6,11 +6,23 @@
  * host, which checks `KernelConfig.bus.delivery`, and the bus worker.
  */
 
-/** `KernelConfig.bus.delivery.windowMs` when unset (ADR 0028, decision 2). */
+/**
+ * `KernelConfig.bus.delivery.windowMs` when unset (ADR 0028, decision 2).
+ *
+ * @internal
+ */
 export const DEFAULT_DELIVERY_WINDOW_MS = 1;
-/** `KernelConfig.bus.delivery.max` when unset: the records per `deliver`. */
+/**
+ * `KernelConfig.bus.delivery.max` when unset: the records per `deliver`.
+ *
+ * @internal
+ */
 export const DEFAULT_DELIVERY_MAX = 64;
-/** The longest allowed window. */
+/**
+ * The longest allowed window.
+ *
+ * @internal
+ */
 export const MAX_DELIVERY_WINDOW_MS = 1000;
 
 /**
@@ -23,7 +35,7 @@ export type DeliveryConfig = {
    * How long a busy subscription's records wait to go out together, in ms.
    * A subscription that sent nothing in its current window gets a record at
    * once. An integer from 0 to 1,000; 0 sends every record as soon as it's
-   * appended, as before `0.3.0`. Browsers raise a timer set from inside
+   * appended, each in its own delivery. Browsers raise a timer set from inside
    * another timer to at least 4 ms after a few rounds, so on a stream that
    * stays busy the window is about 4 ms. Default 1.
    */
@@ -35,7 +47,11 @@ export type DeliveryConfig = {
 /** A value as the error message shows it: strings quoted, so `'1'` doesn't read as `1`. */
 const show = (v: unknown): string => (typeof v === 'string' ? JSON.stringify(v) : String(v));
 
-/** Why a delivery setting is invalid, or `undefined` when it's valid. */
+/**
+ * Why a delivery setting is invalid, or `undefined` when it's valid.
+ *
+ * @internal
+ */
 export function deliveryProblem(d: unknown): string | undefined {
   if (typeof d !== 'object' || d === null || Array.isArray(d))
     return `bus.delivery must be an object, got ${String(d)}`;
