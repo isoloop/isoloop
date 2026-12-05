@@ -51,15 +51,15 @@
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1518,
-          "end_line": 1526,
+          "line": 1529,
+          "end_line": 1537,
           "label": "ready again: wake headless",
           "anchor": "ready: (first) => {"
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1568,
-          "end_line": 1579,
+          "line": 1579,
+          "end_line": 1590,
           "label": "a new port per isolate",
           "anchor": "reattach: (id) => {"
         }
@@ -73,8 +73,8 @@
       "sources": [
         {
           "path": "packages/bus/src/server/server.ts",
-          "line": 446,
-          "end_line": 453,
+          "line": 452,
+          "end_line": 459,
           "label": "the bus beats",
           "anchor": "const startBeat = (everyMs: number): void => {"
         }
@@ -88,15 +88,15 @@
       "sources": [
         {
           "path": "packages/bus/src/server/server.ts",
-          "line": 521,
-          "end_line": 549,
+          "line": 553,
+          "end_line": 581,
           "label": "boot: lock, OPFS or memory",
           "anchor": "const boot = async (p: Extract<HostToBus, { t: 'boot' }>['p']): Promise<void> => {"
         },
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1365,
-          "end_line": 1368,
+          "line": 1418,
+          "end_line": 1421,
           "label": "one reset per memory topic",
           "anchor": "if (conn.reset && !conn.reset.has(name) && !this.#durable(name)) {"
         }
