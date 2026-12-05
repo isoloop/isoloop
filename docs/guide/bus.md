@@ -102,11 +102,18 @@ A subscription runs its handler for one record at a time, in order, and waits fo
 
 ### How records are grouped into deliveries
 
-The bus sends records to a subscription in **deliveries**, and a delivery can hold several records. A subscription that got nothing in the last `windowMs` gets a new record at once, so a lone record, such as one published by a click, isn't delayed. Once it has been sent something, records that arrive within the window wait for the window's end, or until `max` are ready, and go out together. Your handler still runs once per record, in order, with the same offsets; what changes is that several records can reach it in the same task.
+The bus sends records to a subscription in **deliveries**, and a delivery can hold several records. Your handler still runs once per record, in order, with the same offsets and the same at-least-once guarantee. What changes is that several records can reach it in the same task.
 
-- **The window on a busy stream** is about 4 ms in browsers, not 1 ms: the bus sets each window's timer from inside the previous one, and browsers raise such a timer to at least 4 ms after a few rounds.
+- **A lone record isn't delayed.** A subscription that got nothing in the last `windowMs` gets a new record at once, so a record published by a click arrives as it did before.
+- **A busy subscription waits for the window.** Once it has been sent something, records that arrive within the window wait for the window's end, or until `max` are ready (64 by default), and go out together.
+- **The window on a busy stream is about 4 ms,** not the 1 ms default: the bus sets each window's timer from inside the previous one, and browsers raise such a timer to at least 4 ms after a few rounds.
 - **A consumer group** has one window for all its members, so a record for a member that got nothing can still wait if another member was sent one within the window.
-- **`bus.delivery`** in the kernel config (`@experimental`) sets the window and the cap: `windowMs` is an integer from 0 to 1,000, default 1, and `max` from 1 to 1,000, default 64. `windowMs: 0` sends records as soon as they're appended, with no window; records appended in the same task still go out together.
+- **Publishes made together travel together.** The records an isolate publishes in one microtask reach the bus as one message (see [publishing many records at once](#publishing-many-records-at-once)), which is how a burst becomes a few deliveries.
+- **Hidden tabs.** Browsers may slow timers in a page the user can't see, by up to about a second. Whether that reaches the bus worker's timers isn't measured yet, so on a hidden page a record on a busy stream may wait longer than the window. The bus doesn't change its pacing while the page is hidden.
+
+Don't assume one handler call per publish, or that a record has reached a handler by the time an `await ctx.bus.publish(...)` resolves. A test that publishes and then reads what a handler stored should wait for the handler, for example with the records it expects, rather than for the next line.
+
+`bus.delivery` in the kernel config (`@experimental`) sets the window and the cap. `windowMs` is an integer from 0 to 1,000, default 1. `max` is an integer from 1 to 1,000, default 64. `windowMs: 0` turns the window off: records go out as soon as they're appended, and records appended in the same task still go out together.
 
 ```ts
 import type { KernelConfig } from '@isoloop/host';
@@ -408,7 +415,7 @@ If the new bus crashes while it loads, or within 2 s of becoming ready, twice in
 
 ## Limits
 
-- **Consumer groups and request and reply are `@experimental` in 0.1.** They may change before 1.0.
+- **Consumer groups, request and reply, and `bus.delivery` are `@experimental`.** They may change before 1.0.
 - **At least once, not exactly once.** See [handlers must be idempotent](#handlers-must-be-idempotent).
 - **One bus per tab.** Tabs don't share a bus, and only one tab's bus owns the files. Persistent topics in other tabs run in memory.
 - **Memory topics are lost** on a reload, a discarded tab and a bus restart.
