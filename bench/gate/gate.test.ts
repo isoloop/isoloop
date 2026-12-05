@@ -35,6 +35,7 @@ describe('samplesFrom', () => {
     const names = [
       'bus-matrix-memory-1-chromium.json',
       'bus-matrix-memory-100-webkit.json',
+      'bus-matrix-pertask-chromium.json',
       'bus-single-firefox.json',
       'bus-zod-chromium.json',
     ];
