@@ -175,7 +175,9 @@ describe('createBusClient', () => {
     handle.client.subscribe(nums, () => {}, { from: 'earliest' });
     const a = handle.client.publish(nums, 1);
     const b = handle.client.publish(nums, 2);
-    await vi.waitUntil(() => old.got.length === 3);
+    // Made in one microtask, the two publishes went to the old bus as one `publishes`.
+    await vi.waitUntil(() => old.got.length === 2);
+    expect(old.got.map((m) => m.t)).toEqual(['subscribe', 'publishes']);
 
     const fresh = fakeBus();
     handle.reattach(fresh.port);
