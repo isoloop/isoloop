@@ -10,6 +10,8 @@ const bootstrap = `${worker}#isoloop-entry`;
 type Config = Omit<KernelConfig, 'workers' | 'contracts'> & { budget?: number };
 
 export type Harness = {
+  /** Absolute URL of a standalone ES build of `zod`, for a contracts module to import (the Zod bench). */
+  zodUrl: string;
   createKernel(config?: Config): Kernel;
   /**
    * A kernel with a bus worker. The contracts module at `contractsUrl` is
@@ -50,6 +52,7 @@ const workers = (budget: number | undefined): KernelConfig['workers'] => ({
 });
 
 window.harness = {
+  zodUrl: new URL('zod.js', document.baseURI).href,
   createKernel: ({ budget, ...config } = {}) =>
     createKernel({ ...config, workers: workers(budget) }),
   async createBusKernel(contractsUrl, { budget, ...config } = {}) {

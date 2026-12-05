@@ -10,6 +10,19 @@ export default defineConfig({
   base: './',
   plugins: [
     {
+      // Zod as one standalone ES file at ./zod.js, for the throughput bench's Zod case:
+      // its contracts come from a blob, which can't resolve a bare `zod`.
+      name: 'zod-standalone',
+      buildStart() {
+        this.emitFile({
+          type: 'chunk',
+          id: 'zod',
+          fileName: 'zod.js',
+          preserveSignature: 'strict',
+        });
+      },
+    },
+    {
       name: 'strict-csp',
       configurePreviewServer(server) {
         server.middlewares.use((req, res, next) => {

@@ -30,6 +30,17 @@ describe('samplesFrom', () => {
     ]);
   });
 
+  it('ignores the M5b matrix files, which are never gated', () => {
+    const report = { deliveredPerSec: 1000, latencyMs: { p95: 5 }, storage: 'memory' };
+    const names = [
+      'bus-matrix-memory-1-chromium.json',
+      'bus-matrix-memory-100-webkit.json',
+      'bus-single-firefox.json',
+      'bus-zod-chromium.json',
+    ];
+    expect(samplesFrom(files(Object.fromEntries(names.map((n) => [n, report]))))).toEqual([]);
+  });
+
   it('reads click-to-paint with the main thread as the native side', () => {
     const [p95, overhead] = samplesFrom(
       files({
