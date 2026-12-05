@@ -58,8 +58,8 @@ The plant dashboard shows the same shape (the [plant CPU investigation](../inves
 
 1. **Bench matrix** (done, `bench/throughput` with `BENCH_MATRIX=1`; see the [bench README](../../bench/README.md#the-throughput-matrix-m5b)): the memory topic at 1, 10, 50 and 100 subscribers, a single-record latency case and a Zod case, none of them gated. `BENCH_VARIANT` labels a run, which stands in for the candidate switch until the prototypes bring their flags.
 2. **Prototypes** (done, not merged): A, publish batching, on `spike/m5b-a`; B, broker coalescing in `fixed` and `adaptive` modes, on `spike/m5b-b`; A+B on `spike/m5b-ab`. A one-record-per-task case joined the matrix (#585). All six builds ran on bench machine 1 on 2026-12-05, five rounds on three engines.
-3. **Write-up** (in review): [delivery batching investigation](../investigations/delivery-batching.md). A+B meets the 50,000 records/s budget on all three engines in both publish shapes, with a single record and click-to-paint within the limit.
-4. **Decision** (in review): [ADR 0028](../adr/0028-delivery-batching.md), Proposed: publish batching plus adaptive delivery with a 1 ms window, no protocol version change, the §9 budget kept. [M10 Bus pacing](m10-bus-pacing.md) builds it once accepted.
+3. **Write-up** (done): [delivery batching investigation](../investigations/delivery-batching.md). A+B meets the 50,000 records/s budget on all three engines in both publish shapes, with a single record and click-to-paint within the limit.
+4. **Decision** (done): [ADR 0028](../adr/0028-delivery-batching.md), accepted 2026-12-05: publish batching plus adaptive delivery with a 1 ms window, no protocol version change, the §9 budget kept. [M10 Bus pacing](m10-bus-pacing.md) builds it.
 
 ## Open risks
 

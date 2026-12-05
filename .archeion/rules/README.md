@@ -634,10 +634,10 @@ Topics, publishing, subscribing, requests and how records reach a reader. Prefix
 | `bus.no-attempt-limit` | A record that crashes every member before it's settled comes back to each of them until the kernel gives up on all of them. There is no limit on delivery attempts. |  | active | since `0.1.0` |
 | `bus.no-port-batching` | Messages sent on one port in one task aren't batched into one message. |  | rejected |  |
 | `bus.no-fire-and-forget-publish` | A `publish` to a memory topic doesn't resolve as soon as it's sent with only failures reported later: it waits for the bus's result, like any publish. |  | rejected |  |
-| `bus.publish-batching` | The bus client sends the publishes an isolate makes in one microtask as one `publishes` message, and the broker answers the records it settles together with one `results` message, one entry per record. A lone publish still goes as `publish`. Each record is validated, appended and answered on its own, in order. | `one microtask` | proposed | target `0.3.0` |
-| `bus.adaptive-delivery` | A subscription or consumer group that sent no `deliver` in its current 1 ms window gets a new record at once. Once it sends one, records arriving within the window wait for its end, or until 64 are ready, and go out in one `deliver`. Idle is judged from deliveries, not commits or credit. | `window 1 ms`, `64 records` | proposed | target `0.3.0` |
-| `bus.batching-same-build` | `publishes` and `results` don't change `PROTOCOL.v`, and neither side checks whether the other knows them: the bus worker and the bus client always come from the host's build. |  | proposed | target `0.3.0` |
-| `bus.throughput-budget` | The bus throughput budget stays at 50,000 records/s delivered or more (TS engine, 10 subscribers, 200-byte records). It becomes a floor of the benchmark gate once a release meets it on bench machine 1. | `≥ 50,000 records/s` | proposed | target `0.3.0` |
+| `bus.publish-batching` | The bus client sends the publishes an isolate makes in one microtask as one `publishes` message, and the broker answers the records it settles together with one `results` message, one entry per record. A lone publish still goes as `publish`. Each record is validated, appended and answered on its own, in order. | `one microtask` | decided | target `0.3.0` |
+| `bus.adaptive-delivery` | A subscription or consumer group that sent no `deliver` in its current 1 ms window gets a new record at once. Once it sends one, records arriving within the window wait for its end, or until 64 are ready, and go out in one `deliver`. Idle is judged from deliveries, not commits or credit. | `window 1 ms`, `64 records` | decided | target `0.3.0` |
+| `bus.batching-same-build` | `publishes` and `results` don't change `PROTOCOL.v`, and neither side checks whether the other knows them: the bus worker and the bus client always come from the host's build. |  | decided | target `0.3.0` |
+| `bus.throughput-budget` | The bus throughput budget stays at 50,000 records/s delivered or more (TS engine, 10 subscribers, 200-byte records). It becomes a floor of the benchmark gate once a release meets it on bench machine 1. | `≥ 50,000 records/s` | decided | target `0.3.0` |
 
 ### `bus.direct-ports`
 
@@ -890,32 +890,41 @@ History:
 ### `bus.publish-batching`
 
 - **Related:** `bus.adaptive-delivery`, `bus.batching-same-build`
+- **Why:** Accepted by the maintainer after reviewing the bench machine 1 figures and the trade-offs (isoloop#586).
 
 History:
 
 - 2026-12-05 · proposed · [ADR 0028 · 1. Publishes made in one microtask travel together](../../docs/adr/0028-delivery-batching.md#1-publishes-made-in-one-microtask-travel-together) · Each publish was its own message each way, so a burst of N records cost 2N port messages before any delivery.
+- 2026-12-05 · decided · [ADR 0028 · 1. Publishes made in one microtask travel together](../../docs/adr/0028-delivery-batching.md#1-publishes-made-in-one-microtask-travel-together) · Accepted by the maintainer after reviewing the bench machine 1 figures and the trade-offs (isoloop#586).
 
 ### `bus.adaptive-delivery`
 
 - **Related:** `bus.publish-batching`, `bus.commit-early`
+- **Why:** Accepted by the maintainer after reviewing the bench machine 1 figures and the trade-offs (isoloop#586).
 
 History:
 
 - 2026-12-05 · proposed · [ADR 0028 · 2. Deliveries wait only when a subscription is busy](../../docs/adr/0028-delivery-batching.md#2-deliveries-wait-only-when-a-subscription-is-busy) · Records arrive one per task, so per-microtask coalescing sent one record per `deliver`; waiting only while busy batches a stream without delaying a lone record.
+- 2026-12-05 · decided · [ADR 0028 · 2. Deliveries wait only when a subscription is busy](../../docs/adr/0028-delivery-batching.md#2-deliveries-wait-only-when-a-subscription-is-busy) · Accepted by the maintainer after reviewing the bench machine 1 figures and the trade-offs (isoloop#586).
 
 ### `bus.batching-same-build`
 
 - **Related:** `bus.publish-batching`
+- **Why:** Accepted by the maintainer after reviewing the bench machine 1 figures and the trade-offs (isoloop#586).
 
 History:
 
 - 2026-12-05 · proposed · [ADR 0028 · 3. No protocol version and no capability check](../../docs/adr/0028-delivery-batching.md#3-no-protocol-version-and-no-capability-check) · An older bus can't meet a newer client in one app, so a version or capability check would never fail.
+- 2026-12-05 · decided · [ADR 0028 · 3. No protocol version and no capability check](../../docs/adr/0028-delivery-batching.md#3-no-protocol-version-and-no-capability-check) · Accepted by the maintainer after reviewing the bench machine 1 figures and the trade-offs (isoloop#586).
 
 ### `bus.throughput-budget`
+
+- **Why:** Accepted by the maintainer after reviewing the bench machine 1 figures and the trade-offs (isoloop#586).
 
 History:
 
 - 2026-12-05 · proposed · [ADR 0028 · 4. The throughput budget stays at 50,000 records/s](../../docs/adr/0028-delivery-batching.md#4-the-throughput-budget-stays-at-50000-recordss) · With publish batching and adaptive delivery it's met on all three engines, so it needs no recalibration.
+- 2026-12-05 · decided · [ADR 0028 · 4. The throughput budget stays at 50,000 records/s](../../docs/adr/0028-delivery-batching.md#4-the-throughput-budget-stays-at-50000-recordss) · Accepted by the maintainer after reviewing the bench machine 1 figures and the trade-offs (isoloop#586).
 
 ## Durability
 

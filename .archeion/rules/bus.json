@@ -557,7 +557,7 @@
   {
     "id": "bus.publish-batching",
     "statement": "The bus client sends the publishes an isolate makes in one microtask as one `publishes` message, and the broker answers the records it settles together with one `results` message, one entry per record. A lone publish still goes as `publish`. Each record is validated, appended and answered on its own, in order.",
-    "status": "proposed",
+    "status": "decided",
     "values": ["one microtask"],
     "related": ["bus.adaptive-delivery", "bus.batching-same-build"],
     "target": "0.3.0",
@@ -568,13 +568,19 @@
         "date": "2026-12-05",
         "ref": "adr/0028#1-publishes-made-in-one-microtask-travel-together",
         "why": "Each publish was its own message each way, so a burst of N records cost 2N port messages before any delivery."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-05",
+        "ref": "adr/0028#1-publishes-made-in-one-microtask-travel-together",
+        "why": "Accepted by the maintainer after reviewing the bench machine 1 figures and the trade-offs (isoloop#586)."
       }
     ]
   },
   {
     "id": "bus.adaptive-delivery",
     "statement": "A subscription or consumer group that sent no `deliver` in its current 1 ms window gets a new record at once. Once it sends one, records arriving within the window wait for its end, or until 64 are ready, and go out in one `deliver`. Idle is judged from deliveries, not commits or credit.",
-    "status": "proposed",
+    "status": "decided",
     "values": ["window 1 ms", "64 records"],
     "related": ["bus.publish-batching", "bus.commit-early"],
     "target": "0.3.0",
@@ -585,13 +591,19 @@
         "date": "2026-12-05",
         "ref": "adr/0028#2-deliveries-wait-only-when-a-subscription-is-busy",
         "why": "Records arrive one per task, so per-microtask coalescing sent one record per `deliver`; waiting only while busy batches a stream without delaying a lone record."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-05",
+        "ref": "adr/0028#2-deliveries-wait-only-when-a-subscription-is-busy",
+        "why": "Accepted by the maintainer after reviewing the bench machine 1 figures and the trade-offs (isoloop#586)."
       }
     ]
   },
   {
     "id": "bus.batching-same-build",
     "statement": "`publishes` and `results` don't change `PROTOCOL.v`, and neither side checks whether the other knows them: the bus worker and the bus client always come from the host's build.",
-    "status": "proposed",
+    "status": "decided",
     "related": ["bus.publish-batching"],
     "target": "0.3.0",
     "keywords": ["delivery"],
@@ -601,13 +613,19 @@
         "date": "2026-12-05",
         "ref": "adr/0028#3-no-protocol-version-and-no-capability-check",
         "why": "An older bus can't meet a newer client in one app, so a version or capability check would never fail."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-05",
+        "ref": "adr/0028#3-no-protocol-version-and-no-capability-check",
+        "why": "Accepted by the maintainer after reviewing the bench machine 1 figures and the trade-offs (isoloop#586)."
       }
     ]
   },
   {
     "id": "bus.throughput-budget",
     "statement": "The bus throughput budget stays at 50,000 records/s delivered or more (TS engine, 10 subscribers, 200-byte records). It becomes a floor of the benchmark gate once a release meets it on bench machine 1.",
-    "status": "proposed",
+    "status": "decided",
     "values": ["≥ 50,000 records/s"],
     "target": "0.3.0",
     "keywords": ["delivery"],
@@ -617,6 +635,12 @@
         "date": "2026-12-05",
         "ref": "adr/0028#4-the-throughput-budget-stays-at-50000-recordss",
         "why": "With publish batching and adaptive delivery it's met on all three engines, so it needs no recalibration."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-05",
+        "ref": "adr/0028#4-the-throughput-budget-stays-at-50000-recordss",
+        "why": "Accepted by the maintainer after reviewing the bench machine 1 figures and the trade-offs (isoloop#586)."
       }
     ]
   }

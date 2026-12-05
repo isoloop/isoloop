@@ -1,6 +1,6 @@
 # ADR 0028: Batching bus traffic across tasks
 
-- **Status:** Proposed
+- **Status:** Accepted 2026-12-05 (proposed the same day), after the maintainer reviewed the bench machine 1 figures and the trade-offs (isoloop#586).
 - **Date:** 2026-12-05
 - **Amends:** [design §6.3](../design/system-design.md#63-broker), delivery and backpressure: `deliver` batches are coalesced across tasks under load, and publishes travel together. Adds to the bus port's messages in [design §3](../design/system-design.md#3-isoloopprotocol).
 - **Evidence:** [delivery batching investigation](../investigations/delivery-batching.md) (bench machine 1, 2026-12-05); the spike branches `spike/m5b-a`, `spike/m5b-b` and `spike/m5b-ab`, not merged.
