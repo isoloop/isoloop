@@ -51,7 +51,7 @@
       "sources": [
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 812,
+          "line": 814,
           "end_line": 818,
           "label": "unsupported_browser",
           "anchor": "export function createKernel(config: KernelConfig): Kernel {"
