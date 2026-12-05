@@ -47,6 +47,8 @@ export type LoadOptions = {
   heartbeatMs: number;
   /** `KernelConfig.bus.commitIntervalMs` (ADR 0016, decision 1). */
   commitIntervalMs?: number;
+  /** M5b spike (prototype A): `KernelConfig.bus.batchPublish`. */
+  batchPublish?: boolean;
   /** The isolate's end of its bus connection; transferred in `init`. */
   busPort: MessagePort;
   /** Waking from suspension: `latest` subscriptions resume from `committed` (ADR 0001). */
@@ -72,6 +74,7 @@ const initOf = (o: LoadOptions): HostToIsolate => ({
     ...(o.commitIntervalMs === undefined ? {} : { commitIntervalMs: o.commitIntervalMs }),
     src: new URL(o.src, document.baseURI).href,
     ...(o.wake ? { wake: true } : {}),
+    ...(o.batchPublish ? { batchPublish: true } : {}),
     ...(o.dev ? { dev: true } : {}),
   },
 });

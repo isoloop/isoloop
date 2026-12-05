@@ -753,7 +753,10 @@ export class Broker {
 
   #receive(conn: Connection, msg: unknown): void {
     // Every message names its topic, except `commits`, whose entries each do (ADR 0016).
-    if (!isIsolateToBus(msg) || (msg.t !== 'commits' && !hasTopic(msg.p))) {
+    if (
+      !isIsolateToBus(msg) ||
+      (msg.t !== 'commits' && msg.t !== 'publishes' && !hasTopic(msg.p))
+    ) {
       this.#dropped++;
       return;
     }
@@ -773,6 +776,45 @@ export class Broker {
           return;
         }
         this.#publish(self, msg.p.topic, key, msg.p.value, undefined, reply, publishId(msg.p));
+        return;
+      }
+      case 'publishes': {
+        // M5b spike (prototype A): each record goes through the publish
+        // pipeline in order, as if sent alone; the answers settled together
+        // go back in one `results`.
+        const records: unknown = msg.p.records;
+        if (!Array.isArray(records)) {
+          this.#dropped++;
+          return;
+        }
+        for (const e of records as unknown[]) {
+          if (typeof e !== 'object' || e === null) continue;
+          const id: unknown = Reflect.get(e, 'id');
+          const topic: unknown = Reflect.get(e, 'topic');
+          const key: unknown = Reflect.get(e, 'key');
+          if (typeof id !== 'string') {
+            this.#dropped++;
+            continue;
+          }
+          const answer = (r: CallResult): void => this.#queueResult(conn, id, r);
+          if (typeof topic !== 'string') {
+            answer(fail('invalid', 'each record needs a topic'));
+            continue;
+          }
+          if (key !== undefined && typeof key !== 'string') {
+            answer(fail('invalid', 'key must be a string'));
+            continue;
+          }
+          this.#publish(
+            self,
+            topic,
+            key,
+            Reflect.get(e, 'value'),
+            undefined,
+            answer,
+            publishId({ epoch: Reflect.get(e, 'epoch'), seq: Reflect.get(e, 'seq') }),
+          );
+        }
         return;
       }
       case 'request': {
@@ -885,6 +927,23 @@ export class Broker {
         return never;
       }
     }
+  }
+
+  /** Answers to `publishes` records, per connection, sent together at the end of the microtask. */
+  #results = new Map<Connection, { re: string; p: CallResult }[]>();
+
+  #queueResult(conn: Connection, re: string, p: CallResult): void {
+    const queued = this.#results.get(conn);
+    if (queued) {
+      queued.push({ re, p });
+      return;
+    }
+    const results = [{ re, p }];
+    this.#results.set(conn, results);
+    queueMicrotask(() => {
+      this.#results.delete(conn);
+      conn.port.post({ v: 1, t: 'results', p: { results } });
+    });
   }
 
   // Publish pipeline (design §6.3): ACL, topic, size, schema, append, reply, fan-out.

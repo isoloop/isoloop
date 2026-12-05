@@ -82,6 +82,8 @@ type HarnessConfig = {
   routing?: boolean;
   basePath?: string;
   agents?: { expose: string[]; timeoutMs?: number };
+  /** M5b spike: `batchPublish` is prototype A's switch. */
+  bus?: { commitIntervalMs?: number; batchPublish?: boolean };
   onNavigate?: (req: {
     href: string;
     replace: boolean;

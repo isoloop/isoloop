@@ -35,6 +35,7 @@ export type {
   BusToIsolate,
   IsolateToBus,
   PublishId,
+  PublishEntry,
   RecordReq,
   RequestVia,
   StartPosition,
