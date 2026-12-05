@@ -54,17 +54,17 @@ Recorded 2026-12-05: Isoloop `0.3.0-next.0`, Vite 8.3.8 (Rolldown 1.2.18), minif
 | import-time · @isoloop/runtime/testing | 26 B | 46 B | 512 B |
 | import-time · @isoloop/vite | 18 B | 38 B | 512 B |
 | import-time · @isoloop/webmcp | 22 B | 42 B | 512 B |
-| app · host page | 71.7 KB | 25.1 KB | 75.5 KB |
-| app · host page with devtools | 73.3 KB | 25.8 KB | 77.0 KB |
-| app · host page with the balancer | 86.3 KB | 30.0 KB | 91.0 KB |
+| app · host page | 71.7 KB | 25.1 KB | 74.5 KB |
+| app · host page with devtools | 73.3 KB | 25.8 KB | 76.0 KB |
+| app · host page with the balancer | 86.3 KB | 30.0 KB | 90.0 KB |
 | app · contracts module | 4.0 KB | 1.7 KB | 4.5 KB |
 | app · React isolate | 3.2 KB | 1.7 KB | 3.5 KB |
 | app · Preact isolate | 3.5 KB | 1.8 KB | 4.0 KB |
 | app · vanilla isolate | 1.5 KB | 842 B | 2.0 KB |
 | script · @isoloop/bus/worker | 68.1 KB | 23.3 KB | 72.0 KB |
 | script · @isoloop/devtools/panel | 13.1 KB | 5.5 KB | 14.0 KB |
-| script · @isoloop/runtime/bootstrap | 47.1 KB | 16.5 KB | 49.5 KB |
-| script · @isoloop/runtime/worker | 47.5 KB | 16.7 KB | 50.0 KB |
+| script · @isoloop/runtime/bootstrap | 47.1 KB | 16.5 KB | 49.0 KB |
+| script · @isoloop/runtime/worker | 47.5 KB | 16.7 KB | 49.5 KB |
 <!-- table:end -->
 
-The React and Preact isolate rows and budgets were measured again on 2026-11-26, on `main` at `0.1.0` with Vite 8.3.8, when `useTopic` began sharing one subscription per topic (#410): 2.7 KB to 3.2 KB for React and 2.9 KB to 3.5 KB for Preact, minified. The bus worker row and budget were measured again on 2026-11-27, on `main` at `0.1.0` with Vite 8.3.8, when the bus worker began serving watches: 59.3 KB to 64.4 KB minified, 20.6 KB to 22.1 KB gzipped, against `main` measured the same day. The isolate runtime rows and budgets were measured again on 2026-11-27, the same way, when the runtime began serving `ctx.bus.watch`: 43.2 KB to 46.7 KB minified for the bootstrap and 43.7 KB to 47.1 KB for the worker, 15.2 KB to 16.4 KB and 15.3 KB to 16.5 KB gzipped, against `main` measured the same day. Every row was measured again on 2026-12-05, at `0.3.0-next.0`. The bus worker's delivery counter pushed its row over its budget, and the new figures also hold the growth from adaptive delivery and grouped publishes.
+The React and Preact isolate rows and budgets were measured again on 2026-11-26, on `main` at `0.1.0` with Vite 8.3.8, when `useTopic` began sharing one subscription per topic (#410): 2.7 KB to 3.2 KB for React and 2.9 KB to 3.5 KB for Preact, minified. The bus worker row and budget were measured again on 2026-11-27, on `main` at `0.1.0` with Vite 8.3.8, when the bus worker began serving watches: 59.3 KB to 64.4 KB minified, 20.6 KB to 22.1 KB gzipped, against `main` measured the same day. The isolate runtime rows and budgets were measured again on 2026-11-27, the same way, when the runtime began serving `ctx.bus.watch`: 43.2 KB to 46.7 KB minified for the bootstrap and 43.7 KB to 47.1 KB for the worker, 15.2 KB to 16.4 KB and 15.3 KB to 16.5 KB gzipped, against `main` measured the same day. Every row was measured again on 2026-12-05, at `0.3.0-next.0`, when the bus worker's delivery counter pushed its row 107 B over its budget. Only the bus worker's budget was set again (69,632 B to 73,728 B); the other rows kept their budgets, since none crossed. The bus worker grew 66,697 B to 69,739 B minified across three changes: adaptive delivery +898 B, grouped publishes +1,055 B, the delivery counter +1,089 B (+383 B gzipped). The host page rows grew 714–723 B with adaptive delivery, 11 B with grouped publishes and 158 B with the counter; the isolate runtime rows grew 367–368 B with grouped publishes.
