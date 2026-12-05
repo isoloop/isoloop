@@ -4,7 +4,7 @@
 
 **Done when:** the gate runs on bench machine 1 on request against a PR, posts a pass or fail on Isoloop's own budgets to that PR with the native ratios reported next to them, and has a recorded baseline on `0.2.0`.
 
-**Depends on:** `0.2.0`. Runs after it ships, alongside [M14 Big-file split](m14-big-file-split.md) and [M11 Pure kernel core](m11-pure-kernel-core.md), and blocks `0.3.0`: [M5b Delivery batching](m5b-delivery-batching.md)'s spike starts once the gate runner, its budgets and the `0.2.0` baseline are merged (tasks 2–4 below). Also part of the [1.0 done-when](roadmap.md#towards-10).
+**Depends on:** `0.2.0`. Runs after it ships, alongside [M14 Big-file split](m14-big-file-split.md) and [M11 Pure kernel core](m11-pure-kernel-core.md), and blocked `0.3.0` until it was done: [M5b Delivery batching](m5b-delivery-batching.md)'s spike waited for the gate runner, its budgets and the `0.2.0` baseline (tasks 2–4 below). Also part of the [1.0 done-when](roadmap.md#towards-10).
 
 Added 2026-11-20 as a note; given an id on 2026-11-24; grilled on 2026-12-04; done on 2026-12-05.
 
