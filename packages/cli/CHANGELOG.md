@@ -1,5 +1,15 @@
 # isoloop
 
+## 0.3.0-next.1
+
+### Patch Changes
+
+- Updated dependencies [1dd1d0a]
+- Updated dependencies [7b5d631]
+- Updated dependencies [55ee397]
+  - @isoloop/bus@0.3.0-next.1
+  - @isoloop/protocol@0.3.0-next.1
+
 ## 0.3.0-next.0
 
 ### Patch Changes

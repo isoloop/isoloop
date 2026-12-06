@@ -1,5 +1,13 @@
 # @isoloop/balancer
 
+## 0.3.0-next.1
+
+### Patch Changes
+
+- Updated dependencies [1dd1d0a]
+- Updated dependencies [7b5d631]
+  - @isoloop/host@0.3.0-next.1
+
 ## 0.3.0-next.0
 
 ### Patch Changes
