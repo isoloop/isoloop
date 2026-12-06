@@ -8,7 +8,7 @@ What each Isoloop import adds to an app's JavaScript, and the guard that keeps i
 
 - **Import-time code,** one row per library entry (an export with `types`): the code an entry runs when it's imported, measured with side effects assumed, because `sideEffects: false` would let a bundler drop it. Each entry is measured on its own, with the other packages left out.
 - **App bundles:** what a host page, a contracts module and an isolate import (`APPS` in `bundle-size.ts`).
-- **Scripts:** the files an app loads by URL rather than importing: the bus worker, the isolate bootstrap and worker, and the devtools panel.
+- **Scripts:** the files an app loads by URL rather than importing: the bus worker, the isolate bootstrap and worker, and the devtools panel. The panel exports an isolate instead of running code on load, so it is measured through an entry that uses its default export.
 
 It also checks that each script is named in its package's `sideEffects`, by both its `./src/` and its `./dist/` path, so no bundler drops the code it runs on load.
 
@@ -62,9 +62,11 @@ Recorded 2026-12-05: Isoloop `0.3.0-next.0`, Vite 8.3.8 (Rolldown 1.2.18), minif
 | app · Preact isolate | 3.5 KB | 1.8 KB | 4.0 KB |
 | app · vanilla isolate | 1.5 KB | 842 B | 2.0 KB |
 | script · @isoloop/bus/worker | 68.1 KB | 23.3 KB | 72.0 KB |
-| script · @isoloop/devtools/panel | 13.1 KB | 5.5 KB | 14.0 KB |
+| script · @isoloop/devtools/panel | 69.2 KB | 23.7 KB | 73.0 KB |
 | script · @isoloop/runtime/bootstrap | 47.1 KB | 16.5 KB | 49.0 KB |
 | script · @isoloop/runtime/worker | 47.5 KB | 16.7 KB | 49.5 KB |
 <!-- table:end -->
 
 The React and Preact isolate rows and budgets were measured again on 2026-11-26, on `main` at `0.1.0` with Vite 8.3.8, when `useTopic` began sharing one subscription per topic (#410): 2.7 KB to 3.2 KB for React and 2.9 KB to 3.5 KB for Preact, minified. The bus worker row and budget were measured again on 2026-11-27, on `main` at `0.1.0` with Vite 8.3.8, when the bus worker began serving watches: 59.3 KB to 64.4 KB minified, 20.6 KB to 22.1 KB gzipped, against `main` measured the same day. The isolate runtime rows and budgets were measured again on 2026-11-27, the same way, when the runtime began serving `ctx.bus.watch`: 43.2 KB to 46.7 KB minified for the bootstrap and 43.7 KB to 47.1 KB for the worker, 15.2 KB to 16.4 KB and 15.3 KB to 16.5 KB gzipped, against `main` measured the same day. Every row was measured again on 2026-12-05, at `0.3.0-next.0`, when the bus worker's delivery counter pushed its row 107 B over its budget. Only the bus worker's budget was set again (69,632 B to 73,728 B); the other rows kept their budgets, since none crossed. The bus worker grew 66,697 B to 69,739 B minified across three changes: adaptive delivery +898 B, grouped publishes +1,055 B, the delivery counter +1,089 B (+383 B gzipped). The host page rows grew 714–723 B with adaptive delivery, 11 B with grouped publishes and 158 B with the counter; the isolate runtime rows grew 367–368 B with grouped publishes.
+
+The devtools panel row was measured wrong until 2026-12-06 (#592): the bench built `panel.js` as an app entry, nothing used its default export, and the bundler dropped the panel and its views, leaving a 13.1 KB stub (budget 14.0 KB) that never changed. It now builds an entry that imports the panel and uses its default export, as an app loads it, and the bundle contains the views (`Subscriptions`, `defineIsolate`): 70,845 B minified, 23.7 KB gzipped, budget set again to 74,752 B. Only this row was set again. The check also fails a `USED_SCRIPTS` row that measures under half of its file's size.

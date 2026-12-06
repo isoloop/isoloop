@@ -11,7 +11,7 @@ Read this when you're checking what Isoloop costs in bytes, or keeping an isolat
 - **The page:** the code that creates the kernel, from `@isoloop/host`. Devtools and the balancer are added only if you connect them.
 - **The contracts module:** your topics, built with `topic` and `contracts` from `@isoloop/bus`. The page and the isolates share it.
 - **Each isolate's module:** your isolate code and its adapter, `@isoloop/react`, `@isoloop/preact` or `@isoloop/runtime`.
-- **The scripts:** the bus worker and the isolate worker, plus the devtools panel if you connect it. The browser loads each one by URL, as a file of its own, when the kernel starts it. They're the same for every app.
+- **The scripts:** the bus worker and the isolate worker, plus the devtools panel if you connect it. The browser loads each one by URL, as a file of its own, when the kernel starts it. They're the same for every app. Earlier versions of this page listed the devtools panel at 13.1 KB: that measurement had dropped the panel's views, and the figure below is the whole panel.
 
 ## What each import costs
 
@@ -29,7 +29,7 @@ Read this when you're checking what Isoloop costs in bytes, or keeping an isolat
 | --- | --- | --- |
 | The bus worker | 68.1 KB | 23.3 KB |
 | The isolate worker | 47.5 KB | 16.7 KB |
-| The devtools panel | 13.1 KB | 5.5 KB |
+| The devtools panel | 69.2 KB | 23.7 KB |
 
 These are Isoloop `0.3.0-next.0` built with Vite 8.3.8 (Rolldown 1.2.18), minified, with React and Preact left out, on 2026-12-05 ([bench/bundle-size](../../bench/bundle-size/README.md)). Sizes don't depend on the machine. CI checks each one against a budget, so a change that grows one says why.
 
