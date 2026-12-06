@@ -383,6 +383,7 @@
       "title": "Answers to the producer",
       "items": [
         "Every publish gets a result: its offset, or the error.",
+        "Publishes an isolate makes together, such as a loop of publish calls, go to the bus as one message, and their results come back together; each still succeeds or fails on its own.",
         "Memory topics answer at append; persistent topics after the batch is on disk.",
         "Requests append like publishes, with req on the record; the first valid reply comes back as the request's result."
       ]
@@ -393,6 +394,7 @@
       "items": [
         "The broker delivers from each subscription's cursor while it has credit; at 0 it pauses and a commit resumes it.",
         "Records that expired before delivery arrive as a gap.",
+        "A subscription that got nothing in its window gets a new record at once. While a stream is busy, records wait for the window to end (1 ms by default, about 4 ms under load) or until 64 are ready, and go out in one deliver; the handler still runs once per record, in order.",
         "Each port sends one commits message with every subscription's settled offset, at most every commitIntervalMs (100 ms), earlier at half the credit, and awaited on shutdown. A handler that throws stops its subscription's commits."
       ]
     }
