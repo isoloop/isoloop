@@ -32,7 +32,7 @@ A PR that crosses a budget runs `--record` and says in its description why the s
 ## Recorded
 
 <!-- table:start -->
-Recorded 2026-11-27: Isoloop `0.1.0`, Vite 8.3.8 (Rolldown 1.2.18), minified, with only the framework left out.
+Recorded 2026-11-27: Isoloop `0.1.0`, Vite 8.3.8 (Rolldown 1.2.18), minified, with only the framework left out. The devtools panel row is from 2026-12-06, Isoloop `0.2.0` on `release/0.2`.
 
 | Item | Minified | Gzipped | Budget |
 | --- | --- | --- | --- |
