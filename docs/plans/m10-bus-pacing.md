@@ -4,6 +4,8 @@
 
 **Done when:** ADR 0028 and its amendment ship in `0.3.0`, with the setting, the counter and the devtools columns `@experimental`; plant and markets are measured before and after on bench machine 1, with port messages split by type, click-to-paint and missed frames on all three engines, and the result is written up, whatever it shows.
 
+**Status:** Done (2026-12-06). Tasks 1–5 merged and the [write-up](../investigations/bus-pacing.md) accepted, with the decisions of 2026-12-06 below. Outside M10: the maintainer's manual hidden-tab check (if timers are clamped in a hidden page, a small follow-up turns the window off while hidden), and the site copy in isoloop/web#391, which ships with `0.3.0`.
+
 **Depends on:** [M5b Delivery batching](m5b-delivery-batching.md) (done 2026-12-05, ADR 0028). In `0.3.0` (the [releases table](roadmap.md#releases)). It doesn't wait for [M14 Big-file split](m14-big-file-split.md) (decision 7).
 
 Added 2026-11-24 as an outline; rewritten and grilled on 2026-12-05, after M5b's write-up.
@@ -24,7 +26,7 @@ The first round (Q1–Q8) was reviewed by a separate agent and an advisor before
 1. **Always on, with one setting.** Batching ships on by default. `KernelConfig.bus.delivery?: { windowMs?, max? }`, `@experimental`, defaults to 1 ms and 64; `windowMs: 0` turns adaptive delivery off. It replaces the spike's internal switch and its environment override. Publish batching has no setting: it gathers one microtask, which leaves nothing to tune. ADR 0028 is amended for it (decision 5 there).
 2. **The window stays as measured: about 4 ms on a busy stream.** The window is a `setTimeout` set from inside the previous window's callback, so browsers raise it to 4 ms once the nesting passes 5 levels. The bench machine 1 figures were measured that way, and 4 ms serves M10's goal, fewer messages, better than a strict 1 ms. The docs say so plainly. Task 1 measures the real gap between deliveries in a browser test.
 3. **Per-subscription pacing (`pace`) is deferred, with a trigger.** It comes back if, after task 5, plant's visual subscriptions average fewer than 2 records per delivery while being delivered to faster than the frame rate. A short design sketch stays below, so it can be built quickly if the trigger fires.
-4. **Publisher linger is deferred, not dropped.** M10 is about message count. With one publish per task, each record still costs a `publish` and a `result`. Task 5 splits port messages by type; if `publish` and `result` are a large share on plant or markets, linger is the remaining lever.
+4. **Publisher linger is deferred, not dropped.** M10 is about message count. With one publish per task, each record still costs a `publish` and a `result`. Task 5 splits port messages by type; if `publish` and `result` are a large share on plant or markets, linger is the remaining lever. *Closed on 2026-12-06, not built:* see decision 11.
 5. **The host's `kernel.publish` isn't batched in M10.** Plant and markets don't publish from the host page on their hot path (markets publishes once at start-up), batching it needs a new host-to-bus message on the worker's own channel (`packages/host/src/bus/controller.ts`, the `publish` path), and ADR 0028 leaves it out. It comes back only if task 5 shows host publishes are a real share.
 6. **How M10 is measured:**
    - An `@experimental` counter per subscription and group in the bus metrics: deliveries per second and records per delivery. It counts on all three engines; a Chromium trace of port messages doesn't.
@@ -40,6 +42,9 @@ The first round (Q1–Q8) was reviewed by a separate agent and an advisor before
     - A consumer group shares one window, so a record for an idle member can wait one window when another member made it busy. Documented, not changed.
     - Watcher views stay unpaced. They have their own microtask scheduler (`packages/bus/src/broker/watch.ts`), and readers that want only the latest value are [M8 Watchers](m8-watchers.md)' job.
     - After a bus restart, held publishes are re-sent one by one, not batched. Restarts are rare.
+11. **Publisher linger is closed, not built (2026-12-06).** Linger would hold an isolate's bus client's publishes for a short window across tasks while the isolate is busy. Plant's publishers send at most once per 25 to 50 ms: each feed runs `setInterval(tick, 25)`, with one vibration chunk per 50 ms and a scalars row per 200 ms; fft publishes once per vibration delivery, about every 51 ms; stats, health, fleet and timings publish once a second. A window of 1 to 4 ms never holds a second publish, so the predicted change is about −0.2% of `publish` and `result` messages, against the bar of at least 50%. Halving them would need a window of about 110 to 150 ms, which is 7 to 9 frames of delay. Same-instant publish batching (#589) stays. `KernelConfig.bus.delivery` also doesn't reach isolate bus clients today, so linger would have needed its own plumbing.
+12. **[ADR 0016](../adr/0016-fewer-messages-per-record.md)'s rule stays (2026-12-06).** `bus.no-fire-and-forget-publish`: no `{ ack: false }` publish option. It isn't reopened. ADR 0028 isn't amended.
+13. **A rule for later bus work (2026-12-06).** A message-count change must move CPU or something users see (click-to-paint, typing, frames) by more than the spread between rounds. Message count alone isn't a result. The evidence: markets' −48% port messages moved no user-visible figure beyond noise. The rule is also in the [plans index](README.md#conventions).
 
 ## Tasks
 
@@ -51,7 +56,7 @@ Each PR carries changesets for `@isoloop/bus`, `@isoloop/runtime`, `@isoloop/hos
 | 2 | Client publish batching: `publishes` and `results` in `@isoloop/protocol`, the bus client's hold and flush, the broker's receive and `results`, the pre-boot limit counted per record (see Risks), reattach re-sends, and the tests it breaks. Starts after task 1 merges: both edit `broker.ts` and the bus messages | Opus fork | the session, then maintainer after | |
 | 3 | The delivery counter in the bus metrics and the inspection feed, and the devtools bus view's setting line and columns (decision 8) | Sonnet agent | the session | |
 | 4 | Docs: the bus guide (grouped deliveries, the setting, the window under load, hidden tabs), design §3 and §6.3, the experimental docs page, a changelog note ("records may arrive grouped; don't assume one handler call per publish") | Sonnet agent | the session | |
-| 5 | Measurement: the driver in `bench/`, the prediction, plant at 5 kHz under `matched` and markets at their default rate, before and after, on bench machine 1, run on the maintainer's word through a fork; the write-up | fork | maintainer | Measured 2026-12-05 (driver #593); [write-up](../investigations/bus-pacing.md) in review |
+| 5 | Measurement: the driver in `bench/`, the prediction, plant at 5 kHz under `matched` and markets at their default rate, before and after, on bench machine 1, run on the maintainer's word through a fork; the write-up | fork | maintainer | Done 2026-12-06 (driver #593); [write-up](../investigations/bus-pacing.md) |
 
 Order: 1 → 2 → 3 and 4 → 5.
 
@@ -62,6 +67,13 @@ Order: 1 → 2 → 3 and 4 → 5.
 | Pacing chosen by the subscriber (`pace`) | Task 5 shows plant's visual subscriptions under 2 records per delivery while delivered to faster than the frame rate |
 | Linger on the publisher | Task 5's split shows `publish` and `result` messages are a large share on plant or markets |
 | Batching the host's `kernel.publish` | Task 5 shows host publishes are a real share |
+| Same-topic delivery per worker (a sized idea, not for `0.3.0`) | The per-subscription delivery counters confirm the estimate below, and a later milestone takes it on with an outline |
+
+The "Linger on the publisher" row above is closed (decision 11).
+
+### Idea: one deliver per worker
+
+When several isolates in one worker read the same record, send one `deliver` to the worker instead of one per isolate. Plant's cases: the spectrum topic to stats and health in one data worker, and scalars to the gauges and temps widgets in the widgets pool. The estimate is about 240 of plant's roughly 1,690 bus messages a second, 14%. Check it against the per-subscription delivery counters before an outline is written. Under decision 13 it also has to move CPU or something users see.
 
 ### Sketch: `pace`
 
