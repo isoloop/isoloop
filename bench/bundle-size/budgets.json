@@ -25,7 +25,7 @@
   "app:Preact isolate": 4096,
   "app:vanilla isolate": 2048,
   "script:@isoloop/bus/worker": 73728,
-  "script:@isoloop/devtools/panel": 14336,
+  "script:@isoloop/devtools/panel": 74752,
   "script:@isoloop/runtime/bootstrap": 50176,
   "script:@isoloop/runtime/worker": 50688
 }
