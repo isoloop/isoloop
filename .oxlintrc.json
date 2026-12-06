@@ -402,7 +402,7 @@
       // default export. Once `dist/` exists, import/default resolves the
       // package's worker script instead and finds no default export. An inline
       // disable can't be used: CI lints before the build, so it would be unused.
-      "files": ["e2e/harness/src/main.ts"],
+      "files": ["e2e/harness/src/main.ts", "bench/hidden-tab/app/main.ts"],
       "rules": {
         "import/default": "off"
       }

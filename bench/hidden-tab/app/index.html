@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Isoloop hidden-tab check</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+        max-width: 56rem;
+        margin: 2rem auto;
+        padding: 0 1rem;
+      }
+      h1 {
+        font-size: 1.25rem;
+        margin: 0 0 0.25rem;
+      }
+      .meta {
+        opacity: 0.75;
+        font-size: 0.85rem;
+        margin: 0 0 1.5rem;
+        word-break: break-word;
+      }
+      .big {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+        gap: 1rem;
+      }
+      .big div {
+        border: 1px solid #8886;
+        border-radius: 0.5rem;
+        padding: 0.75rem 1rem;
+      }
+      .big span {
+        display: block;
+        font-size: 0.85rem;
+        opacity: 0.75;
+      }
+      .big strong {
+        font-size: 2.25rem;
+        font-variant-numeric: tabular-nums;
+      }
+      .why {
+        margin: 1.5rem 0;
+      }
+      h2 {
+        font-size: 1.05rem;
+        margin-top: 2rem;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-variant-numeric: tabular-nums;
+      }
+      th,
+      td {
+        text-align: right;
+        padding: 0.35rem 0.5rem;
+        border-bottom: 1px solid #8884;
+      }
+      th:first-child,
+      td:first-child {
+        text-align: left;
+      }
+      th {
+        font-weight: 600;
+        font-size: 0.85rem;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Isoloop hidden-tab check</h1>
+    <p class="meta" id="meta"></p>
+    <div class="big">
+      <div><span>Visibility</span><strong id="vis">...</strong></div>
+      <div><span>Records arriving per second</span><strong id="rate">...</strong></div>
+      <div>
+        <span>Longest gap between records arriving, last 5 s</span><strong id="gap">...</strong>
+      </div>
+      <div>
+        <span>Longest publish to arrival delay, last 5 s</span><strong id="delay">...</strong>
+      </div>
+    </div>
+    <p class="why">
+      The publisher's own timer may also slow down while hidden: fewer records published per second
+      ("Published/s") means a slower publisher, a longer publish to arrival delay means the bus
+      delivered late.
+    </p>
+    <h2>While hidden</h2>
+    <p id="empty">
+      Switch to another tab for about 30 seconds, then come back. One row appears per visit.
+    </p>
+    <table id="log" hidden>
+      <thead>
+        <tr>
+          <th>Hidden for</th>
+          <th>Published/s while hidden</th>
+          <th>Published/s before</th>
+          <th>Longest arrival gap</th>
+          <th>Longest publish to arrival</th>
+          <th>Arrived over 100 ms late</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
