@@ -73,6 +73,8 @@ GATE_HEAD_SHA=<PR head sha> GATE_BENCH_COMMIT=<last commit touching bench/> \
 - **What the script does:** it takes `~/bench/.lock` so two runs can't overlap and builds the `isoloop-gate` image. It installs dependencies in one container with the network, switches bench mode on, and runs the gate in a second container with `--network none` and no token. A trap switches bench mode off however the run ends. The log is `~/bench/gate.log`.
 - **If bench mode is already on,** because the other containers are paused, the script leaves it as it found it, but still switches it off at the end.
 
+Each bench's raw `bench-results/` files are also kept, because the runner clears that folder before the next bench: `gate-results/archive/r<round>/<bench>/` (beside the `--out` file; rounds count from 1). The gate doesn't read them and `gate.json` is the same without them. With `BENCH_MATRIX=1` this is where the matrix files (`bus-matrix-*`, `bus-single-*`, `bus-zod-*`, `bus-matrix-pertask-*`) end up, one copy per round.
+
 The result file is the run's JSON (`bench/gate/result.ts`): every metric with its per-round values, median and spread, the native counterpart where the bench has one, the codec report, and any failed runs.
 
 ## The throughput matrix (M5b)
