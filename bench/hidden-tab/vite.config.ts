@@ -1,6 +1,7 @@
 // The hidden-tab check page (bench/hidden-tab/README.md): one publisher and one
 // subscriber isolate on a bus kernel, built from this checkout's sources.
 import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defaultClientConditions, defineConfig } from 'vite';
 
@@ -30,5 +31,15 @@ export default defineConfig({
   worker: { format: 'es' },
   define: { ISOLOOP_COMMIT: JSON.stringify(commit) },
   build: { target: 'es2022' },
+  // `pnpm hidden-tab:https` sets this to the folder holding its certificate.
+  preview:
+    process.env.HIDDEN_TAB_TLS === undefined
+      ? {}
+      : {
+          https: {
+            key: readFileSync(`${process.env.HIDDEN_TAB_TLS}key.pem`),
+            cert: readFileSync(`${process.env.HIDDEN_TAB_TLS}cert.pem`),
+          },
+        },
   base: './',
 });

@@ -41,3 +41,6 @@ bench-results/
 /.claude/.cc-writes/
 gate-results/
 .gate-home/
+
+# hidden-tab bench certificate (pnpm hidden-tab:https)
+/bench/hidden-tab/.tls/

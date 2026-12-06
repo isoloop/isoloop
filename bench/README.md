@@ -28,6 +28,7 @@ The gate is a run of the benches on bench machine 1, with its cores pinned at a 
 
 - **Which benches:** throughput, click-to-paint, memory and pools, in the browser engines each one supports (memory is Chromium only). Codec runs once per gate run and is reported only. plant-bench and jsbench aren't part of the gate.
 - **The machine:** the base device class, 4 pinned cores (`--cpuset-cpus=2,4,6,8`) at 2.0 GHz, in bench mode. The browsers come from Playwright's official image at the version in `pnpm-workspace.yaml` (`bench/gate/Dockerfile`).
+- **Also before a minor release, by hand:** the [hidden-tab check](hidden-tab/README.md) in Chrome, Firefox and Safari, on the maintainer's word. It isn't part of the gate and has no budget.
 - **When it runs:** only when the maintainer asks for a run, for example on a PR that touches the bus, the kernel or the render path, and before a minor release. Bench mode pauses the other services on that machine, so nothing starts it on its own: no hook, no schedule.
 - **Rounds:** 5 interleaved rounds per bench, each starting one bench later than the one before. The median is the figure, and the spread between rounds is kept.
 

@@ -4,7 +4,7 @@
 
 **Done when:** ADR 0028 and its amendment ship in `0.3.0`, with the setting, the counter and the devtools columns `@experimental`; plant and markets are measured before and after on bench machine 1, with port messages split by type, click-to-paint and missed frames on all three engines, and the result is written up, whatever it shows.
 
-**Status:** Done (2026-12-06). Tasks 1–5 merged and the [write-up](../investigations/bus-pacing.md) accepted, with the decisions of 2026-12-06 below. Outside M10: the maintainer's manual hidden-tab check (if timers are clamped in a hidden page, a small follow-up turns the window off while hidden), and the site copy in isoloop/web#391, which ships with `0.3.0`.
+**Status:** Done (2026-12-06). Tasks 1–5 merged and the [write-up](../investigations/bus-pacing.md) accepted, with the decisions of 2026-12-06 below. The maintainer's hidden-tab check is done (2026-12-06, [results](#hidden-tab-check)): "window off while hidden" isn't needed. Outside M10: the site copy in isoloop/web#391, which ships with `0.3.0`.
 
 **Depends on:** [M5b Delivery batching](m5b-delivery-batching.md) (done 2026-12-05, ADR 0028). In `0.3.0` (the [releases table](roadmap.md#releases)). It doesn't wait for [M14 Big-file split](m14-big-file-split.md) (decision 7).
 
@@ -93,3 +93,15 @@ A subscribe option, `pace: 'frame' | { maxWaitMs: number }`, `@experimental`, in
 - **The spike's pre-boot limit:** the spike (`packages/bus/src/server/server.ts` on `spike/m5b-ab`) rejects every record of a `publishes` if the batch would take the buffer before boot over its limit. ADR 0028 counts each record as one, so the build accepts records up to the limit and rejects the rest, one by one, as separate publishes would be. Task 2 tests it.
 - **Plant may barely move:** plant's feeds already batch their samples and publish once per task, so the gap between records on one subscription is likely longer than the window, and much of what's left is one record delivered to several isolates, each on its own port ([plant CPU investigation](../investigations/plant-cpu.md)). Task 5 shows how much; decisions 3 and 4 say what comes next.
 - **Behaviour users can see:** records reach handlers grouped, and a user test that reads a record right after `publish` with no wait can break. The changelog says so (task 4).
+
+## Hidden-tab check
+
+The maintainer ran `bench/hidden-tab` by hand on 2026-12-06, on `main` after M10, with the tab hidden for 30 to 50 seconds. Decision 9's condition (the bus worker's timers clamped in a hidden page) didn't hold, so adaptive delivery stays on while hidden.
+
+| Browser | Hidden for | Published/s before to hidden | Longest arrival gap | Longest publish to arrival | Arrived over 100 ms late |
+| --- | --- | --- | --- | --- | --- |
+| Chrome (Windows) | 34.5 s | 100 to 100 | 12 ms | 1 ms | 0 of 3,453 |
+| Firefox (Windows) | 33.6 s | 97 to 97 | 18 ms | 3 ms | 0 of 3,244 |
+| Safari (macOS) | 50.3 s | 85 to 13 | 145 ms | 52 ms | 0 of 653 |
+
+No browser held deliveries back beyond about 50 ms. Safari slows a background tab's worker timers (the publisher fell to 13 a second). That slows an app's isolates in general, not the bus: it delivered every record within 52 ms.
