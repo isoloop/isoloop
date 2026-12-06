@@ -13,6 +13,7 @@ How the benches in this folder run, and how the benchmark gate uses some of them
 | `freeze` | What the pool freeze costs ordinary code. | `pnpm bench` |
 | `gate` | The benchmark gate: runner, budgets, baseline comparison and report. | see below |
 | `memory-ladder` | A bare page for the plant memory investigation. See its [README](memory-ladder/README.md). | by hand |
+| `hidden-tab` | A page for checking by hand whether a hidden tab slows bus delivery. See its [README](hidden-tab/README.md). | `pnpm hidden-tab` |
 | `memory-per-isolate` | Memory of an idle isolate (vanilla, Preact, React), in Chromium. | `pnpm bench:memory` |
 | `pacing` | M10 Bus pacing: plant and markets from `isoloop/web`, as pinned and linked to this checkout, on bench machine 1. See its [README](pacing/README.md). | `bench/pacing/server-run.sh`, by hand |
 | `pools` | Memory and start-up of 20 headless isolates, as own workers or as one pool, in three engines. See its [README](pools/README.md). | `pnpm bench:pools` |
