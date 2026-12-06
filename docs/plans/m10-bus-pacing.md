@@ -51,7 +51,7 @@ Each PR carries changesets for `@isoloop/bus`, `@isoloop/runtime`, `@isoloop/hos
 | 2 | Client publish batching: `publishes` and `results` in `@isoloop/protocol`, the bus client's hold and flush, the broker's receive and `results`, the pre-boot limit counted per record (see Risks), reattach re-sends, and the tests it breaks. Starts after task 1 merges: both edit `broker.ts` and the bus messages | Opus fork | the session, then maintainer after | |
 | 3 | The delivery counter in the bus metrics and the inspection feed, and the devtools bus view's setting line and columns (decision 8) | Sonnet agent | the session | |
 | 4 | Docs: the bus guide (grouped deliveries, the setting, the window under load, hidden tabs), design §3 and §6.3, the experimental docs page, a changelog note ("records may arrive grouped; don't assume one handler call per publish") | Sonnet agent | the session | |
-| 5 | Measurement: the driver in `bench/`, the prediction, plant at 5 kHz under `matched` and markets at their default rate, before and after, on bench machine 1, run on the maintainer's word through a fork; the write-up | fork | maintainer | |
+| 5 | Measurement: the driver in `bench/`, the prediction, plant at 5 kHz under `matched` and markets at their default rate, before and after, on bench machine 1, run on the maintainer's word through a fork; the write-up | fork | maintainer | Measured 2026-12-05 (driver #593); [write-up](../investigations/bus-pacing.md) in review |
 
 Order: 1 → 2 → 3 and 4 → 5.
 
