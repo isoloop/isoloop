@@ -5,6 +5,7 @@ import {
   entriesOf,
   measure,
   overBudget,
+  stubbed,
   undeclaredScripts,
   type Measured,
 } from './bundle-size.ts';
@@ -75,5 +76,18 @@ describe('the bundle guard', () => {
     const opts = { input: 'entry', sideEffects: true } as const;
     expect((await measure(root, { ...opts, modules: pure })).min).toBe(0);
     expect((await measure(root, { ...opts, modules: planted })).min).toBeGreaterThan(0);
+  });
+
+  it('catches a script measured as a tree-shaken stub', async () => {
+    const lib = { lib: 'export default { run: () => [1, 2, 3].map((n) => n * 2) };\n' };
+    const asEntry = await measure(root, { input: 'lib', modules: lib });
+    const used = await measure(root, {
+      input: 'entry',
+      modules: { ...lib, entry: "import x from 'lib'; console.log(x);" },
+    });
+    expect(used.min).toBeGreaterThan(asEntry.min);
+    const file = new Map([['script:x', 100_000]]);
+    expect(stubbed(new Map([['script:x', { min: 13_414, gzip: 5_000 }]]), file)).toHaveLength(1);
+    expect(stubbed(new Map([['script:x', { min: 70_000, gzip: 24_000 }]]), file)).toEqual([]);
   });
 });
