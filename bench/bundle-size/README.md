@@ -32,7 +32,7 @@ A PR that crosses a budget runs `--record` and says in its description why the s
 ## Recorded
 
 <!-- table:start -->
-Recorded 2026-11-27: Isoloop `0.1.0`, Vite 8.3.8 (Rolldown 1.2.18), minified, with only the framework left out.
+Recorded 2026-11-27: Isoloop `0.1.0`, Vite 8.3.8 (Rolldown 1.2.18), minified, with only the framework left out. The devtools panel row is from 2026-12-06, Isoloop `0.2.0` on `release/0.2`.
 
 | Item | Minified | Gzipped | Budget |
 | --- | --- | --- | --- |
@@ -62,9 +62,11 @@ Recorded 2026-11-27: Isoloop `0.1.0`, Vite 8.3.8 (Rolldown 1.2.18), minified, wi
 | app · Preact isolate | 3.5 KB | 1.8 KB | 4.0 KB |
 | app · vanilla isolate | 1.5 KB | 836 B | 2.0 KB |
 | script · @isoloop/bus/worker | 64.4 KB | 22.1 KB | 68.0 KB |
-| script · @isoloop/devtools/panel | 13.1 KB | 5.5 KB | 14.0 KB |
+| script · @isoloop/devtools/panel | 68.4 KB | 23.5 KB | 72.0 KB |
 | script · @isoloop/runtime/bootstrap | 46.6 KB | 16.4 KB | 49.0 KB |
 | script · @isoloop/runtime/worker | 47.1 KB | 16.5 KB | 49.5 KB |
 <!-- table:end -->
 
 The React and Preact isolate rows and budgets were measured again on 2026-11-26, on `main` at `0.1.0` with Vite 8.3.8, when `useTopic` began sharing one subscription per topic (#410): 2.7 KB to 3.2 KB for React and 2.9 KB to 3.5 KB for Preact, minified. The bus worker row and budget were measured again on 2026-11-27, on `main` at `0.1.0` with Vite 8.3.8, when the bus worker began serving watches (M8 Watchers W1): 59.3 KB to 64.4 KB minified, 20.6 KB to 22.1 KB gzipped, against `main` measured the same day. The isolate runtime rows and budgets were measured again on 2026-11-27, the same way, when the runtime began serving `ctx.bus.watch` (M8 Watchers W1): 43.2 KB to 46.7 KB minified for the bootstrap and 43.7 KB to 47.1 KB for the worker, 15.2 KB to 16.4 KB and 15.3 KB to 16.5 KB gzipped, against `main` measured the same day. The other rows are from 2026-11-21.
+
+The devtools panel row was measured wrong until 2026-12-06 (#592): the bench built `panel.js` as an app entry, nothing used its default export, and the bundler dropped the panel and its views, leaving a 13.1 KB stub (budget 14.0 KB) that never changed. It now builds an entry that imports the panel and uses its default export, as an app loads it, and the bundle contains the views (`Subscriptions`, `defineIsolate`): 70,058 B minified, 23.5 KB gzipped, budget set again to 73,728 B, measured on `release/0.2` at `0.2.0`. Only this row was set again. The check also fails a `USED_SCRIPTS` row that measures under half of its file's size.

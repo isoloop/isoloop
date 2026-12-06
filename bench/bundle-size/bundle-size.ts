@@ -12,7 +12,7 @@
 //   pnpm bench:bundle --record   measure, set every budget again, rewrite the
 //                                README's table (a PR that crosses a budget
 //                                does this and says why)
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
@@ -218,6 +218,35 @@ export const APPS: Readonly<Record<string, string>> = {
     "import { defineIsolate } from '@isoloop/runtime'; console.log(defineIsolate);",
 };
 
+/**
+ * Scripts that export what an app loads (the devtools panel's isolate) rather than
+ * running code when they load. Measured through an entry that uses the default
+ * export: built as an entry of their own, a bundler drops every export nothing
+ * uses, and the row measures a stub (#592).
+ */
+export const USED_SCRIPTS: Readonly<Record<string, string>> = {
+  '@isoloop/devtools/panel': "import panel from '@isoloop/devtools/panel'; console.log(panel);",
+};
+
+/**
+ * Rows in `USED_SCRIPTS` that measured under half of their file's size: the
+ * unminified file here is mostly code, so a row this small has lost its exports
+ * to tree-shaking, as the panel's did (#592).
+ */
+export function stubbed(measured: Measured, files: ReadonlyMap<string, number>): Problem[] {
+  return [...files].flatMap(([item, bytes]) => {
+    const size = measured.get(item);
+    return size !== undefined && size.min < bytes / 2
+      ? [
+          {
+            item,
+            message: `${size.min} B minified from a ${bytes} B file looks tree-shaken to a stub; check the entry in USED_SCRIPTS uses its exports`,
+          },
+        ]
+      : [];
+  });
+}
+
 /** The repo's published packages, read from packages/*. */
 export function readPackages(root: string): Packages {
   const out = new Map<string, { dir: string; entries: Entry[] }>();
@@ -265,8 +294,14 @@ export async function measureAll(root: string, packages: Packages): Promise<Meas
     measured.set(`app:${label}`, size);
   }
   for (const e of all.filter((x) => !x.typed)) {
+    const used = USED_SCRIPTS[e.spec];
     // oxlint-disable-next-line no-await-in-loop -- one build at a time keeps memory flat
-    const size = await measure(root, { input: join(root, e.pkg, e.dist), plugins: [resolve] });
+    const size = await measure(
+      root,
+      used === undefined
+        ? { input: join(root, e.pkg, e.dist), plugins: [resolve] }
+        : { input: 'entry', modules: { entry: used }, plugins: [resolve] },
+    );
     measured.set(`script:${e.spec}`, size);
   }
   return measured;
@@ -307,6 +342,12 @@ async function main(): Promise<void> {
     problems.push(...undeclaredScripts(p.entries, manifest));
   }
   const measured = await measureAll(root, packages);
+  const files = new Map<string, number>();
+  for (const p of packages.values())
+    for (const e of p.entries)
+      if (e.spec in USED_SCRIPTS)
+        files.set(`script:${e.spec}`, statSync(join(root, p.dir, e.dist)).size);
+  problems.push(...stubbed(measured, files));
   const budgetFile = join(here, 'budgets.json');
   const budgets: Record<string, number> = {};
   if (record) {
