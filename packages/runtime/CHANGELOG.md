@@ -1,5 +1,19 @@
 # @isoloop/runtime
 
+## 0.3.0-next.1
+
+### Minor Changes
+
+- 55ee397: Publishes made together reach the bus as one message; each still settles on its own. The publishes an isolate makes in one microtask, such as a loop of `ctx.bus.publish` calls, go out as one message, and the bus answers the ones it settles together in one reply. A lone publish goes out as before. Each record is still checked, appended and answered on its own and in order, so a record that fails its schema rejects only its own `publish`. While contracts load, each record counts against the 1,000-call buffer as if it were sent alone.
+
+### Patch Changes
+
+- Updated dependencies [1dd1d0a]
+- Updated dependencies [7b5d631]
+- Updated dependencies [55ee397]
+  - @isoloop/protocol@0.3.0-next.1
+  - @isoloop/dom@0.3.0-next.1
+
 ## 0.3.0-next.0
 
 ### Patch Changes
