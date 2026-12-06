@@ -27,6 +27,7 @@
     "build": "pnpm -r build",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
     "hidden-tab": "vite build --config bench/hidden-tab/vite.config.ts && echo 'Open http://localhost:4813/ in each browser' && vite preview --config bench/hidden-tab/vite.config.ts --port 4813 --strictPort --host",
+    "hidden-tab:https": "node bench/hidden-tab/serve-https.ts",
     "hidden-tab:smoke": "playwright test --config bench/hidden-tab/playwright.config.ts",
     "bench:pools": "playwright test --config bench/pools/playwright.config.ts",
     "bench:visual-pools": "playwright test --config bench/visual-pools/playwright.config.ts",
