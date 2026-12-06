@@ -13,7 +13,10 @@
 // before, so no bench always runs first or last. Throughput runs on all three
 // engines here (BENCH_ENGINES=all); memory is Chromium only, as its API is;
 // pools runs one sample per round (GATE_RUNS=1). A bench that fails in a round
-// is recorded in `failures` and its metrics miss that round.
+// is recorded in `failures` and its metrics miss that round. After each bench
+// its raw bench-results/ files are copied to archive/r<round>/<bench>/ beside
+// the --out file (archive.ts), so reported-only files (the throughput matrix)
+// outlive the clearing before the next bench.
 //
 // Environment: GATE_MACHINE (default `dev`), GATE_DEVICE_CLASS (default
 // `dev`), GATE_HEAD_SHA and GATE_BENCH_COMMIT (default: from git; required
@@ -23,6 +26,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import { parseArgs } from 'node:util';
+import { archiveResults } from './archive.ts';
 import { samplesFrom, summarise, type Sample } from './extract.ts';
 import type { GateResult, RunFailure } from './result.ts';
 
@@ -89,6 +93,7 @@ for (let r = 0; r < rounds; r++) {
     rmSync(RESULTS, { recursive: true, force: true });
     const run = spawnSync('pnpm', [`bench:${bench}`], { stdio: 'inherit', env });
     if (run.status !== 0) failures.push({ bench, round: r + 1, exitCode: run.status });
+    archiveResults(RESULTS, args.out, r + 1, bench);
     samples.push(...samplesFrom(readResults()));
   }
   perRound.push(samples);

@@ -1,5 +1,32 @@
 import { describe, expect, it } from 'vitest';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { archiveDir, archiveResults } from './archive.ts';
 import { median, samplesFrom, summarise } from './extract.ts';
+
+describe('archiveResults', () => {
+  it('puts a round and bench under archive/ beside the out file', () => {
+    expect(archiveDir('gate-results/gate.json', 2, 'throughput')).toBe(
+      join('gate-results', 'archive', 'r2', 'throughput'),
+    );
+    expect(archiveDir('x.json', 1, 'pools')).toBe(join('.', 'archive', 'r1', 'pools'));
+  });
+
+  it('copies every raw file, matrix ones included, and skips a missing folder', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gate-archive-'));
+    const results = join(dir, 'bench-results');
+    mkdirSync(results);
+    writeFileSync(join(results, 'bus-matrix-memory-10-chromium.json'), '{"a":1}');
+    const out = join(dir, 'gate-results', 'gate.json');
+    const to = archiveResults(results, out, 3, 'throughput');
+    expect(to).toBe(join(dir, 'gate-results', 'archive', 'r3', 'throughput'));
+    expect(readFileSync(join(to ?? '', 'bus-matrix-memory-10-chromium.json'), 'utf8')).toBe(
+      '{"a":1}',
+    );
+    expect(archiveResults(join(dir, 'nope'), out, 1, 'pools')).toBeNull();
+  });
+});
 
 const files = (o: Record<string, unknown>) => new Map(Object.entries(o));
 
