@@ -1,5 +1,32 @@
 # @isoloop/runtime
 
+## 0.3.0-next.2
+
+### Minor Changes
+
+- cfda389: An isolate can be loaded through a source scheme instead of a URL. `KernelConfig.sources` (`@experimental`) registers schemes by name, each with a loader module's URL and plain data: `sources: { mf: { loader, data } }`. A manifest `src` of the form `<scheme>:<rest>`, such as `mf:editor/Editor.isolate`, is then loaded in the isolate's worker by that loader module: the worker imports it once and calls its default export's `load(rest, data)`, which returns the isolate module. Members of a pool share the worker's loader module.
+  
+  A scheme name starts with a lowercase letter, then lowercase letters, digits and `-`. `http`, `https`, `blob`, `data`, `file` and `isoloop` are reserved, and `createKernel` throws `invalid_config` for them, for a missing loader URL, and for `data` that doesn't survive `structuredClone`. A loader that throws or rejects fails the isolate as a failed import does, with the same restarts.
+  
+  A `src` such as `mff:editor/Editor.isolate`, a scheme followed by no `//` that isn't registered and isn't one of those URL schemes, makes `spawn` throw `invalid_manifest`, naming the scheme. Before, such a `src` was resolved as a URL and its import failed in the worker. A `src` with `//` after its scheme, such as `chrome-extension://…`, loads as a URL, as before.
+  
+  Isolate code doesn't change. `@isoloop/host` exports the `SourceScheme` type, and `@isoloop/protocol` the `InitSource` type of the `init` message's new `source` field.
+- bcb34ba: Each pool worker now gets a bus connection of its own for its members' watches (`@experimental` watchers). The host opens it when the pool's worker starts, sends its port to the worker in a new `hub` message before the first member's `init`, and detaches it when the worker ends; after a bus restart the worker gets a new port in a `hub` message with `reattach`. Own workers get none. Each start of a pool member is a new instance with a token of its own: the host sends it in the member's `attach` with the pool's name and in its `init` (new `token` field), and keeps it when the member is reattached after a bus restart. In `bus:metrics`, the row of `ports` for a pool's connection carries `hub` with the pool's name.
+- 6c985e0: With the kernel's `dev: true`, the values a watch hands over are deep-frozen before `onView` runs, in an isolate's own worker (`ctx.bus.watch`, `useWatch`) and on the host (`kernel.watch`), so a change to one throws in strict code. Without `dev` they stay unfrozen, as before. Typed arrays and `DataView` are skipped, and `ArrayBuffer`, `Map`, `Set` and `Date` are not frozen, so they can still change: treat watched values as read-only. `@isoloop/protocol` exports the helper as `deepFreeze` (`@internal`) and `WatchesOptions` takes it as a `freeze` hook.
+
+### Patch Changes
+
+- Updated dependencies [b9f6908]
+- Updated dependencies [91d2b9a]
+- Updated dependencies [0258a50]
+- Updated dependencies [cfda389]
+- Updated dependencies [022c1e3]
+- Updated dependencies [bcb34ba]
+- Updated dependencies [7c74e8e]
+- Updated dependencies [6c985e0]
+  - @isoloop/protocol@0.3.0-next.2
+  - @isoloop/dom@0.3.0-next.2
+
 ## 0.3.0-next.1
 
 ### Minor Changes

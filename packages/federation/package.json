@@ -1,6 +1,6 @@
 {
   "name": "@isoloop/federation",
-  "version": "0.3.0-next.1",
+  "version": "0.3.0-next.2",
   "description": "Experimental: Module Federation remotes as Isoloop isolates, through the mf: source scheme.",
   "keywords": [
     "isoloop",

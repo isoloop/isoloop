@@ -1,6 +1,6 @@
 {
   "name": "@isoloop/protocol",
-  "version": "0.3.0-next.1",
+  "version": "0.3.0-next.2",
   "description": "Internal: Isoloop's wire protocol types and guards. Used by the @isoloop/* packages; not for app code.",
   "keywords": [
     "isoloop"

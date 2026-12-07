@@ -1,5 +1,39 @@
 # @isoloop/host
 
+## 0.3.0-next.2
+
+### Minor Changes
+
+- 7d5d302: `kernel.watch` loads its code on the first call, so a page that never calls it doesn't load the watch code. The code is a chunk of its own, 4.2 KB minified and 1.9 KB gzipped, that the browser fetches when the first watch is made. `kernel.watch` still returns its `unwatch` function at once: watches made while the chunk loads wait and start when it arrives, and the function drops one that hasn't started. If the chunk fails to load, for example a stale file after a deploy, the error is logged, the waiting watches stay queued, and the next `kernel.watch` loads it again and starts them. A host page without `kernel.watch` is 1.9 KB smaller minified (0.6 KB gzipped) than before, and 3.7 KB smaller (1.2 KB gzipped) in an app that already has a dynamic `import()`, measured with Vite 8.3.8.
+- 91d2b9a: The inspection feed shows where a scheme isolate's code came from. An isolate whose `src` names a source scheme registered in `KernelConfig.sources` has `source: { scheme, detail }` (`@experimental`) in `kernel.inspect().snapshot()` and over the `inspect` grant, where `detail` is what follows `<scheme>:` in its `src`. An isolate loaded by URL has no `source`. The devtools panel shows it under the isolate's id in the Isolates tab. `kernel.isolates()` is unchanged.
+- 0258a50: A source scheme can say what the inspection feed shows as its isolates' source: `SourceScheme.detail(rest)` (`@experimental`) runs on the page and returns the feed's `source.detail`, such as a remote's entry URL. Without it, or when it throws, `detail` is the part of `src` after `<scheme>:`. `KernelConfig.sources` refuses a `detail` that isn't a function with `invalid_config`.
+- cfda389: An isolate can be loaded through a source scheme instead of a URL. `KernelConfig.sources` (`@experimental`) registers schemes by name, each with a loader module's URL and plain data: `sources: { mf: { loader, data } }`. A manifest `src` of the form `<scheme>:<rest>`, such as `mf:editor/Editor.isolate`, is then loaded in the isolate's worker by that loader module: the worker imports it once and calls its default export's `load(rest, data)`, which returns the isolate module. Members of a pool share the worker's loader module.
+  
+  A scheme name starts with a lowercase letter, then lowercase letters, digits and `-`. `http`, `https`, `blob`, `data`, `file` and `isoloop` are reserved, and `createKernel` throws `invalid_config` for them, for a missing loader URL, and for `data` that doesn't survive `structuredClone`. A loader that throws or rejects fails the isolate as a failed import does, with the same restarts.
+  
+  A `src` such as `mff:editor/Editor.isolate`, a scheme followed by no `//` that isn't registered and isn't one of those URL schemes, makes `spawn` throw `invalid_manifest`, naming the scheme. Before, such a `src` was resolved as a URL and its import failed in the worker. A `src` with `//` after its scheme, such as `chrome-extension://…`, loads as a URL, as before.
+  
+  Isolate code doesn't change. `@isoloop/host` exports the `SourceScheme` type, and `@isoloop/protocol` the `InitSource` type of the `init` message's new `source` field.
+- bcb34ba: Each pool worker now gets a bus connection of its own for its members' watches (`@experimental` watchers). The host opens it when the pool's worker starts, sends its port to the worker in a new `hub` message before the first member's `init`, and detaches it when the worker ends; after a bus restart the worker gets a new port in a `hub` message with `reattach`. Own workers get none. Each start of a pool member is a new instance with a token of its own: the host sends it in the member's `attach` with the pool's name and in its `init` (new `token` field), and keeps it when the member is reattached after a bus restart. In `bus:metrics`, the row of `ports` for a pool's connection carries `hub` with the pool's name.
+- 6c985e0: With the kernel's `dev: true`, the values a watch hands over are deep-frozen before `onView` runs, in an isolate's own worker (`ctx.bus.watch`, `useWatch`) and on the host (`kernel.watch`), so a change to one throws in strict code. Without `dev` they stay unfrozen, as before. Typed arrays and `DataView` are skipped, and `ArrayBuffer`, `Map`, `Set` and `Date` are not frozen, so they can still change: treat watched values as read-only. `@isoloop/protocol` exports the helper as `deepFreeze` (`@internal`) and `WatchesOptions` takes it as a `freeze` hook.
+
+### Patch Changes
+
+- af1363e: A scheme name in `KernelConfig.sources` starts with a lowercase letter, then lowercase letters, digits and `-`: `1x` and `-x` make `createKernel` throw `invalid_config`, and `x1-` is fine.
+  
+  When a remote brings a version of a shared module that the loader also provides, the loader's message now says which copy the remote uses. For a remote that shares the module as a singleton it says why: the loader's copy when it is newer than the remote's, whatever range the remote's build asks for, and the remote's own copy when the loader's is older. For a remote that doesn't, it says which copy the remote took, with no claim about its range. The docs state which version each bundler records for a subpath (Vite the root's, Rsbuild the subpath's own `package.json` version when it has one, a `version` in the remote's share config overriding it) and what a remote that isn't a singleton takes, per bundler.
+- 7c74e8e: Waking a suspended isolate that watches a topic no longer reads the topic's whole retained log again (`@experimental` watchers). The bus keeps a topic's snapshot map past the 5 s grace while a suspended isolate, visual or headless, had a watch on it, and each snapshot now first brings the map up to date, from where it was last read to the tail. A woken watcher's snapshot costs the topic's keys plus the records published since, whatever the length of the log. A bus restart still starts with no map. The host's `detach` message gains `suspended`, sent when an isolate suspends.
+- Updated dependencies [b9f6908]
+- Updated dependencies [91d2b9a]
+- Updated dependencies [0258a50]
+- Updated dependencies [cfda389]
+- Updated dependencies [022c1e3]
+- Updated dependencies [bcb34ba]
+- Updated dependencies [7c74e8e]
+- Updated dependencies [6c985e0]
+  - @isoloop/protocol@0.3.0-next.2
+  - @isoloop/dom@0.3.0-next.2
+
 ## 0.3.0-next.1
 
 ### Minor Changes

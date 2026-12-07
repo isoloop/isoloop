@@ -1,5 +1,24 @@
 # @isoloop/devtools
 
+## 0.3.0-next.2
+
+### Minor Changes
+
+- b9f6908: The bus metrics' watched-topic rows (`TopicWatchMetrics`) gain an optional `snapshotKeys`: how many keys the snapshot map the bus keeps for the topic holds, present while it keeps one (`@experimental`). The devtools watcher table shows each topic's pool member watches beside its watches, and its kept snapshot map with the key count, in words ("kept, 4 keys" or "none kept"). The "showed 1 of every N records" ratio still comes from the `records` and `values` totals, in which a pool's worker counts as one watch.
+- 91d2b9a: The inspection feed shows where a scheme isolate's code came from. An isolate whose `src` names a source scheme registered in `KernelConfig.sources` has `source: { scheme, detail }` (`@experimental`) in `kernel.inspect().snapshot()` and over the `inspect` grant, where `detail` is what follows `<scheme>:` in its `src`. An isolate loaded by URL has no `source`. The devtools panel shows it under the isolate's id in the Isolates tab. `kernel.isolates()` is unchanged.
+
+### Patch Changes
+
+- Updated dependencies [7d5d302]
+- Updated dependencies [91d2b9a]
+- Updated dependencies [af1363e]
+- Updated dependencies [0258a50]
+- Updated dependencies [cfda389]
+- Updated dependencies [bcb34ba]
+- Updated dependencies [7c74e8e]
+- Updated dependencies [6c985e0]
+  - @isoloop/host@0.3.0-next.2
+
 ## 0.3.0-next.1
 
 ### Minor Changes
