@@ -16,7 +16,7 @@ Skip it when the isolate's code is yours and built with the app: a `?isolate` im
 
 Register a scheme by name in `KernelConfig.sources`. A `src` of the form `<scheme>:<rest>` is then loaded in the worker by that scheme's loader module, which gets `rest` and the scheme's `data`.
 
-```ts nocheck
+```ts
 import { createKernel } from '@isoloop/host';
 
 const kernel = createKernel({
@@ -30,7 +30,7 @@ const kernel = createKernel({
   },
 });
 
-kernel.spawn({ id: 'chart', src: 'plugin:charts/line', surface });
+kernel.spawn({ id: 'chart', src: 'plugin:charts/line', surface: document.getElementById('app')! });
 ```
 
 - **`loader`:** the URL of the loader module, resolved against the document. Its default export is an object with `load(rest, data)`, which returns the isolate module (or a promise of it): an object whose `default` is the isolate definition, as `import()` would give. A pool's worker imports each loader module once, and its members share it.
@@ -55,7 +55,7 @@ A loader that throws or rejects fails the isolate as a failed `import(src)` does
 
 The `mf` scheme needs a loader entry: a module of your own, built to run in a worker, that gives the worker its shared modules. Its default export is `defineMfLoader(...)`.
 
-```ts nocheck
+```ts
 // mf-loader.ts
 import { defineMfLoader } from '@isoloop/federation/loader';
 import { version } from 'preact/package.json'; // the root version, as Vite records it
@@ -75,7 +75,7 @@ On the page, give the kernel the scheme with `mfSource`, and the loader entry's 
 npm install @isoloop/federation @isoloop/host
 ```
 
-```ts nocheck
+```ts
 import { createKernel } from '@isoloop/host';
 import { mfSource } from '@isoloop/federation';
 import mfLoader from './mf-loader.ts?isolate';
@@ -90,7 +90,7 @@ const kernel = createKernel({
   },
 });
 
-kernel.spawn({ id: 'editor', src: 'mf:editor/Editor.isolate', surface });
+kernel.spawn({ id: 'editor', src: 'mf:editor/Editor.isolate', surface: document.getElementById('app')! });
 ```
 
 - **The `src`** is `mf:<remote>/<expose>`: the remote's name in `remotes`, then the name it exposes without the leading `./`. `mf:editor/Editor.isolate` loads the remote's `./Editor.isolate`. A remote's name has no `/`.
@@ -106,7 +106,7 @@ A remote's exposed module is an ordinary isolate module: `export default defineI
 
 With Vite, `@module-federation/vite` emits an ES module entry:
 
-```ts nocheck
+```ts
 // vite.config.ts
 import { defineConfig } from 'vite';
 import { federation } from '@module-federation/vite';
@@ -130,7 +130,7 @@ export default defineConfig({
 
 With Rsbuild, ask for the module format twice, in the plugin and in the output:
 
-```ts nocheck
+```ts
 // rsbuild.config.ts
 import { defineConfig } from '@rsbuild/core';
 import { pluginModuleFederation } from '@module-federation/rsbuild-plugin';
@@ -155,13 +155,13 @@ List in `shared` each module the loader provides that the remote imports, so the
 
 A module the loader provides is held once per worker, and every remote that takes it from the share scope gets that one copy. Without it, the first remote that has the module brings its own, and the page downloads it from that remote.
 
-Each entry in `shared` is `{ version, import }`. `import` loads the module, such as `() => import('preact')`. `version` is the version the remotes' builds read for that module, so read it from the package's own `package.json`: `import { version } from 'preact/package.json'`. With a made-up version, a remote's own copy wins.
+Each entry in `shared` is `{ version, import }`. `import` loads the module, such as `() => import('preact')`. `version` is the version the remotes' builds read for that module, so read it from the package's own `package.json`: `import { version } from 'preact/package.json'`. With a made-up version that's lower than the remote's, a remote's own copy wins; a singleton remote takes the loader's copy at any higher version, so a made-up version can hide a real mismatch.
 
 For a subpath such as `preact/hooks`, give the version the remote's bundler records for it. Vite records the package root's version; Rsbuild records the subpath's own `package.json` version when it has one, and the root's when it has none; a `version` set in the remote's share config overrides it. The loader entry above uses the root's version for all three entries, which is what a Vite remote records. For an Rsbuild remote, check what its build records.
 
 A React isolate needs these four:
 
-```ts nocheck
+```ts
 import { defineMfLoader } from '@isoloop/federation/loader';
 import { version } from 'react/package.json';
 import { version as domVersion } from 'react-dom/package.json';
@@ -197,7 +197,12 @@ When a remote keeps its own copy, the worker holds two. Keep one exact version o
 The loader prints a message with `console.warn`, once per module in each worker. Pass `warn` to `defineMfLoader` to send it elsewhere or to silence it. It prints in every build, because a duplicated module costs as much in production.
 
 - **A module the loader doesn't provide.** `mf: the shared module "react" came with remote "editor"'s own copy, since the loader doesn't provide it; add it to defineMfLoader's shared to load it once per worker`. Add the module to `shared`.
-- **Another version of a module it does provide.** It names the remote, both versions and which copy the remote uses. When the remote's own copy is older, it ends `it uses its own copy, so this worker holds two`; when the loader's is newer than the remote's singleton, `it uses the loader's 10.30.0, which is newer than its own, whatever range its build asks for`. The full text is, for example, `mf: remote "editor" brought "preact" 10.29.1, and the loader provides 10.30.0; it uses its own copy, so this worker holds two`. Bring the two versions in step.
+- **Another version of a module it does provide.** It names the remote, both versions and which copy the remote uses: `mf: remote "editor" brought "preact" <remote's version>, and the loader provides <loader's version>; <what it uses>`. What it uses depends on the case:
+  - A singleton remote whose own copy is older: `it uses the loader's 10.30.0, which is newer than its own, whatever range its build asks for`. The loader's version is 10.30.0 and the remote's is 10.29.1.
+  - A singleton remote whose own copy is newer: `it uses its own copy, since the loader's 10.29.1 is older than its own, so this worker holds two`.
+  - A remote that doesn't share the module as a singleton and keeps its own copy: `it uses its own copy, so this worker holds two`. When it takes the loader's, `it uses the loader's 10.30.0`.
+
+  Bring the two versions in step.
 
 When two remotes load at the same moment, the message can't tell which one brought the module, so it says "a remote". When an earlier remote already took the loader's copy, the message gives the rule instead: for a singleton remote, `it uses the loader's 10.30.0 if that is equal or newer than its own, whatever range its build asks for`; for another, `it uses the loader's 10.30.0 or its own copy, as its bundler decides on version and range`.
 
@@ -205,15 +210,14 @@ When two remotes load at the same moment, the message can't tell which one broug
 
 A remote's code runs in your worker, so the remotes' origins go in three directives:
 
-- **`script-src`:** the loader imports the remote's entry with `import()`, and the entry imports its chunks.
-- **`connect-src`:** requests that the remote's code makes to its own origin from the worker, such as `fetch`.
-- **`worker-src`:** Firefox checks the static imports of a module that a worker loads against `worker-src`, not `script-src`. A remote built with Vite has its entry import its own chunks statically, so without its origin in `worker-src` it fails to start on Firefox, with a message about a module that couldn't be imported and no request in the network log. Chromium and WebKit check `script-src` for both.
+- **`worker-src` and `script-src`:** they're needed to load the remote. The loader imports its entry with `import()`, and the entry imports its chunks. Firefox checks a worker's static imports against `worker-src`, not `script-src`: a remote built with Vite has its entry import its own chunks statically, so without its origin in `worker-src` it fails to start on Firefox, with a message about a module that couldn't be imported and no request in the network log. Chromium and WebKit check `script-src` for both.
+- **`connect-src`:** it's needed only if the remote's code calls `fetch`, `WebSocket` or `EventSource` on its own origin.
 
 ```http
 Content-Security-Policy: default-src 'self'; worker-src 'self' https://editor.example.com; script-src 'self' https://editor.example.com; connect-src 'self' https://editor.example.com; style-src 'self'
 ```
 
-Send it as a response header. A worker isn't governed by the page's `<meta>` policy: it gets the policy sent with its own script, so the bootstrap's response needs these directives too ([hosting](hosting.md#content-security-policy)). Under `@isoloop/vite`, `isolateOrigins` adds the remotes' origins to `worker-src`, `script-src` and `connect-src`.
+Send it as a response header. A worker isn't governed by the page's `<meta>` policy: it gets the policy sent with its own script, so the bootstrap's response needs these directives too ([hosting](hosting.md#content-security-policy)). Under `@isoloop/vite`, `isolateOrigins` sets all three for the origins you give it, so most apps needn't think about it.
 
 A server that can't send headers, such as GitHub Pages, runs the workers without a policy.
 
@@ -225,7 +229,7 @@ The remote's server also answers cross-origin: it sends `Access-Control-Allow-Or
 
 `defineMfLoader` makes one loader per worker for the `mf:` scheme. To load remotes from code of your own in a worker, such as a headless isolate that picks a remote at run time, use `createRemoteLoader` from `@isoloop/federation/loader`. It takes the same `shared` list and the remotes, and `load('<remote>/<expose>')` returns the exposed module as `import()` would.
 
-```ts nocheck
+```ts
 import { createRemoteLoader } from '@isoloop/federation/loader';
 import { version } from 'preact/package.json';
 
@@ -242,10 +246,10 @@ It keeps one federation instance, prints the same messages, and `add(remotes)` r
 
 - **Isolates only.** `mf:` loads a remote's exposed module as an isolate. On the main thread, use the federation runtime's own `loadRemote`.
 - **ES module entries only.** A `var` entry is refused, with a message naming the remote. Rebuild the remote with an ES module entry.
-- **One federation instance per worker.** A pool's members share it. An isolate in a worker of its own makes its own, and a restart makes a new one: the entry loads again, from the HTTP cache.
+- **One federation instance per worker.** A pool's members share it. An isolate in a worker of its own makes its own. A member of a pool that restarts alone, while the pool's worker keeps running, reuses the worker's instance. When the worker itself restarts, as when the isolate has a worker of its own or a pool crashes, the new worker makes a new instance, and the entry loads again, from the HTTP cache.
 - **Shared modules are held once per worker, not across workers.** A shared module is downloaded once per page, but each worker that runs a remote holds a copy. Pools put several isolates in one worker, so they share it ([pools](pools.md)).
-- **The loader entry is yours to keep current.** It lists the shared modules and their versions by hand, and a drift from the remotes' ranges shows only as the message above.
-- **The CSP needs the remotes' origins** in three directives, sent as a header, not a `<meta>` tag.
+- **The loader entry is yours to keep current.** It lists the shared modules and their versions by hand, and a drift from the remotes' versions shows only as the message above.
+- **The CSP needs the remotes' origins** in `worker-src` and `script-src`, and in `connect-src` when the remote's code makes requests of its own. It's sent as a header, not a `<meta>` tag.
 - **Experimental.** `KernelConfig.sources` and `@isoloop/federation` may change before 1.0.
 
 ## See also
