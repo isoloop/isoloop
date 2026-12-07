@@ -58,7 +58,7 @@ Only one tab's bus owns the files. In a second tab, and where the browser has no
 | --- | --- | --- |
 | `worker-src` | `'self'` plus every origin that serves isolates or the contracts module | The bootstrap and the bus worker are same-origin module workers, and no `blob:` is needed. Firefox checks the static imports of a cross-origin isolate module against `worker-src`, not `script-src`, so an isolate with chunks fails to start without its origin here. |
 | `script-src` | `'self'` plus every origin that serves isolates or the contracts module | The bootstrap `import()`s isolate modules; the bus worker `import()`s the contracts. |
-| `connect-src` | The same origins as `script-src`, plus any API the isolates call | `fetch` from inside a worker. |
+| `connect-src` | The same origins as `script-src`, plus any API the isolates call | `fetch`, `WebSocket` and `EventSource` from inside a worker. Loading a module needs only `worker-src` and `script-src`; an origin needs `connect-src` only if code calls it this way. |
 | `style-src` | `'self'` | Stylesheets are adopted as `CSSStyleSheet` objects, which `'self'` allows. The page writes the `style` an isolate renders through the element's `style` object, and CSP doesn't govern that, so no `'unsafe-inline'` is needed. |
 
 That holds on a page with surfaces and with the devtools panel, which styles its own elements the same way. Styles your app's own code writes with `setAttribute('style', …)`, or in `<style>` elements, still need `'unsafe-inline'`.

@@ -259,6 +259,13 @@
     "rules": {
       "paths": [".archeion/"],
       "exports": {}
+    },
+    "module-federation": {
+      "paths": ["packages/federation/src/", "packages/host/src/kernel/sources.ts"],
+      "exports": {
+        "@isoloop/federation": ["mfSource"],
+        "@isoloop/federation/loader": ["createRemoteLoader", "defineMfLoader"]
+      }
     }
   },
   "referenceOnly": {
@@ -292,8 +299,6 @@
       "servePoolFixture",
       "trackUsage"
     ],
-    "@isoloop/vite": ["BuildManifest"],
-    "@isoloop/federation": ["mfSource"],
-    "@isoloop/federation/loader": ["createRemoteLoader", "defineMfLoader"]
+    "@isoloop/vite": ["BuildManifest"]
   }
 }
