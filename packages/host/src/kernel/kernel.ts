@@ -201,8 +201,8 @@ export type KernelConfig = {
    * Source schemes, by name: a manifest `src` of the form
    * `<scheme>:<rest>` is loaded in the worker by that scheme's loader module,
    * which gets `rest` and the scheme's `data`. A name starts with a lowercase
-   * letter, then lowercase letters, digits and `-`; `http`, `https`, `blob`, `data`, `file` and `isoloop` are
-   * reserved. A malformed or reserved entry, or `data` that doesn't survive
+   * letter, then lowercase letters, digits and `-`; `http`, `https`, `blob`,
+   * `data`, `file` and `isoloop` are reserved. A malformed or reserved entry, or `data` that doesn't survive
    * `structuredClone`, makes `createKernel` throw `invalid_config`. Default: none.
    * @example
    * ```ts
