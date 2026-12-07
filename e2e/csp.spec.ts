@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { HARNESS, ISOLATES_CORS } from './servers';
 
 // A page that shows surfaces runs under `style-src 'self'`, with no
@@ -69,18 +69,15 @@ test("isolate styles apply under style-src 'self', with no violation", async ({ 
 
 // Firefox checks the static imports of a cross-origin isolate module against
 // `worker-src`, so `isolateOrigins` puts its origins there too (#470). The
-// policy is the one `devCsp` generates for the isolate origin.
-test('a cross-origin isolate with a static import loads under the isolateOrigins policy', async ({
-  page,
-}) => {
-  const response = await page.goto(new URL('?csp=isolate-origins', HARNESS).href);
-  expect(response?.headers()['content-security-policy']).toContain(
-    "worker-src 'self' http://localhost:4795;",
-  );
-  await expect(page.locator('body[data-ready]')).toBeAttached();
+// policy is the one `devCsp` generates for the isolate origin, sent on every
+// response, the worker scripts included.
 
+/** Opens the harness under a policy mode and spawns the static-import isolate. */
+async function spawnStaticImport(page: Page, mode: string): Promise<string> {
+  await page.goto(new URL(`?csp=${mode}`, HARNESS).href);
+  await expect(page.locator('body[data-ready]')).toBeAttached();
   const src = new URL('static-import.js', ISOLATES_CORS).href;
-  const out = await page.evaluate(
+  return page.evaluate(
     (s) =>
       new Promise<string>((resolve) => {
         const kernel = window.harness.createKernel({ supervisor: { strategy: 'never' } });
@@ -103,5 +100,18 @@ test('a cross-origin isolate with a static import loads under the isolateOrigins
       }),
     src,
   );
-  expect(out).toBe('static import loaded');
+}
+
+test('a cross-origin isolate with a static import loads under the isolateOrigins policy', async ({
+  page,
+}) => {
+  expect(await spawnStaticImport(page, 'isolate-origins')).toBe('static import loaded');
+});
+
+test("Firefox: the same isolate fails under worker-src 'self' alone (#470)", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'firefox', 'Chromium and WebKit check the import against script-src.');
+  expect(await spawnStaticImport(page, 'isolate-origins-old')).toMatch(/^crash: .*static-dep\.js/s);
 });
