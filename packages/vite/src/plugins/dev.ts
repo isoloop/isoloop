@@ -13,8 +13,8 @@ const RESOLVED = `\0${WORKERS_ID}`;
 export type HeaderOptions = {
   /**
    * The Content-Security-Policy to send, or `false` for none. Default: the
-   * hosting guide's policy, with `isolateOrigins` in `script-src` and
-   * `connect-src`, plus what Vite's dev server needs (its HMR socket and
+   * hosting guide's policy, with `isolateOrigins` in `script-src`,
+   * `connect-src` and `worker-src`, plus what Vite's dev server needs (its HMR socket and
    * injected styles).
    */
   csp?: string | false;
@@ -49,14 +49,14 @@ export type WorkersOptions = {
  * `'unsafe-inline'`: a production policy's `style-src` needs only `'self'`.
  *
  * @param origins Origins that serve isolate modules or the contracts module,
- *   added to `script-src` and `connect-src`. Default: none.
+ *   added to `script-src`, `connect-src` and `worker-src`. Default: none.
  * @returns The policy, as one header value.
  */
 export function devCsp(origins: readonly string[] = []): string {
   const extra = origins.length > 0 ? ` ${origins.join(' ')}` : '';
   return [
     "default-src 'self'",
-    "worker-src 'self'",
+    `worker-src 'self'${extra}`,
     `script-src 'self'${extra}`,
     `connect-src 'self' ws: wss:${extra}`,
     "style-src 'self' 'unsafe-inline'",

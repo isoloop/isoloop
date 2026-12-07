@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { createServer, defaultClientConditions, type ViteDevServer } from 'vite';
 import { afterEach, describe, expect, it } from 'vitest';
 import { isoloop, type IsoloopOptions } from '../index';
+import { devCsp } from './dev';
 
 // M3a task 15: a Vite dev server with the plugin serves both worker bundles,
 // exposes their URLs, and sends the hosting guide's headers.
@@ -64,7 +65,7 @@ describe('@isoloop/vite in dev', () => {
   it('sends the CSP by default, with the isolate origins, and COOP/COEP when asked', async () => {
     const plain = await fetch(await serve({ isolateOrigins: ['https://cdn.example.com'] }));
     const csp = plain.headers.get('content-security-policy') ?? '';
-    expect(csp).toContain("worker-src 'self'");
+    expect(csp).toContain("worker-src 'self' https://cdn.example.com");
     expect(csp).toContain("script-src 'self' https://cdn.example.com");
     expect(plain.headers.get('cross-origin-opener-policy')).toBeNull();
 
@@ -72,6 +73,19 @@ describe('@isoloop/vite in dev', () => {
     expect(isolated.headers.get('content-security-policy')).toBeNull();
     expect(isolated.headers.get('cross-origin-opener-policy')).toBe('same-origin');
     expect(isolated.headers.get('cross-origin-embedder-policy')).toBe('require-corp');
+  });
+
+  it('devCsp puts the isolate origins in worker-src, script-src and connect-src', () => {
+    expect(devCsp(['https://a.example', 'https://b.example'])).toBe(
+      [
+        "default-src 'self'",
+        "worker-src 'self' https://a.example https://b.example",
+        "script-src 'self' https://a.example https://b.example",
+        "connect-src 'self' ws: wss: https://a.example https://b.example",
+        "style-src 'self' 'unsafe-inline'",
+      ].join('; '),
+    );
+    expect(devCsp()).toContain("worker-src 'self'; script-src 'self';");
   });
 
   it("crossOriginIsolated: 'credentialless' sends COEP credentialless", async () => {

@@ -18,7 +18,7 @@ function devCsp(origins?: readonly string[]): string;
 
 | Parameter | Description |
 | --- | --- |
-| `origins` | Origins that serve isolate modules or the contracts module, added to `script-src` and `connect-src`. Default: none. |
+| `origins` | Origins that serve isolate modules or the contracts module, added to `script-src`, `connect-src` and `worker-src`. Default: none. |
 
 **Returns:** The policy, as one header value.
 
@@ -137,7 +137,7 @@ type HeaderOptions = {
 
 | Field | Description |
 | --- | --- |
-| `csp?` | The Content-Security-Policy to send, or `false` for none. Default: the hosting guide's policy, with `isolateOrigins` in `script-src` and `connect-src`, plus what Vite's dev server needs (its HMR socket and injected styles). |
+| `csp?` | The Content-Security-Policy to send, or `false` for none. Default: the hosting guide's policy, with `isolateOrigins` in `script-src`, `connect-src` and `worker-src`, plus what Vite's dev server needs (its HMR socket and injected styles). |
 | `isolateOrigins?` | Origins that serve isolate modules or the contracts module, added to the default policy. Default: none. |
 | `crossOriginIsolated?` | Makes the page cross-origin isolated, for `SharedArrayBuffer`: COOP `same-origin`, with COEP `require-corp` for `true`, or COEP `credentialless` for `'credentialless'`. Under `require-corp`, every cross-origin resource has to opt in with a CORP or CORS header. Under `credentialless`, cross-origin `no-cors` requests go without cookies instead, so third-party images and scripts without those headers still load. Chromium 96 and Firefox 119 on desktop support `credentialless`. Safari and Firefox for Android ignore it, so there the page isn't cross-origin isolated. Default `false`. `'credentialless'` is experimental and may change before 1.0. |
 
