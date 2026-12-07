@@ -143,7 +143,7 @@ The rehearsal is also where these are found out, since npm's docs don't say or w
 
 The first case is `@isoloop/federation`, for `0.3.0-next.2`.
 
-Rules: `ver.new-package-placeholder` (new), `ver.stage-only-trust` (amended), `ver.tag-per-version`, `ver.github-releases`, `ver.release-workflow`, `ver.stage-approve-finish`, `ver.approval-order`, `ver.stage-only-trust`, `ver.pages-by-hand`
+Rules: `ver.tag-per-version`, `ver.github-releases`, `ver.release-workflow`, `ver.stage-approve-finish`, `ver.approval-order`, `ver.stage-only-trust` (amended), `ver.pages-by-hand`, `ver.new-package-placeholder`
 
 ### 7. Guards in CI
 
