@@ -37,7 +37,7 @@ kernel.spawn({ id: 'chart', src: 'plugin:charts/line', surface });
 - **`data`:** passed to `load` as its second argument. It must survive `structuredClone`, so it carries no functions. Default: `null`.
 - **`detail`:** what the [inspection feed and the devtools panel](inspection.md) show as the isolate's source, given the `rest`. It runs on the page, never in a worker. Without it, or when it throws, they show `rest` as written. **Experimental.**
 
-A scheme name is lowercase letters, digits and `-`. `http`, `https`, `blob`, `data`, `file` and `isoloop` are reserved. `createKernel` throws `invalid_config` for a reserved or malformed name, or for `data` that doesn't survive `structuredClone`.
+A scheme name starts with a lowercase letter, then lowercase letters, digits and `-` (`/^[a-z][a-z0-9-]*$/`). `http`, `https`, `blob`, `data`, `file` and `isoloop` are reserved. `createKernel` throws `invalid_config` for a reserved or malformed name, or for `data` that doesn't survive `structuredClone`.
 
 ### What loads as a URL
 
@@ -58,15 +58,13 @@ The `mf` scheme needs a loader entry: a module of your own, built to run in a wo
 ```ts nocheck
 // mf-loader.ts
 import { defineMfLoader } from '@isoloop/federation/loader';
-import { version } from 'preact/package.json';
-import { version as hooksVersion } from 'preact/hooks/package.json';
-import { version as jsxVersion } from 'preact/jsx-runtime/package.json';
+import { version } from 'preact/package.json'; // the root version, as Vite records it
 
 export default defineMfLoader({
   shared: {
     preact: { version, import: () => import('preact') },
-    'preact/hooks': { version: hooksVersion, import: () => import('preact/hooks') },
-    'preact/jsx-runtime': { version: jsxVersion, import: () => import('preact/jsx-runtime') },
+    'preact/hooks': { version, import: () => import('preact/hooks') },
+    'preact/jsx-runtime': { version, import: () => import('preact/jsx-runtime') },
   },
 });
 ```
@@ -159,7 +157,7 @@ A module the loader provides is held once per worker, and every remote that take
 
 Each entry in `shared` is `{ version, import }`. `import` loads the module, such as `() => import('preact')`. `version` is the version the remotes' builds read for that module, so read it from the package's own `package.json`: `import { version } from 'preact/package.json'`. With a made-up version, a remote's own copy wins.
 
-A subpath can have a `package.json` of its own, with its own version, as `preact/hooks` does. Give the version that the remote's build reads for that subpath, as the loader entry above does.
+For a subpath such as `preact/hooks`, give the version the remote's bundler records for it. Vite records the package root's version; Rsbuild records the subpath's own `package.json` version when it has one, and the root's when it has none; a `version` set in the remote's share config overrides it. The loader entry above uses the root's version for all three entries, which is what a Vite remote records. For an Rsbuild remote, check what its build records.
 
 A React isolate needs these four:
 
@@ -180,32 +178,42 @@ export default defineMfLoader({
 
 A Preact isolate needs `preact`, `preact/hooks` and `preact/jsx-runtime`, as in the loader entry above.
 
-### Keep the loader's versions in step with the remotes
+### Which copy a remote uses
 
-The loader registers each module as a singleton. When a remote's `requiredVersion` range is met by the loader's version, the remote gets the loader's copy. When the loader's version is below that range, the remote keeps its own copy, and the worker holds two: one from the loader, one from the remote. Keep the versions in the loader entry in step with the ranges your remotes' builds ask for. The message below tells you when they have drifted.
+The remote's own share config decides whether it takes the loader's copy of a module:
+
+| The remote shares it | The loader's version | The remote uses |
+| --- | --- | --- |
+| As a singleton | Equal or newer than the remote's own, whatever range the remote asks for | The loader's copy |
+| As a singleton | Older than the remote's own | Its own copy |
+| Not as a singleton | Equal to the remote's | The loader's copy, with Vite and Rsbuild |
+| Not as a singleton | Newer, within the remote's range | The loader's copy with Rsbuild, its own with Vite |
+| Not as a singleton | Newer, above the range | Its own copy, with both |
+
+When a remote keeps its own copy, the worker holds two. Keep one exact version of each shared module in the shell and in the remote, so every case ends in the loader's copy. The messages below tell you when they have drifted.
 
 ### What the loader prints
 
 The loader prints a message with `console.warn`, once per module in each worker. Pass `warn` to `defineMfLoader` to send it elsewhere or to silence it. It prints in every build, because a duplicated module costs as much in production.
 
 - **A module the loader doesn't provide.** `mf: the shared module "react" came with remote "editor"'s own copy, since the loader doesn't provide it; add it to defineMfLoader's shared to load it once per worker`. Add the module to `shared`.
-- **Another version of a module it does provide.** `mf: remote "editor" brought "preact" 10.30.0, and the loader provides 10.29.1; it uses its own copy, so this worker holds two`. It names both versions and the remote, and says which copy the remote uses. Bring the two versions in step.
+- **Another version of a module it does provide.** It names the remote, both versions and which copy the remote uses. When the remote's own copy is older, it ends `it uses its own copy, so this worker holds two`; when the loader's is newer than the remote's singleton, `it uses the loader's 10.30.0, which is newer than its own, whatever range its build asks for`. The full text is, for example, `mf: remote "editor" brought "preact" 10.29.1, and the loader provides 10.30.0; it uses its own copy, so this worker holds two`. Bring the two versions in step.
 
-When two remotes load at the same moment, the message can't tell which one brought the module, so it says "a remote". When an earlier load already took the loader's copy, the message says the remote uses the loader's copy if it meets the remote's `requiredVersion`, and its own otherwise.
+When two remotes load at the same moment, the message can't tell which one brought the module, so it says "a remote". When an earlier remote already took the loader's copy, the message gives the rule instead: for a singleton remote, `it uses the loader's 10.30.0 if that is equal or newer than its own, whatever range its build asks for`; for another, `it uses the loader's 10.30.0 or its own copy, as its bundler decides on version and range`.
 
 ## The Content Security Policy
 
 A remote's code runs in your worker, so the remotes' origins go in three directives:
 
-- **`script-src`:** the worker imports the remote's entry and chunks.
-- **`connect-src`:** the federation runtime fetches the remote's files.
+- **`script-src`:** the loader imports the remote's entry with `import()`, and the entry imports its chunks.
+- **`connect-src`:** requests that the remote's code makes to its own origin from the worker, such as `fetch`.
 - **`worker-src`:** Firefox checks the static imports of a module that a worker loads against `worker-src`, not `script-src`. A remote built with Vite has its entry import its own chunks statically, so without its origin in `worker-src` it fails to start on Firefox, with a message about a module that couldn't be imported and no request in the network log. Chromium and WebKit check `script-src` for both.
 
 ```http
 Content-Security-Policy: default-src 'self'; worker-src 'self' https://editor.example.com; script-src 'self' https://editor.example.com; connect-src 'self' https://editor.example.com; style-src 'self'
 ```
 
-Send it as a response header. A worker isn't governed by the page's `<meta>` policy: it gets the policy sent with its own script, so the bootstrap's response needs these directives too ([hosting](hosting.md#content-security-policy)). Under `@isoloop/vite`, `isolateOrigins` adds origins to `script-src` and `connect-src` only, so pass the whole policy as `csp`.
+Send it as a response header. A worker isn't governed by the page's `<meta>` policy: it gets the policy sent with its own script, so the bootstrap's response needs these directives too ([hosting](hosting.md#content-security-policy)). Under `@isoloop/vite`, `isolateOrigins` adds the remotes' origins to `worker-src`, `script-src` and `connect-src`.
 
 A server that can't send headers, such as GitHub Pages, runs the workers without a policy.
 
