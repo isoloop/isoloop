@@ -24,6 +24,13 @@ export type InspectIsolate = {
   state: string;
   /** The pool it runs in; absent for a worker of its own. */
   pool?: string;
+  /**
+   * Where its code came from, for an isolate whose `src` names a source scheme registered in
+   * `KernelConfig.sources`. Absent for an isolate loaded by URL. `scheme` is the scheme's name and
+   * `detail` is what follows `<scheme>:` in its `src`.
+   * @experimental
+   */
+  source?: { scheme: string; detail: string };
   /** `performance.now()` on the host when its last beat arrived. */
   lastBeatAt: number;
   /**

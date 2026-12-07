@@ -245,6 +245,15 @@ function IsolateRow(props: {
           </span>
         ) : null}
         {i.pool === undefined ? null : <span class="dt-pool">pool {i.pool}</span>}
+        {i.source === undefined ? null : (
+          <span
+            class="dt-pool"
+            data-source={i.source.scheme}
+            title={`Loaded through the "${i.source.scheme}" source scheme: ${i.source.detail}`}
+          >
+            {i.source.scheme}: {i.source.detail}
+          </span>
+        )}
       </td>
       <td class={`dt-state-${i.state}`} title={i.error ?? i.reason ?? ''}>
         {i.state}

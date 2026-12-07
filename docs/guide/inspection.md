@@ -100,6 +100,10 @@ A tool that reads only the app's own topics needs no grant: it subscribes like a
 - **Errors:** they reject for an unknown id, and once the inspector is closed or its port has ended.
 - **No production gate:** nothing stops them in a production build. Whoever holds an `Inspector`, or an isolate with `inspect`, can use them. The app grants that, the same as any other grant.
 
+## Where an isolate's code came from
+
+An isolate whose `src` names a source scheme registered in `KernelConfig.sources` has `source: { scheme, detail }` in the snapshot's isolates (**experimental**). `detail` is what follows `<scheme>:` in its `src`. An isolate loaded by URL has no `source`, and `kernel.isolates()` doesn't carry it.
+
 ## Memory per isolate
 
 Where the page is cross-origin isolated (COOP `same-origin`, with COEP `require-corp` or `credentialless`) and the browser has `performance.measureUserAgentSpecificMemory()`, which today means Chromium, the host measures the page's memory and attributes it to each worker by its URL:

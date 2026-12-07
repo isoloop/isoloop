@@ -975,7 +975,13 @@ export function createKernel(config: KernelConfig): Kernel {
   const measureMemory = memoryMeasure();
   // Read lazily: the getters it calls are defined below.
   const inspectFeed = createInspectFeed({
-    isolates: (): InspectIsolate[] => [...slots.values()].map(snapshot),
+    isolates: (): InspectIsolate[] =>
+      [...slots.values()].map((slot) => {
+        const kind = srcKind(slot.manifest.src, sources);
+        const isolate: InspectIsolate = snapshot(slot);
+        if (kind.kind === 'scheme') isolate.source = { scheme: kind.scheme, detail: kind.rest };
+        return isolate;
+      }),
     pools: () => kernel.pools(),
     busState: () => controller?.state ?? 'none',
     delivery: () => {

@@ -58,6 +58,7 @@ The panel opens on the isolates view. Each row is one isolate:
 - **Restarts** counts crash restarts. A restart you ask for doesn't count.
 - **Queue** is the patch batches waiting for the compositor.
 - The **pool** is shown under the id.
+- The **source** is shown under the id for an isolate loaded through a source scheme, as `scheme: detail`, for example `mf: editor/Editor.isolate`. An isolate loaded by URL shows none.
 
 The panel lists itself, marked `devtools`. The Pools tab lists each pool's worker state, how many isolates it has, its members (the long lists fold to "+N more") and the warning when they share a document.
 

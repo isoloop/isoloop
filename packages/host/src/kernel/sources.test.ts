@@ -156,6 +156,25 @@ function visual(k: Kernel) {
   return { spawn, text };
 }
 
+describe('the inspection feed shows the source (ADR 0027, point 11)', () => {
+  it('gives a scheme isolate source { scheme, detail }, and a URL isolate none', () => {
+    const k = kernel({ sources: { t: { loader } } });
+    k.spawn({ id: 'A', src: 't:part/one' });
+    k.spawn({ id: 'B', src: counter });
+    const snap = k.inspect().snapshot();
+    expect(snap.isolates.find((i) => i.id === 'A')?.source).toEqual({
+      scheme: 't',
+      detail: 'part/one',
+    });
+    const b = snap.isolates.find((i) => i.id === 'B');
+    expect(b).toBeDefined();
+    expect(b).not.toHaveProperty('source');
+    // The kernel's own snapshot keeps its shape.
+    expect(k.isolates().find((i) => i.id === 'A')).not.toHaveProperty('source');
+    expect(structuredClone(snap)).toEqual(snap);
+  });
+});
+
 describe('loading through a scheme (ADR 0027, points 3 and 4)', () => {
   it('starts an isolate from what the loader returns', async () => {
     const k = kernel({ sources: { t: { loader, data: { team: 'a' } } } });
