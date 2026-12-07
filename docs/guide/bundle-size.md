@@ -17,21 +17,21 @@ Read this when you're checking what Isoloop costs in bytes, or keeping an isolat
 
 | What you import | Minified | Gzipped |
 | --- | --- | --- |
-| A page with `createKernel` | 71.7 KB | 25.1 KB |
-| The same page with `connectDevtools` | 73.3 KB | 25.8 KB |
-| The same page with `createBalancer` | 86.3 KB | 30.0 KB |
+| A page with `createKernel` | 72.6 KB | 25.5 KB |
+| The same page with `connectDevtools` | 74.2 KB | 26.2 KB |
+| The same page with `createBalancer` | 87.2 KB | 30.5 KB |
 | A contracts module (`topic`, `contracts`) | 4.0 KB | 1.7 KB |
 | A React isolate (`defineIsolate`, `useTopic`) | 3.2 KB | 1.7 KB |
 | A Preact isolate (`defineIsolate`, `useTopic`) | 3.5 KB | 1.8 KB |
-| A vanilla isolate (`defineIsolate`) | 1.5 KB | 842 B |
+| A vanilla isolate (`defineIsolate`) | 1.5 KB | 843 B |
 
 | Script, loaded by URL | Minified | Gzipped |
 | --- | --- | --- |
-| The bus worker | 68.1 KB | 23.3 KB |
-| The isolate worker | 47.5 KB | 16.7 KB |
-| The devtools panel | 69.2 KB | 23.7 KB |
+| The bus worker | 69.8 KB | 23.9 KB |
+| The isolate worker | 52.1 KB | 18.0 KB |
+| The devtools panel | 69.4 KB | 23.8 KB |
 
-These are Isoloop `0.3.0-next.0` built with Vite 8.3.8 (Rolldown 1.2.18), minified, with React and Preact left out, on 2026-12-05 ([bench/bundle-size](../../bench/bundle-size/README.md)). Sizes don't depend on the machine. CI checks each one against a budget, so a change that grows one says why.
+These are Isoloop `0.3.0-next.1` built with Vite 8.3.8 (Rolldown 1.2.18), minified, with React and Preact left out, on 2026-12-07 ([bench/bundle-size](../../bench/bundle-size/README.md)). Sizes don't depend on the machine. CI checks each one against a budget, so a change that grows one says why.
 
 ## The watch code loads when you first watch
 
@@ -39,9 +39,9 @@ These are Isoloop `0.3.0-next.0` built with Vite 8.3.8 (Rolldown 1.2.18), minifi
 
 | What | Minified | Gzipped |
 | --- | --- | --- |
-| A page with `createKernel`, loaded at once | 74,300 B | 26,142 B |
-| The same page in an app that has a dynamic `import()` of its own | 74,360 B | 26,183 B |
-| The watch chunk, fetched on the first `kernel.watch` | 4,177 B | 1,871 B |
+| A page with `createKernel`, loaded at once | 74,369 B | 26,158 B |
+| The same page in an app that has a dynamic `import()` of its own | 74,411 B | 26,195 B |
+| The watch chunk, fetched on the first `kernel.watch` | 7,559 B | 2,995 B |
 
 A page that calls `kernel.watch` fetches the chunk once, on the first call, so its first watch starts one request later. If that request fails, the error is logged and the next `kernel.watch` tries again.
 
