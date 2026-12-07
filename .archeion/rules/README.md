@@ -4440,12 +4440,14 @@ History:
 
 ### `watch.dev-values-frozen`
 
+- **Code:** `packages/protocol/src/topics/freeze.ts`, `packages/protocol/src/topics/watches.ts`
 - **Related:** `watch.values-not-frozen`, `watch.pool-values-frozen`
 - **Why:** A mutation then throws in dev wherever the isolate runs, so moving it into a pool doesn't break it later.
 
 History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · A mutation then throws in dev wherever the isolate runs, so moving it into a pool doesn't break it later.
+- 2026-12-07 · built · #PRNUM · The deep-freeze helper, applied where a watch applies a view, in an own worker and on the host.
 
 ### `watch.pool-busy-idle`
 

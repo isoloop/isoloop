@@ -344,3 +344,29 @@ describe('bus.watch (ADR 0023)', () => {
     expect(bus.of('unwatch')[0]?.p).toEqual({ topic: 'prices.v1' });
   });
 });
+
+describe('bus.watch freezing (ADR 0023, point 40)', () => {
+  const objects = t<{ n: { m: number } }>('prices.v1');
+  it.each([true, false])('with dev: %s, a watched value is frozen only in dev', async (dev) => {
+    const bus = fakeBus();
+    const { client } = createBusClient(bus.port, { dev });
+    let got: { n: { m: number } } | undefined;
+    client.watch(objects, (v) => void (got = v.get('x')), { keys: ['x'] });
+    await vi.waitUntil(() => bus.of('watch').length === 1);
+    bus.send({
+      v: 1,
+      t: 'view',
+      p: {
+        topic: 'prices.v1',
+        vseq: 1,
+        values: [{ key: 'x', version: 1, value: { n: { m: 1 } } }],
+      },
+    });
+    await vi.waitUntil(() => got !== undefined);
+    const change = (): void => {
+      if (got) got.n.m = 2;
+    };
+    if (dev) expect(change).toThrow(TypeError);
+    else expect(change).not.toThrow();
+  });
+});

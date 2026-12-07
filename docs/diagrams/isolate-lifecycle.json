@@ -89,15 +89,15 @@
         },
         {
           "path": "packages/runtime/src/bus/bus-client.ts",
-          "line": 598,
-          "end_line": 602,
+          "line": 602,
+          "end_line": 606,
           "label": "close awaits the last commits",
           "anchor": "async close() {"
         },
         {
           "path": "packages/runtime/src/isolate/vanilla.ts",
-          "line": 289,
-          "end_line": 297,
+          "line": 290,
+          "end_line": 298,
           "label": "commits before bye",
           "anchor": "async shutdown(reason) {"
         }
@@ -174,8 +174,8 @@
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1125,
-          "end_line": 1139,
+          "line": 1127,
+          "end_line": 1141,
           "label": "a pool wakes as a whole",
           "anchor": "case 'wake':"
         }

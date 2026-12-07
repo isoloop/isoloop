@@ -12,6 +12,7 @@
 import {
   createCommitter,
   createWatches,
+  deepFreeze,
   DEFAULT_COMMIT_INTERVAL_MS,
   topicConfigOf,
   type BusMetrics,
@@ -623,6 +624,7 @@ export function createBusController(o: BusControllerOptions): BusController {
           c.seenTimer ??= setTimeout(sendSeen, intervalMs);
         },
         delivered: () => {},
+        ...(o.dev ? { freeze: deepFreeze } : {}),
       }),
     };
     watchConn = c;

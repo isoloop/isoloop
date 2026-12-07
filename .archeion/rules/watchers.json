@@ -1129,6 +1129,7 @@
     "statement": "With the kernel's `dev: true`, watched values are frozen in every placement, own workers and the host included.",
     "status": "decided",
     "experimental": true,
+    "code": ["packages/protocol/src/topics/freeze.ts", "packages/protocol/src/topics/watches.ts"],
     "related": ["watch.values-not-frozen", "watch.pool-values-frozen"],
     "target": "0.3.0",
     "keywords": ["dev-only", "placement"],
@@ -1138,6 +1139,12 @@
         "date": "2026-12-07",
         "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
         "why": "A mutation then throws in dev wherever the isolate runs, so moving it into a pool doesn't break it later."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#610",
+        "why": "The deep-freeze helper, applied where a watch applies a view, in an own worker and on the host."
       }
     ]
   },
