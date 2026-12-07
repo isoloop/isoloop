@@ -18,10 +18,9 @@ export type SharedModule = {
   /**
    * The module's version, as the remotes' builds read it from its
    * `package.json`: give the one the app bundles, such as
-   * `import { version } from 'react/package.json'`. For a
-   * subpath, such as `preact/hooks`, give the version the remote's bundler
-   * records: the Vite plugin records the package root's; Rsbuild records the
-   * subpath's own `package.json` version when it has one.
+   * `import { version } from 'react/package.json'`. A subpath can have a
+   * `package.json` of its own with another version (`preact/hooks` is
+   * `0.1.0`); give the version a remote's build reads for that subpath.
    */
   version: string;
   /** Imports the module: `() => import('react')`. */
