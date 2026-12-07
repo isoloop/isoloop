@@ -2,4 +2,4 @@
 '@isoloop/federation': patch
 ---
 
-The TSDoc of `SharedModule.version` says what to give for a subpath: the package root's version, unless the remote declares the subpath with its own version.
+The TSDoc of `SharedModule.version` says to give a subpath the package root's version, which is the version the remote's bundler records.

@@ -66,3 +66,42 @@ test("isolate styles apply under style-src 'self', with no violation", async ({ 
   const violations: unknown = await page.evaluate((): unknown => Reflect.get(window, 'violations'));
   expect(violations).toEqual([]);
 });
+
+// Firefox checks the static imports of a cross-origin isolate module against
+// `worker-src`, so `isolateOrigins` puts its origins there too (#470). The
+// policy is the one `devCsp` generates for the isolate origin.
+test('a cross-origin isolate with a static import loads under the isolateOrigins policy', async ({
+  page,
+}) => {
+  const response = await page.goto(new URL('?csp=isolate-origins', HARNESS).href);
+  expect(response?.headers()['content-security-policy']).toContain(
+    "worker-src 'self' http://localhost:4795;",
+  );
+  await expect(page.locator('body[data-ready]')).toBeAttached();
+
+  const src = new URL('static-import.js', ISOLATES_CORS).href;
+  const out = await page.evaluate(
+    (s) =>
+      new Promise<string>((resolve) => {
+        const kernel = window.harness.createKernel({ supervisor: { strategy: 'never' } });
+        const surface = document.createElement('section');
+        document.getElementById('root')?.append(surface);
+        kernel.on('isolate:crash', ({ message }) => {
+          resolve(`crash: ${message}`);
+        });
+        kernel.on('isolate:ready', () => {
+          const read = () => {
+            const text = surface
+              .querySelector('iso-surface')
+              ?.shadowRoot?.querySelector('.hello')?.textContent;
+            if (text) resolve(text);
+            else requestAnimationFrame(read);
+          };
+          read();
+        });
+        kernel.spawn({ id: 'S', src: s, surface });
+      }),
+    src,
+  );
+  expect(out).toBe('static import loaded');
+});

@@ -18,9 +18,9 @@ export type SharedModule = {
   /**
    * The module's version, as the remotes' builds read it from its
    * `package.json`: give the one the app bundles, such as
-   * `import { version } from 'react/package.json'`. A subpath may carry its
-   * own version in its `package.json`, or none. Use the package root's version
-   * unless the remote declares the subpath with its own version.
+   * `import { version } from 'react/package.json'`. Use the
+   * package root's version for a subpath too, such as `react-dom/client` or
+   * `preact/hooks`: it's the version the remote's bundler records.
    */
   version: string;
   /** Imports the module: `() => import('react')`. */
