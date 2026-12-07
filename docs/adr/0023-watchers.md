@@ -93,7 +93,7 @@ The forces:
 
     `PROTOCOL` stays `{ v: 1, min: 1 }`: the bus port's two ends come from one build (ADR 0016, point 6), and the additions are new message types and an optional field. *(Amended 2026-12-07, W2: a pool's hub connection adds `join` and `leave`, and a member's `attach` on the control port gains its pool and a token (points 35 and 36). The rest of this point holds on the hub's port as on any other: `watch`, `view`, `seen` and `unwatch` travel on one port, so counting unanswered `watch` messages still tells a replaced watch's views apart.)*
 
-    Rules: `watch.wire-messages`, `watch.new-watch-drops-seen`, `watch.replaced-watch-views`
+    Rules: `watch.wire-messages`, `watch.new-watch-drops-seen`, `watch.replaced-watch-views`, `watch.pool-join-token`
 
 ### In the bus worker
 

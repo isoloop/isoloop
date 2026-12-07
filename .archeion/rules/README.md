@@ -4395,11 +4395,12 @@ History:
 ### `watch.pool-join-token`
 
 - **Related:** `watch.pool-hub`, `watch.pool-member-grant`
-- **Why:** A member restarted under the same name can start while the old instance finishes, and its `attach` and `join` travel on different ports.
+- **Why:** A pool hub adds `join` and `leave` to the bus port, and a member's `attach` gains its pool and a token.
 
 History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · A member restarted under the same name can start while the old instance finishes, and its `attach` and `join` travel on different ports.
+- 2026-12-07 · decided · [ADR 0023 · On the bus port](../../docs/adr/0023-watchers.md#on-the-bus-port) · A pool hub adds `join` and `leave` to the bus port, and a member's `attach` gains its pool and a token.
 
 ### `watch.pool-member-grant`
 

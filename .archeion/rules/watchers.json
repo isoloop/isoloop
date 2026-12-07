@@ -1045,6 +1045,12 @@
         "date": "2026-12-07",
         "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
         "why": "A member restarted under the same name can start while the old instance finishes, and its `attach` and `join` travel on different ports."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-07",
+        "ref": "adr/0023#on-the-bus-port",
+        "why": "A pool hub adds `join` and `leave` to the bus port, and a member's `attach` gains its pool and a token."
       }
     ]
   },
