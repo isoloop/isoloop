@@ -626,7 +626,7 @@
   },
   {
     "id": "ver.stage-only-trust",
-    "statement": "Each package trusts only `release.yml` in the `npm` environment, allowed to stage and not to publish or change dist-tags. Tokens are disallowed, and there's no fallback publish.",
+    "statement": "Each package trusts only `release.yml` in the `npm` environment, allowed to stage and not to publish or change dist-tags. Tokens are disallowed, and there's no fallback publish, apart from a new package's placeholder (`ver.new-package-placeholder`).",
     "status": "active",
     "repo": true,
     "related": ["ver.stage-approve-finish", "ver.no-direct-publish", "ver.no-cli-approval"],
@@ -642,6 +642,28 @@
         "date": "2026-11-22",
         "ref": "#373",
         "why": "Staged releases from `release.yml`."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-07",
+        "ref": "adr/0019#6-tags-and-github-releases",
+        "why": "npm can't create a package through trusted publishing, so a new package's empty placeholder is published by hand once, before its trust entry exists.",
+        "prev": "There was no fallback publish at all."
+      }
+    ]
+  },
+  {
+    "id": "ver.new-package-placeholder",
+    "statement": "A new `@isoloop/*` package starts with an empty `0.0.0` placeholder that the maintainer stage-publishes by hand from a throwaway login, with a README holding only an `@next` install line and a link to the repo. Both `0.0.0-stage` and `0.0.0` are deprecated at once. Its trust entry (`release.yml`, environment `npm`, stage only) is added only once the version PR is merged and the dry run is green, and approval must follow within 48 hours or a new entry is added; entries are never edited or revoked. Every real version still comes from `release.yml` with provenance, and `latest` stays on the placeholder until the package's first minor.",
+    "status": "decided",
+    "repo": true,
+    "related": ["ver.stage-only-trust", "ver.no-direct-publish"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-07",
+        "ref": "adr/0019#6-tags-and-github-releases",
+        "why": "npm's trusted publishing can't create a package, and `npm trust` needs one to exist; the first case is `@isoloop/federation`."
       }
     ]
   },
