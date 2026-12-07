@@ -156,11 +156,20 @@ case "$3" in *"\${FAIL_ON:-no-package}"*)
 esac
 echo "+ package (staged with id id-$(wc -l < "$FAKE/calls" | tr -d ' '))"
 `;
-  // As `curl -w '\n%{http_code}'`: the body, then the status on its own line.
-  const FAKE_CURL = `if [ -f "$FAKE/packument" ]; then cat "$FAKE/packument"
-else echo '{"dist-tags":{"latest":"0.0.0","next":"0.1.0-next.11"},"versions":{"0.1.0-next.11":{}}}'
-fi
-if [ -f "$FAKE/status" ]; then printf '\\n%s' "$(cat "$FAKE/status")"; else printf '\\n200'; fi
+  // As curl with \`-o <file> -w '%{http_code}'\`: the body in the file, the status on
+  // stdout. With \`$FAKE/retry\`, a first attempt answers that body and is retried, as
+  // \`--retry\` does for a 5xx: curl truncates an -o file between attempts, but on
+  // stdout the failed attempt's body would come before the next one's.
+  const FAKE_CURL = `out=
+while [ $# -gt 0 ]; do case "$1" in -o) out=$2; shift 2;; *) shift;; esac; done
+body() {
+  if [ -f "$FAKE/packument" ]; then cat "$FAKE/packument"
+  else echo '{"dist-tags":{"latest":"0.0.0","next":"0.1.0-next.11"},"versions":{"0.1.0-next.11":{}}}'
+  fi
+}
+if [ -f "$FAKE/retry" ] && [ -z "$out" ]; then cat "$FAKE/retry"; fi
+if [ -n "$out" ]; then body > "$out"; else body; fi
+if [ -f "$FAKE/status" ]; then cat "$FAKE/status"; else printf 200; fi
 `;
 
   interface Stage {
@@ -314,6 +323,15 @@ if [ -f "$FAKE/status" ]; then printf '\\n%s' "$(cat "$FAKE/status")"; else prin
     expect(ran.status).not.toBe(0);
     expect(ran.log).toContain('npm answered 503 for @isoloop/protocol');
     expect(ran.calls).toEqual([]);
+  });
+
+  it('stages after a retried 5xx, reading only the answer that succeeded', () => {
+    const given = built();
+    writeFileSync(join(given.root, 'retry'), '<html>503 Service Unavailable</html>');
+    const ran = stage(given);
+    expect(ran.status).toBe(0);
+    expect(ran.log).not.toContain('::error');
+    expect(ran.calls).toHaveLength(NAMES.length);
   });
 
   it('stages nothing when the dist-tag moved since the check', () => {

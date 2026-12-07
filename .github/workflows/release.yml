@@ -186,9 +186,11 @@ jobs:
                 'length == 1 and .[0].name == $name and .[0].version == $version and .[0].publishConfig == null' > /dev/null ||
               refuse "$file isn't a plain $name@$VERSION"
 
-            # The status on its own last line: a 404 is a missed step, not a network error.
-            response=$(curl -sS --retry 3 -w '\n%{http_code}' -H 'accept: application/vnd.npm.install-v1+json' "$registry/${name/\//%2f}")
-            status=${response##*$'\n'} packument=${response%$'\n'*}
+            # A 404 is a missed step, not a network error. The body goes to a file,
+            # which curl truncates on each retry, so a 5xx body never precedes the 200's.
+            body=$(mktemp)
+            status=$(curl -sS --retry 3 -o "$body" -w '%{http_code}' -H 'accept: application/vnd.npm.install-v1+json' "$registry/${name/\//%2f}")
+            packument=$(< "$body")
             [ "$status" != 404 ] ||
               refuse "$name isn't on npm: publish its placeholder and add its trust entry first (CONTRIBUTING, Adding a package)"
             [ "$status" = 200 ] || refuse "npm answered $status for $name"

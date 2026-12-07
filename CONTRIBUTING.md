@@ -134,9 +134,9 @@ Don't push `v*` tags, and don't use `changeset publish` or `changeset tag`. A ta
 
 **Adding a package.** npm's trusted publishing can't create a package, so a new `@isoloop/*` package is on npm before its first release. During a release, a 404 from npm always means one of these steps was missed: the release check and the stage refuse it by name.
 
-1. **The one publish outside *Release*:** the placeholder below. Every other version of every package is staged by the workflow.
-2. **The placeholder:** an empty `0.0.0` (a `package.json` and a README, no code), staged by hand by the maintainer and approved on npmjs.com. Then `0.0.0` and `0.0.0-stage` are deprecated.
-3. **The lists:** the package goes in `APPROVAL_ORDER` in `scripts/release/rules.ts`, in the group after everything it depends on, and in the maintainer's trust script.
+1. **The one exception to releasing through *Release*:** the placeholder below ([ADR 0019](docs/adr/0019-versioning-and-releases.md#6-tags-and-github-releases), decision 6, *A new package*).
+2. **The placeholder:** an empty `0.0.0` (a `package.json` and a README, no code), staged by hand by the maintainer and approved with 2FA on npmjs.com, under account settings > Staged Packages. Then `0.0.0` and `0.0.0-stage` are deprecated.
+3. **The lists:** the package goes in `APPROVAL_ORDER` in `scripts/release/rules.ts`, in the group after everything it depends on, and gets a trust entry (`release.yml`, environment `npm`, stage publish only).
 4. **The trust entry** (`release.yml`, environment `npm`) is added only after the version PR is merged and the dry run is green. npm drops an entry that no publish has used within 2 days, so the stage is approved within 48 hours of adding it.
 5. **If the entry expires,** add a new one. Never edit or revoke an entry.
 
