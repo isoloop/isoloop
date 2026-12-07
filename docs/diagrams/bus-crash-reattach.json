@@ -29,8 +29,8 @@
         },
         {
           "path": "packages/runtime/src/bus/bus-client.ts",
-          "line": 563,
-          "end_line": 592,
+          "line": 562,
+          "end_line": 591,
           "label": "reattach in order",
           "anchor": "reattach(next) {"
         }
@@ -44,8 +44,8 @@
       "sources": [
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 380,
-          "end_line": 422,
+          "line": 372,
+          "end_line": 414,
           "label": "new bus, safe mode, reattach",
           "anchor": "worker = w;"
         },

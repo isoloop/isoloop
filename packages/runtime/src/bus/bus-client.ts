@@ -35,11 +35,9 @@
 import {
   BusError,
   createCommitter,
-  createWatches,
   DEFAULT_COMMIT_INTERVAL_MS,
   deliveryPoints,
   isBusToIsolate,
-  isThenable,
   type BusRecord,
   type BusToIsolate,
   type CallResult,
@@ -53,6 +51,7 @@ import {
   type TypedRecord,
   type WatchOptions,
 } from '@isoloop/protocol';
+import { createWatches, isThenable } from '@isoloop/protocol/watches';
 
 export type { OnView, WatchOptions } from '@isoloop/protocol';
 

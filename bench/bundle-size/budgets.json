@@ -14,6 +14,7 @@
   "import-time:@isoloop/host/dev-mcp": 512,
   "import-time:@isoloop/preact": 512,
   "import-time:@isoloop/protocol": 1536,
+  "import-time:@isoloop/protocol/watches": 0,
   "import-time:@isoloop/react": 512,
   "import-time:@isoloop/runtime": 512,
   "import-time:@isoloop/runtime/testing": 512,

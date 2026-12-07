@@ -67,15 +67,15 @@
       "sources": [
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 467,
-          "end_line": 481,
+          "line": 459,
+          "end_line": 473,
           "label": "attach a new port",
           "anchor": "const connect: BusController['connect'] = (isolateId, grants, opts = {}) => {"
         },
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 638,
-          "end_line": 646,
+          "line": 585,
+          "end_line": 593,
           "label": "detach keeps offsets",
           "anchor": "detach(isolateId, opts = {}) {"
         }
