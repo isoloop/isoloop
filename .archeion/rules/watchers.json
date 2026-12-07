@@ -1035,8 +1035,15 @@
         "date": "2026-12-07",
         "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
         "why": "N members watching one topic cost N bus watches, N views and N decodes, and views on one member's port would break the ordering the client relies on."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#626",
+        "why": "The bus side: a hub's `attach` with its pool, and its `watch` accepted only for a topic a member joined."
       }
-    ]
+    ],
+    "code": ["packages/bus/src/broker/pools.ts", "packages/bus/src/broker/broker.ts"]
   },
   {
     "id": "watch.pool-join-token",
@@ -1058,8 +1065,15 @@
         "date": "2026-12-07",
         "ref": "adr/0023#on-the-bus-port",
         "why": "A pool hub adds `join` and `leave` to the bus port, and a member's `attach` gains its pool and a token."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#626",
+        "why": "The bus side: `join` and `leave` name the member instance by token; a join before its `attach` is held, one from a detached instance refused."
       }
-    ]
+    ],
+    "code": ["packages/bus/src/broker/pools.ts", "packages/bus/src/broker/broker.ts"]
   },
   {
     "id": "watch.pool-member-grant",
@@ -1075,8 +1089,15 @@
         "date": "2026-12-07",
         "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
         "why": "It keeps `forbidden` and the per-member counts working as in an own worker; members already share a realm, so it adds no containment."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#626",
+        "why": "The bus checks each member's subscribe grant at its `join`; a refused member leaves the others as they were."
       }
-    ]
+    ],
+    "code": ["packages/bus/src/broker/pools.ts", "packages/bus/src/broker/broker.ts"]
   },
   {
     "id": "watch.pool-join-leave",
@@ -1093,8 +1114,15 @@
         "date": "2026-12-07",
         "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
         "why": "Balancer moves and quick restarts shouldn't make the hub drop and watch the same keys again, and no views should flow to a hub with no member granted."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#626",
+        "why": "The bus side: the hub's watch of a topic ends when its last member leaves or is detached."
       }
-    ]
+    ],
+    "code": ["packages/bus/src/broker/pools.ts", "packages/bus/src/broker/broker.ts"]
   },
   {
     "id": "watch.pool-deadline",
@@ -1193,8 +1221,15 @@
         "date": "2026-12-07",
         "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
         "why": "On suspend each member is detached before the pool's worker ends, so the hub can't carry what its members watched."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#626",
+        "why": "The bus side: a suspending member's joins become sleeper entries under its own id; a hub's detach is plain."
       }
-    ]
+    ],
+    "code": ["packages/bus/src/broker/pools.ts", "packages/bus/src/broker/broker.ts"]
   },
   {
     "id": "watch.pool-member-errors",
@@ -1227,8 +1262,15 @@
         "date": "2026-12-07",
         "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
         "why": "The new bus has lost the hub's members."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#626",
+        "why": "The bus side: a reattached hub's joins are taken before its `watch` with `have`."
       }
-    ]
+    ],
+    "code": ["packages/bus/src/broker/pools.ts", "packages/bus/src/broker/broker.ts"]
   },
   {
     "id": "watch.snapshot-map-kept",
@@ -1315,8 +1357,15 @@
         "date": "2026-12-07",
         "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
         "why": "Counting records per member against values per hub would skew the ratio."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#626",
+        "why": "The bus side: `members` per topic beside the hub counted as one watch, and the wide-watch warning naming the members."
       }
-    ]
+    ],
+    "code": ["packages/bus/src/broker/pools.ts", "packages/bus/src/broker/broker.ts"]
   },
   {
     "id": "watch.w3-shared-slots",
