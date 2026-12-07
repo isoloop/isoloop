@@ -35,6 +35,7 @@
 import {
   BusError,
   createCommitter,
+  deepFreeze,
   DEFAULT_COMMIT_INTERVAL_MS,
   deliveryPoints,
   isBusToIsolate,
@@ -198,6 +199,8 @@ export type BusClientOptions = {
   commitIntervalMs?: number;
   /** The broker's credit per subscription; commits go out early at half of it. Default 1,000. */
   credit?: number;
+  /** `KernelConfig.dev`: deep-freeze the values a watch hands to `onView` (ADR 0023, point 40). Default `false`. */
+  dev?: boolean;
 };
 
 /** A random epoch: a new isolate instance, so a new one per client. */
@@ -349,6 +352,7 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
     delivered: () => {
       lastDelivery = now();
     },
+    ...(o.dev ? { freeze: deepFreeze } : {}),
   });
 
   const committer = createCommitter({

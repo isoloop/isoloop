@@ -28,6 +28,8 @@ export type WatchConnectionOptions = {
   isDown?: () => boolean;
   /** Prefix of the call ids. Default `w`. */
   idPrefix?: string;
+  /** The dev freeze of point 40, passed on to the watches. */
+  freeze?: (value: unknown) => void;
 };
 
 /** A watch connection: the watches and the port they talk through. @internal */
@@ -96,6 +98,7 @@ export function createWatchConnection(o: WatchConnectionOptions): WatchConnectio
       seenTimer ??= setTimeout(flushSeen, o.intervalMs);
     },
     delivered: o.delivered,
+    ...(o.freeze ? { freeze: o.freeze } : {}),
   });
 
   return {

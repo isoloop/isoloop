@@ -11,6 +11,7 @@
  */
 import {
   createCommitter,
+  deepFreeze,
   DEFAULT_COMMIT_INTERVAL_MS,
   topicConfigOf,
   type BusMetrics,
@@ -571,6 +572,7 @@ export function createBusController(o: BusControllerOptions): BusController {
         console.error('[isoloop] kernel.watch', err);
       },
       delivered: () => {},
+      ...(o.dev ? { freeze: deepFreeze } : {}),
     });
     watchConn = c;
     if (!down()) bindWatch(false);

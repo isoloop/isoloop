@@ -75,7 +75,7 @@ export default defineIsolate(() => (
 - **About one view per frame.** The bus sends the next view only after the frame that follows the render showing this one. In a burst, a component gets about one view per frame, however fast the records come.
 - **A render that never commits** never confirms its view, so the bus sends no more to it until it does.
 - **StrictMode's** extra mount leaves one watch.
-- **Treat the map and its values as read-only.** They aren't frozen, to save the time freezing would cost.
+- **Treat the map and its values as read-only.** They aren't frozen, to save the time freezing would cost, except with `dev: true` on the kernel: then each value is deep-frozen before `onView` or the component sees it, so a change throws in strict code. Typed arrays, `ArrayBuffer`, `Map`, `Set` and `Date` inside a value are not frozen and can still change, so treat them as read-only too.
 
 ## Watching from code
 

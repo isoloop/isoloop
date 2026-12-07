@@ -613,7 +613,9 @@ export interface Kernel {
    * share the key `null`. A key leaves the view when retention removes its
    * newest record. The host's watches on one topic share one watch on the
    * bus. After a bus restart the watch carries on; a memory topic the restart
-   * lost comes back empty, with every key it had in `changed`.
+   * lost comes back empty, with every key it had in `changed`. Treat the
+   * values as read-only; with `dev: true` they are deep-frozen, so a change
+   * throws in strict code.
    * @param topic The topic, from the contracts.
    * @param onView Called with the whole view and the keys that changed; the
    *   next view waits until it returns or its promise settles.

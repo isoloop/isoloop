@@ -59,6 +59,7 @@ export {
   deliveryProblem,
 } from './topics/delivery';
 export type { DeliveryConfig } from './topics/delivery';
+export { deepFreeze } from './topics/freeze';
 export type { OnView, WatchOptions } from './topics/watches';
 export { BusError } from './errors/bus-error';
 export {

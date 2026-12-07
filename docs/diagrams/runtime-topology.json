@@ -51,8 +51,8 @@
       "sources": [
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 850,
-          "end_line": 856,
+          "line": 852,
+          "end_line": 858,
           "label": "unsupported_browser",
           "anchor": "export function createKernel(config: KernelConfig): Kernel {"
         },
@@ -82,8 +82,8 @@
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1205,
-          "end_line": 1226,
+          "line": 1207,
+          "end_line": 1228,
           "label": "pool fate",
           "anchor": "* A pool's members share fate (M2c, ADR 0001). When one crashes for a",
           "anchor_offset": 1
@@ -143,8 +143,8 @@
         },
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 459,
-          "end_line": 473,
+          "line": 460,
+          "end_line": 474,
           "label": "attach: a port per isolate",
           "anchor": "const connect: BusController['connect'] = (isolateId, grants, opts = {}) => {"
         }
@@ -160,8 +160,8 @@
       "sources": [
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 681,
-          "end_line": 683,
+          "line": 683,
+          "end_line": 685,
           "label": "kernel.subscribe's own port",
           "anchor": "subscribe(sub) {"
         }
