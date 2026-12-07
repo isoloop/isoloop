@@ -1235,7 +1235,7 @@
       {
         "type": "built",
         "date": "2026-12-07",
-        "ref": "#PRNUM",
+        "ref": "#618",
         "why": "The bus catches the map up on each snapshot and keeps it while a suspended isolate watched the topic, with a `suspended` flag on the host's `detach`."
       }
     ]
