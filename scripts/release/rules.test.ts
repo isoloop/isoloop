@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { record } from './npm.ts';
+import { record, registryOf } from './npm.ts';
 import { publicPackages, workingTree } from './packages.ts';
 import {
   APPROVAL_ORDER,
@@ -33,6 +33,16 @@ describe('stageProblems', () => {
   it('passes a preview in pre mode and a release out of it', () => {
     expect(stageProblems(preview)).toEqual([]);
     expect(stageProblems(release)).toEqual([]);
+  });
+
+  it('passes a new package that npm has never seen', () => {
+    const fresh = new Map([
+      ...preview.registry,
+      ['@isoloop/new', registryOf(undefined, '@isoloop/new')],
+    ]);
+    expect(registryOf(undefined, '@isoloop/new')).toEqual({ tags: {}, versions: [] });
+    expect(stageProblems({ ...preview, registry: fresh })).toEqual([]);
+    expect(stageProblems({ ...release, registry: fresh })).toEqual([]);
   });
 
   it('refuses any ref but main and release/0.1, by exact name', () => {
