@@ -5900,8 +5900,8 @@ How an isolate's code is loaded when `src` isn't a URL, and the `mf` scheme for 
 | --- | --- | --- | --- | --- |
 | `source.scheme-src` | A manifest `src` of the form `<scheme>:<rest>`, with `<scheme>` registered in `KernelConfig.sources`, is resolved by that scheme instead of as a URL. Each scheme gives a loader module URL and plain data. |  | decided, experimental | target `0.3.0` |
 | `source.core-generic` | Core knows no loader by name: Module Federation is the `mf` scheme, provided by `@isoloop/federation`. |  | decided, experimental | target `0.3.0` |
-| `source.scheme-names` | A scheme name is lowercase letters, digits and `-`. `http`, `https`, `blob`, `data`, `file` and `isoloop` are reserved, and `createKernel` rejects them in `sources` with `invalid_config`. |  | decided, experimental | target `0.3.0` |
-| `source.unknown-scheme` | A `src` whose scheme isn't registered and isn't a URL scheme makes `spawn` throw `invalid_manifest`, naming the scheme. |  | decided, experimental | target `0.3.0` |
+| `source.scheme-names` | A scheme name is lowercase letters, digits and `-`, and registered names are case-sensitive, so `MF:x` is unknown. `http`, `https`, `blob`, `data`, `file` and `isoloop` are reserved, and `createKernel` rejects them in `sources` with `invalid_config`. |  | decided, experimental | target `0.3.0` |
+| `source.unknown-scheme` | A `src` loads as a URL when its scheme is `http`, `https`, `blob`, `data` or `file` (matched case-insensitively), or when it's written `<scheme>://`. A registered scheme name wins over the URL reading. Any other scheme with no `//`, such as `mff:x`, makes `spawn` throw `invalid_manifest` synchronously, naming the scheme. |  | decided, experimental | target `0.3.0` |
 | `source.loader-module` | The host's loader passes a scheme `src` through as written and sends the scheme's loader URL and data with `init`; the bootstrap imports the loader module and calls `load(rest, data)` in place of `import(src)`. A pool's worker imports each loader module once. |  | decided, experimental | target `0.3.0` |
 | `source.loader-data-plain` | A scheme's data must survive structured clone, so it carries no functions. |  | decided, experimental | target `0.3.0` |
 | `source.load-failure` | A loader that throws or rejects fails the isolate as a failed `import(src)` does, with the same supervision and no new kernel event; its message names what failed in the scheme's terms. |  | decided, experimental | target `0.3.0` |
@@ -5940,20 +5940,22 @@ History:
 ### `source.scheme-names`
 
 - **Related:** `source.unknown-scheme`
-- **Why:** Schemes mustn't shadow URLs or Isoloop's own names.
+- **Why:** Registered names are lowercase only and case-sensitive, so `MF:x` is unknown and fails at `spawn`.
 
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 2. Scheme names](../../docs/adr/0027-source-schemes.md#2-scheme-names) · Schemes mustn't shadow URLs or Isoloop's own names.
+- 2026-12-07 · amended · [ADR 0027 · 12. Amended 2026-12-07: when a src loads as a URL](../../docs/adr/0027-source-schemes.md#12-amended-2026-12-07-when-a-src-loads-as-a-url) · Registered names are lowercase only and case-sensitive, so `MF:x` is unknown and fails at `spawn`. Before: The rule didn't say whether names are case-sensitive.
 
 ### `source.unknown-scheme`
 
 - **Related:** `source.scheme-names`
-- **Why:** A typo in a scheme should fail at spawn, not as a failed fetch.
+- **Why:** The first implementation (isoloop#604) needed a rule for which `src` values are URLs; this one keeps every `src` that loaded before working, so no codemod.
 
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 2. Scheme names](../../docs/adr/0027-source-schemes.md#2-scheme-names) · A typo in a scheme should fail at spawn, not as a failed fetch.
+- 2026-12-07 · amended · [ADR 0027 · 12. Amended 2026-12-07: when a src loads as a URL](../../docs/adr/0027-source-schemes.md#12-amended-2026-12-07-when-a-src-loads-as-a-url) · The first implementation (isoloop#604) needed a rule for which `src` values are URLs; this one keeps every `src` that loaded before working, so no codemod. Before: The rule said only that an unregistered scheme that isn't a URL scheme throws.
 
 ### `source.loader-module`
 
