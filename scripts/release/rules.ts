@@ -105,8 +105,17 @@ export interface Candidate {
   /** `.changeset/pre.json`, or `undefined` when there isn't one. */
   pre: string | undefined;
   environment: Environment | undefined;
-  registry: Map<string, Registry>;
+  /** What npm has per package; `undefined` where npm answered 404. */
+  registry: Map<string, Registry | undefined>;
 }
+
+/**
+ * Why a package npm doesn't have can't be staged. A new package is published
+ * by hand first as a 0.0.0 placeholder with a trust entry (CONTRIBUTING.md,
+ * "Adding a package"), so during a release a 404 always means a missed step.
+ */
+export const notOnNpm = (name: string): string =>
+  `${name} isn't on npm: publish its placeholder and add its trust entry first (CONTRIBUTING, Adding a package).`;
 
 /** Why this commit can't be staged. Empty when it can. */
 export function stageProblems(candidate: Candidate): string[] {
@@ -169,7 +178,12 @@ export function stageProblems(candidate: Candidate): string[] {
 
   const published: string[] = [];
   const older: string[] = [];
-  for (const [name, { tags, versions }] of registry) {
+  for (const [name, known] of registry) {
+    if (known === undefined) {
+      problems.push(notOnNpm(name));
+      continue;
+    }
+    const { tags, versions } = known;
     if (versions.includes(version)) {
       published.push(name);
       continue;

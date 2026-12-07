@@ -7,6 +7,7 @@ import {
   compare,
   distTag,
   isStable,
+  notOnNpm,
   releaseBranch,
   orderProblems,
   type Registry,
@@ -33,6 +34,16 @@ describe('stageProblems', () => {
   it('passes a preview in pre mode and a release out of it', () => {
     expect(stageProblems(preview)).toEqual([]);
     expect(stageProblems(release)).toEqual([]);
+  });
+
+  it('refuses a package npm answered 404 for, naming the missed step', () => {
+    const missing = new Map([...preview.registry, ['@isoloop/new', undefined]]);
+    const message = notOnNpm('@isoloop/new');
+    expect(message).toBe(
+      "@isoloop/new isn't on npm: publish its placeholder and add its trust entry first (CONTRIBUTING, Adding a package).",
+    );
+    expect(stageProblems({ ...preview, registry: missing })).toEqual([message]);
+    expect(stageProblems({ ...release, registry: missing })).toEqual([message]);
   });
 
   it('refuses any ref but main and release/0.1, by exact name', () => {

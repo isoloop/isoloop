@@ -69,10 +69,10 @@ export default defineMfLoader({
 });
 ```
 
-On the page, give the kernel the scheme with `mfSource`, and the loader entry's URL:
+On the page, give the kernel the scheme with `mfSource`, and the loader entry's URL. `@isoloop/federation` is published under npm's `next` tag, so the install line names it:
 
 ```sh
-npm install @isoloop/federation @isoloop/host
+npm install @isoloop/federation@next @isoloop/host@next
 ```
 
 ```ts
