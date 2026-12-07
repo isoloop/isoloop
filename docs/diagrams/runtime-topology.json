@@ -293,8 +293,8 @@
         },
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1242,
-          "end_line": 1266,
+          "line": 1279,
+          "end_line": 1303,
           "label": "persistent values must encode",
           "anchor": "#check(name: string, r: Validated | undefined, persistent = false): CallResult {"
         }
@@ -310,22 +310,22 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1050,
-          "end_line": 1106,
+          "line": 1087,
+          "end_line": 1143,
           "label": "publish gates",
           "anchor": "#publish("
         },
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1138,
-          "end_line": 1177,
+          "line": 1175,
+          "end_line": 1214,
           "label": "dedup, check, append, fan out",
           "anchor": "#finish(name: string, topic: Topic, p: Pending): void {"
         },
         {
           "path": "packages/bus/src/server/server.ts",
-          "line": 450,
-          "end_line": 457,
+          "line": 464,
+          "end_line": 471,
           "label": "the bus worker's beat",
           "anchor": "const startBeat = (everyMs: number): void => {"
         }
@@ -341,8 +341,8 @@
       "sources": [
         {
           "path": "packages/bus/src/server/server.ts",
-          "line": 539,
-          "end_line": 553,
+          "line": 553,
+          "end_line": 567,
           "label": "OPFS or the memory fallback",
           "anchor": "const persistent = p.topics.some((t) => t.durability === 'persistent');"
         },

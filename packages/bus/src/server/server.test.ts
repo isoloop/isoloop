@@ -41,6 +41,45 @@ function isolate() {
 }
 
 describe('bus shell', () => {
+  it("passes a pool member's pool and token, and a hub's, to the broker (ADR 0023, point 36)", async () => {
+    const bus = shell(10);
+    bus.release();
+    const hub = isolate();
+    const a = isolate();
+    bus.send({
+      v: 1,
+      t: 'attach',
+      p: {
+        isolateId: 'hub:p',
+        grants: { publish: [], subscribe: [] },
+        port: hub.port2,
+        pool: 'p',
+        hub: true,
+      },
+    });
+    bus.send({
+      v: 1,
+      t: 'attach',
+      p: {
+        isolateId: 'A',
+        grants: { publish: [], subscribe: ['counts.v1'] },
+        port: a.port2,
+        pool: 'p',
+        token: 'tA',
+      },
+    });
+    hub.port1.postMessage({
+      v: 1,
+      t: 'join',
+      id: 'j1',
+      p: { member: 'A', token: 'tA', topic: 'counts.v1' },
+    });
+    await vi.waitUntil(() => hub.result('j1'));
+    expect(hub.result('j1')).toEqual({ ok: true, value: null });
+    hub.port1.close();
+    a.port1.close();
+  });
+
   it('rejects publishes past the inbox limit while contracts load, and runs the rest after', async () => {
     const bus = shell(2);
     const a = isolate();

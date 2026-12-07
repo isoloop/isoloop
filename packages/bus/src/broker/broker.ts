@@ -22,6 +22,7 @@ import {
 import type { AppendId, LogEngine, NewRecord } from '../engine/types';
 import { createPacer, newWindow, type Pacer, type Window } from './pacing';
 import { estimateSize } from './size';
+import { PoolBook } from './pools';
 import { Sleepers } from './sleepers';
 import { WatchBook, type WatchStats } from './watch';
 import {
@@ -297,6 +298,11 @@ type Connection = {
    * the control port, and alive as long as the bus is.
    */
   host?: true;
+  /** A pool member's pool and instance token (ADR 0023, point 36). */
+  pool?: string;
+  token?: string;
+  /** Set on a pool's hub connection (point 35). */
+  hub?: true;
 };
 
 const isObject = (x: unknown): x is Record<string, unknown> =>
@@ -400,6 +406,8 @@ export class Broker {
   readonly #taps = new Map<TapSink, readonly string[]>();
   /** Watches: the current value per key, read from the log (ADR 0023). */
   readonly #watches: WatchBook;
+  /** Pools' hubs and their members' joins (ADR 0023, points 35 to 38). */
+  readonly #pools = new PoolBook();
 
   constructor(opts: BrokerOptions) {
     this.#engine = opts.engine;
@@ -421,6 +429,7 @@ export class Broker {
       seeding: (topic) => this.#topics.get(topic)?.seeding !== undefined,
       timers: this.#timers,
       dev: this.#dev,
+      describe: (watcher, topic) => this.#describeWatcher(watcher.isolateId, topic),
     });
     for (const def of [...(opts.systemTopics ?? SYSTEM_TOPICS), ...opts.contracts.topics]) {
       this.#engine.createTopic(topicConfig(def));
@@ -505,7 +514,7 @@ export class Broker {
       })),
       subscriptions,
       rejected: { ...this.#rejected },
-      watches: this.#watches.stats(),
+      watches: this.#watchStats(),
     };
   }
 
@@ -698,23 +707,39 @@ export class Broker {
     isolateId: string,
     grants: Grants,
     port: BusPort,
-    opts: { reattach?: boolean } = {},
+    opts: { reattach?: boolean; pool?: string; token?: string; hub?: boolean } = {},
   ): void {
     this.detach(isolateId, true);
+    const hub = opts.hub === true && opts.pool !== undefined;
+    const member = !hub && opts.pool !== undefined && opts.token !== undefined;
     const conn: Connection = {
       isolateId,
-      grants,
+      grants: hub ? { publish: [], subscribe: [] } : grants,
       port,
       subs: new Map(),
       counts: newCounts(),
       warned: new Set(),
       reset: opts.reattach ? new Set() : undefined,
       rewatch: opts.reattach ? new Set() : undefined,
+      ...(hub ? { hub: true as const, pool: opts.pool } : {}),
+      ...(member ? { pool: opts.pool, token: opts.token } : {}),
     };
     this.#conns.set(isolateId, conn);
     port.onMessage((msg) => {
       if (this.#conns.get(isolateId) === conn) this.#receive(conn, msg);
     });
+    if (hub && opts.pool !== undefined) this.#pools.attachHub(isolateId, opts.pool);
+    // Joins its hub sent before this attach (ADR 0023, point 36).
+    if (member && conn.pool !== undefined && conn.token !== undefined) {
+      const hubConn = this.#hubConn(conn.pool);
+      for (const h of this.#pools.takeHeld(conn.pool, isolateId, conn.token)) {
+        h.answer(
+          hubConn
+            ? this.#applyJoin(hubConn, conn, h.topic, h.keys)
+            : fail('not_found', `pool "${conn.pool}" has no hub`),
+        );
+      }
+    }
   }
 
   /**
@@ -747,6 +772,12 @@ export class Broker {
     // 24), a keyed one only for its keys (point 46).
     for (const { topic, keys } of this.#watches.drop(conn, opts.suspended ?? false))
       if (opts.wake) this.#sleepers.sleep(topic, isolateId, keys);
+    if (conn.hub) {
+      // Plain, as any connection's (ADR 0023, point 42); its pool's joins go too.
+      this.#pools.detachHub(isolateId);
+    } else if (conn.pool !== undefined && conn.token !== undefined) {
+      this.#detachMember(conn, opts);
+    }
     if (!keepOffsets) {
       for (const name of this.#topics.keys()) this.#forgotten.add(`${name}\u0000${isolateId}`);
     }
@@ -981,6 +1012,12 @@ export class Broker {
       case 'unwatch':
         this.#watches.unwatch(conn, msg.p.topic);
         reply({ ok: true, value: null });
+        return;
+      case 'join':
+        this.#hubJoin(conn, msg.p, reply);
+        return;
+      case 'leave':
+        reply(this.#leaveTopic(conn, msg.p));
         return;
       case 'commits': {
         // Each entry stands alone (ADR 0016, decision 1): one that fails
@@ -1406,7 +1443,13 @@ export class Broker {
    * lost, so the snapshot sends every key again (point 23).
    */
   #watch(conn: Connection, name: string, keys: unknown, have: unknown): CallResult {
-    if (!isSystemTopic(name) && !matchAny(conn.grants.subscribe, name)) {
+    if (conn.hub) {
+      // A hub watches for its members: only a topic one of them joined
+      // (ADR 0023, points 37 and 38).
+      if (conn.pool === undefined || !this.#pools.live(conn.pool, name)) {
+        return fail('forbidden', `no member of pool "${conn.pool ?? ''}" has joined ${name}`);
+      }
+    } else if (!isSystemTopic(name) && !matchAny(conn.grants.subscribe, name)) {
       return fail('forbidden', `no subscribe grant for ${name}`);
     }
     if (!this.#topics.has(name)) return fail('unknown_topic', `unknown topic ${name}`);
@@ -1423,6 +1466,144 @@ export class Broker {
     }
     this.#watches.watch(conn, name, keys, have, stale);
     return { ok: true, value: null };
+  }
+
+  // Pools' hubs (ADR 0023, points 35 to 38, 42 and 48).
+
+  /** The attached hub connection of `pool`, if any. */
+  #hubConn(pool: string): Connection | undefined {
+    const id = this.#pools.hubOf(pool);
+    const c = id === undefined ? undefined : this.#conns.get(id);
+    return c?.hub ? c : undefined;
+  }
+
+  /**
+   * A hub's `join` (point 36): applied now when its member instance is
+   * attached, held until it is otherwise, refused for an instance already
+   * detached. The answer may come later, at the member's `attach`.
+   */
+  #hubJoin(hub: Connection, p: unknown, reply: (r: CallResult) => void): void {
+    if (!hub.hub || hub.pool === undefined) {
+      reply(fail('invalid', 'join comes only from a pool hub'));
+      return;
+    }
+    if (!isObject(p)) {
+      reply(fail('invalid', 'join needs a member, a token and a topic'));
+      return;
+    }
+    const { member, token, topic, keys } = p;
+    if (typeof member !== 'string' || typeof token !== 'string' || typeof topic !== 'string') {
+      reply(fail('invalid', 'join needs a member, a token and a topic'));
+      return;
+    }
+    if (keys !== undefined && !(Array.isArray(keys) && keys.every(isWatchKey))) {
+      reply(fail('invalid', 'keys must be an array of strings or null'));
+      return;
+    }
+    const pool = hub.pool;
+    const keySet: ReadonlySet<WatchKey> | undefined = keys ? new Set(keys) : undefined;
+    if (this.#pools.gone(pool, token)) {
+      reply(fail('not_found', `isolate "${member}" is no longer attached`));
+      return;
+    }
+    const mc = this.#conns.get(member);
+    if (mc && mc.pool === pool && mc.token === token) {
+      reply(this.#applyJoin(hub, mc, topic, keySet));
+      return;
+    }
+    this.#pools.hold(pool, {
+      member,
+      token,
+      topic,
+      keys: keySet,
+      answer: (r) => {
+        if (this.#conns.get(hub.isolateId) === hub) reply(r);
+      },
+    });
+  }
+
+  /**
+   * Checks a member's grant for `topic` and records its join (point 37). A
+   * refused join leaves the topic's other members as they were; when none is
+   * left, the hub's watch of the topic ends (point 38).
+   */
+  #applyJoin(
+    hub: Connection,
+    member: Connection,
+    topic: string,
+    keys: ReadonlySet<WatchKey> | undefined,
+  ): CallResult {
+    const pool = hub.pool ?? '';
+    let refused: CallResult | undefined;
+    if (!isSystemTopic(topic) && !matchAny(member.grants.subscribe, topic)) {
+      refused = fail('forbidden', `no subscribe grant for ${topic}`);
+    } else if (!this.#topics.has(topic)) {
+      refused = fail('unknown_topic', `unknown topic ${topic}`);
+    }
+    if (refused) {
+      if (!this.#pools.live(pool, topic)) this.#watches.unwatch(hub, topic);
+      return refused;
+    }
+    this.#pools.add(pool, topic, { member: member.isolateId, token: member.token ?? '', keys });
+    return { ok: true, value: null };
+  }
+
+  /** A hub's `leave` (point 38): ends the hub's watch of the topic once no member is left. */
+  #leaveTopic(hub: Connection, p: unknown): CallResult {
+    if (!hub.hub || hub.pool === undefined)
+      return fail('invalid', 'leave comes only from a pool hub');
+    if (!isObject(p)) return fail('invalid', 'leave needs a member, a token and a topic');
+    const { member, token, topic } = p;
+    if (typeof member !== 'string' || typeof token !== 'string' || typeof topic !== 'string') {
+      return fail('invalid', 'leave needs a member, a token and a topic');
+    }
+    for (const h of this.#pools.leave(hub.pool, topic, member, token)) {
+      h.answer(fail('not_found', `isolate "${member}" left ${topic} before it was attached`));
+    }
+    if (!this.#pools.live(hub.pool, topic)) this.#watches.unwatch(hub, topic);
+    return { ok: true, value: null };
+  }
+
+  /**
+   * A pool member is detached (point 42): its joins end. Suspending, they
+   * become sleeper entries under its own id, with their keys (point 46), and
+   * the topics keep their snapshot maps for its wake (point 45). A topic
+   * with no member left ends the hub's watch.
+   */
+  #detachMember(conn: Connection, opts: { wake?: boolean; suspended?: boolean }): void {
+    const pool = conn.pool;
+    const token = conn.token;
+    if (pool === undefined || token === undefined) return;
+    const { joined, held } = this.#pools.detachMember(pool, conn.isolateId, token);
+    for (const h of held) {
+      h.answer(fail('not_found', `isolate "${conn.isolateId}" is no longer attached`));
+    }
+    const hub = this.#hubConn(pool);
+    for (const { topic, keys } of joined) {
+      if (opts.suspended) this.#watches.hold(topic, conn.isolateId);
+      if (opts.wake) this.#sleepers.sleep(topic, conn.isolateId, keys);
+      if (hub && !this.#pools.live(pool, topic)) this.#watches.unwatch(hub, topic);
+    }
+  }
+
+  /** Who the wide-watch warning names (point 48): a hub's unfiltered members, or the isolate. */
+  #describeWatcher(id: string, topic: string): string {
+    const pool = this.#pools.poolOf(id);
+    if (pool === undefined) return `isolate "${id}" watches`;
+    const names = this.#pools.unfiltered(pool, topic).map((n) => `"${n}"`);
+    if (names.length === 1) return `isolate ${names[0] ?? ''} in pool "${pool}" watches`;
+    return `isolates ${names.join(', ')} in pool "${pool}" watch`;
+  }
+
+  /** The watch figures, with each topic's member joins (point 48). */
+  #watchStats(): WatchStats[] {
+    const members = this.#pools.memberCounts();
+    const out = this.#watches.stats();
+    for (const w of out) {
+      const n = members.get(w.topic);
+      if (n !== undefined) w.members = n;
+    }
+    return out;
   }
 
   // Subscriptions, groups and commits.
