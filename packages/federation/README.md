@@ -1,0 +1,53 @@
+# @isoloop/federation
+
+**Experimental.** Runs [Module Federation](https://module-federation.io/) remotes as [Isoloop](https://github.com/isoloop/isoloop) isolates: a manifest's `src: 'mf:<remote>/<expose>'` loads the remote's exposed module in the isolate's worker.
+
+```sh
+npm install @isoloop/federation @isoloop/host
+```
+
+On the page, give the kernel the `mf` scheme:
+
+```ts
+import { createKernel } from '@isoloop/host';
+import { mfSource } from '@isoloop/federation';
+import mfLoader from './mf-loader.ts?isolate';
+
+const kernel = createKernel({
+  workers,
+  sources: {
+    mf: mfSource({
+      loader: mfLoader,
+      remotes: { editor: { entry: 'https://editor.example.com/remoteEntry.js' } },
+    }),
+  },
+});
+kernel.spawn({ id: 'editor', src: 'mf:editor/Editor.isolate', surface });
+```
+
+In the worker, the app's loader entry provides the shared modules, so each worker loads them once:
+
+```ts
+// mf-loader.ts
+import { defineMfLoader } from '@isoloop/federation/loader';
+
+const version = '19.3.1'; // the React the app bundles
+
+export default defineMfLoader({
+  shared: {
+    react: { version, import: () => import('react') },
+    'react-dom': { version, import: () => import('react-dom') },
+    'react-dom/client': { version, import: () => import('react-dom/client') },
+    'react/jsx-runtime': { version, import: () => import('react/jsx-runtime') },
+  },
+});
+```
+
+- **The loader entry** is built as its own module. Under `@isoloop/vite`, `import mfLoader from './mf-loader.ts?isolate'` gives its URL; with another bundler, build it as a worker module and pass its URL.
+- **Remotes need an ES module entry.** With Rsbuild or webpack, set `library: { type: 'module' }` in the Module Federation plugin and `output.module: true`. The Vite plugin emits one already. Any other entry is refused with a message naming the remote.
+- **Shared modules** the loader doesn't provide come from the first remote that has one, with a warning naming the module and the remote. A remote takes the highest version in the share scope, so give the version the app bundles.
+- **One federation instance per worker.** A pool's members share it and its shared modules.
+- **Isolates only.** On the main thread, use the federation runtime's own `loadRemote`.
+- **CSP:** the remotes' origins go in `script-src`, `connect-src` and `worker-src`, sent as a header, since a worker doesn't get a page's meta policy.
+
+`createRemoteLoader` from `@isoloop/federation/loader` is the package's interface over `@module-federation/runtime` (a pinned dependency), for loading remotes in code of your own.

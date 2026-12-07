@@ -1,0 +1,8 @@
+{
+  "name": "iso-fixture-probe",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A shared module for @isoloop/federation's tests: whoever imports it can tell which copy it got.",
+  "type": "module",
+  "exports": "./index.js"
+}

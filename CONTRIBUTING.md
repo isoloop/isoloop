@@ -55,10 +55,10 @@ There are no git hooks. CI is the only gate.
 
 ## Repo layout
 
-Plain pnpm workspaces: `protocol`, `dom`, `host`, `runtime`, `bus`, `codec`, `react`, `preact`, `vite`, `cli` (published as `isoloop`), and the experimental `balancer`, `devtools` and `webmcp`. A package arrives with its milestone ([plans](docs/plans/README.md)).
+Plain pnpm workspaces: `protocol`, `dom`, `host`, `runtime`, `bus`, `codec`, `react`, `preact`, `vite`, `cli` (published as `isoloop`), and the experimental `balancer`, `devtools`, `webmcp` and `federation`. A package arrives with its milestone ([plans](docs/plans/README.md)).
 
 ```text
-packages/  protocol · dom · host · runtime · bus · codec · react · preact · vite · balancer · cli · webmcp · devtools
+packages/  protocol · dom · host · runtime · bus · codec · react · preact · vite · balancer · cli · webmcp · devtools · federation
 e2e/       Playwright suites, their harness page and the isolates they spawn
 docs/      rfcs · design · adr · plans · guide · diagrams · investigations · posts · history
 bench/     click-to-paint, throughput, memory, pools, visual pools, codec, freeze
@@ -124,7 +124,7 @@ Previews (`x.y.z-next.N`, dist-tag `next`) and releases (`x.y.z`, dist-tag `late
 2. **Dry run.** Run *Release* with mode `dry-run` (the default). It reports what would stop a stage, runs the full CI, builds the tarballs, and shows their shasums and the notes. It has no npm token, so it doesn't exercise trusted publishing.
 3. **Stage.** Run it on `main` (or on the release branch, below) with mode `stage`. It refuses mixed versions, a preview outside pre mode, a release in pre mode, a version already on npm and anything older than npm's `latest`. It then runs the full CI, builds without caches or a token, and stages those tarballs from the GitHub environment `npm`. Note the run's id.
    - **If it staged only some:** approve nothing, reject what was staged, then use *Re-run failed jobs*, which stages the same tarballs. Never *Re-run all jobs*, which builds new ones. Never skip an "already staged" error.
-4. **Approve, on npmjs.com.** The stage job's summary is the checklist. Nothing is approved until all of it is staged, validated and matches the version and shasums. Then approve in this order: protocol, codec, dom, vite → bus, runtime → host, react, preact → balancer, devtools, webmcp, `isoloop`. A problem before the first approval means reject all. After it, finish the set and fix forward.
+4. **Approve, on npmjs.com.** The stage job's summary is the checklist. Nothing is approved until all of it is staged, validated and matches the version and shasums. Then approve in this order: protocol, codec, dom, vite → bus, runtime → host, react, preact → balancer, devtools, webmcp, federation, `isoloop`. A problem before the first approval means reject all. After it, finish the set and fix forward.
 5. **Finish.** Run it on the stage's branch with mode `finish` and the stage run's id. It checks every package on npm (version, dist-tag, that run's shasums, and provenance naming the workflow, ref, commit and run). Then it creates the annotated tag `v<version>` on that commit and, for a release, the GitHub Release. It's safe to re-run. No workflow change merges between a stage and its finish, since the tag can't be created after one.
 6. **Back to previews, after a release.** Once a release's finish is green, open a PR (`chore: enter pre mode next`) with `pnpm changeset pre enter next`, so step 1 makes previews (`x.y.z-next.N`) again until the next `pre exit`.
 

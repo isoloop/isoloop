@@ -292,6 +292,8 @@
       "servePoolFixture",
       "trackUsage"
     ],
-    "@isoloop/vite": ["BuildManifest"]
+    "@isoloop/vite": ["BuildManifest"],
+    "@isoloop/federation": ["mfSource"],
+    "@isoloop/federation/loader": ["createRemoteLoader", "defineMfLoader"]
   }
 }

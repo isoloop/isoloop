@@ -1,0 +1,9 @@
+---
+'@isoloop/federation': minor
+---
+
+New package, `@experimental`: Module Federation remotes as isolates. `mfSource({ loader, remotes })` gives `KernelConfig.sources` the `mf` scheme, so a manifest's `src: 'mf:<remote>/<expose>'` loads the remote's exposed module in the isolate's worker.
+
+The app writes a loader entry, `export default defineMfLoader({ shared })` from `@isoloop/federation/loader`, built as its own module (`?isolate` under `@isoloop/vite`). It provides the shared modules, each with the version the app bundles, so a worker loads them once; a shared module it doesn't provide comes from the first remote that has one, with a warning naming the module and the remote. A worker has one federation instance, which a pool's members share.
+
+Remotes need an ES module entry. Any other is refused with a message naming the remote and saying to build it with `library: { type: 'module' }`, and a failed load names the remote, the expose and the entry URL. `createRemoteLoader` is the package's interface over `@module-federation/runtime` 2.9.6, a pinned dependency.

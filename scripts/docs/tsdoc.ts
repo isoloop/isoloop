@@ -33,6 +33,8 @@ export const EXAMPLES: readonly { entry: string; name: string; member?: string }
   { entry: '@isoloop/devtools', name: 'connectDevtools' },
   { entry: '@isoloop/webmcp', name: 'connectWebMCP' },
   { entry: '@isoloop/balancer', name: 'createBalancer' },
+  { entry: '@isoloop/federation', name: 'mfSource' },
+  { entry: '@isoloop/federation/loader', name: 'defineMfLoader' },
 ];
 
 /** Names an ADR, a plan, a milestone (`M3h`) or a decision number. */

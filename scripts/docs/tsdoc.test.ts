@@ -164,7 +164,7 @@ describe('item 7: examples', () => {
       "`@isoloop/host Kernel.request` isn't in the published types, so its @example can't be checked",
     );
     expect(examples).toEqual([]);
-    expect(EXAMPLES).toHaveLength(11);
+    expect(EXAMPLES).toHaveLength(13);
   });
 
   it("collects the examples, a member's included", () => {

@@ -9,6 +9,12 @@ packages:
 # Packages reference them with "catalog:".
 catalog:
   '@modelcontextprotocol/sdk': 1.32.2
+  # @isoloop/federation's runtime, and the bundlers its test remotes are built
+  # with (ADR 0027, point 9). Dependabot's bumps must pass its conformance suite.
+  '@module-federation/runtime': 2.9.6
+  '@module-federation/rsbuild-plugin': 2.9.6
+  '@module-federation/vite': 1.25.3
+  '@rsbuild/core': 2.3.8
   '@msgpack/msgpack': 3.1.3
   '@changesets/cli': 3.0.3
   '@playwright/test': 1.65.1

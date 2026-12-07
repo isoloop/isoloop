@@ -286,6 +286,22 @@
       }
     },
     {
+      "files": ["packages/federation/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@isoloop/**", "!@isoloop/host"],
+                "message": "federation gives host a source scheme and runs its loader through the runtime's scheme hook: it may import host only, never runtime or bus (ADR 0027)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["packages/vite/**"],
       "rules": {
         "no-restricted-imports": [

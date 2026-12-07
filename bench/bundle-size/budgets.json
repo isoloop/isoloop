@@ -8,6 +8,8 @@
   "import-time:@isoloop/dom/host": 0,
   "import-time:@isoloop/dom/testing": 16896,
   "import-time:@isoloop/dom/testing/worker": 16896,
+  "import-time:@isoloop/federation": 0,
+  "import-time:@isoloop/federation/loader": 512,
   "import-time:@isoloop/host": 512,
   "import-time:@isoloop/host/dev-mcp": 512,
   "import-time:@isoloop/preact": 512,

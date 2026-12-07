@@ -28,6 +28,10 @@ updates:
         patterns: [preact11]
       react:
         patterns: [react, react-dom, '@types/react', '@types/react-dom']
+      # @isoloop/federation's runtime and the bundlers of its test remotes, in
+      # their own PR, which its conformance suite must pass (ADR 0027, point 9).
+      module-federation:
+        patterns: ['@module-federation/*', '@rsbuild/core']
       minor-and-patch:
         update-types: [minor, patch]
 
