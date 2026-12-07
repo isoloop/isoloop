@@ -30,10 +30,12 @@ updates:
         patterns: [react, react-dom, '@types/react', '@types/react-dom']
       # @isoloop/federation's runtime and the bundlers of its test remotes, in
       # their own PR, which its conformance suite must pass (ADR 0027, point 9).
-      # The suite is the gate on these bumps: it caught that the runtime's
-      # default share strategy lets a remote's same-version copy replace the
-      # loader's, which is why the loader registers `loaded-first`, and it pins
-      # which copy each bundler's remote uses when versions differ.
+      # The `federation` Vitest project is the gate on these bumps: its
+      # conformance test "gives the remote the loader's shared module, not its
+      # own copy" caught that the runtime's default share strategy lets a
+      # remote's same-version copy replace the loader's, which is why the
+      # loader registers `loaded-first`; mf-loader.test.ts pins which copy each
+      # bundler's remote uses when versions differ.
       module-federation:
         patterns: ['@module-federation/*', '@rsbuild/core']
       minor-and-patch:

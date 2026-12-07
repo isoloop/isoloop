@@ -135,7 +135,11 @@ export function createRemoteLoader(o: RemoteLoaderOptions): RemoteLoader {
    * loader doesn't provide, or another version of one it does, and which copy
    * the remote used.
    */
-  const tell = (before: ReadonlySet<string>, from: string): void => {
+  const tell = (
+    before: ReadonlySet<string>,
+    takenBefore: ReadonlySet<string>,
+    from: string,
+  ): void => {
     const scope = federation.scope();
     const added = scope.filter((e) => !before.has(key(e)));
     for (const pkg of new Set(added.map((e) => e.pkg))) {
@@ -153,13 +157,15 @@ export function createRemoteLoader(o: RemoteLoaderOptions): RemoteLoader {
       ];
       if (others.length === 0) continue;
       told.add(pkg);
-      // The runtime asks for the loader's copy once, so a remote that took it
-      // after another one did reads as taken too.
-      warn(
-        federation.taken().has(pkg)
-          ? `mf: ${from} brought "${pkg}" ${others.join(', ')}, and the loader provides ${mine}; it uses the loader's ${mine}`
-          : `mf: ${from} brought "${pkg}" ${others.join(', ')}, and the loader provides ${mine}; it uses its own copy, so this worker holds two`,
-      );
+      // The runtime asks for the loader's copy once per instance: when an
+      // earlier load already took it, this one can't tell which copy it got.
+      const brought = `mf: ${from} brought "${pkg}" ${others.join(', ')}, and the loader provides ${mine};`;
+      const uses = takenBefore.has(pkg)
+        ? `it uses the loader's ${mine} if that meets its build's requiredVersion, else its own copy`
+        : federation.taken().has(pkg)
+          ? `it uses the loader's ${mine}`
+          : 'it uses its own copy, so this worker holds two';
+      warn(`${brought} ${uses}`);
     }
   };
 
@@ -175,6 +181,7 @@ export function createRemoteLoader(o: RemoteLoaderOptions): RemoteLoader {
         throw new Error(`mf: no remote named "${remote}" (known: ${known})`);
       }
       const before = new Set(federation.scope().map(key));
+      const takenBefore = new Set(federation.taken());
       const me = { overlapped: active.size > 0 };
       for (const other of active) other.overlapped = true;
       active.add(me);
@@ -198,7 +205,7 @@ export function createRemoteLoader(o: RemoteLoaderOptions): RemoteLoader {
       }
       // A module first seen after this load came with this remote, unless
       // another load ran at the same time (ADR 0027, point 5).
-      tell(before, me.overlapped ? 'a remote' : `remote "${remote}"`);
+      tell(before, takenBefore, me.overlapped ? 'a remote' : `remote "${remote}"`);
       return mod;
     },
   };

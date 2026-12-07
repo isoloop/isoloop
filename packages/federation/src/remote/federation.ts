@@ -77,8 +77,8 @@ export function createFederation(provided: Readonly<Record<string, Provided>>): 
     // Our shared modules are registered `loaded-first`, so a remote's own copy
     // of the same version never replaces them in the share scope; otherwise
     // the runtime lets the remote whose name sorts later win. The conformance
-    // suite's "gives the remote the loader's shared module" caught that, and
-    // gates every runtime bump on it.
+    // test "gives the remote the loader's shared module, not its own copy"
+    // caught that, and gates every runtime bump on it.
     shareStrategy: 'loaded-first',
     plugins: [
       {

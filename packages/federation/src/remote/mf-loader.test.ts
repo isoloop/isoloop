@@ -157,6 +157,17 @@ describe('isolates from Module Federation remotes', () => {
     },
   );
 
+  it("doesn't claim a copy when an earlier remote already took the loader's", async () => {
+    const { spawn, text, warnings } = visual(kernel(`${loader}#probe=1.1.0`));
+    spawn('F', 'mf:fake/Hello.isolate', 'p');
+    await until(() => text('F') !== undefined);
+    spawn('V', 'mf:vite/Hello.isolate', 'p');
+    await until(() => text('V') !== undefined);
+    expect(warnings('V')).toContain(
+      `mf: remote "vite" brought "iso-fixture-probe" 1.0.0, and the loader provides 1.1.0; it uses the loader's 1.1.0 if that meets its build's requiredVersion, else its own copy`,
+    );
+  });
+
   it('says nothing when a remote brings the version the loader provides', async () => {
     const { spawn, text, warnings } = visual(kernel());
     spawn('A', 'mf:rsbuild/Hello.isolate');
