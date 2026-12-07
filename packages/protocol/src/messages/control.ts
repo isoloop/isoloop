@@ -224,7 +224,16 @@ export type HostToBus =
    * subscriptions and sends `wake` on the control port when a record arrives
    * on one of them (for a group, only when it was the last member).
    */
-  | Envelope<'detach', { isolateId: string; keepOffsets: boolean; wake?: boolean }>
+  | Envelope<
+      'detach',
+      {
+        isolateId: string;
+        keepOffsets: boolean;
+        wake?: boolean;
+        /** The isolate is suspending, visual or headless: the bus keeps what its watches need for its wake. */
+        suspended?: boolean;
+      }
+    >
   /**
    * `kernel.publish`. With `id` set, the bus replies with `result`. The host
    * is the producer for `epoch` and `seq` (ADR 0007, step 6).

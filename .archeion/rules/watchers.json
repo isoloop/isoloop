@@ -623,7 +623,7 @@
   },
   {
     "id": "watch.snapshot-grace",
-    "statement": "The bus drops a topic's snapshot map 5 s after its last watch leaves, so a remount or a reattach within that time doesn't read the log again.",
+    "statement": "The bus drops a topic's snapshot map 5 s after its last watch leaves, or, while a suspended isolate had a watch on the topic, 5 s after the last such isolate wakes or stops, so a remount or a reattach within that time doesn't read the log again.",
     "status": "active",
     "experimental": true,
     "values": ["5 s"],
@@ -649,6 +649,13 @@
         "date": "2026-12-04",
         "ref": "v0.2.0",
         "why": "First released in 0.2.0."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-07",
+        "ref": "adr/0023#in-the-bus-worker",
+        "why": "W2 keeps the map for suspended isolates, so waking reads the keys and the records since, not the whole log (point 45).",
+        "prev": "The bus drops a topic's snapshot map 5 s after its last watch leaves, so a remount or a reattach within that time doesn't read the log again."
       }
     ]
   },
@@ -1221,6 +1228,7 @@
     "statement": "A topic's snapshot map is caught up each time a snapshot uses it and kept past the grace while any suspended isolate, visual or headless, had a watch on the topic. A woken isolate's snapshot costs the keys plus the records since the last catch-up, not a read of the whole retained log.",
     "status": "decided",
     "experimental": true,
+    "code": ["packages/bus/src/broker/watch.ts", "packages/bus/src/broker/broker.ts"],
     "related": ["watch.snapshot-grace", "watch.version-pointers", "watch.wake-from-scratch"],
     "target": "0.3.0",
     "keywords": ["suspension", "replay", "memory-use"],
@@ -1230,6 +1238,12 @@
         "date": "2026-12-07",
         "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
         "why": "Once the 5 s grace had passed, a woken isolate's snapshot read the whole retained log again, so waking cost grew with the log."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#618",
+        "why": "The bus catches the map up on each snapshot and keeps it while a suspended isolate watched the topic, with a `suspended` flag on the host's `detach`."
       }
     ]
   },

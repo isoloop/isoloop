@@ -90,9 +90,19 @@ type Build = {
   i: number;
   /** Reads every key, to build the topic's snapshot map. */
   all: boolean;
+  /**
+   * Set when a snapshot starts from the topic's snapshot map: the newest
+   * offset per key, every key, read in the range after it, to catch the map
+   * up once the view is built (point 45).
+   */
+  catchUp: Map<WatchKey, number> | undefined;
 };
 
-/** The newest retained offset per key, read once on a topic's first watch (point 16). */
+/**
+ * The newest retained offset per key, read once on a topic's first watch
+ * (point 16) and caught up by each later snapshot that uses it (point 45):
+ * `upTo` is the offset it has been read to.
+ */
 type Snapshot = { keys: Map<WatchKey, number>; upTo: number };
 
 type TopicWatches = {
@@ -102,6 +112,14 @@ type TopicWatches = {
   gen: number;
   /** The tail at the last retention pass. */
   tail: number;
+  /**
+   * Suspended isolates that had a watch on the topic when they were
+   * suspended: while any is here, the snapshot map outlives the grace
+   * (point 45).
+   */
+  held: Set<string>;
+  /** Records read from the log for this topic's views and snapshots. */
+  reads: number;
 };
 
 /**
@@ -149,7 +167,14 @@ export class WatchBook {
     this.#count(topic);
     let tw = this.#topics.get(topic);
     if (!tw) {
-      tw = { watches: new Set(), snap: undefined, gen: 0, tail: this.#engine.tail(topic) };
+      tw = {
+        watches: new Set(),
+        snap: undefined,
+        gen: 0,
+        tail: this.#engine.tail(topic),
+        held: new Set(),
+        reads: 0,
+      };
       this.#topics.set(topic, tw);
     }
     const w: Watch = {
@@ -182,14 +207,47 @@ export class WatchBook {
     if (w) this.#remove(w, true);
   }
 
-  /** Ends every watch of a connection going away, and returns their topics. */
-  drop(watcher: Watcher): string[] {
+  /**
+   * Ends every watch of a connection going away, and returns their topics.
+   * With `suspended`, the isolate is suspending: each topic it watched keeps
+   * its snapshot map past the grace until `release` (point 45).
+   */
+  drop(watcher: Watcher, suspended = false): string[] {
     const mine = this.#byWatcher.get(watcher);
     if (!mine) return [];
     const topics = [...mine.keys()];
-    for (const w of mine.values()) this.#remove(w, true);
+    for (const w of mine.values()) {
+      if (suspended) this.#topics.get(w.topic)?.held.add(watcher.isolateId);
+      this.#remove(w, true);
+    }
     this.#byWatcher.delete(watcher);
     return topics;
+  }
+
+  /**
+   * `isolateId` is no longer suspended: it woke (and attaches again) or it
+   * stopped. Its topics' snapshot maps go back to the grace, which starts
+   * now (points 19 and 45).
+   */
+  release(isolateId: string): void {
+    for (const [topic, tw] of this.#topics) {
+      if (!tw.held.delete(isolateId)) continue;
+      if (tw.held.size === 0 && tw.watches.size === 0) this.#graceDrop(topic, tw);
+    }
+  }
+
+  /**
+   * Records read from the log for `topic`'s views and snapshots since the
+   * bus worker started, or since the topic's watch state was last dropped;
+   * 0 for a topic with none. For tests and benches.
+   */
+  reads(topic: string): number {
+    return this.#topics.get(topic)?.reads ?? 0;
+  }
+
+  /** Whether `topic` has a snapshot map now, with how many keys. For tests and the inspection rows. */
+  snapshotKeys(topic: string): number | undefined {
+    return this.#topics.get(topic)?.snap?.keys.size;
   }
 
   /**
@@ -278,10 +336,21 @@ export class WatchBook {
     if (!tw) return;
     if (tw.watches.delete(w))
       this.#count(w.topic).records += this.#engine.head(w.topic) - w.startHead;
-    if (!graceful || tw.watches.size > 0) return;
+    if (!graceful || tw.watches.size > 0 || tw.held.size > 0) return;
+    this.#graceDrop(w.topic, tw);
+  }
+
+  /** Drops the topic's watch state, snapshot map included, after the grace (point 19). */
+  #graceDrop(topic: string, tw: TopicWatches): void {
     const gen = ++tw.gen;
     this.#timers.set(() => {
-      if (tw.gen === gen && tw.watches.size === 0) this.#topics.delete(w.topic);
+      if (
+        tw.gen === gen &&
+        tw.watches.size === 0 &&
+        tw.held.size === 0 &&
+        this.#topics.get(topic) === tw
+      )
+        this.#topics.delete(topic);
     }, SNAPSHOT_GRACE_MS);
   }
 
@@ -329,15 +398,29 @@ export class WatchBook {
     let b = w.building;
     if (!b) {
       if (w.cursor !== undefined) {
-        b = { at: Math.max(w.cursor, tail), newest: new Map(), base: undefined, i: 0, all: false };
+        b = {
+          at: Math.max(w.cursor, tail),
+          newest: new Map(),
+          base: undefined,
+          i: 0,
+          all: false,
+          catchUp: undefined,
+        };
       } else if (tw.snap) {
         const base: [WatchKey, number][] = [];
         for (const [k, offset] of tw.snap.keys) {
           if (offset >= tail && (!w.keys || w.keys.has(k))) base.push([k, offset]);
         }
-        b = { at: Math.max(tw.snap.upTo, tail), newest: new Map(), base, i: 0, all: false };
+        b = {
+          at: Math.max(tw.snap.upTo, tail),
+          newest: new Map(),
+          base,
+          i: 0,
+          all: false,
+          catchUp: new Map(),
+        };
       } else {
-        b = { at: tail, newest: new Map(), base: undefined, i: 0, all: true };
+        b = { at: tail, newest: new Map(), base: undefined, i: 0, all: true, catchUp: undefined };
       }
       w.building = b;
     }
@@ -351,6 +434,7 @@ export class WatchBook {
         const [k, offset] = entry;
         if (!engine.readable(w.topic, offset)) return this.#pageIn(w, offset);
         const rec = engine.read(w.topic, offset, 1)[0];
+        tw.reads++;
         // Gone since the map was read, by retention or compaction: a newer
         // record for the key, if any, is in the range read next.
         if (rec?.offset === offset) b.newest.set(k, rec);
@@ -367,9 +451,12 @@ export class WatchBook {
         b.at = head;
         break;
       }
+      tw.reads += records.length;
       for (const r of records) {
         const k = r.key ?? null;
         if (b.all || !w.keys || w.keys.has(k)) b.newest.set(k, r);
+        // Every key, watched or not: the map serves every later snapshot.
+        b.catchUp?.set(k, r.offset);
       }
       b.at = last.offset + 1;
     }
@@ -378,8 +465,19 @@ export class WatchBook {
       const keys = new Map<WatchKey, number>();
       for (const [k, r] of b.newest) keys.set(k, r.offset);
       tw.snap = { keys, upTo: b.at };
-    }
+    } else if (b.catchUp && tw.snap) this.#catchUp(tw.snap, b.catchUp, b.at, engine.tail(w.topic));
     this.#send(w, b, engine.tail(w.topic));
+  }
+
+  /**
+   * Brings the snapshot map up to `upTo` with what a snapshot read after it
+   * (point 45). Entries retention removed go; a newer offset wins, so two
+   * snapshots catching up at once leave the newest. Views never call this.
+   */
+  #catchUp(snap: Snapshot, read: Map<WatchKey, number>, upTo: number, tail: number): void {
+    for (const [k, offset] of snap.keys) if (offset < tail) snap.keys.delete(k);
+    for (const [k, offset] of read) if ((snap.keys.get(k) ?? -1) < offset) snap.keys.set(k, offset);
+    snap.upTo = Math.max(snap.upTo, upTo);
   }
 
   /** Sends what changed since the last view: values that differ from `sent`, and clears. */

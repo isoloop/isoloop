@@ -409,3 +409,156 @@ describe('watch', () => {
     expect(woken).toEqual([['H', 'prices.v1']]);
   });
 });
+
+/** Suspends `id` the way the host does: visual (`wake: false`) or headless. */
+const suspend = (broker: Broker, id: string, headless = true) =>
+  broker.detach(id, true, { wake: headless, suspended: true });
+
+/** Records read to wake a watcher of a log of `logLength` records with 8 keys, 10 published while asleep. */
+async function wakeReads(logLength: number): Promise<number> {
+  const { broker, pubMany, tick } = setup();
+  await pubMany('prices.v1', logLength, (i) => `k${i % 8}`);
+  const a = connect(broker, 'A', all);
+  await a.call('watch', { topic: 'prices.v1' });
+  suspend(broker, 'A');
+  tick(SNAPSHOT_GRACE_MS * 2);
+  await pubMany('prices.v1', 10, (i) => `k${i % 8}`);
+  const before = broker.watchReads('prices.v1');
+  const woken = connect(broker, 'A', all);
+  await woken.call('watch', { topic: 'prices.v1' });
+  return broker.watchReads('prices.v1') - before;
+}
+
+describe('snapshot maps (W2, ADR 0023 point 45)', () => {
+  it('catches the map up on each snapshot, so the next one reads only what came after', async () => {
+    const { broker, pub, pubMany } = setup();
+    await pubMany('prices.v1', 100, (i) => `k${i % 4}`);
+    const a = connect(broker, 'A', all);
+    await a.call('watch', { topic: 'prices.v1' });
+    expect(broker.watchReads('prices.v1')).toBe(100);
+    await pub('prices.v1', 'k0', 1_000);
+    await pub('prices.v1', 'k9', 1_001);
+    const b = connect(broker, 'B', all);
+    await b.call('watch', { topic: 'prices.v1' });
+    expect(byKey(lastView(b, 'prices.v1'))).toEqual({
+      k0: 1_000,
+      k1: 97,
+      k2: 98,
+      k3: 99,
+      k9: 1_001,
+    });
+    // The 4 keys read back by offset, plus the 2 new records.
+    expect(broker.watchReads('prices.v1')).toBe(100 + 4 + 2);
+    expect(broker.watchSnapshotKeys('prices.v1')).toBe(5);
+    const c = connect(broker, 'C', all);
+    await c.call('watch', { topic: 'prices.v1' });
+    expect(byKey(lastView(c, 'prices.v1'))).toEqual(byKey(lastView(b, 'prices.v1')));
+    // Caught up by B: only the 5 keys, no record of the range again.
+    expect(broker.watchReads('prices.v1')).toBe(100 + 6 + 5);
+  });
+
+  it('catches every key up, even from a watch with keys', async () => {
+    const { broker, pub } = setup();
+    await pub('prices.v1', 'a', 1);
+    const a = connect(broker, 'A', all);
+    await a.call('watch', { topic: 'prices.v1' });
+    await pub('prices.v1', 'b', 2);
+    const b = connect(broker, 'B', all);
+    await b.call('watch', { topic: 'prices.v1', keys: ['a'] });
+    expect(byKey(lastView(b, 'prices.v1'))).toEqual({ a: 1 });
+    expect(broker.watchSnapshotKeys('prices.v1')).toBe(2);
+    const before = broker.watchReads('prices.v1');
+    const c = connect(broker, 'C', all);
+    await c.call('watch', { topic: 'prices.v1' });
+    expect(byKey(lastView(c, 'prices.v1'))).toEqual({ a: 1, b: 2 });
+    expect(broker.watchReads('prices.v1') - before).toBe(2);
+  });
+
+  for (const headless of [true, false]) {
+    it(`keeps the map past the grace while a suspended ${headless ? 'headless' : 'visual'} isolate watched the topic`, async () => {
+      const { broker, pub, pubMany, tick } = setup();
+      await pubMany('prices.v1', 1_000, (i) => `k${i % 4}`);
+      const a = connect(broker, 'A', all);
+      await a.call('watch', { topic: 'prices.v1' });
+      suspend(broker, 'A', headless);
+      tick(SNAPSHOT_GRACE_MS * 20);
+      expect(broker.watchSnapshotKeys('prices.v1')).toBe(4);
+      await pub('prices.v1', 'k1', 5_000);
+      const before = broker.watchReads('prices.v1');
+      const woken = connect(broker, 'A', all);
+      await woken.call('watch', { topic: 'prices.v1' });
+      expect(byKey(lastView(woken, 'prices.v1'))).toEqual({ k0: 996, k1: 5_000, k2: 998, k3: 999 });
+      // The keys plus the one record since, not the 1,001 records retained.
+      expect(broker.watchReads('prices.v1') - before).toBe(4 + 1);
+    });
+  }
+
+  it('costs the same to wake whatever the length of the log', async () => {
+    const short = await wakeReads(100);
+    expect(await wakeReads(4_000)).toBe(short);
+    expect(short).toBe(8 + 10);
+  });
+
+  it('starts the grace when the suspended isolate attaches again', async () => {
+    const { broker, pubMany, tick } = setup();
+    await pubMany('prices.v1', 10, (i) => `k${i % 2}`);
+    const a = connect(broker, 'A', all);
+    await a.call('watch', { topic: 'prices.v1' });
+    suspend(broker, 'A');
+    tick(SNAPSHOT_GRACE_MS * 2);
+    connect(broker, 'A', all); // woken, but it no longer watches the topic
+    tick(SNAPSHOT_GRACE_MS - 1);
+    expect(broker.watchSnapshotKeys('prices.v1')).toBe(2);
+    tick(1);
+    expect(broker.watchSnapshotKeys('prices.v1')).toBeUndefined();
+  });
+
+  it('starts the grace when the suspended isolate is stopped while asleep', async () => {
+    const { broker, pubMany, tick } = setup();
+    await pubMany('prices.v1', 10, (i) => `k${i % 2}`);
+    const a = connect(broker, 'A', all);
+    await a.call('watch', { topic: 'prices.v1' });
+    suspend(broker, 'A');
+    broker.detach('A', true); // the host's `forget`
+    tick(SNAPSHOT_GRACE_MS);
+    expect(broker.watchSnapshotKeys('prices.v1')).toBeUndefined();
+  });
+
+  it('keeps the map until every suspended watcher has woken', async () => {
+    const { broker, pubMany, tick } = setup();
+    await pubMany('prices.v1', 10, (i) => `k${i % 2}`);
+    const isos = ['A', 'B'].map((id) => connect(broker, id, all));
+    await Promise.all(isos.map((iso) => iso.call('watch', { topic: 'prices.v1' })));
+    for (const id of ['A', 'B']) suspend(broker, id);
+    connect(broker, 'A', all);
+    tick(SNAPSHOT_GRACE_MS * 2);
+    expect(broker.watchSnapshotKeys('prices.v1')).toBe(2);
+  });
+
+  it('keeps nothing for an isolate stopped for good', async () => {
+    const { broker, pubMany, tick } = setup();
+    await pubMany('prices.v1', 10, (i) => `k${i % 2}`);
+    const a = connect(broker, 'A', all);
+    await a.call('watch', { topic: 'prices.v1' });
+    broker.detach('A', true);
+    tick(SNAPSHOT_GRACE_MS);
+    expect(broker.watchSnapshotKeys('prices.v1')).toBeUndefined();
+  });
+
+  it('clears on wake the keys whose newest record retention removed', async () => {
+    const { broker, pub, tick } = setup();
+    await pub('recent.v1', 'a', 'a1');
+    await pub('recent.v1', 'b', 'b1');
+    const a = connect(broker, 'A', all);
+    await a.call('watch', { topic: 'recent.v1' });
+    suspend(broker, 'A');
+    tick(SNAPSHOT_GRACE_MS * 2);
+    await pub('recent.v1', 'c', 'c1');
+    await pub('recent.v1', 'd', 'd1');
+    const woken = connect(broker, 'A', all);
+    await woken.call('watch', { topic: 'recent.v1' });
+    // last-n 3 keeps b, c and d; a is gone from the log and from the map.
+    expect(byKey(lastView(woken, 'recent.v1'))).toEqual({ b: 'b1', c: 'c1', d: 'd1' });
+    expect(broker.watchSnapshotKeys('recent.v1')).toBe(3);
+  });
+});
