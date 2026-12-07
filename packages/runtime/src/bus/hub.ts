@@ -17,6 +17,7 @@ import {
   deepFreeze,
   isBusToIsolate,
   type CallResult,
+  type IsolateToBus,
   type OnView,
   type WatchOptions,
 } from '@isoloop/protocol';
@@ -72,6 +73,19 @@ export function createPoolHub(o: PoolHubOptions): PoolHub {
   const asMember = (x: WatchMember | undefined): HubMember | undefined =>
     x === undefined ? undefined : members.get(x);
 
+  /**
+   * Joins the bus hasn't answered yet. A bus restart drops the old port's
+   * calls unanswered, and the shared code re-sends only accepted joins, so
+   * these go again on the new port, before the watches (point 44).
+   */
+  const inFlight = new Set<{ msg: IsolateToBus; settle: (r: CallResult) => void }>();
+  const ask = (e: { msg: IsolateToBus; settle: (r: CallResult) => void }): void => {
+    void conn.call(e.msg).then((r) => {
+      inFlight.delete(e);
+      e.settle(r);
+    });
+  };
+
   const conn: WatchConnection = createWatchConnection({
     intervalMs: o.intervalMs,
     now: o.now ?? (() => performance.now()),
@@ -94,7 +108,7 @@ export function createPoolHub(o: PoolHubOptions): PoolHub {
       join(member, topic, keys) {
         const m = asMember(member);
         if (!m) return Promise.resolve<CallResult>({ ok: true, value: null });
-        return conn.call({
+        const msg: IsolateToBus = {
           v: 1,
           t: 'join',
           p: {
@@ -103,6 +117,11 @@ export function createPoolHub(o: PoolHubOptions): PoolHub {
             topic,
             ...(keys === undefined ? {} : { keys }),
           },
+        };
+        return new Promise<CallResult>((settle) => {
+          const e = { msg, settle };
+          inFlight.add(e);
+          ask(e);
         });
       },
       leave(member, topic) {
@@ -130,9 +149,12 @@ export function createPoolHub(o: PoolHubOptions): PoolHub {
     },
     attach(port, reattach) {
       conn.bind(port);
-      // The new bus has lost the members and the watches: joins first, then
-      // each topic again with `have` (point 44).
-      if (reattach) conn.watches.reattach();
+      if (!reattach) return;
+      // The new bus has lost the members and the watches: joins first (the
+      // unanswered ones, then the accepted ones), then each topic again with
+      // `have` (point 44).
+      for (const e of inFlight) ask(e);
+      conn.watches.reattach();
     },
     member(m) {
       members.set(m, m);

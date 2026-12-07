@@ -1178,7 +1178,7 @@
     "status": "decided",
     "experimental": true,
     "values": ["100 ms"],
-    "code": ["packages/protocol/src/topics/watches.ts"],
+    "code": ["packages/protocol/src/topics/watches.ts", "packages/runtime/src/bus/hub.ts"],
     "related": ["watch.settled", "watch.pool-hub"],
     "target": "0.3.0",
     "keywords": ["pools", "timeouts", "tabs"],
@@ -1194,6 +1194,12 @@
         "date": "2026-12-07",
         "ref": "#622",
         "why": "The deadline and the merged view in the shared watch code, which a pool's hub runs for its members."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#629",
+        "why": "The runtime side: a pool member's views go through the hub's shared watch code, so a member still busy at the deadline is skipped while the others read on."
       }
     ]
   },

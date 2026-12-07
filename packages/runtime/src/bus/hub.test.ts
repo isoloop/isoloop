@@ -194,4 +194,36 @@ describe('a pool’s hub (ADR 0023, point 35)', () => {
     expect(kinds.indexOf('join')).toBeLessThan(kinds.indexOf('watch'));
     expect(f.got).toEqual([]);
   });
+
+  it('sends a join the old bus never answered again on the new one (point 44)', async () => {
+    // The first bus never answers a join: it crashed with it in flight.
+    const { busy, hub, sent } = setup((msg) =>
+      msg.t === 'join' ? undefined : { ok: true, value: null },
+    );
+    const a = member(busy, 'A', 'ta');
+    const got: unknown[] = [];
+    hub.member(a)('items.v1', (v) => {
+      got.push(v.get('k'));
+    });
+    await vi.waitUntil(() => sent('join').length === 1);
+    const next = fakeBus();
+    next.port.addEventListener('message', (e: MessageEvent<unknown>) => {
+      hub.receive(e.data);
+    });
+    next.port.start();
+    hub.attach(next.port, true);
+    await vi.waitUntil(() => next.got.some((m) => m.t === 'watch'));
+    expect(next.got.find((m) => m.t === 'join')?.p).toEqual({
+      member: 'A',
+      token: 'ta',
+      topic: 'items.v1',
+    });
+    next.bus.postMessage({
+      v: 1,
+      t: 'view',
+      p: { topic: 'items.v1', vseq: 1, values: [{ key: 'k', version: 1, value: 5 }] },
+    } satisfies BusToIsolate);
+    await vi.waitUntil(() => got.length === 1);
+    expect(got).toEqual([5]);
+  });
 });

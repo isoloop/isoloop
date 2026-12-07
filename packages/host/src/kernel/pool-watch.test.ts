@@ -186,4 +186,22 @@ describe('pool members’ watches through the hub (ADR 0023, point 35)', () => {
     await kernel.publish(items, { n: 4 }, { key: 'k' });
     await vi.waitUntil(() => valueOf('A', 'k') === 4, { timeout: 3000 });
   });
+
+  it('a suspended pool keeps its members’ joins, so a watched record wakes it (point 42)', async () => {
+    const { kernel, log, valueOf } = setup();
+    const ready = log('isolate:ready');
+    const idle = { whenIdle: { afterMs: 300 } } as const;
+    kernel.spawn({ id: 'A', src, grants: ALL, pool: 'p', suspend: idle, config: { keys: ['a'] } });
+    kernel.spawn({ id: 'B', src, grants: ALL, pool: 'p', suspend: idle, config: { keys: ['b'] } });
+    await vi.waitUntil(() => ready.length === 2, { timeout: 5000 });
+    const state = (id: string) => kernel.isolates().find((s) => s.id === id)?.state;
+    await vi.waitUntil(() => state('A') === 'suspended' && state('B') === 'suspended', {
+      timeout: 5000,
+      interval: 20,
+    });
+    // A `leave` would have dropped A's join: then nothing would wake it.
+    await kernel.publish(items, { n: 9 }, { key: 'a' });
+    await vi.waitUntil(() => valueOf('A', 'a') === 9, { timeout: 5000 });
+    expect(state('A')).toBe('running');
+  });
 });
