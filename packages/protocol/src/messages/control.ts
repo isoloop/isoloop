@@ -81,6 +81,13 @@ export type TopicWatchMetrics = {
   records: number;
   /** Values sent to watches in views after their snapshot. */
   values: number;
+  /**
+   * Member watches of pool hubs on the topic: one per member that joined it.
+   * A pool's hub counts as one watch in `watches`, `records` and `values`,
+   * so the ratio counts what reached the pool's worker. Present while a pool
+   * member watches the topic.
+   */
+  members?: number;
 };
 
 /** The bus's figures, sampled every second: `bus:metrics`. */
@@ -217,8 +224,28 @@ export type HostToBus =
   /**
    * `reattach`: the isolate was connected to a bus that has since restarted,
    * so each memory topic it subscribes to answers with `reset` first (ADR 0007).
+   *
+   * A pool member names its `pool` and carries `token`, which names this
+   * instance of the member: its pool's hub repeats it in the member's `join`
+   * and `leave`, so a late `leave` from an instance that restarted can't end
+   * the new instance's watch. With `hub`, the connection is the pool's own
+   * connection for its members' watches: `isolateId` is the hub connection's own id, `pool` the
+   * pool's, and `grants` are ignored, since each member's are checked at its
+   * `join`.
+   * @experimental `pool`, `token`, `hub`
    */
-  | Envelope<'attach', { isolateId: string; grants: Grants; port: MessagePort; reattach?: boolean }>
+  | Envelope<
+      'attach',
+      {
+        isolateId: string;
+        grants: Grants;
+        port: MessagePort;
+        reattach?: boolean;
+        pool?: string;
+        token?: string;
+        hub?: true;
+      }
+    >
   /**
    * `wake`: the isolate is suspended (ADR 0001). The bus remembers its
    * subscriptions and sends `wake` on the control port when a record arrives

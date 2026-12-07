@@ -143,6 +143,25 @@ export type IsolateToBus =
   /** Ends the port's watch on a topic (ADR 0023, point 13). @experimental */
   | Envelope<'unwatch', { topic: string }>
   /**
+   * From a pool's hub only: the member `member`,
+   * the instance its `attach` named by `token`, watches `topic`, with `keys`
+   * or, without them, every key. The bus checks the member's subscribe grant
+   * and answers with `result`: a refused join gets `forbidden`. A join whose
+   * member isn't attached yet is held and answered at its `attach`; one for
+   * an instance already detached gets `not_found`. The hub's `watch` on the
+   * topic still carries only the union of its members' keys.
+   * @experimental
+   */
+  | Envelope<'join', { member: string; token: string; topic: string; keys?: readonly WatchKey[] }>
+  /**
+   * From a pool's hub only: the member instance stopped watching `topic`.
+   * A `leave` naming another instance's `token` is
+   * ignored. When the topic's last member has left, the bus ends the hub's
+   * watch on it.
+   * @experimental
+   */
+  | Envelope<'leave', { member: string; token: string; topic: string }>
+  /**
    * Several publishes made in one microtask, in the order they were made, each
    * with its own `id`. The broker handles each record as if it came alone and
    * answers with `results`, one entry per record.
@@ -208,6 +227,8 @@ export const ISOLATE_TO_BUS: MessageTypes<IsolateToBus> = {
   reply: true,
   watch: true,
   unwatch: true,
+  join: true,
+  leave: true,
   publishes: true,
 };
 

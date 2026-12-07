@@ -28,7 +28,7 @@
   "app:Preact isolate": 4096,
   "app:vanilla isolate": 2048,
   "app:host page, watch chunk": 8192,
-  "script:@isoloop/bus/worker": 73728,
+  "script:@isoloop/bus/worker": 77824,
   "script:@isoloop/devtools/panel": 74752,
   "script:@isoloop/runtime/bootstrap": 55808,
   "script:@isoloop/runtime/worker": 56320

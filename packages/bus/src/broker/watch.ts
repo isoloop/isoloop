@@ -37,6 +37,8 @@ export type WatchStats = {
   records: number;
   /** Values sent to watches in views after their snapshot. */
   values: number;
+  /** Member watches of pool hubs on the topic, set by the broker (point 48). */
+  members?: number;
 };
 
 /** @internal */
@@ -48,6 +50,11 @@ export type WatchBookOptions = {
   timers: { set(fn: () => void, ms: number): void };
   /** Warns about wide unfiltered watches (point 12). */
   dev: boolean;
+  /**
+   * Who the wide-watch warning names, with its verb: by default `isolate "<id>"
+   * watches`; for a pool's hub, its members that watch every key (point 48).
+   */
+  describe?: (watcher: Watcher, topic: string) => string;
 };
 
 /** One connection's watch on one topic. */
@@ -134,6 +141,7 @@ export class WatchBook {
   readonly #seeding: (topic: string) => boolean;
   readonly #timers: WatchBookOptions['timers'];
   readonly #dev: boolean;
+  readonly #describe: (watcher: Watcher, topic: string) => string;
   readonly #topics = new Map<string, TopicWatches>();
   readonly #byWatcher = new Map<Watcher, Map<string, Watch>>();
   /**
@@ -148,6 +156,7 @@ export class WatchBook {
     this.#seeding = opts.seeding;
     this.#timers = opts.timers;
     this.#dev = opts.dev;
+    this.#describe = opts.describe ?? ((w) => `isolate "${w.isolateId}" watches`);
   }
 
   /**
@@ -227,6 +236,15 @@ export class WatchBook {
     }
     this.#byWatcher.delete(watcher);
     return topics;
+  }
+
+  /**
+   * `isolateId`, a pool member, is suspending with a join of `topic` through
+   * its pool's hub: the topic keeps its snapshot map past the grace until
+   * `release` (point 45), as for a watch of its own at `drop`.
+   */
+  hold(topic: string, isolateId: string): void {
+    this.#topics.get(topic)?.held.add(isolateId);
   }
 
   /**
@@ -511,7 +529,7 @@ export class WatchBook {
     if (this.#dev && !w.keys && !w.warned && w.sent.size > WIDE_WATCH_KEYS) {
       w.warned = true;
       console.warn(
-        `[isoloop] isolate "${w.watcher.isolateId}" watches every key of "${w.topic}" and holds ${w.sent.size} of them, over ${WIDE_WATCH_KEYS}; pass keys to watch only the ones it shows.`,
+        `[isoloop] ${this.#describe(w.watcher, w.topic)} every key of "${w.topic}" and holds ${w.sent.size} of them, over ${WIDE_WATCH_KEYS}; pass keys to watch only the ones it shows.`,
       );
     }
     if (!snapshot && values.length === 0 && cleared.length === 0) return;

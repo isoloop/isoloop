@@ -93,8 +93,17 @@ function contractsCode(e: unknown): ErrorCode | undefined {
 /** A topic row's watcher figures (ADR 0023, point 25), once it has had a watch. */
 function watchRow(w: WatchStats | undefined): { watch?: TopicWatchMetrics } {
   if (!w) return {};
-  const { watches, liveKeys, records, values } = w;
-  return { watch: { watches, liveKeys, transport: 'messages', records, values } };
+  const { watches, liveKeys, records, values, members } = w;
+  return {
+    watch: {
+      watches,
+      liveKeys,
+      transport: 'messages',
+      records,
+      values,
+      ...(members === undefined ? {} : { members }),
+    },
+  };
 }
 
 /** Topic configs as a canonical string, so key order doesn't matter. */
@@ -270,7 +279,12 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
       case 'attach': {
         const port = ports.get(msg.p.isolateId) ?? held(msg.p.port);
         ports.delete(msg.p.isolateId);
-        b.attach(msg.p.isolateId, msg.p.grants, port, { reattach: msg.p.reattach ?? false });
+        b.attach(msg.p.isolateId, msg.p.grants, port, {
+          reattach: msg.p.reattach ?? false,
+          ...(msg.p.pool === undefined ? {} : { pool: msg.p.pool }),
+          ...(msg.p.token === undefined ? {} : { token: msg.p.token }),
+          ...(msg.p.hub ? { hub: true } : {}),
+        });
         return;
       }
       case 'detach':

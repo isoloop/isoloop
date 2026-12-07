@@ -4386,15 +4386,18 @@ History:
 
 ### `watch.pool-hub`
 
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`
 - **Related:** `watch.many-watches`, `watch.pool-join-token`, `watch.no-carrier-port`
 - **Why:** N members watching one topic cost N bus watches, N views and N decodes, and views on one member's port would break the ordering the client relies on.
 
 History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · N members watching one topic cost N bus watches, N views and N decodes, and views on one member's port would break the ordering the client relies on.
+- 2026-12-07 · built · [#626](https://github.com/isoloop/isoloop/issues/626) · The bus side: a hub's `attach` with its pool, and its `watch` accepted only for a topic a member joined.
 
 ### `watch.pool-join-token`
 
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`
 - **Related:** `watch.pool-hub`, `watch.pool-member-grant`
 - **Why:** A pool hub adds `join` and `leave` to the bus port, and a member's `attach` gains its pool and a token.
 
@@ -4402,24 +4405,29 @@ History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · A member restarted under the same name can start while the old instance finishes, and its `attach` and `join` travel on different ports.
 - 2026-12-07 · decided · [ADR 0023 · On the bus port](../../docs/adr/0023-watchers.md#on-the-bus-port) · A pool hub adds `join` and `leave` to the bus port, and a member's `attach` gains its pool and a token.
+- 2026-12-07 · built · [#626](https://github.com/isoloop/isoloop/issues/626) · The bus side: `join` and `leave` name the member instance by token; a join before its `attach` is held, one from a detached instance refused.
 
 ### `watch.pool-member-grant`
 
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`
 - **Related:** `watch.subscribe-grant`, `watch.pool-join-token`
 - **Why:** It keeps `forbidden` and the per-member counts working as in an own worker; members already share a realm, so it adds no containment.
 
 History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · It keeps `forbidden` and the per-member counts working as in an own worker; members already share a realm, so it adds no containment.
+- 2026-12-07 · built · [#626](https://github.com/isoloop/isoloop/issues/626) · The bus checks each member's subscribe grant at its `join`; a refused member leaves the others as they were.
 
 ### `watch.pool-join-leave`
 
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`
 - **Related:** `watch.pool-hub`, `watch.reattach-have`
 - **Why:** Balancer moves and quick restarts shouldn't make the hub drop and watch the same keys again, and no views should flow to a hub with no member granted.
 
 History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · Balancer moves and quick restarts shouldn't make the hub drop and watch the same keys again, and no views should flow to a hub with no member granted.
+- 2026-12-07 · built · [#626](https://github.com/isoloop/isoloop/issues/626) · The bus side: the hub's watch of a topic ends when its last member leaves or is detached.
 
 ### `watch.pool-deadline`
 
@@ -4463,12 +4471,14 @@ History:
 
 ### `watch.pool-member-suspend`
 
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`
 - **Related:** `watch.wake-from-scratch`, `watch.keyed-wake`
 - **Why:** On suspend each member is detached before the pool's worker ends, so the hub can't carry what its members watched.
 
 History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · On suspend each member is detached before the pool's worker ends, so the hub can't carry what its members watched.
+- 2026-12-07 · built · [#626](https://github.com/isoloop/isoloop/issues/626) · The bus side: a suspending member's joins become sleeper entries under its own id; a hub's detach is plain.
 
 ### `watch.pool-member-errors`
 
@@ -4481,12 +4491,14 @@ History:
 
 ### `watch.pool-reattach`
 
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`
 - **Related:** `watch.reattach-have`, `watch.pool-join-token`
 - **Why:** The new bus has lost the hub's members.
 
 History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · The new bus has lost the hub's members.
+- 2026-12-07 · built · [#626](https://github.com/isoloop/isoloop/issues/626) · The bus side: a reattached hub's joins are taken before its `watch` with `have`.
 
 ### `watch.snapshot-map-kept`
 
@@ -4522,12 +4534,14 @@ History:
 
 ### `watch.pool-metrics`
 
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`
 - **Related:** `watch.metrics-rows`, `watch.snapshot-map-kept`
 - **Why:** Counting records per member against values per hub would skew the ratio.
 
 History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · Counting records per member against values per hub would skew the ratio.
+- 2026-12-07 · built · [#626](https://github.com/isoloop/isoloop/issues/626) · The bus side: `members` per topic beside the hub counted as one watch, and the wide-watch warning naming the members.
 
 ### `watch.w3-shared-slots`
 
