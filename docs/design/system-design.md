@@ -268,7 +268,7 @@ Turns a manifest into a running worker.
 
 Ending an isolate terminates an own worker. A pool member leaves instead: the loader sends it `shutdown` inside the shared worker, and terminates the worker only after its last member. A member that restarts alone rejoins the running worker.
 
-CSP needs: `worker-src 'self'`, `script-src` allowing the isolate CDN (for `import()` inside the worker), and `connect-src` to match. The docs list these.
+CSP needs: `worker-src 'self'` plus the isolate origins (Firefox checks a cross-origin module's static imports against it), `script-src` allowing the isolate CDN (for `import()` inside the worker), and `connect-src` to match. The docs list these.
 
 The M0 proof of concept prepended the runtime to a blob, which needed `worker-src blob:` and didn't support cross-origin ES modules; the bootstrap replaced it in M1.
 

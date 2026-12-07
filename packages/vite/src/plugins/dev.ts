@@ -14,8 +14,8 @@ export type HeaderOptions = {
   /**
    * The Content-Security-Policy to send, or `false` for none. Default: the
    * hosting guide's policy, with `isolateOrigins` in `script-src`,
-   * `connect-src` and `worker-src`, plus what Vite's dev server needs (its HMR socket and
-   * injected styles).
+   * `connect-src` and `worker-src`, plus what Vite's dev server needs (its
+   * HMR socket and injected styles).
    */
   csp?: string | false;
   /** Origins that serve isolate modules or the contracts module, added to the default policy. Default: none. */
