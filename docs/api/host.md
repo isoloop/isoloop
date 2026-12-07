@@ -559,7 +559,7 @@ type IsolateManifest = {
 | Member | Description |
 | --- | --- |
 | `id` | The isolate's id, unique among the kernel's isolates. |
-| `src` | The isolate module's URL, resolved against the document. |
+| `src` | The isolate module's URL, resolved against the document; or `<scheme>:<rest>` for a scheme registered in `KernelConfig.sources`, loaded by that scheme's loader module in the worker. A `src` whose scheme is neither registered nor `http`, `https`, `blob`, `data` or `file` makes `spawn` throw `invalid_manifest`. |
 | `surface?` | Where the isolate renders. Without one, the isolate is headless. Default: none. |
 | `config?` | Any value, passed to the isolate as `ctx.config`. Default: none. |
 | `grants?` | The topics it may publish to and subscribe to, and its other grants. Default: none. |
@@ -722,6 +722,7 @@ type KernelConfig = {
     commitIntervalMs?: number;
     delivery?: DeliveryConfig;
   };
+  sources?: Readonly<Record<string, SourceScheme>>;
 };
 ```
 
@@ -741,6 +742,7 @@ type KernelConfig = {
 | `dev?` | Development checks: the bus checks every schema output with `structuredClone`, and the console warns about a `keepAwake()` hold older than 10 minutes and about tags put into `document.head`. Default false. |
 | `agents?` | **Experimental.** Tools for agents: which requestable topics agents may call through the dev MCP or WebMCP. Without it nothing is exposed. Default: none. |
 | `bus?` | The bus's own settings. |
+| `sources?` | **Experimental.** Source schemes, by name: a manifest `src` of the form `<scheme>:<rest>` is loaded in the worker by that scheme's loader module, which gets `rest` and the scheme's `data`. A name is lowercase letters, digits and `-`; `http`, `https`, `blob`, `data`, `file` and `isoloop` are reserved. A malformed or reserved entry, or `data` that doesn't survive `structuredClone`, makes `createKernel` throw `invalid_config`. Default: none. |
 
 **Guides:** [Getting started](../guide/getting-started.md).
 
@@ -748,7 +750,7 @@ type KernelConfig = {
 
 The codes a `KernelError` carries:
 - `unsupported_browser`: the browser lacks a feature Isoloop needs; the message names them;
-- `invalid_manifest`: a manifest without an `id` or `src`, with an empty `pool`, an id the kernel reserves, or an unknown `suspend`;
+- `invalid_manifest`: a manifest without an `id` or `src`, with an empty `pool`, an id the kernel reserves, an unknown `suspend`, or a `src` whose scheme isn't registered in `sources` and isn't a URL scheme;
 - `invalid_config`: a `KernelConfig` value out of range or malformed, or a pooled isolate holding `inspect`;
 - `bus_failed`: the bus couldn't load its contracts, so nothing can start;
 - `reserved_pool`: a `pool` name starting `balancer-`, which belongs to `@isoloop/balancer`;
@@ -1005,6 +1007,30 @@ type RequestVia = "mcp" | "webmcp" | "builder";
 ```
 
 **Guides:** [Tools for agents](../guide/agents.md).
+
+### `SourceScheme`
+
+**Experimental.**
+
+One source scheme in `KernelConfig.sources`: the module the worker imports
+to load a `<scheme>:<rest>` src, and plain data it gets with each load.
+
+The loader module's default export has `load(rest, data)`, which returns
+the isolate module (or a promise of it): an object whose `default` is the
+isolate definition, as `import()` would give. A pool's worker imports each
+loader module once, and its members share it.
+
+```ts nocheck
+type SourceScheme = {
+  loader: string;
+  data?: unknown;
+};
+```
+
+| Field | Description |
+| --- | --- |
+| `loader` | The loader module's URL, resolved against the document. |
+| `data?` | Passed to the loader's `load` as its second argument. It must survive `structuredClone`, so it carries no functions; `createKernel` throws `invalid_config` otherwise. Default `null`. |
 
 ### `SurfaceStats`
 
