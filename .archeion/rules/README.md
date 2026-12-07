@@ -4542,6 +4542,7 @@ History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · Counting records per member against values per hub would skew the ratio.
 - 2026-12-07 · built · [#626](https://github.com/isoloop/isoloop/issues/626) · The bus side: `members` per topic beside the hub counted as one watch, and the wide-watch warning naming the members.
+- 2026-12-07 · built · [#627](https://github.com/isoloop/isoloop/issues/627) · The feed's `snapshotKeys` per topic, and the devtools watcher table's pool members, ratio from the hub's totals and kept snapshot maps.
 
 ### `watch.w3-shared-slots`
 
