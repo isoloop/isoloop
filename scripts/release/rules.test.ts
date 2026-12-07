@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { record, registryOf } from './npm.ts';
+import { record } from './npm.ts';
 import { publicPackages, workingTree } from './packages.ts';
 import {
   APPROVAL_ORDER,
@@ -7,6 +7,7 @@ import {
   compare,
   distTag,
   isStable,
+  notOnNpm,
   releaseBranch,
   orderProblems,
   type Registry,
@@ -35,14 +36,14 @@ describe('stageProblems', () => {
     expect(stageProblems(release)).toEqual([]);
   });
 
-  it('passes a new package that npm has never seen', () => {
-    const fresh = new Map([
-      ...preview.registry,
-      ['@isoloop/new', registryOf(undefined, '@isoloop/new')],
-    ]);
-    expect(registryOf(undefined, '@isoloop/new')).toEqual({ tags: {}, versions: [] });
-    expect(stageProblems({ ...preview, registry: fresh })).toEqual([]);
-    expect(stageProblems({ ...release, registry: fresh })).toEqual([]);
+  it('refuses a package npm answered 404 for, naming the missed step', () => {
+    const missing = new Map([...preview.registry, ['@isoloop/new', undefined]]);
+    const message = notOnNpm('@isoloop/new');
+    expect(message).toBe(
+      "@isoloop/new isn't on npm: publish its placeholder and add its trust entry first (CONTRIBUTING, Adding a package).",
+    );
+    expect(stageProblems({ ...preview, registry: missing })).toEqual([message]);
+    expect(stageProblems({ ...release, registry: missing })).toEqual([message]);
   });
 
   it('refuses any ref but main and release/0.1, by exact name', () => {

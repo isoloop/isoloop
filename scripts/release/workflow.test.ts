@@ -156,9 +156,11 @@ case "$3" in *"\${FAIL_ON:-no-package}"*)
 esac
 echo "+ package (staged with id id-$(wc -l < "$FAKE/calls" | tr -d ' '))"
 `;
+  // As `curl -w '\n%{http_code}'`: the body, then the status on its own line.
   const FAKE_CURL = `if [ -f "$FAKE/packument" ]; then cat "$FAKE/packument"
 else echo '{"dist-tags":{"latest":"0.0.0","next":"0.1.0-next.11"},"versions":{"0.1.0-next.11":{}}}'
 fi
+if [ -f "$FAKE/status" ]; then printf '\\n%s' "$(cat "$FAKE/status")"; else printf '\\n200'; fi
 `;
 
   interface Stage {
@@ -290,6 +292,27 @@ fi
     );
     const ran = stage(given);
     expect(ran.log).toContain('already on npm');
+    expect(ran.calls).toEqual([]);
+  });
+
+  it('stages nothing, and names the missed step, when npm answers 404', () => {
+    const given = built();
+    writeFileSync(join(given.root, 'packument'), '{"error":"Not found"}');
+    writeFileSync(join(given.root, 'status'), '404');
+    const ran = stage(given);
+    expect(ran.status).not.toBe(0);
+    expect(ran.log).toContain(
+      "@isoloop/protocol isn't on npm: publish its placeholder and add its trust entry first (CONTRIBUTING, Adding a package)",
+    );
+    expect(ran.calls).toEqual([]);
+  });
+
+  it('stages nothing, naming the status, when npm answers anything but 200', () => {
+    const given = built();
+    writeFileSync(join(given.root, 'status'), '503');
+    const ran = stage(given);
+    expect(ran.status).not.toBe(0);
+    expect(ran.log).toContain('npm answered 503 for @isoloop/protocol');
     expect(ran.calls).toEqual([]);
   });
 

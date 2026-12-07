@@ -132,6 +132,14 @@ Don't push `v*` tags, and don't use `changeset publish` or `changeset tag`. A ta
 
 `pnpm release:status` shows what the next version step would do.
 
+**Adding a package.** npm's trusted publishing can't create a package, so a new `@isoloop/*` package is on npm before its first release. During a release, a 404 from npm always means one of these steps was missed: the release check and the stage refuse it by name.
+
+1. **The one exception to "every publish goes through *Release*":** the placeholder below ([ADR 0019](docs/adr/0019-versioning-and-releases.md), amended for it).
+2. **The placeholder:** an empty `0.0.0` (a `package.json` and a README, no code), staged by hand by the maintainer and approved on npmjs.com. Then `0.0.0` and `0.0.0-stage` are deprecated.
+3. **The lists:** the package goes in `APPROVAL_ORDER` in `scripts/release/rules.ts`, in the group after everything it depends on, and in the maintainer's trust script.
+4. **The trust entry** (`release.yml`, environment `npm`) is added only after the version PR is merged and the dry run is green. npm drops an entry that no publish has used within 2 days, so the stage is approved within 48 hours of adding it.
+5. **If the entry expires,** add a new one. Never edit or revoke an entry.
+
 **A breaking change ships with a codemod** ([ADR 0019](docs/adr/0019-versioning-and-releases.md), decision 10). A breaking change to a stable API (what the API check compares, minus `@internal`) starts its changeset summary with `breaking:`, and the changelog entry links the codemod. The same PR adds the codemod, which users run as `npx isoloop migrate`:
 
 - **The step** is `packages/cli/src/migrate/<version>/step.ts`, for the release the change ships in (`0.2`), listed in `STEPS` in `packages/cli/src/migrate/steps.ts`. It reads each file's tree through the parser interface (`migrate/parser.ts`, never `oxc-parser` directly) and returns text edits at source positions, so a user's formatting stays. Code it can't rewrite safely, such as a variable where it expects an object literal, gets a flag: a `// isoloop-migrate:` comment above it. A behaviour change with no syntax to rewrite gets flags and a migration section in the guide.

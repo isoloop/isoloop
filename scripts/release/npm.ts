@@ -12,7 +12,7 @@ export const text = (v: unknown): string => (typeof v === 'string' ? v : '');
 
 /** The public registry's answers, as a seam for the tests. */
 export interface Npm {
-  /** `undefined` for a package npm doesn't know yet: a new one, first published by this stage. */
+  /** `undefined` when npm answers 404: the package isn't on npm at all. */
   packument(name: string): Promise<unknown>;
   /** `undefined` when the version has no attestations. */
   attestations(name: string, version: string): Promise<unknown>;
@@ -40,8 +40,6 @@ export const npm: Npm = {
 
 /** A packument's dist-tags and versions. */
 export function registryOf(packument: unknown, name: string): Registry {
-  // A new package: no tags and no versions, so every stage rule passes it.
-  if (packument === undefined) return { tags: {}, versions: [] };
   const doc = record(packument);
   if (!('dist-tags' in doc) || !('versions' in doc)) {
     throw new Error(`npm's answer for ${name} has no dist-tags and versions`);
