@@ -559,7 +559,7 @@ type IsolateManifest = {
 | Member | Description |
 | --- | --- |
 | `id` | The isolate's id, unique among the kernel's isolates. |
-| `src` | The isolate module's URL, resolved against the document; or `<scheme>:<rest>` for a scheme registered in `KernelConfig.sources`, loaded by that scheme's loader module in the worker. A `src` whose scheme is neither registered nor `http`, `https`, `blob`, `data` or `file` makes `spawn` throw `invalid_manifest`. |
+| `src` | The isolate module's URL, resolved against the document; or `<scheme>:<rest>` for a scheme registered in `KernelConfig.sources`, loaded by that scheme's loader module in the worker. A `src` of the form `<scheme>:<rest>`, without `//` after the colon, whose scheme is neither registered nor `http`, `https`, `blob`, `data` or `file`, makes `spawn` throw `invalid_manifest`. |
 | `surface?` | Where the isolate renders. Without one, the isolate is headless. Default: none. |
 | `config?` | Any value, passed to the isolate as `ctx.config`. Default: none. |
 | `grants?` | The topics it may publish to and subscribe to, and its other grants. Default: none. |

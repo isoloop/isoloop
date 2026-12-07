@@ -97,6 +97,7 @@ describe('a src with a scheme', () => {
       './a.js',
       '/a.js',
       'a.js',
+      'chrome-extension://abc/a.js',
     ])
       expect(srcKind(src, s)).toEqual({ kind: 'url' });
     expect(srcKind('mff:editor/X', s)).toEqual({ kind: 'unknown', scheme: 'mff' });

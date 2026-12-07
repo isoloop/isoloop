@@ -62,7 +62,7 @@ export type SrcKind =
   | { kind: 'url' }
   /** Through a registered scheme's loader. */
   | { kind: 'scheme'; scheme: string; rest: string }
-  /** `<scheme>:` that is neither registered nor a URL scheme. */
+  /** `<scheme>:`, without `//`, that is neither registered nor a URL scheme. */
   | { kind: 'unknown'; scheme: string };
 
 // A URL scheme per RFC 3986: a letter, then letters, digits, `+`, `-` or `.`.
@@ -76,5 +76,8 @@ export function srcKind(src: string, sources: Readonly<Record<string, SourceSche
   if (Object.hasOwn(sources, scheme))
     return { kind: 'scheme', scheme, rest: src.slice(scheme.length + 1) };
   if (URL_SCHEMES.has(scheme.toLowerCase())) return { kind: 'url' };
+  // `<scheme>://` is a URL with an authority, as a browser extension's
+  // `chrome-extension://…` is: it loads as a URL, as it did before schemes.
+  if (src.startsWith('//', scheme.length + 1)) return { kind: 'url' };
   return { kind: 'unknown', scheme };
 }
