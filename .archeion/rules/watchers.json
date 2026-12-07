@@ -1105,6 +1105,12 @@
         "date": "2026-12-07",
         "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
         "why": "A visual member on a hidden page gets no frames, so without a deadline it would stall the headless members on the same topic."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#622",
+        "why": "The deadline and the merged view in the shared watch code, which a pool's hub runs for its members."
       }
     ]
   },

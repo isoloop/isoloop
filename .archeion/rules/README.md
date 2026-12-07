@@ -4422,12 +4422,14 @@ History:
 
 ### `watch.pool-deadline`
 
+- **Code:** `packages/protocol/src/topics/watches.ts`
 - **Related:** `watch.settled`, `watch.pool-hub`
 - **Why:** A visual member on a hidden page gets no frames, so without a deadline it would stall the headless members on the same topic.
 
 History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · A visual member on a hidden page gets no frames, so without a deadline it would stall the headless members on the same topic.
+- 2026-12-07 · built · [#622](https://github.com/isoloop/isoloop/issues/622) · The deadline and the merged view in the shared watch code, which a pool's hub runs for its members.
 
 ### `watch.pool-values-frozen`
 
