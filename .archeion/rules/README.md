@@ -3971,7 +3971,7 @@ Reading the current value per key, beside a stream. Prefix `watch`.
 | `watch.version-pointers` | For each watch, the bus keeps the version it last sent per key as pointers into the log, with no copied values. They decide clears and reattach. |  | active, experimental | since `0.2.0` |
 | `watch.one-view-in-flight` | At most one view is in flight per watch: the bus sends the next only after the `seen` for the last. | `1 view in flight` | active, experimental | since `0.2.0` |
 | `watch.snapshot-parts` | A watch's first view carries every key it asked for, in parts of at most 512 values sent back to back; every part but the last carries `more`, and `onView` runs once after the last. | `512 values per part` | active, experimental | since `0.2.0` |
-| `watch.snapshot-grace` | The bus drops a topic's snapshot map 5 s after its last watch leaves, so a remount or a reattach within that time doesn't read the log again. | `5 s` | active, experimental | since `0.2.0` |
+| `watch.snapshot-grace` | The bus drops a topic's snapshot map 5 s after its last watch leaves, or, while a suspended isolate had a watch on the topic, 5 s after the last such isolate wakes or stops, so a remount or a reattach within that time doesn't read the log again. | `5 s` | active, experimental | since `0.2.0` |
 | `watch.fixed-constants` | The watch constants are fixed and internal: one view in flight, 512 values per part, 5 s of grace and 1,000 keys for the warning. There is no `KernelConfig.bus` setting for them. |  | active, experimental | since `0.2.0` |
 | `watch.settled` | A view is settled when its consumer is done with it: when `onView` returns or its promise settles, or for `useWatch` on the next animation frame after the render commits (16 ms later on a thread with no frame clock). A view several local watches share is settled when all of them are. |  | active, experimental | since `0.2.0` |
 | `watch.burst-rule` | A view that arrives less than one commit interval after the previous one gets its `seen` at once; any other view's `seen` rides on the next `commits`, or on a `commits` of its own when none goes out within one interval. |  | active, experimental | since `0.2.0` |
@@ -4250,13 +4250,14 @@ History:
 
 - **Code:** `packages/bus/src/broker/watch.ts`
 - **Related:** `watch.snapshot-parts`, `watch.snapshot-map-kept`
-- **Why:** The first watch of a topic reads the whole retained log once.
+- **Why:** W2 keeps the map for suspended isolates, so waking reads the keys and the records since, not the whole log (point 45).
 
 History:
 
 - 2026-11-25 · decided · [ADR 0023 · In the bus worker](../../docs/adr/0023-watchers.md#in-the-bus-worker) · The first watch of a topic reads the whole retained log once.
 - 2026-11-27 · built · [#476](https://github.com/isoloop/isoloop/issues/476) · Watches in the bus worker.
 - 2026-12-04 · shipped · [v0.2.0](https://github.com/isoloop/isoloop/releases/tag/v0.2.0) · First released in 0.2.0.
+- 2026-12-07 · amended · [ADR 0023 · In the bus worker](../../docs/adr/0023-watchers.md#in-the-bus-worker) · W2 keeps the map for suspended isolates, so waking reads the keys and the records since, not the whole log (point 45). Before: The bus drops a topic's snapshot map 5 s after its last watch leaves, so a remount or a reattach within that time doesn't read the log again.
 
 ### `watch.fixed-constants`
 
@@ -4489,12 +4490,14 @@ History:
 
 ### `watch.snapshot-map-kept`
 
+- **Code:** `packages/bus/src/broker/watch.ts`, `packages/bus/src/broker/broker.ts`
 - **Related:** `watch.snapshot-grace`, `watch.version-pointers`, `watch.wake-from-scratch`
 - **Why:** Once the 5 s grace had passed, a woken isolate's snapshot read the whole retained log again, so waking cost grew with the log.
 
 History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · Once the 5 s grace had passed, a woken isolate's snapshot read the whole retained log again, so waking cost grew with the log.
+- 2026-12-07 · built · [#618](https://github.com/isoloop/isoloop/issues/618) · The bus catches the map up on each snapshot and keeps it while a suspended isolate watched the topic, with a `suspended` flag on the host's `detach`.
 
 ### `watch.keyed-wake`
 

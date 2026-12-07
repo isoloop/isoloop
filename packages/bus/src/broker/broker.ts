@@ -727,9 +727,17 @@ export class Broker {
    * Disconnects an isolate, drops its subscriptions and leaves its groups,
    * which rebalance. With `keepOffsets` its commits stay, so a restart with
    * `from: 'committed'` resumes (I6). Replies to its pending requests are dropped.
+   * With `suspended`, the isolate is suspending (ADR 0001), visual or headless:
+   * the snapshot maps of the topics it watched outlive the grace until it
+   * attaches again or is detached without it (ADR 0023, point 45).
    */
-  detach(isolateId: string, keepOffsets: boolean, opts: { wake?: boolean } = {}): void {
+  detach(
+    isolateId: string,
+    keepOffsets: boolean,
+    opts: { wake?: boolean; suspended?: boolean } = {},
+  ): void {
     if (!opts.wake) this.#unsleep(isolateId);
+    if (!opts.suspended) this.#watches.release(isolateId);
     const conn = this.#conns.get(isolateId);
     if (!conn) return;
     this.#conns.delete(isolateId);
@@ -742,11 +750,32 @@ export class Broker {
     }
     conn.subs.clear();
     // A watch wakes a suspended isolate as a subscription does (ADR 0023, point 24).
-    for (const topic of this.#watches.drop(conn)) if (opts.wake) this.#sleep(topic, isolateId);
+    for (const topic of this.#watches.drop(conn, opts.suspended ?? false))
+      if (opts.wake) this.#sleep(topic, isolateId);
     if (!keepOffsets) {
       for (const name of this.#topics.keys()) this.#forgotten.add(`${name}\u0000${isolateId}`);
     }
     conn.port.close();
+  }
+
+  /**
+   * Records read from the log for `topic`'s watch views and snapshots
+   * (ADR 0023, point 45). For tests and benches.
+   *
+   * @internal
+   */
+  watchReads(topic: string): number {
+    return this.#watches.reads(topic);
+  }
+
+  /**
+   * How many keys `topic`'s snapshot map holds, or `undefined` without one.
+   * For tests.
+   *
+   * @internal
+   */
+  watchSnapshotKeys(topic: string): number | undefined {
+    return this.#watches.snapshotKeys(topic);
   }
 
   /**
