@@ -368,7 +368,7 @@ type InspectIsolate = {
 | `id` | The isolate's id. |
 | `state` | Its `IsolateState`. |
 | `pool?` | The pool it runs in; absent for a worker of its own. |
-| `source?` | **Experimental.** Where its code came from, for an isolate whose `src` names a source scheme registered in `KernelConfig.sources` (ADR 0027). Absent for an isolate loaded by URL. `scheme` is the scheme's name and `detail` is what follows `<scheme>:` in its `src`. |
+| `source?` | **Experimental.** Where its code came from, for an isolate whose `src` names a source scheme registered in `KernelConfig.sources`. Absent for an isolate loaded by URL. `scheme` is the scheme's name and `detail` is what follows `<scheme>:` in its `src`. |
 | `lastBeatAt` | `performance.now()` on the host when its last beat arrived. |
 | `lagMs` | How late its worker's last beat fired, past the heartbeat interval, in ms. It keeps the last beat's value while the worker is blocked and sends no beat. To see a block in progress, read `state` and the time since `lastBeatAt`. |
 | `restarts` | Restarts after a crash since it was spawned. |

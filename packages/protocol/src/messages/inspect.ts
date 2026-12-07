@@ -26,8 +26,9 @@ export type InspectIsolate = {
   pool?: string;
   /**
    * Where its code came from, for an isolate whose `src` names a source scheme registered in
-   * `KernelConfig.sources` (ADR 0027). Absent for an isolate loaded by URL. `scheme` is the scheme's name and
-   * `detail` is what follows `<scheme>:` in its `src`. @experimental
+   * `KernelConfig.sources`. Absent for an isolate loaded by URL. `scheme` is the scheme's name and
+   * `detail` is what follows `<scheme>:` in its `src`.
+   * @experimental
    */
   source?: { scheme: string; detail: string };
   /** `performance.now()` on the host when its last beat arrived. */
