@@ -186,6 +186,7 @@ export function createVanillaIsolate(
   const awake = createKeepAwake();
   const bus = createBusClient(init.busPort, {
     ...(init.wake ? { wake: true } : {}),
+    ...(init.dev === true ? { dev: true } : {}),
     ...(init.commitIntervalMs === undefined ? {} : { commitIntervalMs: init.commitIntervalMs }),
     onError: (err) => {
       const p =

@@ -6,7 +6,7 @@
 
 **Depends on:** 0.1 ([M4](m4-devtools-release.md)). `bus.watch` and `useWatch` add to the isolate seam, which [ADR 0019](../adr/0019-versioning-and-releases.md) allows only in a minor. Its phases ship across three minors (the [releases table](roadmap.md#releases)): W1 in `0.2.0`, W2 in `0.3.0` with the other bus work, and W3 in `0.4.0` next to [M5 Shared-memory engine](m5-shared-memory-engine.md).
 
-**Status:** proposed 2026-11-21 in a design exploration; W0 grilled 2026-11-25 (Q1–Q30, yes to all). [ADR 0023](../adr/0023-watchers.md) accepted 2026-11-25; W1 can start. Tasks 2 to 8 merged 2026-11-27 (#475, #476, #478, #480, #481, #486, #485, #487); the gaps they found are settled in the ADR's four 2026-11-27 amendments. Task 10 (the plant probe, isoloop/web#355) and the plant half of task 11 (isoloop/web#360: every record reached its watcher on all three engines, no cost beyond the spread between rounds) merged 2026-11-28 and 2026-11-29. Task 9 (isoloop/web#345) failed the markets WebKit parity test under `placement=one` on CI (isoloop/web#352): `useWatch` settled each view at once, so it rendered about once per record instead of once per frame; fixed in #535 (ADR 0023 points 21 and 22 amended). Task 9 (isoloop/web#345) merged 2026-11-29 on `0.2.0-next.1`, once isoloop/web#352 turned out to be the parity test's settle check (fixed in isoloop/web#365; `main` failed it too). Task 11 measured on bench machine 1 and written up (isoloop/web#360 plant, isoloop/web#367 markets, the post [m8-watchers-w1](../posts/m8-watchers-w1.md)). **W1 delivered 2026-11-30**; it ships with `0.2.0`. See *Done-when check (W1)* below.
+**Status:** proposed 2026-11-21 in a design exploration; W0 grilled 2026-11-25 (Q1–Q30, yes to all). [ADR 0023](../adr/0023-watchers.md) accepted 2026-11-25; W1 can start. Tasks 2 to 8 merged 2026-11-27 (#475, #476, #478, #480, #481, #486, #485, #487); the gaps they found are settled in the ADR's four 2026-11-27 amendments. Task 10 (the plant probe, isoloop/web#355) and the plant half of task 11 (isoloop/web#360: every record reached its watcher on all three engines, no cost beyond the spread between rounds) merged 2026-11-28 and 2026-11-29. Task 9 (isoloop/web#345) failed the markets WebKit parity test under `placement=one` on CI (isoloop/web#352): `useWatch` settled each view at once, so it rendered about once per record instead of once per frame; fixed in #535 (ADR 0023 points 21 and 22 amended). Task 9 (isoloop/web#345) merged 2026-11-29 on `0.2.0-next.1`, once isoloop/web#352 turned out to be the parity test's settle check (fixed in isoloop/web#365; `main` failed it too). Task 11 measured on bench machine 1 and written up (isoloop/web#360 plant, isoloop/web#367 markets, the post [m8-watchers-w1](../posts/m8-watchers-w1.md)). **W1 delivered 2026-11-30**; it ships with `0.2.0`. See *Done-when check (W1)* below. **W2 grilled 2026-12-07** (Q1–Q24, yes to all; each of the three rounds reviewed by a separate agent before the maintainer answered): see *Decisions (W2)* and *Tasks (W2)* below, and ADR 0023's 2026-12-07 amendment (points 35 to 48). Task 1, the amendment, accepted 2026-12-07 (#606).
 
 ## Phases
 
@@ -14,7 +14,7 @@
 | --- | --- | --- | --- |
 | W0 Decide | ADR | [ADR 0023](../adr/0023-watchers.md) | ADR accepted |
 | W1 Watchers | `0.2.0`, `@experimental` | Views built from the log in the bus worker; `watch`, `view` and `unwatch` messages, `seen` at once in a burst and in `commits` otherwise; `bus.watch`; `useWatch`; the dev warning; devtools rows with the conflation ratio in plain words | Markets: fewer messages. Plant: no regression. Equivalence tests pass |
-| W2 Pools and wake | `0.3.0` | One watch per pool worker, values handed to members read-only; wake from suspension from a snapshot. The host loads its watch code on the first `kernel.watch`, so pages that never watch don't carry it (ADR 0023, Consequences). Grilled before it starts | Wake cost flat as topics grow. Pool tests pass |
+| W2 Pools and wake | `0.3.0` | One watch per pool worker, values handed to members read-only; wake from suspension from a snapshot. The host loads its watch code on the first `kernel.watch`, so pages that never watch don't carry it (ADR 0023, Consequences). Grilled 2026-12-07 (*Decisions (W2)*) | Wake cost flat as topics grow. Pool tests pass (made concrete in *Decisions (W2)*, 7) |
 | W3 Shared slots | `0.4.0` | One `SharedArrayBuffer` per topic, written only by the bus worker under a sequence lock; message fallback when the page isn't cross-origin isolated. Uses [M5](m5-shared-memory-engine.md)'s cross-origin isolated setup, and ships whether or not M5's engine wins. Slot sizes decided in an amendment to ADR 0023 first | No messages per update. Torn-read fuzz test clean. Faster than messages |
 
 W1 carries most of the gain. W2 and W3 optimise the same API.
@@ -84,6 +84,59 @@ Found on the way, not part of W1: `useWatch` rendered about once per record unti
 | 12 | **`0.2.0` changesets and the done-when check:** minor changesets for runtime, host, react, preact, bus and protocol; the plans README row | with the release | library | `.changeset/`, `docs/plans/README.md` | CI | 2–11 |
 
 Tasks 6 and 7 run in parallel after 4. Tasks 9 and 10 need a `0.2.0-next.N` on npm with tasks 2–5 in it.
+
+## Decisions (W2, 2026-12-07, grilled; maintainer, yes to all)
+
+Three rounds, Q1–Q24. Each round's recommendations were checked against the code by a separate agent before the maintainer answered, and its corrections were folded in. [ADR 0023](../adr/0023-watchers.md)'s 2026-12-07 amendment has them in full, as points 35 to 48 and amendments to points 6, 11 to 14, 16, 19 to 21, 23 to 25, 28 and 34.
+
+1. **One hub connection per pool worker** (Q1, Q13, Q19; point 35). A bus port of the worker's own, opened when the worker starts and sent in its own message, runs one instance of the shared watch code; members' watches are its locals. Own workers and the host keep W1's shape. Not taken: views on one member's port, which breaks point 13's ordering, and grouping in the runtime alone.
+2. **Members name their pool at `attach`, with a token per instance** (Q10, Q17; point 36). `join` and `leave` on the hub's port, for every member's watch; the bus holds a `join` that arrives before its `attach`.
+3. **Grants per member at `join`** (Q10, Q22; point 37). A member is served only after its join is accepted; a refused join fails that member alone.
+4. **Joining and leaving** (Q10, Q18; point 38). A covered join is served from the hub's values; a join with new keys re-watches with `have`; the union shrinks 5 s after a leave, and views touching only unread keys meanwhile settle on the commit interval; the bus ends the hub's watch on a topic when its last member leaves.
+5. **A 100 ms deadline per member** (Q11; point 39). A member that hasn't settled a view is skipped and gets one merged view later; within a member, point 21 is unchanged. It covers a hidden page, where a visual member gets no frames.
+6. **Values frozen** (Q2, Q12, Q23; point 40). Once, deeply, when the hub applies a view; dev mode freezes in every placement. Typed arrays and `DataView` skipped; `ArrayBuffer`, `Map`, `Set` and `Date` a documented gap; no copies. The freezing code is passed in, so the host's lazy entry doesn't carry it.
+7. **The done-when, made concrete** (Q7). A CI bus bench asserts records read on wake (time reported), with the records added while asleep fixed and the retained log at 1k, 10k and 100k records; it also covers a keyed sleeper through heavy traffic, a visual isolate's wake, and a wake right after a bus restart, stated as not flat. A pool test asserts one view built in the bus per change, each member getting only its keys, and a member leaving and being moved by the balancer. Markets under `placement=one` and `teams` measured on bench machine 1 before and after, through a fork, and written up.
+8. **Busy time and idleness per member** (Q8, Q9; point 41). `onView` billed to its member; the hub's work split among the members whose keys changed; a view is a delivery only for the members it called.
+9. **Stopping and sleeping** (Q18, Q19, Q20; point 42). A member's watches end after its shutdown handlers settle; no `leave` on suspend, so its `detach` with `wake` makes its own sleeper entries; the hub's detach is plain.
+10. **Errors per member** (Q22; point 43), and **reattach** (Q15; point 44): the pool's hub rebinds as a whole and re-sends its joins before each `watch`.
+11. **Waking from a kept snapshot map** (Q3; point 45). Caught up on every use; kept while any suspended isolate, visual included, had a watch on the topic.
+12. **Keyed sleepers wake only for their keys** (Q4; point 46), one lookup per append on topics that have one.
+13. **The host's watch code loads lazily** (Q5, Q21, Q23; point 47), from an `@internal` `@isoloop/protocol/watches` entry that also holds a watch-connection helper the host and the hub share; a Vite bundle guard.
+14. **Devtools** (Q14, Q16; point 48). `records` and `values` per hub, member watches as their own figure, kept snapshot maps per topic; the wide-watch warning names the member.
+15. **One ADR amendment, reviewed alone** (Q6), and the task table below (Q24). Tasks that change `bootstrap.ts`, `kernel.ts` or the loader start after M9 Large-file editor task L1 (source schemes) merges and reuse its per-worker structure.
+
+## Tasks (W2)
+
+| # | Task | Depends on | Waits for M9 L1 | Review | Who builds |
+| --- | --- | --- | --- | --- | --- |
+| 1 | **ADR 0023 amendment** (points 35 to 48 and the amended points), the rules and this plan | the grilling | no | Maintainer | Opus fork |
+| 2 | **`@isoloop/protocol/watches`:** the watch code moved to an `@internal` subpath export, with the watch-connection helper (call ids, the `seen` timer, point 47); the host's watch connection switches to it. Tests: the existing watch tests pass unchanged | 1 | no | Steward | Sonnet agent |
+| 3 | **Host lazy load:** `import()` on the first `kernel.watch`, the queue, the retry that serves queued watches, the synchronous throw without contracts; a bundle guard that builds a Vite app with and without `kernel.watch`; the bundle-size page | 2 | no (a small change to `kernel.ts` or `controller.ts`, either order) | Steward | Sonnet agent |
+| 4 | **Bus, snapshot maps:** caught up on every snapshot use, kept past the grace while a suspended isolate had a watch (a `detach` flag from the host, visual isolates too), a records-read counter for the bench (points 16, 19, 45) | 1 | no | Steward | Opus fork |
+| 5 | **Bus, keyed sleepers:** the `Map<key, Set<isolateId>>` index, wake told the record's key (point 46) | 4 | no | Steward | Opus fork |
+| 6 | **Shared watch code, members:** locals grouped by member, the 100 ms deadline and the merged view, the 5 s leave grace and its commit-interval settle, `delivered` and `onError` per member, the busy and freeze hooks passed in (points 38, 39, 41, 43); the W1 tests pass unchanged for one group | 2 | no | Steward | Opus fork |
+| 7 | **Freezing:** the deep-freeze helper (stops at frozen values, skips `ArrayBuffer.isView`); freezing in dev for own workers and the host (point 40) | 1 | no | Steward | Sonnet agent |
+| 8 | **Bus, hub connections:** the pool and token in `attach`; `join` and `leave`, held joins, a grant check per member, ending a hub watch when its last member leaves, per-member sleeper entries at a member's `detach`; the metrics and the wide-watch warning by member (points 35 to 38, 42, 48) | 4, 5 | no | Steward | Opus fork |
+| 9 | **Host, hub ports:** a port at pool start and its message, the loader hooks at pool start and end, the rebind after a bus restart, the controller's special case and the ports row (points 35, 42, 44) | 8 | yes (`kernel.ts`, `loader.ts`) | Steward | Opus fork |
+| 10 | **Runtime hub:** in `bootstrap.ts` and the bus client, routing members' watches to the hub, the billing hooks, ending a member's watches at shutdown (no `leave` on suspend), freezing on apply (points 35, 40 to 42) | 6, 7, 8, 9 | yes (`bootstrap.ts`) | Steward | Opus fork |
+| 11 | **Devtools:** member watches, the per-hub ratio, kept snapshot maps per topic (point 48) | 8 | no | Steward | Sonnet agent |
+| 12 | **Tests, bench and guide:** the CI bus bench on records read and the pool tests (*Decisions (W2)*, 7); the watchers guide and `limits.md` (freezing and its gap, the deadline, waking); TSDoc; changesets | 5, 10 | no | Maintainer (guide) | Sonnet agent |
+| 13 | **Markets on bench machine 1,** before and after, under `placement=one` and `teams`, written up | 10 | no | Maintainer (write-up) | Fork on bench machine 1, on the maintainer's word |
+
+Tasks 2 to 8 and 11 can run alongside M9 Large-file editor task L1. One PR per task; the steward's rows merge on green.
+
+**Open, for the maintainer's review of task 1:** the registry gains W2's rules as `decided` for `0.3.0`, and the W1 rules W2 changes (`watch.values-not-frozen`, `watch.many-watches`, `watch.settled`, `watch.snapshot-grace`, `watch.wake-from-scratch`, `watch.no-work-on-append`, `watch.fixed-constants`, `watch.metrics-rows`, `watch.wide-watch-warning`, `watch.host-shares`) keep their released wording and link the new rules. `rules:ship` doesn't amend them, so the task that builds each change adds their `amended` events in its own PR:
+
+| W1 rule | Amended by task |
+| --- | --- |
+| `watch.host-shares` | 2 |
+| `watch.snapshot-grace` | 4 |
+| `watch.no-work-on-append`, `watch.wake-from-scratch` | 5 |
+| `watch.settled`, `watch.fixed-constants` | 6 |
+| `watch.values-not-frozen` | 7 |
+| `watch.many-watches`, `watch.wide-watch-warning`, `watch.metrics-rows` | 8 |
+
+`0.3.0`'s version PR checks that none is left.
 
 ## Open risks
 

@@ -613,7 +613,16 @@ export interface Kernel {
    * share the key `null`. A key leaves the view when retention removes its
    * newest record. The host's watches on one topic share one watch on the
    * bus. After a bus restart the watch carries on; a memory topic the restart
-   * lost comes back empty, with every key it had in `changed`.
+   * lost comes back empty, with every key it had in `changed`. Treat the
+   * values as read-only; with `dev: true` they are deep-frozen, so a change
+   * throws in strict code.
+   *
+   * The watch code loads on the first call, as a chunk of its own, so a page
+   * that never calls `watch` doesn't carry it. `watch` still returns at once:
+   * watches made while the chunk loads wait and start when it arrives, and
+   * the function it returns drops a watch that hasn't started. If the chunk
+   * fails to load, the error is logged, the waiting watches stay queued, and
+   * the next `watch` loads it again and starts them.
    * @param topic The topic, from the contracts.
    * @param onView Called with the whole view and the keys that changed; the
    *   next view waits until it returns or its promise settles.
@@ -1087,8 +1096,11 @@ export function createKernel(config: KernelConfig): Kernel {
     slot.loaded.terminate();
     slot.loaded = null;
     // A suspended headless isolate is woken by records on its topics (ADR 0001).
+    // Visual or headless, a suspended isolate's watched topics keep their
+    // snapshot maps for its wake (ADR 0023, point 45).
     controller?.detach(slot.manifest.id, {
       wake: slot.sup.state === 'suspended' && !slot.manifest.surface,
+      suspended: slot.sup.state === 'suspended',
     });
     if (closing.get(slot.manifest.id) === slot) closing.delete(slot.manifest.id);
     slot.onClosed();

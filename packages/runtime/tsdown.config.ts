@@ -11,7 +11,7 @@ export default defineConfig([
     platform: 'browser' as const,
     dts: false,
     clean: false,
-    deps: { alwaysBundle: ['@isoloop/protocol', /^@isoloop\/dom\//] },
+    deps: { alwaysBundle: [/^@isoloop\/protocol(\/|$)/, /^@isoloop\/dom\//] },
     // The on-demand imports stay in the same file.
     outputOptions: { inlineDynamicImports: true },
   })),

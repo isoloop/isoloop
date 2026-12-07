@@ -274,7 +274,10 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
         return;
       }
       case 'detach':
-        b.detach(msg.p.isolateId, msg.p.keepOffsets, { wake: msg.p.wake ?? false });
+        b.detach(msg.p.isolateId, msg.p.keepOffsets, {
+          wake: msg.p.wake ?? false,
+          suspended: msg.p.suspended ?? false,
+        });
         return;
       case 'publish': {
         const { id } = msg;
