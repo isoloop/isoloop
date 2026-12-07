@@ -216,7 +216,7 @@ From a review of `@isoloop/federation` (isoloop#608) and the source in the feed 
 
 ### Decisions after the second review (2026-12-07, grilled; maintainer, yes to all)
 
-After an independent review of the earlier items, grilled with the maintainer (Q27–Q31). Q27 to Q30 are in [ADR 0027](../adr/0027-source-schemes.md) point 14.
+After an independent review of the earlier items, grilled with the maintainer (Q27–Q31). Q27 to Q30 are in [ADR 0027](../adr/0027-source-schemes.md) point 14. Q24 to Q26 were answered first and refined by Q27 to Q29: Q24 (two copies are documented, with no code change) is refined by decision 60; Q25 (`isolateOrigins` adds `worker-src`) is decision 61; Q26 (the TSDoc gives no version numbers) is refined by decision 59.
 
 59. **Shared subpaths use the package root's version** (Q27), since that's the version the remote's bundler records. A test pins the Vite and Rsbuild readings.
 60. **A remote uses the loader's copy** (Q28) when the loader's version is equal to or newer than the remote's own bundled copy; otherwise it keeps its own and the worker holds two. The `requiredVersion` range alone isn't the trigger, and a test covers a loader above the range. A1: the shell and the editor remote use one exact `preact` version, and A1's smoke spec asserts that no `mf:` warning is printed.
