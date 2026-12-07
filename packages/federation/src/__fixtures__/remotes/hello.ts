@@ -2,32 +2,45 @@
 // says which remote it came from, which copy of the shared probe it got, and
 // the loader's messages so far.
 import { token } from 'iso-fixture-probe';
+import { subToken } from 'iso-fixture-probe/sub';
 
 /** The remote's name, defined by its build. */
 declare const REMOTE_NAME: string;
 
 const PROBE = Symbol.for('isoloop.test.probe');
+const SUB = Symbol.for('isoloop.test.probe-sub');
 const WARNINGS = Symbol.for('isoloop.test.warnings');
 
-/** Which remote this is, and whether it got the loader's copy of the probe. */
-export function describe(): { remote: string; probe: string } {
+/** Which remote this is, and which copy of the shared probe and of its subpath it got. */
+export function describe(): { remote: string; probe: string; sub: string } {
   return {
     remote: REMOTE_NAME,
     probe: token === Reflect.get(globalThis, PROBE) ? 'loader' : 'own',
+    sub: subToken === Reflect.get(globalThis, SUB) ? 'loader' : 'own',
   };
 }
+
+function span(cls: string, text: string): HTMLSpanElement {
+  const el = document.createElement('span');
+  el.setAttribute('class', cls);
+  el.textContent = text;
+  return el;
+}
+
+// The messages about the subpath apart from those about the probe itself.
+const isSub = (m: string): boolean => m.includes('"iso-fixture-probe/sub"');
 
 export default {
   start(ctx: { root?: Element }): void {
     // The runtime starts it after its load returned, so the load's messages are in.
     const d = describe();
     const warnings: unknown = Reflect.get(globalThis, WARNINGS);
-    const out = document.createElement('span');
-    out.setAttribute('class', 'src');
-    out.textContent = `${d.remote}|probe=${d.probe}`;
-    const said = document.createElement('span');
-    said.setAttribute('class', 'warnings');
-    said.textContent = Array.isArray(warnings) ? warnings.join('\n') : '';
-    ctx.root?.append(out, said);
+    const lines = Array.isArray(warnings) ? warnings.map(String) : [];
+    ctx.root?.append(
+      span('src', `${d.remote}|probe=${d.probe}`),
+      span('warnings', lines.filter((m) => !isSub(m)).join('\n')),
+      span('sub', `sub=${d.sub}`),
+      span('sub-warnings', lines.filter(isSub).join('\n')),
+    );
   },
 };

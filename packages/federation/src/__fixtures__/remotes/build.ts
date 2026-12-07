@@ -26,7 +26,11 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 const dist = `${here}dist/`;
 
 const exposes = { './Hello.isolate': './hello.ts' };
-const shared = { 'iso-fixture-probe': { singleton: true, requiredVersion: '^1.0.0' } };
+const shared = {
+  'iso-fixture-probe': { singleton: true, requiredVersion: '^1.0.0' },
+  // A subpath with a package.json of its own (0.5.0), as `preact/hooks` has.
+  'iso-fixture-probe/sub': { singleton: true, requiredVersion: '^1.0.0' },
+};
 
 async function viteRemote(): Promise<void> {
   // The Vite plugin turns itself off when it sees a test runner, as it does

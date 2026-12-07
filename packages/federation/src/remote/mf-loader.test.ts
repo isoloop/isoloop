@@ -39,6 +39,11 @@ function kernel(loaderUrl = loader): Kernel {
   return k;
 }
 
+const OLDER = (v: string) =>
+  `it uses its own copy, since the loader's ${v} is older than its own, so this worker holds two`;
+const NEWER = (v: string) =>
+  `it uses the loader's ${v}, which is newer than its own, whatever range its build asks for`;
+
 const until = (ok: () => boolean, timeout = 10_000) => vi.waitUntil(ok, { timeout, interval: 10 });
 
 function visual(k: Kernel) {
@@ -54,7 +59,9 @@ function visual(k: Kernel) {
       ?.textContent ?? undefined;
   const text = (id: string) => shown(id, 'src');
   const warnings = (id: string) => shown(id, 'warnings');
-  return { spawn, text, warnings };
+  const sub = (id: string) => shown(id, 'sub');
+  const subWarnings = (id: string) => shown(id, 'sub-warnings');
+  return { spawn, text, warnings, sub, subWarnings };
 }
 
 async function crashOf(src: string): Promise<string> {
@@ -136,10 +143,15 @@ describe('isolates from Module Federation remotes', () => {
   // bundler's runtime's choice; the suite pins it, so a bump that changes it
   // fails here.
   it.each([
-    ['vite', '0.9.0', 'own', 'it uses its own copy, so this worker holds two'],
-    ['vite', '1.1.0', 'loader', "it uses the loader's 1.1.0"],
-    ['rsbuild', '0.9.0', 'own', 'it uses its own copy, so this worker holds two'],
-    ['rsbuild', '1.1.0', 'loader', "it uses the loader's 1.1.0"],
+    ['vite', '0.9.0', 'own', OLDER('0.9.0')],
+    ['vite', '1.1.0', 'loader', NEWER('1.1.0')],
+    ['rsbuild', '0.9.0', 'own', OLDER('0.9.0')],
+    ['rsbuild', '1.1.0', 'loader', NEWER('1.1.0')],
+    // Above the remote's `requiredVersion` range (^1.0.0): both runtimes still
+    // give the remote the loader's copy, since the module is a singleton, and
+    // the loader says so.
+    ['vite', '2.0.0', 'loader', NEWER('2.0.0')],
+    ['rsbuild', '2.0.0', 'loader', NEWER('2.0.0')],
   ])(
     'the %s remote, with the loader at %s, uses the %s copy and says so',
     async (remote, mine, copy, uses) => {
@@ -153,6 +165,27 @@ describe('isolates from Module Federation remotes', () => {
       expect({ shown: text('A'), said: warnings('A') }).toEqual({
         shown: `${remote}|probe=${copy}`,
         said: `mf: remote "${remote}" brought "iso-fixture-probe" 1.0.0, and the loader provides ${mine}; ${uses}`,
+      });
+    },
+  );
+
+  // A subpath with a package.json of its own (`iso-fixture-probe/sub` is
+  // 0.5.0, its root 1.0.0), as `preact/hooks` has. The loader gives it 9.9.9,
+  // so the message shows the version each bundler recorded for the remote's
+  // copy. Vite records the package root's version; Rsbuild reads the
+  // subpath's own package.json, so the two differ.
+  it.each([
+    ['vite', '1.0.0'],
+    ['rsbuild', '0.5.0'],
+  ])(
+    'the %s remote records %s for a subpath, and the loader provides another',
+    async (remote, recorded) => {
+      const { spawn, text, sub, subWarnings } = visual(kernel(`${loader}#probe=1.0.0&sub=9.9.9`));
+      spawn('A', `mf:${remote}/Hello.isolate`);
+      await until(() => text('A') !== undefined);
+      expect({ sub: sub('A'), said: subWarnings('A') }).toEqual({
+        sub: 'sub=loader',
+        said: `mf: remote "${remote}" brought "iso-fixture-probe/sub" ${recorded}, and the loader provides 9.9.9; it uses the loader's 9.9.9, which is newer than its own, whatever range its build asks for`,
       });
     },
   );

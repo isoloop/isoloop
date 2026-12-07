@@ -74,6 +74,30 @@ export type RemoteLoader = {
   add(remotes: MfRemotes): void;
 };
 
+const parse = (v: string): number[] | undefined =>
+  /^\d+\.\d+\.\d+$/.test(v) ? v.split('.').map(Number) : undefined;
+
+/**
+ * Whether `mine` is newer or older than every one of `others`, when all are
+ * plain `major.minor.patch` versions; undefined when they're mixed or any
+ * isn't (a prerelease), so the message claims no order it can't show.
+ */
+function compare(mine: string, others: readonly string[]): 'newer' | 'older' | undefined {
+  const a = parse(mine);
+  if (a === undefined) return undefined;
+  const sign = (b: number[]): number => {
+    for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return (a[i] ?? 0) - (b[i] ?? 0);
+    return 0;
+  };
+  const signs = others.map((o) => {
+    const b = parse(o);
+    return b === undefined ? 0 : sign(b);
+  });
+  if (signs.every((n) => n > 0)) return 'newer';
+  if (signs.every((n) => n < 0)) return 'older';
+  return undefined;
+}
+
 /** Tells copies in the share scope apart. */
 function key(e: ScopeEntry): string {
   return `${e.pkg}\u0000${e.version}\u0000${e.from}`;
@@ -160,11 +184,12 @@ export function createRemoteLoader(o: RemoteLoaderOptions): RemoteLoader {
       // The runtime asks for the loader's copy once per instance: when an
       // earlier load already took it, this one can't tell which copy it got.
       const brought = `mf: ${from} brought "${pkg}" ${others.join(', ')}, and the loader provides ${mine};`;
+      const order = compare(mine, others);
       const uses = takenBefore.has(pkg)
         ? `it uses the loader's ${mine} if that meets its build's requiredVersion, else its own copy`
         : federation.taken().has(pkg)
-          ? `it uses the loader's ${mine}`
-          : 'it uses its own copy, so this worker holds two';
+          ? `it uses the loader's ${mine}${order === 'newer' ? ', which is newer than its own, whatever range its build asks for' : ''}`
+          : `it uses its own copy${order === 'older' ? `, since the loader's ${mine} is older than its own,` : ','} so this worker holds two`;
       warn(`${brought} ${uses}`);
     }
   };
