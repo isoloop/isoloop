@@ -1102,6 +1102,7 @@
     "status": "decided",
     "experimental": true,
     "values": ["100 ms"],
+    "code": ["packages/protocol/src/topics/watches.ts"],
     "related": ["watch.settled", "watch.pool-hub"],
     "target": "0.3.0",
     "keywords": ["pools", "timeouts", "tabs"],
@@ -1111,6 +1112,12 @@
         "date": "2026-12-07",
         "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
         "why": "A visual member on a hidden page gets no frames, so without a deadline it would stall the headless members on the same topic."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#622",
+        "why": "The deadline and the merged view in the shared watch code, which a pool's hub runs for its members."
       }
     ]
   },

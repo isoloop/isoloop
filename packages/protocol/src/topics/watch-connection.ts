@@ -11,7 +11,7 @@
  */
 import type { CallResult } from '../errors/errors';
 import type { BusToIsolate, IsolateToBus } from '../messages/bus';
-import { createWatches, type Watches } from './watches';
+import { createWatches, type WatchMember, type WatchMemberHooks, type Watches } from './watches';
 
 /** The end of a bus port a watch connection writes to. @internal */
 export type WatchPort = { postMessage(msg: IsolateToBus): void };
@@ -21,14 +21,17 @@ export type WatchConnectionOptions = {
   /** `KernelConfig.bus.commitIntervalMs`. */
   intervalMs: number;
   now: () => number;
-  onError: (err: unknown) => void;
-  /** A view came: counts as a delivery for the idle report. */
-  delivered: () => void;
+  /** An error, with the pool member it belongs to (a hub only). */
+  onError: (err: unknown, member?: WatchMember) => void;
+  /** A view counts as a delivery for the idle report, per member on a hub. */
+  delivered: (member?: WatchMember) => void;
+  /** A pool hub's hooks for its members. Default: none. */
+  members?: WatchMemberHooks;
   /** True while there's no bus to call: calls then fail at once. Default: never. */
   isDown?: () => boolean;
   /** Prefix of the call ids. Default `w`. */
   idPrefix?: string;
-  /** The dev freeze of point 40, passed on to the watches. */
+  /** The dev freeze, passed on to the watches. */
   freeze?: (value: unknown) => void;
 };
 
@@ -37,6 +40,10 @@ export type WatchConnection = {
   watches: Watches;
   /** The port to use from now on; `null` for none. Calls waiting on the old one are dropped. */
   bind(port: WatchPort | null): void;
+  /** Sends a message on the port; dropped while there's none. */
+  send(msg: IsolateToBus): void;
+  /** Sends a call and resolves with its `result`; fails at once while the bus is down. */
+  call(msg: IsolateToBus): Promise<CallResult>;
   /** Feeds a message from the bus: a `view` or the `result` of a call. */
   receive(msg: BusToIsolate): void;
   /** Settles every call waiting for its `result` with this failure. */
@@ -72,20 +79,24 @@ export function createWatchConnection(o: WatchConnectionOptions): WatchConnectio
     if (seen.length > 0) port?.postMessage({ v: 1, t: 'commits', p: { offsets: [], seen } });
   };
 
+  // Dropped while there's no port.
+  const send = (msg: IsolateToBus): void => {
+    port?.postMessage(msg);
+  };
+
+  const call = (msg: IsolateToBus): Promise<CallResult> => {
+    const p = port;
+    if (!p || o.isDown?.()) return Promise.resolve(BUS_DOWN);
+    const id = `${prefix}${++nextId}`;
+    return new Promise((settle) => {
+      calls.set(id, settle);
+      p.postMessage({ ...msg, id });
+    });
+  };
+
   const watches = createWatches({
-    // Dropped while there's no port.
-    send: (msg: IsolateToBus) => {
-      port?.postMessage(msg);
-    },
-    call: (msg) => {
-      const p = port;
-      if (!p || o.isDown?.()) return Promise.resolve(BUS_DOWN);
-      const id = `${prefix}${++nextId}`;
-      return new Promise((settle) => {
-        calls.set(id, settle);
-        p.postMessage({ ...msg, id });
-      });
-    },
+    send,
+    call,
     now: o.now,
     onError: o.onError,
     intervalMs: o.intervalMs,
@@ -99,10 +110,13 @@ export function createWatchConnection(o: WatchConnectionOptions): WatchConnectio
     },
     delivered: o.delivered,
     ...(o.freeze ? { freeze: o.freeze } : {}),
+    ...(o.members ? { members: o.members } : {}),
   });
 
   return {
     watches,
+    send,
+    call,
     bind(next) {
       port = next;
       // Calls sent on the old port have no answer coming. A watch sent there

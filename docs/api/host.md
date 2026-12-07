@@ -747,7 +747,7 @@ type KernelConfig = {
 | `dev?` | Development checks: the bus checks every schema output with `structuredClone`, and the console warns about a `keepAwake()` hold older than 10 minutes and about tags put into `document.head`. Default false. |
 | `agents?` | **Experimental.** Tools for agents: which requestable topics agents may call through the dev MCP or WebMCP. Without it nothing is exposed. Default: none. |
 | `bus?` | The bus's own settings. |
-| `sources?` | **Experimental.** Source schemes, by name: a manifest `src` of the form `<scheme>:<rest>` is loaded in the worker by that scheme's loader module, which gets `rest` and the scheme's `data`. A name is lowercase letters, digits and `-`; `http`, `https`, `blob`, `data`, `file` and `isoloop` are reserved. A malformed or reserved entry, or `data` that doesn't survive `structuredClone`, makes `createKernel` throw `invalid_config`. Default: none. |
+| `sources?` | **Experimental.** Source schemes, by name: a manifest `src` of the form `<scheme>:<rest>` is loaded in the worker by that scheme's loader module, which gets `rest` and the scheme's `data`. A name starts with a lowercase letter, then lowercase letters, digits and `-`; `http`, `https`, `blob`, `data`, `file` and `isoloop` are reserved. A malformed or reserved entry, or `data` that doesn't survive `structuredClone`, makes `createKernel` throw `invalid_config`. Default: none. |
 
 **Guides:** [Getting started](../guide/getting-started.md).
 

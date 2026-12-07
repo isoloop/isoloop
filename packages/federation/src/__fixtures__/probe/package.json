@@ -4,5 +4,12 @@
   "private": true,
   "description": "A shared module for @isoloop/federation's tests: whoever imports it can tell which copy it got.",
   "type": "module",
-  "exports": "./index.js"
+  "exports": {
+    ".": "./index.js",
+    "./sub": "./sub/index.js",
+    "./sub/package.json": "./sub/package.json",
+    "./nover": "./nover/index.js",
+    "./nover/package.json": "./nover/package.json",
+    "./package.json": "./package.json"
+  }
 }

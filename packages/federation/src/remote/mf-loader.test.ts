@@ -30,6 +30,10 @@ function kernel(loaderUrl = loader): Kernel {
           fake: { entry: fake },
           vite: { entry: built('vite') },
           rsbuild: { entry: built('rsbuild') },
+          viteNs: { entry: built('viteNs') },
+          rsbuildNs: { entry: built('rsbuildNs') },
+          viteVersion: { entry: built('viteVersion') },
+          rsbuildVersion: { entry: built('rsbuildVersion') },
           legacy: { entry: built('rsbuildVar') },
         },
       }),
@@ -39,6 +43,12 @@ function kernel(loaderUrl = loader): Kernel {
   return k;
 }
 
+const OLDER = (v: string) =>
+  `it uses its own copy, since the loader's ${v} is older than its own, so this worker holds two`;
+const NEWER = (v: string) =>
+  `it uses the loader's ${v}, which is newer than its own, whatever range its build asks for`;
+
+const TOOK = (v: string) => `it uses the loader's ${v}`;
 const until = (ok: () => boolean, timeout = 10_000) => vi.waitUntil(ok, { timeout, interval: 10 });
 
 function visual(k: Kernel) {
@@ -54,7 +64,11 @@ function visual(k: Kernel) {
       ?.textContent ?? undefined;
   const text = (id: string) => shown(id, 'src');
   const warnings = (id: string) => shown(id, 'warnings');
-  return { spawn, text, warnings };
+  const sub = (id: string) => shown(id, 'sub');
+  const subWarnings = (id: string) => shown(id, 'sub-warnings');
+  const nover = (id: string) => shown(id, 'nover');
+  const noverWarnings = (id: string) => shown(id, 'nover-warnings');
+  return { spawn, text, warnings, sub, subWarnings, nover, noverWarnings };
 }
 
 async function crashOf(src: string): Promise<string> {
@@ -136,10 +150,15 @@ describe('isolates from Module Federation remotes', () => {
   // bundler's runtime's choice; the suite pins it, so a bump that changes it
   // fails here.
   it.each([
-    ['vite', '0.9.0', 'own', 'it uses its own copy, so this worker holds two'],
-    ['vite', '1.1.0', 'loader', "it uses the loader's 1.1.0"],
-    ['rsbuild', '0.9.0', 'own', 'it uses its own copy, so this worker holds two'],
-    ['rsbuild', '1.1.0', 'loader', "it uses the loader's 1.1.0"],
+    ['vite', '0.9.0', 'own', OLDER('0.9.0')],
+    ['vite', '1.1.0', 'loader', NEWER('1.1.0')],
+    ['rsbuild', '0.9.0', 'own', OLDER('0.9.0')],
+    ['rsbuild', '1.1.0', 'loader', NEWER('1.1.0')],
+    // Above the remote's `requiredVersion` range (^1.0.0): both runtimes still
+    // give the remote the loader's copy, since the module is a singleton, and
+    // the loader says so.
+    ['vite', '2.0.0', 'loader', NEWER('2.0.0')],
+    ['rsbuild', '2.0.0', 'loader', NEWER('2.0.0')],
   ])(
     'the %s remote, with the loader at %s, uses the %s copy and says so',
     async (remote, mine, copy, uses) => {
@@ -157,6 +176,93 @@ describe('isolates from Module Federation remotes', () => {
     },
   );
 
+  // A subpath with a package.json of its own (`iso-fixture-probe/sub` is
+  // 0.5.0, its root 1.0.0), as `preact/hooks` has. The loader gives it 9.9.9,
+  // so the message shows the version each bundler recorded for the remote's
+  // copy. Vite records the package root's version; Rsbuild reads the
+  // subpath's own package.json, so the two differ.
+  it.each([
+    ['vite', '1.0.0'],
+    ['rsbuild', '0.5.0'],
+  ])(
+    'the %s remote records %s for a subpath, and the loader provides another',
+    async (remote, recorded) => {
+      const { spawn, text, sub, subWarnings } = visual(kernel(`${loader}#probe=1.0.0&sub=9.9.9`));
+      spawn('A', `mf:${remote}/Hello.isolate`);
+      await until(() => text('A') !== undefined);
+      expect({ sub: sub('A'), said: subWarnings('A') }).toEqual({
+        sub: 'sub=loader',
+        said: `mf: remote "${remote}" brought "iso-fixture-probe/sub" ${recorded}, and the loader provides 9.9.9; it uses the loader's 9.9.9, which is newer than its own, whatever range its build asks for`,
+      });
+    },
+  );
+
+  // A subpath whose package.json has no `version` (preact 11's shape): the
+  // loader gives it 9.9.9, so the message shows what each bundler recorded.
+  it.each([
+    ['vite', '1.0.0'],
+    ['rsbuild', '1.0.0'],
+  ])(
+    "the %s remote records %s, the root's, for a subpath without a version",
+    async (remote, recorded) => {
+      const { spawn, text, nover, noverWarnings } = visual(kernel());
+      spawn('A', `mf:${remote}/Hello.isolate`);
+      await until(() => text('A') !== undefined);
+      expect({ nover: nover('A'), said: noverWarnings('A') }).toEqual({
+        nover: 'nover=loader',
+        said: `mf: remote "${remote}" brought "iso-fixture-probe/nover" ${recorded}, and the loader provides 9.9.9; ${NEWER('9.9.9')}`,
+      });
+    },
+  );
+
+  // A `version` in the remote's share config (3.0.0, which no package.json
+  // has) is what the remote records for the probe and both subpaths. The
+  // loader is at 9.9.9, so the message shows what each bundler recorded.
+  it.each(['viteVersion', 'rsbuildVersion'])(
+    'the %s remote records the `version` set in its share config',
+    async (remote) => {
+      const { spawn, text, warnings, subWarnings, noverWarnings } = visual(
+        kernel(`${loader}#probe=9.9.9&sub=9.9.9`),
+      );
+      spawn('A', `mf:${remote}/Hello.isolate`);
+      await until(() => text('A') !== undefined);
+      const said = (pkg: string) =>
+        `mf: remote "${remote}" brought "${pkg}" 3.0.0, and the loader provides 9.9.9; ${NEWER('9.9.9')}`;
+      expect({ probe: warnings('A'), sub: subWarnings('A'), nover: noverWarnings('A') }).toEqual({
+        probe: said('iso-fixture-probe'),
+        sub: said('iso-fixture-probe/sub'),
+        nover: said('iso-fixture-probe/nover'),
+      });
+    },
+  );
+
+  // Remotes that share without `singleton`, built against `^1.0.0`: the
+  // runtimes judge the loader's copy by version and range, and differ.
+  // Measured: at 1.0.0 (equal) both take the loader's copy; at 1.1.0 (in
+  // range) Rsbuild takes it and Vite keeps its own; at 2.0.0 (out of range)
+  // both keep their own. The message says which copy, with no claim about the
+  // range.
+  const KEPT = 'it uses its own copy, so this worker holds two';
+  it.each([
+    ['viteNs', '1.0.0', 'loader', undefined],
+    ['rsbuildNs', '1.0.0', 'loader', undefined],
+    ['viteNs', '1.1.0', 'own', KEPT],
+    ['rsbuildNs', '1.1.0', 'loader', TOOK('1.1.0')],
+    ['viteNs', '2.0.0', 'own', KEPT],
+    ['rsbuildNs', '2.0.0', 'own', KEPT],
+  ])('the %s remote, with the loader at %s, uses the %s copy', async (remote, mine, copy, uses) => {
+    const { spawn, text, warnings } = visual(kernel(`${loader}#probe=${mine}`));
+    spawn('A', `mf:${remote}/Hello.isolate`);
+    await until(() => text('A') !== undefined);
+    expect({ shown: text('A'), said: warnings('A') }).toEqual({
+      shown: `${remote}|probe=${copy}`,
+      said:
+        uses === undefined
+          ? ''
+          : `mf: remote "${remote}" brought "iso-fixture-probe" 1.0.0, and the loader provides ${mine}; ${uses}`,
+    });
+  });
+
   it("doesn't claim a copy when an earlier remote already took the loader's", async () => {
     const { spawn, text, warnings } = visual(kernel(`${loader}#probe=1.1.0`));
     spawn('F', 'mf:fake/Hello.isolate', 'p');
@@ -164,7 +270,7 @@ describe('isolates from Module Federation remotes', () => {
     spawn('V', 'mf:vite/Hello.isolate', 'p');
     await until(() => text('V') !== undefined);
     expect(warnings('V')).toContain(
-      `mf: remote "vite" brought "iso-fixture-probe" 1.0.0, and the loader provides 1.1.0; it uses the loader's 1.1.0 if that meets its build's requiredVersion, else its own copy`,
+      `mf: remote "vite" brought "iso-fixture-probe" 1.0.0, and the loader provides 1.1.0; it uses the loader's 1.1.0 if that is equal or newer than its own, whatever range its build asks for`,
     );
   });
 
@@ -187,7 +293,7 @@ describe('isolates from Module Federation remotes', () => {
       `could not load ./Nope from remote "vite" (${built('vite')})`,
     );
     expect(await crashOf('mf:nobody/X')).toContain(
-      'no remote named "nobody" (known: fake, vite, rsbuild, legacy)',
+      'no remote named "nobody" (known: fake, vite, rsbuild, viteNs, rsbuildNs, viteVersion, rsbuildVersion, legacy)',
     );
   });
 });

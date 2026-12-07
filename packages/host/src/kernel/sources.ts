@@ -39,7 +39,8 @@ const URL_SCHEMES: ReadonlySet<string> = new Set(['http', 'https', 'blob', 'data
 /** Names `KernelConfig.sources` can't take: the URL schemes, and Isoloop's own. */
 export const RESERVED_SCHEMES: readonly string[] = [...URL_SCHEMES, 'isoloop'];
 
-const NAME = /^[a-z0-9-]+$/;
+/** Starts with a letter, so a scheme can't be read as a number or a flag (ADR 0027, point 2). */
+const NAME = /^[a-z][a-z0-9-]*$/;
 
 /** Why `sources` is malformed, or undefined when it's fine. */
 export function sourcesProblem(sources: unknown): string | undefined {
@@ -47,7 +48,7 @@ export function sourcesProblem(sources: unknown): string | undefined {
     return '`sources` must be an object of schemes by name';
   for (const [name, scheme] of Object.entries(sources)) {
     if (!NAME.test(name))
-      return `sources: ${JSON.stringify(name)} isn't a scheme name (lowercase letters, digits and -)`;
+      return `sources: ${JSON.stringify(name)} isn't a scheme name (a lowercase letter, then lowercase letters, digits and -)`;
     if (RESERVED_SCHEMES.includes(name))
       return `sources: ${JSON.stringify(name)} is reserved (${RESERVED_SCHEMES.join(', ')})`;
     const loader: unknown =
