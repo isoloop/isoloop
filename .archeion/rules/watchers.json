@@ -1367,7 +1367,7 @@
       {
         "type": "built",
         "date": "2026-12-07",
-        "ref": "#PR",
+        "ref": "#627",
         "why": "The feed's `snapshotKeys` per topic, and the devtools watcher table's pool members, ratio from the hub's totals and kept snapshot maps."
       }
     ],
