@@ -50,3 +50,8 @@ export default defineMfLoader({
 - **CSP:** the remotes' origins go in `script-src`, `connect-src` and `worker-src`, sent as a header, since a worker doesn't get a page's meta policy.
 
 `createRemoteLoader` from `@isoloop/federation/loader` is the package's interface over `@module-federation/runtime` (a pinned dependency), for loading remotes in code of your own.
+
+## Learn more
+
+- [Source schemes and Module Federation](https://isoloop.dev/docs/module-federation/)
+- [API reference](https://isoloop.dev/docs/api/federation/)
