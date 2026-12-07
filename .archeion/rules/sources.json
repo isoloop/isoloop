@@ -151,7 +151,7 @@
   },
   {
     "id": "source.mf-shared-in-loader",
-    "statement": "The shared modules come from the app's loader entry (`defineMfLoader({ shared })`), built as a worker module, never from config. A shared module it doesn't provide comes from the first remote that has it, with a dev warning naming the module and the remote.",
+    "statement": "The shared modules come from the app's loader entry (`defineMfLoader({ shared })`), built as a worker module, never from config. Each provided module is `{ version, import }`, with the version written by the app; the loader registers them as singletons (no `singleton` option) with the `loaded-first` strategy, so at an equal version its copy wins, and it warns when the share scope holds another version, naming both. A shared module it doesn't provide comes from the first remote that has it, with a warning naming the module and the remote in every build, once per module per worker; a `warn` option redirects or silences it.",
     "status": "decided",
     "experimental": true,
     "related": ["source.loader-data-plain", "source.mf-instance-per-worker"],
@@ -163,6 +163,13 @@
         "date": "2026-12-02",
         "ref": "adr/0027#5-isoloopfederation-provides-the-mf-scheme",
         "why": "Config can't carry functions, and without a provider the first remote's own copy is downloaded."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-07",
+        "ref": "adr/0027#13-amended-2026-12-07-the-esm-check-shared-modules-the-warning-and-detail",
+        "why": "Without the app's real version a remote's own copy wins, so a bare import shares nothing; the unprovided-module warning is information, since a duplicated module costs in production too.",
+        "prev": "Shared modules were bare imports (`react: () => import('react')`), and the warning for an unprovided one was dev-only."
       }
     ]
   },
@@ -185,7 +192,7 @@
   },
   {
     "id": "source.mf-esm-only",
-    "statement": "The `mf` loader refuses a remote whose entry isn't ESM before loading it, with a message naming the remote and saying to build it with an ESM entry.",
+    "statement": "The `mf` loader imports a remote's entry and checks that it has `init` and `get`; it refuses a non-ESM entry before the federation runtime uses it, with a message naming the remote and saying to build it with an ESM entry. A `var` entry runs on import, before the refusal.",
     "status": "decided",
     "experimental": true,
     "related": ["source.mf-errors-name-remote"],
@@ -197,6 +204,13 @@
         "date": "2026-12-02",
         "ref": "adr/0027#7-esm-entries-only-and-errors-that-name-the-remote",
         "why": "A `var` entry fails in a worker with an error that names neither the remote nor the cause."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-07",
+        "ref": "adr/0027#13-amended-2026-12-07-the-esm-check-shared-modules-the-warning-and-detail",
+        "why": "A module's format can't be known without fetching it; the check is made on the imported entry, before the runtime uses it.",
+        "prev": "The rule said the entry is refused before it is loaded."
       }
     ]
   },
@@ -287,7 +301,7 @@
   },
   {
     "id": "source.inspect-source",
-    "statement": "The inspection feed gains `source: { scheme, detail }` for an isolate loaded through a scheme (for `mf`, the remote's entry URL), and devtools shows it in the isolate's row; the snapshot keeps `src` as written.",
+    "statement": "The inspection feed gains `source: { scheme, detail }` for an isolate loaded through a scheme (from the scheme's optional `detail(rest)` hook, which runs on the page, else `rest`; `mfSource` gives the remote's entry URL), and devtools shows it in the isolate's row; the snapshot keeps `src` as written.",
     "status": "decided",
     "experimental": true,
     "related": [],
@@ -299,6 +313,13 @@
         "date": "2026-12-02",
         "ref": "adr/0027#11-the-inspection-feed-shows-the-source",
         "why": "Devtools should show where an isolate's code came from."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-07",
+        "ref": "adr/0027#13-amended-2026-12-07-the-esm-check-shared-modules-the-warning-and-detail",
+        "why": "A scheme knows best what to show; the hook runs on the page, where the feed is built.",
+        "prev": "`detail` was fixed: for `mf` the remote's entry URL."
       }
     ]
   },
