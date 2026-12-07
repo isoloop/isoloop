@@ -4447,7 +4447,7 @@ History:
 History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · A mutation then throws in dev wherever the isolate runs, so moving it into a pool doesn't break it later.
-- 2026-12-07 · built · #PRNUM · The deep-freeze helper, applied where a watch applies a view, in an own worker and on the host.
+- 2026-12-07 · built · [#619](https://github.com/isoloop/isoloop/issues/619) · The deep-freeze helper, applied where a watch applies a view, in an own worker and on the host.
 
 ### `watch.pool-busy-idle`
 

@@ -1143,7 +1143,7 @@
       {
         "type": "built",
         "date": "2026-12-07",
-        "ref": "#610",
+        "ref": "#619",
         "why": "The deep-freeze helper, applied where a watch applies a view, in an own worker and on the host."
       }
     ]
