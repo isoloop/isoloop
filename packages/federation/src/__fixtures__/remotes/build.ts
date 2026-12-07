@@ -26,20 +26,29 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 const dist = `${here}dist/`;
 
 const exposes = { './Hello.isolate': './hello.ts' };
-const shared = {
-  'iso-fixture-probe': { singleton: true, requiredVersion: '^1.0.0' },
-  // A subpath with a package.json of its own (0.5.0), as `preact/hooks` has.
-  'iso-fixture-probe/sub': { singleton: true, requiredVersion: '^1.0.0' },
-  // A subpath whose package.json has no `version`, as preact 11's subpaths.
-  'iso-fixture-probe/nover': { singleton: true, requiredVersion: '^1.0.0' },
+/** What a remote's build shares: the probe, and two of its subpaths. */
+type Sharing = { singleton: boolean; version?: string };
+
+const shareOf = ({ singleton, version }: Sharing): Record<string, object> => {
+  const config = { singleton, requiredVersion: '^1.0.0', ...(version ? { version } : {}) };
+  return {
+    'iso-fixture-probe': config,
+    // A subpath with a package.json of its own (0.5.0), as `preact/hooks` has.
+    'iso-fixture-probe/sub': config,
+    // A subpath whose package.json has no `version`, as preact 11's subpaths.
+    'iso-fixture-probe/nover': config,
+  };
 };
 
-/** The same, with `version` set to the probe root's, as a build can choose. */
-const sharedWithVersion = Object.fromEntries(
-  Object.entries(shared).map(([name, config]) => [name, { ...config, version: '1.0.0' }]),
-);
+// How each build shares: as singletons; without `singleton` (the `Ns` builds);
+// with `version` set to 3.0.0, which no package.json has (the `Version` builds).
+const sharings = {
+  singleton: { singleton: true },
+  plain: { singleton: false },
+  versioned: { singleton: true, version: '3.0.0' },
+};
 
-async function viteRemote(): Promise<void> {
+async function viteRemote(name: string, sharing: Sharing): Promise<void> {
   // The Vite plugin turns itself off when it sees a test runner, as it does
   // here, in Vitest's global setup.
   process.env.MFE_VITE_NO_TEST_ENV_CHECK = 'true';
@@ -49,16 +58,22 @@ async function viteRemote(): Promise<void> {
     configFile: false,
     logLevel: 'warn',
     base: './',
-    define: { REMOTE_NAME: JSON.stringify('vite') },
+    define: { REMOTE_NAME: JSON.stringify(name) },
     build: {
-      outDir: `${dist}vite`,
+      outDir: `${dist}${name}`,
       emptyOutDir: true,
       target: 'esnext',
       minify: false,
       rolldownOptions: { input: { stub: `${here}stub.js` } },
     },
     plugins: [
-      federation({ name: 'viteRemote', filename: 'remoteEntry.js', exposes, shared, dts: false }),
+      federation({
+        name: `${name}Remote`,
+        filename: 'remoteEntry.js',
+        exposes,
+        shared: shareOf(sharing),
+        dts: false,
+      }),
     ],
   });
 }
@@ -66,7 +81,7 @@ async function viteRemote(): Promise<void> {
 async function rsbuildRemote(
   name: string,
   esm: boolean,
-  sharedConfig: Record<string, object> = shared,
+  sharing: Sharing = { singleton: true },
 ): Promise<void> {
   const rsbuild = await createRsbuild({
     cwd: here,
@@ -90,7 +105,7 @@ async function rsbuildRemote(
           name: `${name}Remote`,
           filename: 'remoteEntry.js',
           exposes,
-          shared: sharedConfig,
+          shared: shareOf(sharing),
           dts: false,
           ...(esm ? { library: { type: 'module' } } : {}),
         }),
@@ -135,9 +150,13 @@ async function serve(): Promise<{ url: string; close: () => Promise<void> }> {
 /** Vitest's global setup: builds the three remotes and serves them. */
 export default async function setup(project: TestProject): Promise<() => Promise<void>> {
   await rm(dist, { recursive: true, force: true });
-  await viteRemote();
-  await rsbuildRemote('rsbuild', true);
-  await rsbuildRemote('rsbuildVersion', true, sharedWithVersion);
+  // One after another: the builds share the process's environment.
+  await viteRemote('vite', sharings.singleton);
+  await rsbuildRemote('rsbuild', true, sharings.singleton);
+  await viteRemote('viteNs', sharings.plain);
+  await rsbuildRemote('rsbuildNs', true, sharings.plain);
+  await viteRemote('viteVersion', sharings.versioned);
+  await rsbuildRemote('rsbuildVersion', true, sharings.versioned);
   await rsbuildRemote('rsbuildVar', false);
   const server = await serve();
   project.provide('remotes', server.url);

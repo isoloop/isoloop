@@ -11,8 +11,11 @@ import { checkRemotes, splitId, type MfRemotes } from './remotes';
 
 /**
  * One module the loader entry hands to the remotes in place of their own
- * copies. A remote that shares the module as a singleton uses it at an equal
- * or newer version than its own; the remote's share config decides.
+ * copies. The loader registers it as a singleton, and the remote's own share
+ * config decides whether the remote takes it. A remote that shares the module
+ * as a singleton uses it at an equal or newer version than its own. One that
+ * doesn't takes it at an equal version with either bundler, at a newer version
+ * inside its range with Rsbuild only, and keeps its own outside its range.
  * @experimental
  */
 export type SharedModule = {
@@ -22,7 +25,8 @@ export type SharedModule = {
    * `import { version } from 'react/package.json'`. For a subpath such as
    * `preact/hooks`, give the version the remote's bundler records for it:
    * Vite records the package root's version; Rsbuild records the subpath's own
-   * `package.json` version when it has one, and the root's when it has none.
+   * `package.json` version when it has one, and the root's when it has none; a
+   * `version` set in the remote's share config overrides it.
    */
   version: string;
   /** Imports the module: `() => import('react')`. */
@@ -186,7 +190,10 @@ export function createRemoteLoader(o: RemoteLoaderOptions): RemoteLoader {
       // The runtime asks for the loader's copy once per instance: when an
       // earlier load already took it, this one can't tell which copy it got.
       const brought = `mf: ${from} brought "${pkg}" ${others.join(', ')}, and the loader provides ${mine};`;
-      const order = compare(mine, others);
+      // The range claim is the singleton case's: a remote that doesn't share
+      // it as a singleton is judged by the runtime on version and range.
+      const singleton = added.some((e) => e.pkg === pkg && e.version !== mine && e.singleton);
+      const order = singleton ? compare(mine, others) : undefined;
       const uses = takenBefore.has(pkg)
         ? `it uses the loader's ${mine} if that meets its build's requiredVersion, else its own copy`
         : federation.taken().has(pkg)

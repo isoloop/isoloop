@@ -6,7 +6,11 @@
  */
 import { createInstance, type ModuleFederation } from '@module-federation/runtime';
 
-/** One module the loader entry provides to the remotes, always as a singleton. */
+/**
+ * One module the loader entry provides to the remotes. The loader registers
+ * its copies as singletons; whether a remote takes one is decided by the
+ * remote's own share config.
+ */
 export type Provided = {
   version: string;
   import: () => Promise<unknown>;
@@ -18,6 +22,8 @@ export type ScopeEntry = {
   version: string;
   /** Who registered it: the loader's instance, or a remote's build name. */
   from: string;
+  /** Whether its registrant shares it as a singleton. */
+  singleton: boolean;
 };
 
 /** A remote's entry that isn't an ES module with `init` and `get`. */
@@ -114,7 +120,7 @@ export function createFederation(provided: Readonly<Record<string, Provided>>): 
       for (const scope of [...all].flatMap((m) => Object.values(m.shareScopeMap))) {
         for (const [pkg, versions] of Object.entries(scope)) {
           for (const [version, s] of Object.entries(versions))
-            out.push({ pkg, version, from: s.from });
+            out.push({ pkg, version, from: s.from, singleton: Boolean(s.shareConfig?.singleton) });
         }
       }
       return out;

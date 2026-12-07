@@ -30,7 +30,10 @@ function kernel(loaderUrl = loader): Kernel {
           fake: { entry: fake },
           vite: { entry: built('vite') },
           rsbuild: { entry: built('rsbuild') },
-          versioned: { entry: built('rsbuildVersion') },
+          viteNs: { entry: built('viteNs') },
+          rsbuildNs: { entry: built('rsbuildNs') },
+          viteVersion: { entry: built('viteVersion') },
+          rsbuildVersion: { entry: built('rsbuildVersion') },
           legacy: { entry: built('rsbuildVar') },
         },
       }),
@@ -45,6 +48,7 @@ const OLDER = (v: string) =>
 const NEWER = (v: string) =>
   `it uses the loader's ${v}, which is newer than its own, whatever range its build asks for`;
 
+const TOOK = (v: string) => `it uses the loader's ${v}`;
 const until = (ok: () => boolean, timeout = 10_000) => vi.waitUntil(ok, { timeout, interval: 10 });
 
 function visual(k: Kernel) {
@@ -211,18 +215,51 @@ describe('isolates from Module Federation remotes', () => {
     },
   );
 
-  // An Rsbuild remote whose share config sets `version` to the root's.
-  // Rsbuild honours it: without it the subpath records its own 0.5.0 (above).
-  it('the Rsbuild remote with `version` set in its share config records that version', async () => {
-    const { spawn, text, sub, subWarnings, noverWarnings } = visual(
-      kernel(`${loader}#probe=1.0.0&sub=9.9.9`),
-    );
-    spawn('A', 'mf:versioned/Hello.isolate');
+  // A `version` in the remote's share config (3.0.0, which no package.json
+  // has) is what the remote records for the probe and both subpaths. The
+  // loader is at 9.9.9, so the message shows what each bundler recorded.
+  it.each(['viteVersion', 'rsbuildVersion'])(
+    'the %s remote records the `version` set in its share config',
+    async (remote) => {
+      const { spawn, text, warnings, subWarnings, noverWarnings } = visual(
+        kernel(`${loader}#probe=9.9.9&sub=9.9.9`),
+      );
+      spawn('A', `mf:${remote}/Hello.isolate`);
+      await until(() => text('A') !== undefined);
+      const said = (pkg: string) =>
+        `mf: remote "${remote}" brought "${pkg}" 3.0.0, and the loader provides 9.9.9; ${NEWER('9.9.9')}`;
+      expect({ probe: warnings('A'), sub: subWarnings('A'), nover: noverWarnings('A') }).toEqual({
+        probe: said('iso-fixture-probe'),
+        sub: said('iso-fixture-probe/sub'),
+        nover: said('iso-fixture-probe/nover'),
+      });
+    },
+  );
+
+  // Remotes that share without `singleton`, built against `^1.0.0`: the
+  // runtimes judge the loader's copy by version and range, and differ.
+  // Measured: at 1.0.0 (equal) both take the loader's copy; at 1.1.0 (in
+  // range) Rsbuild takes it and Vite keeps its own; at 2.0.0 (out of range)
+  // both keep their own. The message says which copy, with no claim about the
+  // range.
+  const KEPT = 'it uses its own copy, so this worker holds two';
+  it.each([
+    ['viteNs', '1.0.0', 'loader', undefined],
+    ['rsbuildNs', '1.0.0', 'loader', undefined],
+    ['viteNs', '1.1.0', 'own', KEPT],
+    ['rsbuildNs', '1.1.0', 'loader', TOOK('1.1.0')],
+    ['viteNs', '2.0.0', 'own', KEPT],
+    ['rsbuildNs', '2.0.0', 'own', KEPT],
+  ])('the %s remote, with the loader at %s, uses the %s copy', async (remote, mine, copy, uses) => {
+    const { spawn, text, warnings } = visual(kernel(`${loader}#probe=${mine}`));
+    spawn('A', `mf:${remote}/Hello.isolate`);
     await until(() => text('A') !== undefined);
-    expect({ sub: sub('A'), said: subWarnings('A'), nover: noverWarnings('A') }).toEqual({
-      sub: 'sub=loader',
-      said: `mf: remote "versioned" brought "iso-fixture-probe/sub" 1.0.0, and the loader provides 9.9.9; ${NEWER('9.9.9')}`,
-      nover: `mf: remote "versioned" brought "iso-fixture-probe/nover" 1.0.0, and the loader provides 9.9.9; ${NEWER('9.9.9')}`,
+    expect({ shown: text('A'), said: warnings('A') }).toEqual({
+      shown: `${remote}|probe=${copy}`,
+      said:
+        uses === undefined
+          ? ''
+          : `mf: remote "${remote}" brought "iso-fixture-probe" 1.0.0, and the loader provides ${mine}; ${uses}`,
     });
   });
 
@@ -256,7 +293,7 @@ describe('isolates from Module Federation remotes', () => {
       `could not load ./Nope from remote "vite" (${built('vite')})`,
     );
     expect(await crashOf('mf:nobody/X')).toContain(
-      'no remote named "nobody" (known: fake, vite, rsbuild, versioned, legacy)',
+      'no remote named "nobody" (known: fake, vite, rsbuild, viteNs, rsbuildNs, viteVersion, rsbuildVersion, legacy)',
     );
   });
 });
