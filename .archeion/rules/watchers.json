@@ -1278,6 +1278,12 @@
         "date": "2026-12-07",
         "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
         "why": "The watch code was in every host bundle, about 1.5 KB gzipped, whether or not the page watched."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#621",
+        "why": "kernel.watch loads the watch chunk on its first call, and a bundle guard checks a page without it."
       }
     ]
   },

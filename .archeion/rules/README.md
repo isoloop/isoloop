@@ -4514,6 +4514,7 @@ History:
 History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · The watch code was in every host bundle, about 1.5 KB gzipped, whether or not the page watched.
+- 2026-12-07 · built · [#621](https://github.com/isoloop/isoloop/issues/621) · kernel.watch loads the watch chunk on its first call, and a bundle guard checks a page without it.
 
 ### `watch.pool-metrics`
 
