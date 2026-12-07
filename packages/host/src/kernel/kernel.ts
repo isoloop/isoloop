@@ -50,13 +50,14 @@ import { createBusController, HOST_CONNECTION_PREFIX, type BusController } from 
 import { createCompositor, type FallbackRender, type SurfaceStats } from '../render/compositor';
 import { missingFeatures } from './features';
 import { createInspectFeed, serveInspectPort, type Inspector } from '../inspect/inspect';
-import { createLoader, ENTRY_MARK, type LoadedWorker } from './loader';
+import { createLoader, ENTRY_MARK, type LoadedWorker, type LoadOptions } from './loader';
 import { memoryMeasure, type MemoryWorker } from '../inspect/memory';
 import { createIsoloopDomBridge, ISOLOOP_DOM_FMT } from '../render/isoloop-dom';
 import { createRouter, type OnNavigate, type Router } from '../router/router';
 import { checkRequires } from './version';
 import { createRegistry, type ComponentRegistry, type HostComponent } from '../render/registry';
 import { createHostLag, DEFAULT_BACKOFF, type Backoff } from '../supervisor/timers';
+import { sourcesProblem, srcKind, type SourceScheme } from './sources';
 import {
   DEFAULT_SUPERVISOR_CONFIG,
   initialSupervision,
@@ -196,13 +197,37 @@ export type KernelConfig = {
      */
     delivery?: DeliveryConfig;
   };
+  /**
+   * Source schemes, by name: a manifest `src` of the form
+   * `<scheme>:<rest>` is loaded in the worker by that scheme's loader module,
+   * which gets `rest` and the scheme's `data`. A name is lowercase letters,
+   * digits and `-`; `http`, `https`, `blob`, `data`, `file` and `isoloop` are
+   * reserved. A malformed or reserved entry, or `data` that doesn't survive
+   * `structuredClone`, makes `createKernel` throw `invalid_config`. Default: none.
+   * @example
+   * ```ts
+   * const kernel = createKernel({
+   *   workers,
+   *   sources: { mf: { loader: mfLoaderUrl, data: { remotes } } },
+   * });
+   * kernel.spawn({ id: 'editor', src: 'mf:editor/Editor.isolate' });
+   * ```
+   * @experimental
+   */
+  sources?: Readonly<Record<string, SourceScheme>>;
 };
 
 /** One isolate to spawn: `kernel.spawn` takes it. */
 export type IsolateManifest = {
   /** The isolate's id, unique among the kernel's isolates. */
   id: string;
-  /** The isolate module's URL, resolved against the document. */
+  /**
+   * The isolate module's URL, resolved against the document; or
+   * `<scheme>:<rest>` for a scheme registered in `KernelConfig.sources`,
+   * loaded by that scheme's loader module in the worker. A `src` whose scheme
+   * is neither registered nor `http`, `https`, `blob`, `data` or `file` makes
+   * `spawn` throw `invalid_manifest`.
+   */
   src: string;
   /** Where the isolate renders. Without one, the isolate is headless. Default: none. */
   surface?: Element;
@@ -238,7 +263,7 @@ export type IsolateManifest = {
 /**
  * The codes a `KernelError` carries:
  * - `unsupported_browser`: the browser lacks a feature Isoloop needs; the message names them;
- * - `invalid_manifest`: a manifest without an `id` or `src`, with an empty `pool`, an id the kernel reserves, or an unknown `suspend`;
+ * - `invalid_manifest`: a manifest without an `id` or `src`, with an empty `pool`, an id the kernel reserves, an unknown `suspend`, or a `src` whose scheme isn't registered in `sources` and isn't a URL scheme;
  * - `invalid_config`: a `KernelConfig` value out of range or malformed, or a pooled isolate holding `inspect`;
  * - `bus_failed`: the bus couldn't load its contracts, so nothing can start;
  * - `reserved_pool`: a `pool` name starting `balancer-`, which belongs to `@isoloop/balancer`;
@@ -247,7 +272,7 @@ export type IsolateManifest = {
  */
 export type KernelErrorCode =
   | 'unsupported_browser'
-  /** A manifest without `id` or `src`, with an empty `pool`, a reserved id, or an unknown `suspend`. */
+  /** A manifest without `id` or `src`, with an empty `pool`, a reserved id, an unknown `suspend`, or a `src` with an unknown scheme. */
   | 'invalid_manifest'
   | 'invalid_config'
   /** The bus couldn't load its contracts, so nothing can start. */
@@ -759,9 +784,19 @@ function scrollOptions(x: unknown): ScrollIntoViewOptions {
 /** Pool names `@isoloop/balancer` owns (ADR 0017); only a `claimPools` spawn may use them. */
 const RESERVED_POOL_PREFIX = 'balancer-';
 
-function validate(m: IsolateManifest, reservedOk: boolean): void {
+function validate(
+  m: IsolateManifest,
+  reservedOk: boolean,
+  sources: Readonly<Record<string, SourceScheme>>,
+): void {
   if (typeof m.id !== 'string' || m.id === '' || typeof m.src !== 'string' || m.src === '')
     throw new KernelError('invalid_manifest', 'A manifest needs a non-empty `id` and `src`');
+  const kind = srcKind(m.src, sources);
+  if (kind.kind === 'unknown')
+    throw new KernelError(
+      'invalid_manifest',
+      `"${m.id}": \`src\` names the scheme "${kind.scheme}", which isn't in KernelConfig.sources and isn't a URL scheme`,
+    );
   if (m.id.startsWith(HOST_CONNECTION_PREFIX))
     throw new KernelError(
       'invalid_manifest',
@@ -837,6 +872,26 @@ export function createKernel(config: KernelConfig): Kernel {
     const problem = deliveryProblem(config.bus.delivery);
     if (problem) throw new KernelError('invalid_config', problem);
   }
+  if (config.sources !== undefined) {
+    const problem = sourcesProblem(config.sources);
+    if (problem) throw new KernelError('invalid_config', problem);
+  }
+  const sources: Readonly<Record<string, SourceScheme>> = { ...config.sources };
+  /** A scheme `src`'s loader and data for `init` (ADR 0027, point 3). */
+  const sourceFor = (src: string): Pick<LoadOptions, 'source'> => {
+    const kind = srcKind(src, sources);
+    if (kind.kind !== 'scheme') return {};
+    const scheme = sources[kind.scheme];
+    if (scheme === undefined) return {};
+    return {
+      source: {
+        scheme: kind.scheme,
+        rest: kind.rest,
+        loader: scheme.loader,
+        data: scheme.data ?? null,
+      },
+    };
+  };
   const healthyAfterMs = config.supervisor?.healthyAfterMs;
   if (
     healthyAfterMs !== undefined &&
@@ -1449,6 +1504,7 @@ export function createKernel(config: KernelConfig): Kernel {
         ...(o.wake ? { wake: true } : {}),
         ...(manifest.pool === undefined ? {} : { pool: manifest.pool }),
         ...(config.dev ? { dev: true } : {}),
+        ...sourceFor(manifest.src),
       });
     } catch (err) {
       controller?.detach(manifest.id);
@@ -1839,7 +1895,7 @@ export function createKernel(config: KernelConfig): Kernel {
   let reservedOk = false;
   const kernel: Kernel = {
     spawn(manifest) {
-      validate(manifest, reservedOk);
+      validate(manifest, reservedOk, sources);
       if (contractsFailed)
         throw new KernelError(
           'bus_failed',

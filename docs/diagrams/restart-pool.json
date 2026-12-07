@@ -22,15 +22,15 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 111,
-          "end_line": 134,
+          "line": 113,
+          "end_line": 136,
           "label": "a member leaves, the worker stays",
           "anchor": "/** `shutdown` for a member: `bye` once its handlers settle or the grace runs out. */"
         },
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 89,
-          "end_line": 109,
+          "line": 91,
+          "end_line": 111,
           "label": "one beat per worker",
           "anchor": "function startHeartbeat(everyMs: number): void {"
         }
@@ -44,16 +44,16 @@
       "sources": [
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1139,
-          "end_line": 1160,
+          "line": 1194,
+          "end_line": 1215,
           "label": "pool fate",
           "anchor": "* A pool's members share fate (M2c, ADR 0001). When one crashes for a",
           "anchor_offset": 1
         },
         {
           "path": "packages/host/src/kernel/loader.ts",
-          "line": 158,
-          "end_line": 204,
+          "line": 172,
+          "end_line": 218,
           "label": "join the pool, leave it",
           "anchor": "const loadMember = (o: LoadOptions, name: string): LoadedWorker => {"
         }
@@ -89,8 +89,8 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 259,
-          "end_line": 283,
+          "line": 311,
+          "end_line": 335,
           "label": "built-ins frozen before the first member",
           "anchor": "const name = msg.isolate;"
         }

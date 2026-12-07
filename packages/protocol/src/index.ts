@@ -17,6 +17,7 @@ export type {
   HostToIsolate,
   IdleReport,
   InitPayload,
+  InitSource,
   IsolateToHost,
   Rect,
   ShutdownReason,
