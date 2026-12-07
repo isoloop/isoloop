@@ -4499,12 +4499,14 @@ History:
 
 ### `watch.keyed-wake`
 
+- **Code:** `packages/bus/src/broker/sleepers.ts`, `packages/bus/src/broker/broker.ts`
 - **Related:** `watch.no-work-on-append`, `watch.wake-from-scratch`
 - **Why:** A keyed watch otherwise woke its isolate for records it would never read.
 
 History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · A keyed watch otherwise woke its isolate for records it would never read.
+- 2026-12-07 · built · [#624](https://github.com/isoloop/isoloop/issues/624) · The bus keeps a key index only on topics with keyed sleepers and tells its wake the record's key.
 
 ### `watch.host-lazy`
 

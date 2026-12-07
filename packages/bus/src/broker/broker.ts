@@ -22,6 +22,7 @@ import {
 import type { AppendId, LogEngine, NewRecord } from '../engine/types';
 import { createPacer, newWindow, type Pacer, type Window } from './pacing';
 import { estimateSize } from './size';
+import { Sleepers } from './sleepers';
 import { WatchBook, type WatchStats } from './watch';
 import {
   copySeed,
@@ -384,8 +385,8 @@ export class Broker {
   /** Consumers whose offsets were dropped by `detach { keepOffsets: false }`, per topic. */
   readonly #forgotten = new Set<string>();
   readonly #rejected: Partial<Record<ErrorCode, number>> = {};
-  /** Suspended isolates by topic: who to wake when a record arrives there. */
-  readonly #sleepers = new Map<string, Set<string>>();
+  /** Suspended isolates by topic, and by key for keyed watches: who a record wakes. */
+  readonly #sleepers = new Sleepers();
   readonly #onWake: (isolateId: string, topic: string) => void;
   readonly #onSeed: (e: SeedEvent) => void;
   /** Seed sources the contracts don't list: in the engine, so seeds can read them, but not open to isolates. */
@@ -440,24 +441,17 @@ export class Broker {
     }
   }
 
-  #sleep(topic: string, isolateId: string): void {
-    let set = this.#sleepers.get(topic);
-    if (!set) this.#sleepers.set(topic, (set = new Set()));
-    set.add(isolateId);
-  }
-
   #unsleep(isolateId: string): void {
-    for (const set of this.#sleepers.values()) set.delete(isolateId);
+    this.#sleepers.unsleep(isolateId);
   }
 
-  /** Wakes every isolate sleeping on `topic`, once. */
-  #wake(topic: string): void {
-    const set = this.#sleepers.get(topic);
-    if (!set || set.size === 0) return;
-    for (const id of set) {
-      this.#unsleep(id);
-      this.#onWake(id, topic);
-    }
+  /**
+   * Wakes, once, every isolate sleeping on `topic` that a record with `key`
+   * wakes: all of them, except keyed watchers whose keys don't include it
+   * (ADR 0023, point 46).
+   */
+  #wake(topic: string, key: WatchKey): void {
+    for (const id of this.#sleepers.woken(topic, key)) this.#onWake(id, topic);
   }
 
   /** Messages dropped as malformed or unknown (design §3: dropped and counted). */
@@ -745,17 +739,29 @@ export class Broker {
       // A suspended isolate is woken by records on its own subscriptions, and
       // on a group's only when nobody else is left to take them (ADR 0001).
       const g = sub.group;
-      if (opts.wake && (!g || g.members.length === 1)) this.#sleep(sub.topic, isolateId);
+      if (opts.wake && (!g || g.members.length === 1)) this.#sleepers.sleep(sub.topic, isolateId);
       this.#leave(sub);
     }
     conn.subs.clear();
-    // A watch wakes a suspended isolate as a subscription does (ADR 0023, point 24).
-    for (const topic of this.#watches.drop(conn, opts.suspended ?? false))
-      if (opts.wake) this.#sleep(topic, isolateId);
+    // A watch wakes a suspended isolate as a subscription does (ADR 0023, point
+    // 24), a keyed one only for its keys (point 46).
+    for (const { topic, keys } of this.#watches.drop(conn, opts.suspended ?? false))
+      if (opts.wake) this.#sleepers.sleep(topic, isolateId, keys);
     if (!keepOffsets) {
       for (const name of this.#topics.keys()) this.#forgotten.add(`${name}\u0000${isolateId}`);
     }
     conn.port.close();
+  }
+
+  /**
+   * Key lookups made to wake keyed sleepers since the bus worker started
+   * (ADR 0023, point 46). An append on a topic without keyed sleepers makes
+   * none. For tests.
+   *
+   * @internal
+   */
+  sleeperKeyLookups(): number {
+    return this.#sleepers.lookups();
   }
 
   /**
@@ -1167,7 +1173,7 @@ export class Broker {
     this.#dropEvicted(name);
     this.#fanOut(name);
     this.#watches.appended(name);
-    this.#wake(name);
+    this.#wake(name, rec.key ?? null);
     this.#follow(name, { ...rec, offset });
     if (this.#taps.size > 0) this.#toTaps(name, { ...rec, offset }, p.bytes);
   }

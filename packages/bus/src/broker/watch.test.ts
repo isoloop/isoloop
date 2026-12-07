@@ -410,6 +410,107 @@ describe('watch', () => {
   });
 });
 
+/** A broker that records whom it wakes. */
+const wakeSetup = () => {
+  const woken: [string, string][] = [];
+  const broker = new Broker({
+    contracts: contracts(prices, recent),
+    engine: new TsEngine(),
+    onWake: (id, t) => woken.push([id, t]),
+  });
+  const pub = (t: string, key: string | undefined, value: unknown) =>
+    broker.publish({ kind: 'host' }, t, key, value);
+  return { broker, woken, pub };
+};
+
+describe('keyed sleepers (W2, ADR 0023 point 46)', () => {
+  it("doesn't wake a keyed watcher for other keys, and wakes it for one of its own", async () => {
+    const { broker, woken, pub } = wakeSetup();
+    const h = connect(broker, 'H', all);
+    await h.call('watch', { topic: 'prices.v1', keys: ['a', 'b'] });
+    suspend(broker, 'H');
+    await pub('prices.v1', 'c', 1);
+    await pub('prices.v1', undefined, 2);
+    expect(woken).toEqual([]);
+    await pub('prices.v1', 'b', 3);
+    await pub('prices.v1', 'a', 4);
+    expect(woken).toEqual([['H', 'prices.v1']]);
+  });
+
+  it('wakes a watcher of the null key on a record without a key', async () => {
+    const { broker, woken, pub } = wakeSetup();
+    const h = connect(broker, 'H', all);
+    await h.call('watch', { topic: 'prices.v1', keys: [null] });
+    suspend(broker, 'H');
+    await pub('prices.v1', 'a', 1);
+    expect(woken).toEqual([]);
+    await pub('prices.v1', undefined, 2);
+    expect(woken).toEqual([['H', 'prices.v1']]);
+  });
+
+  it('wakes an unfiltered watcher on any record', async () => {
+    const { broker, woken, pub } = wakeSetup();
+    const h = connect(broker, 'H', all);
+    await h.call('watch', { topic: 'prices.v1' });
+    suspend(broker, 'H');
+    await pub('prices.v1', 'z', 1);
+    expect(woken).toEqual([['H', 'prices.v1']]);
+  });
+
+  it('wakes keyed and unfiltered sleepers on one topic by their own rule', async () => {
+    const { broker, woken, pub } = wakeSetup();
+    const sleepers = [
+      ['ANY', undefined],
+      ['KA', ['a']],
+      ['KB', ['b']],
+    ] as const;
+    await Promise.all(
+      sleepers.map(async ([id, keys]) => {
+        const iso = connect(broker, id, all);
+        await iso.call('watch', { topic: 'prices.v1', ...(keys ? { keys } : {}) });
+        suspend(broker, id);
+      }),
+    );
+    await pub('prices.v1', 'a', 1);
+    expect(new Set(woken.map(([id]) => id))).toEqual(new Set(['ANY', 'KA']));
+    await pub('prices.v1', 'b', 2);
+    expect(new Set(woken.map(([id]) => id))).toEqual(new Set(['ANY', 'KA', 'KB']));
+  });
+
+  it('wakes an isolate with a keyed watch and a subscription on the topic on any record', async () => {
+    const { broker, woken, pub } = wakeSetup();
+    const h = connect(broker, 'H', all);
+    await h.call('watch', { topic: 'prices.v1', keys: ['a'] });
+    await h.call('subscribe', { topic: 'prices.v1', from: 'latest' });
+    suspend(broker, 'H');
+    await pub('prices.v1', 'z', 1);
+    expect(woken).toEqual([['H', 'prices.v1']]);
+  });
+
+  it('looks up no key on a topic without keyed sleepers', async () => {
+    const { broker, pub } = wakeSetup();
+    const h = connect(broker, 'H', all);
+    await h.call('watch', { topic: 'prices.v1' });
+    suspend(broker, 'H');
+    const k = connect(broker, 'K', all);
+    await k.call('watch', { topic: 'recent.v1', keys: ['a'] });
+    suspend(broker, 'K');
+    await Promise.all(Array.from({ length: 20 }, (_, i) => pub('prices.v1', `k${i}`, i)));
+    expect(broker.sleeperKeyLookups()).toBe(0);
+    await pub('recent.v1', 'x', 'r');
+    expect(broker.sleeperKeyLookups()).toBe(1);
+  });
+
+  it('keeps the whole snapshot map for a keyed sleeper', async () => {
+    const { broker, pub } = wakeSetup();
+    await Promise.all(Array.from({ length: 50 }, (_, i) => pub('prices.v1', `k${i % 4}`, i)));
+    const h = connect(broker, 'H', all);
+    await h.call('watch', { topic: 'prices.v1', keys: ['k1'] });
+    suspend(broker, 'H');
+    expect(broker.watchSnapshotKeys('prices.v1')).toBe(4);
+  });
+});
+
 /** Suspends `id` the way the host does: visual (`wake: false`) or headless. */
 const suspend = (broker: Broker, id: string, headless = true) =>
   broker.detach(id, true, { wake: headless, suspended: true });
