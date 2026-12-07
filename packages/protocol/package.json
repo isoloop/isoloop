@@ -22,6 +22,11 @@
       "@isoloop/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./watches": {
+      "@isoloop/source": "./src/watches.ts",
+      "types": "./dist/watches.d.ts",
+      "import": "./dist/watches.js"
     }
   },
   "publishConfig": {
@@ -29,11 +34,15 @@
       ".": {
         "types": "./dist/index.d.ts",
         "import": "./dist/index.js"
+      },
+      "./watches": {
+        "types": "./dist/watches.d.ts",
+        "import": "./dist/watches.js"
       }
     }
   },
   "scripts": {
-    "build": "tsdown --platform neutral --dts",
+    "build": "tsdown",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

@@ -11,7 +11,7 @@
  */
 import {
   createCommitter,
-  createWatches,
+  deepFreeze,
   DEFAULT_COMMIT_INTERVAL_MS,
   topicConfigOf,
   type BusMetrics,
@@ -27,17 +27,16 @@ import {
   type Grants,
   type DeliveryConfig,
   type HostToBus,
-  type IsolateToBus,
   type OnView,
   type RequestVia,
   type SeedEvent,
   type StartPosition,
   type WatchOptions,
-  type Watches,
   isBusToHost,
   isBusToIsolate,
   isBusToTap,
 } from '@isoloop/protocol';
+import { createWatchConnection, type WatchConnection } from '@isoloop/protocol/watches';
 import {
   initialSupervision,
   step,
@@ -177,14 +176,6 @@ export const HOST_CONNECTION_PREFIX = 'isoloop:';
 /** The one host connection every `kernel.watch` shares (ADR 0023, point 31). */
 const WATCH_CONNECTION_ID = `${HOST_CONNECTION_PREFIX}host:watch`;
 
-type WatchConnection = {
-  watches: Watches;
-  port: MessagePort | null;
-  /** Calls on the current port waiting for their `result`. */
-  calls: Map<string, (r: CallResult) => void>;
-  seenTimer: ReturnType<typeof setTimeout> | undefined;
-};
-
 const unavailable = (message: string): CallResult => ({
   ok: false,
   error: { code: 'bus_unavailable', message },
@@ -263,6 +254,8 @@ export function createBusController(o: BusControllerOptions): BusController {
 
   /** `kernel.watch`: one host connection, made at the first watch. */
   let watchConn: WatchConnection | undefined;
+  /** The port the host's watch connection is on. */
+  let watchPort: MessagePort | null = null;
 
   const send = (msg: HostToBus, transfer: Transferable[] = []): void => {
     if (worker) worker.postMessage(msg, transfer);
@@ -307,10 +300,10 @@ export function createBusController(o: BusControllerOptions): BusController {
       if (!hostSubs.has(id) && id !== WATCH_CONNECTION_ID) o.events.reattach(id);
     }
     if (watchConn) {
-      watchConn.port?.close();
-      watchConn.port = null;
-      for (const settle of watchConn.calls.values()) settle(unavailable(f.message));
-      watchConn.calls.clear();
+      watchPort?.close();
+      watchPort = null;
+      watchConn.failCalls(unavailable(f.message));
+      watchConn.bind(null);
     }
   };
 
@@ -550,42 +543,18 @@ export function createBusController(o: BusControllerOptions): BusController {
     port.postMessage({ v: 1, t: 'subscribe', p: { topic: sub.topic, from: sub.from } });
   };
 
-  /** Sends a `commits` carrying only the host watches' pending `seen`. */
-  const sendSeen = (): void => {
-    if (!watchConn) return;
-    clearTimeout(watchConn.seenTimer);
-    watchConn.seenTimer = undefined;
-    const seen = watchConn.watches.takeSeen();
-    if (seen.length > 0)
-      watchConn.port?.postMessage({ v: 1, t: 'commits', p: { offsets: [], seen } });
-  };
-
-  /** A message for the bus on the watch connection; dropped while it has no port. */
-  const watchSend = (msg: IsolateToBus): void => {
-    watchConn?.port?.postMessage(msg);
-  };
-
   /** (Re)connects the watch connection; on a new bus, every topic is watched again with `have`. */
   const bindWatch = (reattach: boolean): void => {
     if (!watchConn) return;
     const c = watchConn;
-    c.port?.close();
-    // Calls sent on the old port have no answer coming. A watch sent there is
-    // sent again below, so its refusal (if any) is reported once, by the new bus.
-    c.calls.clear();
-    clearTimeout(c.seenTimer);
-    c.seenTimer = undefined;
+    watchPort?.close();
     const port = connect(WATCH_CONNECTION_ID, { publish: [], subscribe: ['*'] }, { reattach });
-    c.port = port;
+    watchPort = port;
+    c.bind(port);
     port.addEventListener('message', (e: MessageEvent<unknown>) => {
       const msg = e.data;
-      if (c.port !== port || !isBusToIsolate(msg)) return;
-      if (msg.t === 'view') c.watches.receive(msg);
-      else if (msg.t === 'result' && msg.re !== undefined) {
-        const settle = c.calls.get(msg.re);
-        c.calls.delete(msg.re);
-        settle?.(msg.p);
-      }
+      if (watchPort !== port || !isBusToIsolate(msg)) return;
+      c.receive(msg);
     });
     port.start();
     if (reattach) c.watches.reattach();
@@ -595,38 +564,18 @@ export function createBusController(o: BusControllerOptions): BusController {
 
   const watchConnection = (): WatchConnection => {
     if (watchConn) return watchConn;
-    const c: WatchConnection = {
-      port: null,
-      calls: new Map(),
-      seenTimer: undefined,
-      watches: createWatches({
-        send: watchSend,
-        call: (msg) => {
-          if (down() || !c.port) return Promise.resolve(unavailable('The bus is down'));
-          const id = `w${++nextId}`;
-          return new Promise((settle) => {
-            c.calls.set(id, settle);
-            c.port?.postMessage({ ...msg, id });
-          });
-        },
-        now: () => performance.now(),
-        onError: (err) => {
-          console.error('[isoloop] kernel.watch', err);
-        },
-        intervalMs,
-        // The burst rule (ADR 0023, point 22) on the host connection: it has
-        // no subscriptions, so its `commits` carry only `seen`.
-        flushNow: sendSeen,
-        flushSoon: () => {
-          if (intervalMs === 0) {
-            queueMicrotask(sendSeen);
-            return;
-          }
-          c.seenTimer ??= setTimeout(sendSeen, intervalMs);
-        },
-        delivered: () => {},
-      }),
-    };
+    // The burst rule (ADR 0023, point 22) on the host connection: it has no
+    // subscriptions, so its `commits` carry only `seen`.
+    const c = createWatchConnection({
+      intervalMs,
+      isDown: down,
+      now: () => performance.now(),
+      onError: (err) => {
+        console.error('[isoloop] kernel.watch', err);
+      },
+      delivered: () => {},
+      ...(o.dev ? { freeze: deepFreeze } : {}),
+    });
     watchConn = c;
     if (!down()) bindWatch(false);
     return c;
@@ -785,10 +734,9 @@ export function createBusController(o: BusControllerOptions): BusController {
       }
       hostSubs.clear();
       if (watchConn) {
-        clearTimeout(watchConn.seenTimer);
-        watchConn.port?.close();
-        watchConn.port = null;
-        watchConn.calls.clear();
+        watchPort?.close();
+        watchPort = null;
+        watchConn.dispose();
       }
       for (const t of taps.values()) t.port?.close();
       taps.clear();

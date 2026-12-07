@@ -1,6 +1,6 @@
 // kernel.watch on the real bus worker (ADR 0023, points 30 to 34; M8 Watchers W1 task 5b).
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import list, { count, report, saved } from '../__fixtures__/contracts';
+import list, { count, report, saved, type Report } from '../__fixtures__/contracts';
 import { createKernel, type Kernel, type KernelEvents } from '../index';
 
 const worker = (path: string): string =>
@@ -25,8 +25,9 @@ afterEach(async () => {
   );
 });
 
-function setup() {
+function setup(dev = false) {
   const kernel = createKernel({
+    ...(dev ? { dev: true } : {}),
     contracts: { url: new URL('../__fixtures__/contracts.ts', import.meta.url).href, list },
     workers: {
       isolateBootstrap: worker('../../../runtime/src/bootstrap.ts'),
@@ -73,6 +74,28 @@ const byKey = (v: View): Record<string, unknown> =>
 const hasSeen = (p: unknown): boolean => typeof p === 'object' && p !== null && 'seen' in p;
 
 describe('kernel.watch', () => {
+  it.each([true, false])('with dev: %s, a watched value is frozen only in dev', async (dev) => {
+    const { kernel } = setup(dev);
+    const value = { id: 'x', resets: { a: 1 }, ports: 0, seen: 0, offsets: {}, gaps: 0 };
+    await kernel.publish(report, value, { key: 'k' });
+    let got: Report | undefined;
+    kernel.watch(report, (view) => void (got = view.get('k')), { keys: ['k'] });
+    await vi.waitUntil(() => got !== undefined, { timeout: 3000 });
+    const mutate = (): void => {
+      if (got) got.id = 'changed';
+    };
+    const nested = (): void => {
+      if (got) got.resets.a = 2;
+    };
+    if (dev) {
+      expect(mutate).toThrow(TypeError);
+      expect(nested).toThrow(TypeError);
+    } else {
+      expect(mutate).not.toThrow();
+      expect(nested).not.toThrow();
+    }
+  });
+
   it('two host watches with different keys share one bus watch, and each gets only its keys', async () => {
     const { kernel } = setup();
     const sent = sentOnPorts();

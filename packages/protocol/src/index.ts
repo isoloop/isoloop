@@ -59,8 +59,8 @@ export {
   deliveryProblem,
 } from './topics/delivery';
 export type { DeliveryConfig } from './topics/delivery';
-export { createWatches, isThenable } from './topics/watches';
-export type { OnView, WatchOptions, Watches, WatchesOptions } from './topics/watches';
+export { deepFreeze } from './topics/freeze';
+export type { OnView, WatchOptions } from './topics/watches';
 export { BusError } from './errors/bus-error';
 export {
   BUS_TO_HOST,

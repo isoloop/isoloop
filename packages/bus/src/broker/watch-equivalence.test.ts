@@ -12,14 +12,13 @@
  * watches from scratch).
  */
 import {
-  createWatches,
   type BusToIsolate,
   type CallResult,
   type Grants,
   type IsolateToBus,
   type WatchKey,
-  type Watches,
 } from '@isoloop/protocol';
+import { createWatches, type Watches } from '@isoloop/protocol/watches';
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { FakeDisk } from '../../test/fake-disk';
