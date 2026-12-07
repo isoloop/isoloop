@@ -230,7 +230,7 @@ export type HostToBus =
         isolateId: string;
         keepOffsets: boolean;
         wake?: boolean;
-        /** The isolate is suspending, visual or headless (ADR 0023, point 45). */
+        /** The isolate is suspending, visual or headless: the bus keeps what its watches need for its wake. */
         suspended?: boolean;
       }
     >

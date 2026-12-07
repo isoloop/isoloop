@@ -113,7 +113,7 @@ export interface BusController {
    * Ends an isolate's connection; its committed offsets stay (ADR 0005).
    * With `wake`, the bus watches its subscriptions for a suspended isolate.
    * With `suspended`, visual or headless, the topics it watched keep their
-   * snapshot maps until it attaches again (ADR 0023, point 45).
+   * snapshot maps until it attaches again.
    */
   detach(isolateId: string, o?: { wake?: boolean; suspended?: boolean }): void;
   /** Forgets a suspended isolate the bus may still be watching for (stopped while asleep). */
