@@ -20,15 +20,15 @@
   "import-time:@isoloop/runtime/testing": 512,
   "import-time:@isoloop/vite": 512,
   "import-time:@isoloop/webmcp": 512,
-  "app:host page": 76288,
-  "app:host page with devtools": 77824,
-  "app:host page with the balancer": 92160,
+  "app:host page": 83968,
+  "app:host page with devtools": 85504,
+  "app:host page with the balancer": 99328,
   "app:contracts module": 4608,
   "app:React isolate": 3584,
   "app:Preact isolate": 4096,
   "app:vanilla isolate": 2048,
   "script:@isoloop/bus/worker": 73728,
   "script:@isoloop/devtools/panel": 74752,
-  "script:@isoloop/runtime/bootstrap": 50176,
-  "script:@isoloop/runtime/worker": 50688
+  "script:@isoloop/runtime/bootstrap": 55808,
+  "script:@isoloop/runtime/worker": 56320
 }

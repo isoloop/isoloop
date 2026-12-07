@@ -20,6 +20,22 @@
  * - After a bus restart every topic is watched again with `have`. A memory
  *   topic the restart lost comes back as a full snapshot, which clears what
  *   it no longer has (point 23).
+ *
+ * A pool's hub (points 35 to 43) runs one of these for all its members: each
+ * local watch then belongs to a member, and the watches of one member on a
+ * topic form a group. An isolate in its own worker and the host have one
+ * implicit group, so for them nothing above changes.
+ * - A member's watch is served only once its `join` is accepted; a refused
+ *   one goes to that member's `onError` (points 37 and 38).
+ * - A view waits for each member it called, at most `MEMBER_DEADLINE_MS`. A
+ *   member still busy is skipped: its changes are merged, and it gets them in
+ *   one view when it's done. When every member the view is for is busy, the
+ *   view waits for the first of them, also at most the deadline (point 39).
+ * - After a member leaves, its keys stay in the union for `LEAVE_GRACE_MS`;
+ *   a view read by no member meanwhile is settled with the next `commits`
+ *   (point 38).
+ * - `delivered`, `onError` and busy time go to the member they belong to
+ *   (points 41 and 43).
  */
 import { BusError } from '../errors/bus-error';
 import type { CallResult } from '../errors/errors';
@@ -47,12 +63,39 @@ export type OnView<Out> = (
   changed: ReadonlySet<string | null>,
 ) => void | Promise<void>;
 
+/**
+ * A pool member as the hub knows it, compared by identity: one instance of a
+ * member (its token or its life), never only its name (point 36). @internal
+ */
+export type WatchMember = object | string | number;
+
+/** How long a pool's hub waits for a member to settle a view (points 20 and 39). @internal */
+export const MEMBER_DEADLINE_MS = 100;
+/** How long a member's keys stay in the union after it leaves (points 20 and 38). @internal */
+export const LEAVE_GRACE_MS = 5_000;
+
 type Local = {
   keys: ReadonlySet<WatchKey> | undefined;
   onView: OnView<unknown>;
   /** Called once already: later calls carry only changed keys. */
   primed: boolean;
+  /** Its member; `undefined` for the connection's one implicit member. */
+  member: WatchMember | undefined;
 };
+
+/** One member's local watches on one topic. */
+type Group = {
+  member: WatchMember | undefined;
+  locals: Set<Local>;
+  /** Settles when the group's current call settles, or the member leaves; `undefined` while idle. */
+  busy: Promise<void> | undefined;
+  release: (() => void) | undefined;
+  /** Keys changed while it was busy: what it gets in one view when it's done. */
+  pending: Set<WatchKey> | undefined;
+};
+
+/** Every key. */
+const ALL = 'all';
 
 /** A view to hand to the local watches, in order. */
 type Item = {
@@ -67,6 +110,12 @@ type Item = {
 type Watched = {
   topic: string;
   locals: Set<Local>;
+  /** The locals by member; the implicit member is `undefined`. */
+  groups: Map<WatchMember | undefined, Group>;
+  /** The keys each member's accepted `join` covers. */
+  joined: Map<WatchMember, ReadonlySet<WatchKey> | typeof ALL>;
+  /** Keys of members that left, kept in the union until their grace ends. */
+  lingering: Map<object, ReadonlySet<WatchKey> | undefined>;
   /** The values held, per key, with the version the bus sent. */
   values: Map<WatchKey, { version: number; value: unknown }>;
   /** The keys of the last `watch` sent; `undefined` for every key. */
@@ -85,20 +134,42 @@ type Watched = {
   rewatchQueued: boolean;
 };
 
+/**
+ * What a pool's hub passes in for its members (points 36 to 43). Without it,
+ * a member's watch is served at once and nothing is billed. @internal
+ */
+export type WatchMemberHooks = {
+  /** Sends a member's `join` with its keys on the topic (`undefined`: every key); resolves with the bus's answer. */
+  join?: (member: WatchMember, topic: string, keys: WatchKey[] | undefined) => Promise<CallResult>;
+  /** Sends a member's `leave` for the topic. */
+  leave?: (member: WatchMember, topic: string) => void;
+  /** Called while a view is applied: the members whose keys it changed share the time (ADR 0017). */
+  report?: (members: readonly WatchMember[]) => void;
+  /** Runs a member's `onView` in that member's frame, so it's billed to it. */
+  run?: <T>(member: WatchMember, fn: () => T) => T;
+};
+
 /** What a watch book needs from its connection. @internal */
 export type WatchesOptions = {
   send: (msg: IsolateToBus) => void;
   call: (msg: IsolateToBus) => Promise<CallResult>;
   now: () => number;
-  onError: (err: unknown) => void;
+  /** An error, with the member it belongs to; no member for the implicit one or the whole connection. */
+  onError: (err: unknown, member?: WatchMember) => void;
   /** `KernelConfig.bus.commitIntervalMs`: a view less than this after the one before is a burst. */
   intervalMs: number;
   /** Sends pending commits and `seen` now: the burst rule. */
   flushNow: () => void;
   /** Sends pending `seen` with the next `commits`, within one interval. */
   flushSoon: () => void;
-  /** A view came: counts as a delivery for the idle report. */
-  delivered: () => void;
+  /**
+   * A view counts as a delivery for the idle report: called with no member
+   * when a view comes for the implicit member, with a member when a view
+   * called that member's `onView` (point 41).
+   */
+  delivered: (member?: WatchMember) => void;
+  /** A pool hub's hooks for its members. Default: none. */
+  members?: WatchMemberHooks;
   /**
    * Called on each value as a view is applied, before any `onView` sees it:
    * the dev freeze (point 40), passed in so this module doesn't import it.
@@ -109,7 +180,19 @@ export type WatchesOptions = {
 
 /** One connection's watches: `bus.watch` on an isolate, `kernel.watch` on the host. @internal */
 export type Watches = {
-  watch<Out>(topic: string, onView: OnView<Out>, opts?: WatchOptions): () => void;
+  /** A local watch; `member` names the pool member it belongs to (a hub only). */
+  watch<Out>(
+    topic: string,
+    onView: OnView<Out>,
+    opts?: WatchOptions,
+    member?: WatchMember,
+  ): () => void;
+  /**
+   * A member's life ended (point 42): its local watches go, any view waiting
+   * for it counts as settled, and with `leave` its `leave` goes out per topic
+   * (not when it's suspended).
+   */
+  endMember(member: WatchMember, opts: { leave: boolean }): void;
   receive(msg: Extract<BusToIsolate, { t: 'view' }>): void;
   /** A bus restart: every topic is watched again on the new port, with `have`. */
   reattach(): void;
@@ -128,6 +211,10 @@ export function createWatches(o: WatchesOptions): Watches {
     for (const l of w.locals) {
       if (!l.keys) return undefined;
       for (const k of l.keys) union.add(k);
+    }
+    for (const keys of w.lingering.values()) {
+      if (!keys) return undefined;
+      for (const k of keys) union.add(k);
     }
     return union;
   };
@@ -177,11 +264,96 @@ export function createWatches(o: WatchesOptions): Watches {
     return view;
   };
 
-  const settle = (w: Watched, item: Item): void => {
+  const settle = (w: Watched, item: Item, burst: boolean): void => {
     if (item.vseq === undefined || topics.get(w.topic) !== w || item.gen !== w.gen) return;
     seen.set(w.topic, Math.max(seen.get(w.topic) ?? 0, item.vseq));
-    if (item.burst) o.flushNow();
+    if (burst) o.flushNow();
     else o.flushSoon();
+  };
+
+  const run = (
+    l: Local,
+    view: Map<WatchKey, unknown>,
+    changed: Set<WatchKey>,
+  ): PromiseLike<unknown>[] => {
+    const member = l.member;
+    try {
+      const call = (): void | Promise<void> => l.onView(view, changed);
+      const done = member !== undefined && o.members?.run ? o.members.run(member, call) : call();
+      if (isThenable(done)) {
+        return [
+          done.then(undefined, (err: unknown) => {
+            o.onError(err, member);
+          }),
+        ];
+      }
+    } catch (err) {
+      o.onError(err, member);
+    }
+    return [];
+  };
+
+  /** Calls the group's watches that the changes concern; returns what to wait for. */
+  const callGroup = (w: Watched, g: Group, base: ReadonlySet<WatchKey>): PromiseLike<unknown>[] => {
+    const waits: PromiseLike<unknown>[] = [];
+    let called = false;
+    for (const l of g.locals) {
+      let changed: Set<WatchKey>;
+      if (l.keys) {
+        changed = new Set();
+        for (const k of base) if (l.keys.has(k)) changed.add(k);
+      } else {
+        changed = new Set(base);
+      }
+      if (!l.primed) {
+        l.primed = true;
+        // The first call has every key it holds.
+        const view = viewFor(w, l);
+        for (const k of view.keys()) changed.add(k);
+        called = true;
+        waits.push(...run(l, view, changed));
+      } else if (changed.size > 0) {
+        called = true;
+        waits.push(...run(l, viewFor(w, l), changed));
+      }
+    }
+    if (called && g.member !== undefined) o.delivered(g.member);
+    return waits;
+  };
+
+  /** Calls a group; while what it returned is pending, the group is busy. */
+  const begin = (
+    w: Watched,
+    g: Group,
+    changed: ReadonlySet<WatchKey>,
+  ): Promise<void> | undefined => {
+    const waits = callGroup(w, g, changed);
+    if (waits.length === 0) return undefined;
+    // Settles when its calls do, or earlier through `release` (the member left).
+    const done = new Promise<void>((resolve) => {
+      g.release = resolve;
+      void Promise.allSettled(waits).then(() => {
+        resolve();
+      });
+    });
+    g.busy = done;
+    // Registered before the drain waits on it, so it runs first: the group is
+    // idle again by the time the drain goes on.
+    void done.then(() => {
+      if (g.busy !== done) return;
+      g.busy = undefined;
+      g.release = undefined;
+      catchUp(w, g);
+    });
+    return done;
+  };
+
+  /** A group skipped while busy gets every key that changed meanwhile, in one view (point 39). */
+  const catchUp = (w: Watched, g: Group): void => {
+    const pending = g.pending;
+    g.pending = undefined;
+    if (!pending || topics.get(w.topic) !== w || w.groups.get(g.member) !== g) return;
+    if (reads(g, pending)) void begin(w, g, pending);
   };
 
   const drain = async (w: Watched): Promise<void> => {
@@ -190,71 +362,133 @@ export function createWatches(o: WatchesOptions): Watches {
     while (w.queue.length > 0 && topics.get(w.topic) === w) {
       const item = w.queue.shift();
       if (!item) break;
-      const waits: PromiseLike<unknown>[] = [];
-      for (const l of w.locals) {
-        let changed: Set<WatchKey>;
-        if (l.keys) {
-          changed = new Set();
-          for (const k of item.changed) if (l.keys.has(k)) changed.add(k);
-        } else {
-          changed = item.changed;
+      // The implicit member is waited for in full (point 21); pool members at
+      // most the deadline (point 39).
+      const full: Promise<void>[] = [];
+      const timed: Promise<void>[] = [];
+      const busy: Promise<void>[] = [];
+      let called = false;
+      for (const g of w.groups.values()) {
+        if (!reads(g, item.changed)) continue;
+        if (g.busy) {
+          // Skipped: it gets these keys when it's done.
+          g.pending ??= new Set();
+          for (const k of item.changed) g.pending.add(k);
+          busy.push(g.busy);
+          continue;
         }
-        if (!l.primed) {
-          l.primed = true;
-          // The first call has every key it holds.
-          const view = viewFor(w, l);
-          changed = new Set([...changed, ...view.keys()]);
-          waits.push(...run(l, view, changed));
-        } else if (changed.size > 0) {
-          waits.push(...run(l, viewFor(w, l), changed));
-        }
+        called = true;
+        const done = begin(w, g, item.changed);
+        if (done) (g.member === undefined ? full : timed).push(done);
       }
-      // A view several local watches share is settled when all of them are (point 21).
       // oxlint-disable-next-line no-await-in-loop -- one view at a time, in order, by design
-      if (waits.length > 0) await Promise.allSettled(waits);
-      settle(w, item);
+      if (full.length > 0) await Promise.all(full);
+      if (timed.length > 0) {
+        // oxlint-disable-next-line no-await-in-loop -- one view at a time, in order, by design
+        await within(Promise.all(timed), MEMBER_DEADLINE_MS);
+      } else if (!called && busy.length > 0) {
+        // Every member it's for is busy: wait for the first one, so the bus
+        // doesn't send a view per record meanwhile, but no longer than the
+        // deadline, so a member that never settles (a hidden page's visual
+        // member) doesn't hold the views of the others behind this one.
+        // oxlint-disable-next-line no-await-in-loop -- one view at a time, in order, by design
+        await within(Promise.race(busy), MEMBER_DEADLINE_MS);
+      }
+      // A view no member reads (keys kept for a member that left) goes with
+      // the next `commits`, not at once (point 38).
+      const read = called || busy.length > 0 || w.lingering.size === 0;
+      settle(w, item, item.burst && read);
     }
     w.running = false;
   };
 
-  const run = (
-    l: Local,
-    view: Map<WatchKey, unknown>,
-    changed: Set<WatchKey>,
-  ): PromiseLike<unknown>[] => {
-    try {
-      const done = l.onView(view, changed);
-      if (isThenable(done)) {
-        return [
-          done.then(undefined, (err: unknown) => {
-            o.onError(err);
-          }),
-        ];
-      }
-    } catch (err) {
-      o.onError(err);
+  /** A local starts: at once from the values held when the bus watch covers it, else with a new `watch`. */
+  const addLocal = (w: Watched, local: Local): void => {
+    const before = w.gen === 0 ? undefined : w.wire;
+    w.locals.add(local);
+    let g = w.groups.get(local.member);
+    if (!g) {
+      g = {
+        member: local.member,
+        locals: new Set(),
+        busy: undefined,
+        release: undefined,
+        pending: undefined,
+      };
+      w.groups.set(local.member, g);
     }
-    return [];
+    g.locals.add(local);
+    const ready = w.gen > 0 && w.snapped && sameKeys(unionOf(w), before);
+    if (ready) {
+      // The bus watch already covers its keys: it starts from the values held.
+      w.queue.push({ changed: new Set(), vseq: undefined, burst: false, gen: w.gen });
+      void drain(w);
+    } else {
+      rewatchSoon(w);
+    }
+  };
+
+  /** The topic has no watch left: it's dropped, and the bus told. */
+  const dropTopic = (w: Watched): void => {
+    if (topics.get(w.topic) !== w) return;
+    topics.delete(w.topic);
+    seen.delete(w.topic);
+    if (w.gen > 0) o.send({ v: 1, t: 'unwatch', p: { topic: w.topic } });
+  };
+
+  /** A member has no local left on the topic: `leave`, and its keys linger for the grace. */
+  const memberGone = (
+    w: Watched,
+    g: Group,
+    leave: boolean,
+    keys: ReadonlySet<WatchKey> | undefined,
+  ): void => {
+    const member = g.member;
+    if (w.groups.get(member) !== g) return;
+    w.groups.delete(member);
+    // A view waiting for it counts as settled at once (point 39).
+    g.pending = undefined;
+    const release = g.release;
+    g.busy = undefined;
+    g.release = undefined;
+    release?.();
+    if (member === undefined) return;
+    w.joined.delete(member);
+    if (leave) o.members?.leave?.(member, w.topic);
+    if (w.locals.size === 0) return;
+    const token = {};
+    w.lingering.set(token, keys);
+    setTimeout(() => {
+      if (w.lingering.delete(token)) rewatchSoon(w);
+    }, LEAVE_GRACE_MS);
+  };
+
+  /** A member's keys on a topic changed: its `join` says so again. */
+  const rejoin = (w: Watched, g: Group): void => {
+    const member = g.member;
+    const join = o.members?.join;
+    if (member === undefined || !join || !w.joined.has(member)) return;
+    const keys = keysOf(g.locals);
+    w.joined.set(member, keys ?? ALL);
+    void join(member, w.topic, keys ? [...keys] : undefined);
+  };
+
+  /** Ends every local of a group: the member left the topic, or its life ended. */
+  const endGroup = (w: Watched, g: Group, leave: boolean): void => {
+    // Its keys linger: take them before the locals go.
+    const keys = keysOf(g.locals);
+    for (const l of g.locals) w.locals.delete(l);
+    g.locals.clear();
+    memberGone(w, g, leave, keys);
+    if (w.locals.size === 0) dropTopic(w);
+    else rewatchSoon(w);
   };
 
   return {
-    watch(topic, onView, opts = {}) {
+    watch(topic, onView, opts = {}, member) {
       let w = topics.get(topic);
       if (!w) {
-        w = {
-          topic,
-          locals: new Set(),
-          values: new Map(),
-          wire: undefined,
-          gen: 0,
-          owed: 0,
-          snapped: false,
-          parts: undefined,
-          queue: [],
-          running: false,
-          lastViewAt: undefined,
-          rewatchQueued: false,
-        };
+        w = newWatched(topic);
         topics.set(topic, w);
       }
       const local: Local = {
@@ -262,34 +496,73 @@ export function createWatches(o: WatchesOptions): Watches {
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the broker validated every value against the topic's schema
         onView: onView as OnView<unknown>,
         primed: false,
+        member,
       };
-      const before = w.gen === 0 ? undefined : w.wire;
-      w.locals.add(local);
-      const ready = w.gen > 0 && w.snapped && sameKeys(unionOf(w), before);
-      if (ready) {
-        // The bus watch already covers its keys: it starts from the values held.
-        w.queue.push({ changed: new Set(), vseq: undefined, burst: false, gen: w.gen });
-        void drain(w);
-      } else {
-        rewatchSoon(w);
-      }
       const mine = w;
+      const join = o.members?.join;
+      let cancelled = false;
+      const joined = member === undefined ? undefined : mine.joined.get(member);
+      const covered =
+        joined === ALL ||
+        (joined !== undefined &&
+          local.keys !== undefined &&
+          [...local.keys].every((k) => joined.has(k)));
+      if (member === undefined || !join || covered) {
+        addLocal(mine, local);
+      } else {
+        // Served only once the bus accepts the member's join (point 37).
+        const keys = keysOf([...(mine.groups.get(member)?.locals ?? []), local]);
+        void join(member, topic, keys ? [...keys] : undefined).then((r) => {
+          if (topics.get(topic) !== mine) return;
+          if (!r.ok) {
+            if (!cancelled) o.onError(new BusError(r.error), member);
+            if (mine.locals.size === 0 && mine.gen === 0) topics.delete(topic);
+            return;
+          }
+          if (cancelled) {
+            // Accepted after it ended: the bus holds a join with nothing behind it.
+            if (!mine.groups.has(member)) o.members?.leave?.(member, topic);
+            if (mine.locals.size === 0 && mine.gen === 0) topics.delete(topic);
+            return;
+          }
+          mine.joined.set(member, keys ?? ALL);
+          addLocal(mine, local);
+        });
+      }
       return () => {
-        if (!mine.locals.delete(local) || topics.get(topic) !== mine) return;
+        cancelled = true;
+        if (topics.get(topic) !== mine || !mine.locals.has(local)) return;
+        const g = mine.groups.get(local.member);
+        if (g && g.locals.size === 1 && local.member !== undefined) {
+          // The member's last watch on the topic: it leaves (point 38).
+          endGroup(mine, g, true);
+          return;
+        }
+        mine.locals.delete(local);
+        g?.locals.delete(local);
+        if (g && g.locals.size === 0) memberGone(mine, g, true, undefined);
+        else if (g) rejoin(mine, g);
         if (mine.locals.size > 0) {
           rewatchSoon(mine);
           return;
         }
-        topics.delete(topic);
-        seen.delete(topic);
-        if (mine.gen > 0) o.send({ v: 1, t: 'unwatch', p: { topic } });
+        dropTopic(mine);
       };
+    },
+
+    endMember(member, opts) {
+      for (const w of topics.values()) {
+        const g = w.groups.get(member);
+        if (g) endGroup(w, g, opts.leave);
+      }
     },
 
     receive(msg) {
       const w = topics.get(msg.p.topic);
       if (!w) return;
-      o.delivered();
+      // The implicit member's delivery comes with the view; a pool member's
+      // when the view calls its `onView` (point 41).
+      if (w.groups.has(undefined) || w.groups.size === 0) o.delivered();
       const t = o.now();
       if (msg.p.vseq === 1 && w.owed > 0) w.owed--;
       const current = w.owed === 0;
@@ -300,6 +573,15 @@ export function createWatches(o: WatchesOptions): Watches {
         o.freeze?.(v.value);
         w.values.set(v.key, { version: v.version, value: v.value });
         changed.add(v.key);
+      }
+      // The work above is shared by the members it concerns (point 41).
+      const report = o.members?.report;
+      if (report) {
+        const readers: WatchMember[] = [];
+        for (const g of w.groups.values()) {
+          if (g.member !== undefined && reads(g, changed)) readers.push(g.member);
+        }
+        if (readers.length > 0) report(readers);
       }
       if (msg.p.more) {
         w.parts = changed;
@@ -321,7 +603,20 @@ export function createWatches(o: WatchesOptions): Watches {
         w.owed = 0;
         w.parts = undefined;
         w.lastViewAt = undefined;
-        if (w.locals.size > 0) sendWatch(w);
+        if (w.locals.size === 0) continue;
+        // The new bus has lost the members: their joins go first (point 44).
+        const join = o.members?.join;
+        if (join) {
+          for (const [member, keys] of w.joined) {
+            void join(member, w.topic, keys === ALL ? undefined : [...keys]).then((r) => {
+              if (r.ok || topics.get(w.topic) !== w) return;
+              o.onError(new BusError(r.error), member);
+              const g = w.groups.get(member);
+              if (g) endGroup(w, g, false);
+            });
+          }
+        }
+        sendWatch(w);
       }
     },
 
@@ -331,6 +626,62 @@ export function createWatches(o: WatchesOptions): Watches {
       return out;
     },
   };
+}
+
+/** A topic's watch state before its first local. */
+function newWatched(topic: string): Watched {
+  return {
+    topic,
+    locals: new Set(),
+    groups: new Map(),
+    joined: new Map(),
+    lingering: new Map(),
+    values: new Map(),
+    wire: undefined,
+    gen: 0,
+    owed: 0,
+    snapped: false,
+    parts: undefined,
+    queue: [],
+    running: false,
+    lastViewAt: undefined,
+    rewatchQueued: false,
+  };
+}
+
+/** The keys these locals read together; `undefined` when one reads every key. */
+function keysOf(locals: Iterable<Local>): ReadonlySet<WatchKey> | undefined {
+  const keys = new Set<WatchKey>();
+  for (const l of locals) {
+    if (!l.keys) return undefined;
+    for (const k of l.keys) keys.add(k);
+  }
+  return keys;
+}
+
+/** True when a view with these changes calls one of the group's watches. */
+function reads(g: Group, changed: ReadonlySet<WatchKey>): boolean {
+  for (const l of g.locals) {
+    if (!l.primed) return true;
+    if (!l.keys) {
+      if (changed.size > 0) return true;
+      continue;
+    }
+    for (const k of changed) if (l.keys.has(k)) return true;
+  }
+  return false;
+}
+
+/** Waits for `p`, at most `ms`. */
+async function within(p: Promise<unknown>, ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    p,
+    new Promise<void>((r) => {
+      timer = setTimeout(r, ms);
+    }),
+  ]);
+  clearTimeout(timer);
 }
 
 /** Two key sets with the same keys; `undefined` is every key. */

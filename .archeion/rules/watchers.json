@@ -1095,6 +1095,7 @@
     "status": "decided",
     "experimental": true,
     "values": ["100 ms"],
+    "code": ["packages/protocol/src/topics/watches.ts"],
     "related": ["watch.settled", "watch.pool-hub"],
     "target": "0.3.0",
     "keywords": ["pools", "timeouts", "tabs"],
