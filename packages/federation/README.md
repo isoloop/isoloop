@@ -3,7 +3,7 @@
 **Experimental.** Runs [Module Federation](https://module-federation.io/) remotes as [Isoloop](https://github.com/isoloop/isoloop) isolates: a manifest's `src: 'mf:<remote>/<expose>'` loads the remote's exposed module in the isolate's worker.
 
 ```sh
-npm install @isoloop/federation @isoloop/host
+npm install @isoloop/federation@next @isoloop/host@next
 ```
 
 On the page, give the kernel the `mf` scheme:
