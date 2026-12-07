@@ -1,0 +1,6 @@
+{
+  "name": "iso-fixture-probe-nover",
+  "private": true,
+  "type": "module",
+  "main": "./index.js"
+}

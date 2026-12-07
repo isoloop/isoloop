@@ -30,7 +30,14 @@ const shared = {
   'iso-fixture-probe': { singleton: true, requiredVersion: '^1.0.0' },
   // A subpath with a package.json of its own (0.5.0), as `preact/hooks` has.
   'iso-fixture-probe/sub': { singleton: true, requiredVersion: '^1.0.0' },
+  // A subpath whose package.json has no `version`, as preact 11's subpaths.
+  'iso-fixture-probe/nover': { singleton: true, requiredVersion: '^1.0.0' },
 };
+
+/** The same, with `version` set to the probe root's, as a build can choose. */
+const sharedWithVersion = Object.fromEntries(
+  Object.entries(shared).map(([name, config]) => [name, { ...config, version: '1.0.0' }]),
+);
 
 async function viteRemote(): Promise<void> {
   // The Vite plugin turns itself off when it sees a test runner, as it does
@@ -56,7 +63,11 @@ async function viteRemote(): Promise<void> {
   });
 }
 
-async function rsbuildRemote(name: string, esm: boolean): Promise<void> {
+async function rsbuildRemote(
+  name: string,
+  esm: boolean,
+  sharedConfig: Record<string, object> = shared,
+): Promise<void> {
   const rsbuild = await createRsbuild({
     cwd: here,
     loadEnv: false,
@@ -79,7 +90,7 @@ async function rsbuildRemote(name: string, esm: boolean): Promise<void> {
           name: `${name}Remote`,
           filename: 'remoteEntry.js',
           exposes,
-          shared,
+          shared: sharedConfig,
           dts: false,
           ...(esm ? { library: { type: 'module' } } : {}),
         }),
@@ -126,6 +137,7 @@ export default async function setup(project: TestProject): Promise<() => Promise
   await rm(dist, { recursive: true, force: true });
   await viteRemote();
   await rsbuildRemote('rsbuild', true);
+  await rsbuildRemote('rsbuildVersion', true, sharedWithVersion);
   await rsbuildRemote('rsbuildVar', false);
   const server = await serve();
   project.provide('remotes', server.url);

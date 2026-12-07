@@ -8,6 +8,8 @@
     ".": "./index.js",
     "./sub": "./sub/index.js",
     "./sub/package.json": "./sub/package.json",
+    "./nover": "./nover/index.js",
+    "./nover/package.json": "./nover/package.json",
     "./package.json": "./package.json"
   }
 }

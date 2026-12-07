@@ -30,6 +30,7 @@ function kernel(loaderUrl = loader): Kernel {
           fake: { entry: fake },
           vite: { entry: built('vite') },
           rsbuild: { entry: built('rsbuild') },
+          versioned: { entry: built('rsbuildVersion') },
           legacy: { entry: built('rsbuildVar') },
         },
       }),
@@ -61,7 +62,9 @@ function visual(k: Kernel) {
   const warnings = (id: string) => shown(id, 'warnings');
   const sub = (id: string) => shown(id, 'sub');
   const subWarnings = (id: string) => shown(id, 'sub-warnings');
-  return { spawn, text, warnings, sub, subWarnings };
+  const nover = (id: string) => shown(id, 'nover');
+  const noverWarnings = (id: string) => shown(id, 'nover-warnings');
+  return { spawn, text, warnings, sub, subWarnings, nover, noverWarnings };
 }
 
 async function crashOf(src: string): Promise<string> {
@@ -190,6 +193,39 @@ describe('isolates from Module Federation remotes', () => {
     },
   );
 
+  // A subpath whose package.json has no `version` (preact 11's shape): the
+  // loader gives it 9.9.9, so the message shows what each bundler recorded.
+  it.each([
+    ['vite', '1.0.0'],
+    ['rsbuild', '1.0.0'],
+  ])(
+    "the %s remote records %s, the root's, for a subpath without a version",
+    async (remote, recorded) => {
+      const { spawn, text, nover, noverWarnings } = visual(kernel());
+      spawn('A', `mf:${remote}/Hello.isolate`);
+      await until(() => text('A') !== undefined);
+      expect({ nover: nover('A'), said: noverWarnings('A') }).toEqual({
+        nover: 'nover=loader',
+        said: `mf: remote "${remote}" brought "iso-fixture-probe/nover" ${recorded}, and the loader provides 9.9.9; ${NEWER('9.9.9')}`,
+      });
+    },
+  );
+
+  // An Rsbuild remote whose share config sets `version` to the root's.
+  // Rsbuild honours it: without it the subpath records its own 0.5.0 (above).
+  it('the Rsbuild remote with `version` set in its share config records that version', async () => {
+    const { spawn, text, sub, subWarnings, noverWarnings } = visual(
+      kernel(`${loader}#probe=1.0.0&sub=9.9.9`),
+    );
+    spawn('A', 'mf:versioned/Hello.isolate');
+    await until(() => text('A') !== undefined);
+    expect({ sub: sub('A'), said: subWarnings('A'), nover: noverWarnings('A') }).toEqual({
+      sub: 'sub=loader',
+      said: `mf: remote "versioned" brought "iso-fixture-probe/sub" 1.0.0, and the loader provides 9.9.9; ${NEWER('9.9.9')}`,
+      nover: `mf: remote "versioned" brought "iso-fixture-probe/nover" 1.0.0, and the loader provides 9.9.9; ${NEWER('9.9.9')}`,
+    });
+  });
+
   it("doesn't claim a copy when an earlier remote already took the loader's", async () => {
     const { spawn, text, warnings } = visual(kernel(`${loader}#probe=1.1.0`));
     spawn('F', 'mf:fake/Hello.isolate', 'p');
@@ -220,7 +256,7 @@ describe('isolates from Module Federation remotes', () => {
       `could not load ./Nope from remote "vite" (${built('vite')})`,
     );
     expect(await crashOf('mf:nobody/X')).toContain(
-      'no remote named "nobody" (known: fake, vite, rsbuild, legacy)',
+      'no remote named "nobody" (known: fake, vite, rsbuild, versioned, legacy)',
     );
   });
 });

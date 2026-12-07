@@ -196,7 +196,7 @@ type MfLoaderOptions = {
 
 | Field | Description |
 | --- | --- |
-| `shared?` | The modules the loader provides to every remote, so a worker loads each once. A React isolate needs `react`, `react-dom`, `react-dom/client` and `react/jsx-runtime`; a Preact one `preact`, `preact/hooks` and `preact/jsx-runtime`. Each is a singleton: every remote that takes it from the share scope gets this one copy. Default: none. |
+| `shared?` | The modules the loader provides to every remote, so a worker loads each once. A React isolate needs `react`, `react-dom`, `react-dom/client` and `react/jsx-runtime`; a Preact one `preact`, `preact/hooks` and `preact/jsx-runtime`. A remote that shares one as a singleton, at an equal or newer version than its own, takes this copy from the share scope; its share config decides. Default: none. |
 | `warn?` | Gets a message, once per module in a worker, when a remote brings a shared module that `shared` doesn't list, or another version of one it does, saying which copy it uses. Default `console.warn`. |
 
 ### `MfRemote`
@@ -250,7 +250,8 @@ type RemoteLoaderOptions = {
 **Experimental.**
 
 One module the loader entry hands to the remotes in place of their own
-copies. Every remote gets this one copy (a singleton).
+copies. A remote that shares the module as a singleton uses it at an equal
+or newer version than its own; the remote's share config decides.
 
 ```ts nocheck
 type SharedModule = {
@@ -261,7 +262,7 @@ type SharedModule = {
 
 | Field | Description |
 | --- | --- |
-| `version` | The module's version, as the remotes' builds read it from its `package.json`: give the one the app bundles, such as `import { version } from 'react/package.json'`. A subpath can have a `package.json` of its own with another version (`preact/hooks` is `0.1.0`); give the version a remote's build reads for that subpath. |
+| `version` | The module's version, as the remotes' builds read it from its `package.json`: give the one the app bundles, such as `import { version } from 'react/package.json'`. For a subpath such as `preact/hooks`, give the version the remote's bundler records for it: Vite records the package root's version; Rsbuild records the subpath's own `package.json` version when it has one, and the root's when it has none. |
 | `import` | Imports the module: `() => import('react')`. |
 
 ### `SharedModules`

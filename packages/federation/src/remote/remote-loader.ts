@@ -11,16 +11,18 @@ import { checkRemotes, splitId, type MfRemotes } from './remotes';
 
 /**
  * One module the loader entry hands to the remotes in place of their own
- * copies. Every remote gets this one copy (a singleton).
+ * copies. A remote that shares the module as a singleton uses it at an equal
+ * or newer version than its own; the remote's share config decides.
  * @experimental
  */
 export type SharedModule = {
   /**
    * The module's version, as the remotes' builds read it from its
    * `package.json`: give the one the app bundles, such as
-   * `import { version } from 'react/package.json'`. A subpath can have a
-   * `package.json` of its own with another version (`preact/hooks` is
-   * `0.1.0`); give the version a remote's build reads for that subpath.
+   * `import { version } from 'react/package.json'`. For a subpath such as
+   * `preact/hooks`, give the version the remote's bundler records for it:
+   * Vite records the package root's version; Rsbuild records the subpath's own
+   * `package.json` version when it has one, and the root's when it has none.
    */
   version: string;
   /** Imports the module: `() => import('react')`. */

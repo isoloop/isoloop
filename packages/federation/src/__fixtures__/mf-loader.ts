@@ -4,11 +4,13 @@
 // URL sets the version it gives the probe (default 1.0.0, the remotes' own),
 // and `&sub=<version>` the one for the probe's subpath (default: the probe's).
 import * as probe from 'iso-fixture-probe';
+import * as nover from 'iso-fixture-probe/nover';
 import * as sub from 'iso-fixture-probe/sub';
 import { defineMfLoader, type MfLoader } from '../loader';
 
 Reflect.set(globalThis, Symbol.for('isoloop.test.probe'), probe.token);
 Reflect.set(globalThis, Symbol.for('isoloop.test.probe-sub'), sub.subToken);
+Reflect.set(globalThis, Symbol.for('isoloop.test.probe-nover'), nover.noverToken);
 const warnings: string[] = [];
 Reflect.set(globalThis, Symbol.for('isoloop.test.warnings'), warnings);
 const hash = new URL(import.meta.url).hash;
@@ -18,6 +20,8 @@ const subVersion = hash.match(/sub=([^&]+)/)?.[1] ?? version;
 const loader: MfLoader = defineMfLoader({
   shared: {
     'iso-fixture-probe': { version, import: () => Promise.resolve(probe) },
+    // Its package.json has no version, so the loader gives one no build records.
+    'iso-fixture-probe/nover': { version: '9.9.9', import: () => Promise.resolve(nover) },
     'iso-fixture-probe/sub': { version: subVersion, import: () => Promise.resolve(sub) },
   },
   warn: (m) => warnings.push(m),
