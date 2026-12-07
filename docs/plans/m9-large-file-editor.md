@@ -198,7 +198,7 @@ From the review of the first source-schemes implementation (isoloop#604) and of 
 46. **Output values are source text** (Q11). Map-stage values and group keys are written as the text of the input line, so every engine gives the same bytes. Fixtures cover floats, exponents and integers above 2^53. Group keys follow decision 48.
 47. **A non-scalar group key is `null`** (Q12). An object or array at a `groupBy` field groups as `null`, and stats count such records. Decision 51 refines this.
 48. **Group identity is by value** (Q13, refines decision 46), using decision 40's rules: numbers as doubles, strings after unescaping. A group's output key is the source text of its first record, and the null group outputs the literal `null`. Map-stage values stay as source text.
-49. **A record is defined by the JSON grammar, not `JSON.parse`** (Q14). A lone-surrogate escape is valid. An out-of-range number is valid and compares as ±Infinity. The last duplicate key wins. Source text is taken after UTF-8 decoding. The suite has a fixture for each, decided before A3 starts.
+49. **A record is defined by the JSON grammar, not `JSON.parse`** (Q14). A lone-surrogate escape is valid. An out-of-range number is valid, groups as ±Infinity and matches no filter, since a plan can't carry Infinity (refined by decision 65). The last duplicate key wins. Source text is taken after UTF-8 decoding. The suite has a fixture for each, decided before A3 starts.
 50. **Resume and totals** (Q15, refines decisions 43 and 45). After `open(input, from)`, page totals may be below `progress.lines` until the parse is done. The checkpoint stays at `from` while the engine reads again. `reparsedBytes` depends on the engine, is bounded `0 <= reparsedBytes <= from.offset`, and resets on each `open`, so A9 sums it across crashes. A rebuild inside `open` never blocks pages.
 51. **Non-scalar group keys** (Q16, refines decisions 41 and 47). Parse stats and the checkpoint carry no counter of them, so they stay independent of the plan. A missing value, an explicit `null`, an object and an array all group as `null`, while the filter `x=null` matches only an explicit `null`. `checkPlan` refuses `groupBy: []`.
 
@@ -207,7 +207,7 @@ From the review of the first source-schemes implementation (isoloop#604) and of 
 From a review of `@isoloop/federation` (isoloop#608) and the source in the feed (L2, #607) by an agent apart from the builders, then grilled with the maintainer (Q17–Q23). Q17 to Q22 are in [ADR 0027](../adr/0027-source-schemes.md) point 13.
 
 52. **The ESM check** (Q17): the loader imports the entry and checks for `init` and `get`, and refuses a non-ESM entry before the federation runtime uses it. A `var` entry runs on import before the refusal.
-53. **A shared module is `{ version, import }`** (Q18), with the version written by the app, such as `import { version } from 'preact/package.json'`. Subpaths may carry their own versions.
+53. **A shared module is `{ version, import }`** (Q18), with the version written by the app, such as `import { version } from 'preact/package.json'`. Subpaths may carry their own versions (decision 59).
 54. **A version mismatch warns** (Q18): when the share scope holds another version of a module the loader provides, the loader warns and names both.
 55. **At an equal version the loader's copy wins** (Q21, Q22), by the `loaded-first` strategy, which the conformance suite guards on runtime bumps. The loader registers its modules as singletons; there is no `singleton` option.
 56. **The unprovided-module warning is information** (Q20), not dev-only: it fires in every build, once per module per worker, and a `warn` option redirects or silences it.
@@ -216,13 +216,15 @@ From a review of `@isoloop/federation` (isoloop#608) and the source in the feed 
 
 ### Decisions after the second review (2026-12-07, grilled; maintainer, yes to all)
 
-After an independent review of the earlier items, grilled with the maintainer (Q27–Q31). Q27 to Q30 are in [ADR 0027](../adr/0027-source-schemes.md) point 14. Q24 to Q26 were answered first and refined by Q27 to Q29: Q24 (two copies are documented, with no code change) is refined by decision 60; Q25 (`isolateOrigins` adds `worker-src`) is decision 61; Q26 (the TSDoc gives no version numbers) is refined by decision 59.
+After an independent review of the earlier items, grilled with the maintainer (Q27–Q31, then Q32–Q35 after a further review). Q27 to Q30 are in [ADR 0027](../adr/0027-source-schemes.md) point 14. Q24 to Q26 were answered first and refined by Q27 to Q29: Q24 (two copies are documented, with no code change) is refined by decision 60; Q25 (`isolateOrigins` adds `worker-src`) is decision 61; Q26 (the TSDoc gives no version numbers) is refined by decision 59.
 
-59. **Shared subpaths use the package root's version** (Q27), since that's the version the remote's bundler records. A test pins the Vite and Rsbuild readings.
-60. **A remote uses the loader's copy** (Q28) when the loader's version is equal to or newer than the remote's own bundled copy; otherwise it keeps its own and the worker holds two. The `requiredVersion` range alone isn't the trigger, and a test covers a loader above the range. A1: the shell and the editor remote use one exact `preact` version, and A1's smoke spec asserts that no `mf:` warning is printed.
+59. **A subpath gets the version the remote's bundler records** (Q27, then Q32; refines decision 53): the Vite plugin records the package root's version, and Rsbuild records the subpath's own `package.json` version when it has one. For an Rsbuild remote, setting `version` in its share config to the root's version lines them up. Tests pin both readings (isoloop#617), including a subpath `package.json` with no version (preact 11's shape).
+60. **A remote that shares the module as a singleton uses the loader's copy** (Q28, then Q34) when the loader's version is equal to or newer than the remote's own bundled copy; otherwise it keeps its own and the worker holds two. A remote that doesn't share it as a singleton keeps its own copy. The `requiredVersion` range alone isn't the trigger, and a test covers a loader above the range. A1: the shell and the editor remote use one exact `preact` version, and A1's smoke spec asserts that no `mf:` warning is printed.
 61. **`isolateOrigins` covers `worker-src`** (Q29): in `@isoloop/vite`, with a Firefox E2E (PR #614, which closes #470).
-62. **Scheme names match `/^[a-z][a-z0-9-]*$/`** (Q30), a letter first, or `createKernel` throws `invalid_config`. It's unreleased, so no codemod. Registering the loader's modules as singletons has no effect on remotes, since the remote's own share config decides (corrects decision 55).
+62. **Scheme names match `/^[a-z][a-z0-9-]*$/`** (Q30), a letter first, or `createKernel` throws `invalid_config`. It's unreleased, so no codemod.
 63. **Literals in the query box and the contract** (Q31): the query box refuses a bare value that starts with `'` or contains `,`, with the message "quote it", and the contract's `checkPlan` refuses a non-finite `eq`.
+64. **Singletons have no effect on remotes** (Q34; corrects decision 55). Registering the loader's modules as singletons changes nothing for a remote, since the remote's own share config decides.
+65. **Out-of-range numbers** (Q35; refines decision 49): an out-of-range number is valid, groups as ±Infinity and matches no filter, since a plan can't carry Infinity. web#396 adds a `1e999` record that must share `1e400`'s group.
 
 ## Later
 
