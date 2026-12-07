@@ -616,6 +616,13 @@ export interface Kernel {
    * lost comes back empty, with every key it had in `changed`. Treat the
    * values as read-only; with `dev: true` they are deep-frozen, so a change
    * throws in strict code.
+   *
+   * The watch code loads on the first call, as a chunk of its own, so a page
+   * that never calls `watch` doesn't carry it. `watch` still returns at once:
+   * watches made while the chunk loads wait and start when it arrives, and
+   * the function it returns drops a watch that hasn't started. If the chunk
+   * fails to load, the error is logged, the waiting watches stay queued, and
+   * the next `watch` loads it again and starts them.
    * @param topic The topic, from the contracts.
    * @param onView Called with the whole view and the keys that changed; the
    *   next view waits until it returns or its promise settles.

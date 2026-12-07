@@ -164,8 +164,11 @@ const assumeSideEffects: Plugin = {
   },
 };
 
-/** The minified and gzipped size of one bundle, built with Vite. */
-export async function measure(root: string, b: Bundle): Promise<Size> {
+/** One chunk of a build: its file, whether it's an entry, and what it loads at once. */
+export type Chunk = { file: string; entry: boolean; code: string; imports: string[] };
+
+/** Builds a bundle with Vite and returns its chunks. */
+export async function buildChunks(root: string, b: Bundle): Promise<Chunk[]> {
   const modules = b.modules ?? {};
   const out = await build({
     configFile: false,
@@ -188,17 +191,102 @@ export async function measure(root: string, b: Bundle): Promise<Size> {
       },
     },
   });
-  const outputs = Array.isArray(out) ? out : [out];
-  let code = '';
-  for (const o of outputs) {
-    const chunks: unknown = field(o, 'output');
-    if (!Array.isArray(chunks)) continue;
-    for (const c of chunks) {
-      const text = field(c, 'code');
-      if (field(c, 'type') === 'chunk' && typeof text === 'string') code += text;
+  const chunks: Chunk[] = [];
+  for (const o of Array.isArray(out) ? out : [out]) {
+    const items: unknown = field(o, 'output');
+    if (!Array.isArray(items)) continue;
+    for (const c of items) {
+      const code = field(c, 'code');
+      const file = field(c, 'fileName');
+      const imports = field(c, 'imports');
+      if (field(c, 'type') === 'chunk' && typeof code === 'string' && typeof file === 'string')
+        chunks.push({
+          file,
+          code,
+          entry: field(c, 'isEntry') === true,
+          imports: Array.isArray(imports) ? imports.filter((i) => typeof i === 'string') : [],
+        });
     }
   }
+  return chunks;
+}
+
+/** The chunks a page loads at once: the entries and what they import statically. */
+export function eagerChunks(chunks: readonly Chunk[]): Chunk[] {
+  const byFile = new Map(chunks.map((c) => [c.file, c]));
+  const seen = new Set<string>();
+  const walk = (c: Chunk): void => {
+    if (seen.has(c.file)) return;
+    seen.add(c.file);
+    for (const i of c.imports) {
+      const next = byFile.get(i);
+      if (next) walk(next);
+    }
+  };
+  for (const c of chunks) if (c.entry) walk(c);
+  return chunks.filter((c) => seen.has(c.file));
+}
+
+const sizeOf = (chunks: readonly Chunk[]): Size => {
+  const code = chunks.map((c) => c.code).join('');
   return { min: Buffer.byteLength(code), gzip: code === '' ? 0 : gzipSync(code).length };
+};
+
+/**
+ * The minified and gzipped size of one bundle, built with Vite: the chunks it
+ * loads at once (`eager`, the default), or the ones it loads later, on a
+ * dynamic `import()` (`lazy`).
+ */
+export async function measure(
+  root: string,
+  b: Bundle,
+  part: 'eager' | 'lazy' = 'eager',
+): Promise<Size> {
+  const chunks = await buildChunks(root, b);
+  const eager = eagerChunks(chunks);
+  return sizeOf(part === 'eager' ? eager : chunks.filter((c) => !eager.includes(c)));
+}
+
+/**
+ * A string only the watch code carries: the wire name of a watch's `unwatch`
+ * message. The host's own code never writes it, and minifying keeps strings.
+ */
+export const WATCH_MARKER = /["'`]unwatch["'`]/;
+
+const WATCH_CALL = "import { createKernel } from '@isoloop/host'; createKernel({}).watch(t, f);";
+const NO_WATCH_CALL = "import { createKernel } from '@isoloop/host'; createKernel({});";
+
+/**
+ * The host loads its watch code on the first `kernel.watch` (ADR 0023, point 47):
+ * a page that never calls it must not carry the code in the chunks it loads at
+ * once, and a page that calls it must still be able to load it.
+ */
+export async function watchGuard(root: string, packages: Packages): Promise<Problem[]> {
+  const item = 'guard:host watch code';
+  const resolve = published(root, packages);
+  const chunksOf = (code: string): Promise<Chunk[]> =>
+    buildChunks(root, { input: 'entry', modules: { entry: code }, plugins: [resolve] });
+  const without = await chunksOf(NO_WATCH_CALL);
+  const withCall = await chunksOf(WATCH_CALL);
+  const problems: Problem[] = [];
+  const carried = eagerChunks(without).filter((c) => WATCH_MARKER.test(c.code));
+  if (carried.length > 0)
+    problems.push({
+      item,
+      message: `a page that never calls kernel.watch loads the watch code (${WATCH_MARKER} found in ${carried.map((c) => c.file).join(', ')}): the host must import it with import() only`,
+    });
+  const lazy = withCall.filter((c) => WATCH_MARKER.test(c.code));
+  if (lazy.length === 0)
+    problems.push({
+      item,
+      message: `no chunk carries the watch code (${WATCH_MARKER}): the marker is stale or the code is missing`,
+    });
+  else if (eagerChunks(withCall).some((c) => lazy.includes(c)))
+    problems.push({
+      item,
+      message: 'the watch code is in a chunk loaded at once, not in a chunk of its own',
+    });
+  return problems;
 }
 
 /** The app bundles: what a page, a contracts module and an isolate import. */
@@ -293,6 +381,15 @@ export async function measureAll(root: string, packages: Packages): Promise<Meas
     });
     measured.set(`app:${label}`, size);
   }
+  // What the host page loads later, on its first `kernel.watch` (ADR 0023, point 47).
+  measured.set(
+    'app:host page, watch chunk',
+    await measure(
+      root,
+      { input: 'entry', modules: { entry: APPS['host page'] ?? '' }, plugins: [resolve] },
+      'lazy',
+    ),
+  );
   for (const e of all.filter((x) => !x.typed)) {
     const used = USED_SCRIPTS[e.spec];
     // oxlint-disable-next-line no-await-in-loop -- one build at a time keeps memory flat
@@ -348,6 +445,7 @@ async function main(): Promise<void> {
       if (e.spec in USED_SCRIPTS)
         files.set(`script:${e.spec}`, statSync(join(root, p.dir, e.dist)).size);
   problems.push(...stubbed(measured, files));
+  problems.push(...(await watchGuard(root, packages)));
   const budgetFile = join(here, 'budgets.json');
   const budgets: Record<string, number> = {};
   if (record) {

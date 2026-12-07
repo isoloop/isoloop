@@ -36,7 +36,7 @@ import {
   isBusToIsolate,
   isBusToTap,
 } from '@isoloop/protocol';
-import { createWatchConnection, type WatchConnection } from '@isoloop/protocol/watches';
+import type { createWatchConnection, WatchConnection } from '@isoloop/protocol/watches';
 import {
   initialSupervision,
   step,
@@ -94,6 +94,8 @@ export type BusControllerOptions = {
   commitIntervalMs?: number;
   /** `KernelConfig.bus.delivery`, passed to the bus at boot (ADR 0028, decision 5). */
   delivery?: DeliveryConfig;
+  /** Loads the watch code (ADR 0023, point 47). Default: `import('@isoloop/protocol/watches')`; a test hook for a failing load. */
+  importWatches?: () => Promise<{ createWatchConnection: typeof createWatchConnection }>;
 };
 
 export type HostSubscription = {
@@ -172,6 +174,14 @@ export interface BusController {
 
 /** Ids of the host's own bus connections; spawn rejects isolate ids with this prefix. */
 export const HOST_CONNECTION_PREFIX = 'isoloop:';
+
+/** A `kernel.watch` waiting for the watch code to load; `off` is set once it has started. */
+type PendingWatch = {
+  topic: string;
+  onView: OnView<unknown>;
+  opts: WatchOptions | undefined;
+  off: (() => void) | undefined;
+};
 
 /** The one host connection every `kernel.watch` shares (ADR 0023, point 31). */
 const WATCH_CONNECTION_ID = `${HOST_CONNECTION_PREFIX}host:watch`;
@@ -256,6 +266,10 @@ export function createBusController(o: BusControllerOptions): BusController {
   let watchConn: WatchConnection | undefined;
   /** The port the host's watch connection is on. */
   let watchPort: MessagePort | null = null;
+  /** Watches made before the watch code arrived; each starts when it does. */
+  const pendingWatches = new Set<PendingWatch>();
+  /** The watch code's `import()` while it's in flight; cleared when it fails, so the next watch retries. */
+  let watchLoad: Promise<void> | undefined;
 
   const send = (msg: HostToBus, transfer: Transferable[] = []): void => {
     if (worker) worker.postMessage(msg, transfer);
@@ -562,11 +576,37 @@ export function createBusController(o: BusControllerOptions): BusController {
 
   const intervalMs = o.commitIntervalMs ?? DEFAULT_COMMIT_INTERVAL_MS;
 
-  const watchConnection = (): WatchConnection => {
-    if (watchConn) return watchConn;
+  /**
+   * Loads the watch code (ADR 0023, point 47), then starts every watch that
+   * waited for it. A failed import is reported and forgotten, and the watches
+   * stay queued for the next `kernel.watch`, which loads again.
+   */
+  const loadWatchCode = (): void => {
+    if (watchConn || watchLoad) return;
+    const load = (o.importWatches ?? (() => import('@isoloop/protocol/watches')))().then(
+      (m) => {
+        if (destroyed) return;
+        const c = watchConn ?? makeWatchConnection(m.createWatchConnection);
+        for (const w of pendingWatches) {
+          pendingWatches.delete(w);
+          w.off = c.watches.watch(w.topic, w.onView, w.opts);
+        }
+      },
+      (err: unknown) => {
+        console.error('[isoloop] kernel.watch could not load its code', err);
+      },
+    );
+    watchLoad = load;
+    void load.then(() => {
+      if (watchLoad === load) watchLoad = undefined;
+    });
+  };
+
+  /** Makes the host's watch connection, once the watch code is here. */
+  const makeWatchConnection = (create: typeof createWatchConnection): WatchConnection => {
     // The burst rule (ADR 0023, point 22) on the host connection: it has no
     // subscriptions, so its `commits` carry only `seen`.
-    const c = createWatchConnection({
+    const c = create({
       intervalMs,
       isDown: down,
       now: () => performance.now(),
@@ -703,7 +743,16 @@ export function createBusController(o: BusControllerOptions): BusController {
     },
 
     watch(topic, onView, opts) {
-      return watchConnection().watches.watch(topic, onView, opts);
+      if (watchConn) return watchConn.watches.watch(topic, onView, opts);
+      // The watch code loads on the first call; this watch waits for it.
+      const w: PendingWatch = { topic, onView, opts, off: undefined };
+      pendingWatches.add(w);
+      loadWatchCode();
+      return () => {
+        pendingWatches.delete(w);
+        w.off?.();
+        w.off = undefined;
+      };
     },
 
     feed,
@@ -727,6 +776,7 @@ export function createBusController(o: BusControllerOptions): BusController {
 
     destroy() {
       destroyed = true;
+      pendingWatches.clear();
       clearTimeout(spawnTimer);
       for (const h of hostSubs.values()) {
         h.committer?.dispose();

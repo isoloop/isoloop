@@ -33,6 +33,18 @@ Read this when you're checking what Isoloop costs in bytes, or keeping an isolat
 
 These are Isoloop `0.3.0-next.0` built with Vite 8.3.8 (Rolldown 1.2.18), minified, with React and Preact left out, on 2026-12-05 ([bench/bundle-size](../../bench/bundle-size/README.md)). Sizes don't depend on the machine. CI checks each one against a budget, so a change that grows one says why.
 
+## The watch code loads when you first watch
+
+`kernel.watch` loads its code the first time it's called, as a chunk of its own, so a page that never calls it doesn't load that code. Measured on 2026-12-07 with Isoloop `0.3.0-next.1` and Vite 8.3.8, minified and gzipped:
+
+| Page | Before | Now | Saved |
+| --- | --- | --- | --- |
+| A page with `createKernel` | 76,209 B, 26,700 B gzipped | 74,300 B, 26,142 B gzipped | 1,909 B, 558 B gzipped |
+| The same page in an app that has a dynamic `import()` of its own | 78,018 B, 27,402 B gzipped | 74,360 B, 26,183 B gzipped | 3,658 B, 1,219 B gzipped |
+| The watch chunk, fetched on the first `kernel.watch` | in the page | 4,177 B, 1,871 B gzipped | |
+
+Vite adds a small helper to the page the first time it sees a dynamic `import()`, about 1.8 KB, so the saving is smaller in an app with no other one. A page that calls `kernel.watch` loads the same code as before, one request later. If that request fails, the error is logged and the next `kernel.watch` tries again.
+
 ## Keep your bundles small
 
 - **Isolate code imports its adapter, never `@isoloop/host`.** The kernel belongs to the page. An isolate's module carries only its adapter, under 3 KB minified.

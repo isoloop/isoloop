@@ -2,6 +2,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   budgetFor,
+  buildChunks,
+  eagerChunks,
+  WATCH_MARKER,
   entriesOf,
   measure,
   overBudget,
@@ -89,5 +92,18 @@ describe('the bundle guard', () => {
     const file = new Map([['script:x', 100_000]]);
     expect(stubbed(new Map([['script:x', { min: 13_414, gzip: 5_000 }]]), file)).toHaveLength(1);
     expect(stubbed(new Map([['script:x', { min: 70_000, gzip: 24_000 }]]), file)).toEqual([]);
+  });
+
+  it('splits a dynamic import into a chunk the page loads later, and finds the marker in it', async () => {
+    const modules = {
+      entry: "import { run } from 'lib'; run(() => import('lazy'));",
+      lib: 'export const run = (f) => f();',
+      lazy: "export const m = 'unwatch'; console.log(m);",
+    };
+    const chunks = await buildChunks(root, { input: 'entry', modules });
+    const eager = eagerChunks(chunks);
+    expect(chunks.length).toBeGreaterThan(eager.length);
+    expect(eager.some((c) => WATCH_MARKER.test(c.code))).toBe(false);
+    expect(chunks.some((c) => WATCH_MARKER.test(c.code))).toBe(true);
   });
 });
