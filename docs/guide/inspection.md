@@ -102,7 +102,7 @@ A tool that reads only the app's own topics needs no grant: it subscribes like a
 
 ## Where an isolate's code came from
 
-An isolate whose `src` names a source scheme registered in `KernelConfig.sources` has `source: { scheme, detail }` in the snapshot's isolates (**experimental**). `detail` is what follows `<scheme>:` in its `src`. An isolate loaded by URL has no `source`, and `kernel.isolates()` doesn't carry it.
+An isolate whose `src` names a source scheme registered in `KernelConfig.sources` has `source: { scheme, detail }` in the snapshot's isolates (**experimental**). `detail` is what the scheme's `detail(rest)` returns for the part of `src` after `<scheme>:`, or that part as written when the scheme has no `detail` or it throws; for `mf:` from `@isoloop/federation`, it's the remote's entry URL. An isolate loaded by URL has no `source`, and `kernel.isolates()` doesn't carry it.
 
 ## Memory per isolate
 

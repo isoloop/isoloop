@@ -54,6 +54,7 @@ export const USER_FACING = [
   'balancer',
   'devtools',
   'webmcp',
+  'federation',
 ] as const;
 
 /**

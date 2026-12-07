@@ -1,0 +1,212 @@
+/*
+ * `createRemoteLoader` (ADR 0027, point 9): our own interface over the
+ * federation runtime. It loads `<remote>/<expose>`, provides the loader
+ * entry's shared modules, refuses entries that aren't ESM, and names the
+ * remote, the expose and the entry when a load fails. It says, once per
+ * module, when a remote brought a shared module the loader doesn't provide,
+ * or another version of one it does.
+ */
+import { createFederation, NotEsmEntry, type Provided, type ScopeEntry } from './federation';
+import { checkRemotes, splitId, type MfRemotes } from './remotes';
+
+/**
+ * One module the loader entry hands to the remotes in place of their own
+ * copies. Every remote gets this one copy (a singleton).
+ * @experimental
+ */
+export type SharedModule = {
+  /**
+   * The module's version, as the remotes' builds read it from its
+   * `package.json`: give the one the app bundles, such as
+   * `import { version } from 'react/package.json'`. A subpath can have a
+   * `package.json` of its own with another version (`preact/hooks` is
+   * `0.1.0`); give the version a remote's build reads for that subpath.
+   */
+  version: string;
+  /** Imports the module: `() => import('react')`. */
+  import: () => Promise<unknown>;
+};
+
+/**
+ * Shared modules by package name, as the remotes' builds list them in
+ * `shared` (`react`, `react-dom/client`, …).
+ * @experimental
+ */
+export type SharedModules = Readonly<Record<string, SharedModule>>;
+
+/**
+ * The options of `createRemoteLoader`.
+ * @experimental
+ */
+export type RemoteLoaderOptions = {
+  /** The remotes it may load, by name. */
+  remotes: MfRemotes;
+  /** The modules it provides to every remote. Default: none. */
+  shared?: SharedModules;
+  /**
+   * Gets a message, once per module, when a remote brings a shared module
+   * that `shared` doesn't list, or another version of one it does. Default
+   * `console.warn`.
+   */
+  warn?: (message: string) => void;
+};
+
+/**
+ * Loads remotes' exposed modules through one federation instance.
+ * @experimental
+ */
+export type RemoteLoader = {
+  /**
+   * The exposed module `./<expose>` of `<remote>`, as `import()` would give
+   * it. Each remote's entry is imported and initialised once.
+   *
+   * @param id `<remote>/<expose>`, for example `editor/Editor.isolate`.
+   * @returns The module.
+   * @throws {Error} When `id` isn't `<remote>/<expose>`, names no known
+   *   remote, the entry isn't an ES module, or the load fails; the message
+   *   names the remote, the expose and the entry URL.
+   */
+  load(id: string): Promise<unknown>;
+  /**
+   * Adds remotes. A name already known keeps its entry, and giving it another
+   * one throws.
+   */
+  add(remotes: MfRemotes): void;
+};
+
+/** Tells copies in the share scope apart. */
+function key(e: ScopeEntry): string {
+  return `${e.pkg}\u0000${e.version}\u0000${e.from}`;
+}
+
+/**
+ * A loader for Module Federation remotes over `@module-federation/runtime`,
+ * with one federation instance. `defineMfLoader` makes one per worker; use
+ * this directly to load remotes outside an isolate's `src`.
+ *
+ * @param o The remotes, the shared modules, and where its messages go.
+ * @returns The loader.
+ * @throws {TypeError} When a remote's name or entry is malformed, or a shared
+ *   module has no `version` or `import`.
+ * @example
+ * ```ts
+ * import { version } from 'react/package.json';
+ *
+ * const remotes = createRemoteLoader({
+ *   remotes: { engine: { entry: 'https://engine.example.com/remoteEntry.js' } },
+ *   shared: { react: { version, import: () => import('react') } },
+ * });
+ * const mod = await remotes.load('engine/Engine');
+ * ```
+ * @experimental
+ */
+export function createRemoteLoader(o: RemoteLoaderOptions): RemoteLoader {
+  const provided: Record<string, Provided> = {};
+  for (const [pkg, s] of Object.entries(o.shared ?? {})) {
+    if (typeof s.version !== 'string' || typeof s.import !== 'function')
+      throw new TypeError(`createRemoteLoader: shared "${pkg}" needs \`version\` and \`import\``);
+    provided[pkg] = { version: s.version, import: s.import };
+  }
+  const warn = o.warn ?? ((m: string) => console.warn(m));
+  const federation = createFederation(provided);
+  const entries = new Map<string, string>();
+  const told = new Set<string>();
+  // Loads in flight, and whether each overlapped another: a module that
+  // appears during overlapping loads may have come with either remote.
+  const active = new Set<{ overlapped: boolean }>();
+
+  const add = (remotes: MfRemotes): void => {
+    for (const [name, { entry }] of Object.entries(checkRemotes(remotes, 'createRemoteLoader'))) {
+      const known = entries.get(name);
+      if (known === undefined) {
+        entries.set(name, entry);
+        federation.register(name, entry);
+      } else if (known !== entry) {
+        throw new TypeError(
+          `createRemoteLoader: remote "${name}" is already ${known}, not ${entry}`,
+        );
+      }
+    }
+  };
+  add(o.remotes);
+
+  /**
+   * Says, once per module, what a load added to the share scope: a module the
+   * loader doesn't provide, or another version of one it does, and which copy
+   * the remote used.
+   */
+  const tell = (
+    before: ReadonlySet<string>,
+    takenBefore: ReadonlySet<string>,
+    from: string,
+  ): void => {
+    const scope = federation.scope();
+    const added = scope.filter((e) => !before.has(key(e)));
+    for (const pkg of new Set(added.map((e) => e.pkg))) {
+      if (told.has(pkg)) continue;
+      const mine = provided[pkg]?.version;
+      if (mine === undefined) {
+        told.add(pkg);
+        warn(
+          `mf: the shared module "${pkg}" came with ${from}'s own copy, since the loader doesn't provide it; add it to defineMfLoader's shared to load it once per worker`,
+        );
+        continue;
+      }
+      const others = [
+        ...new Set(added.filter((e) => e.pkg === pkg && e.version !== mine).map((e) => e.version)),
+      ];
+      if (others.length === 0) continue;
+      told.add(pkg);
+      // The runtime asks for the loader's copy once per instance: when an
+      // earlier load already took it, this one can't tell which copy it got.
+      const brought = `mf: ${from} brought "${pkg}" ${others.join(', ')}, and the loader provides ${mine};`;
+      const uses = takenBefore.has(pkg)
+        ? `it uses the loader's ${mine} if that meets its build's requiredVersion, else its own copy`
+        : federation.taken().has(pkg)
+          ? `it uses the loader's ${mine}`
+          : 'it uses its own copy, so this worker holds two';
+      warn(`${brought} ${uses}`);
+    }
+  };
+
+  return {
+    add,
+    async load(id) {
+      const parts = splitId(id);
+      if (!parts) throw new Error(`mf: ${JSON.stringify(id)} isn't <remote>/<expose>`);
+      const { remote, expose } = parts;
+      const entry = entries.get(remote);
+      if (entry === undefined) {
+        const known = [...entries.keys()].join(', ') || 'none';
+        throw new Error(`mf: no remote named "${remote}" (known: ${known})`);
+      }
+      const before = new Set(federation.scope().map(key));
+      const takenBefore = new Set(federation.taken());
+      const me = { overlapped: active.size > 0 };
+      for (const other of active) other.overlapped = true;
+      active.add(me);
+      let mod: unknown;
+      try {
+        mod = await federation.load(remote, expose);
+      } catch (err) {
+        if (err instanceof NotEsmEntry) {
+          throw new Error(
+            `mf: remote "${remote}" (${entry}) isn't an ES module entry; build it with an ESM entry (library: { type: 'module' })`,
+            { cause: err },
+          );
+        }
+        const why = err instanceof Error ? err.message : String(err);
+        throw new Error(
+          `mf: could not load ./${expose} from remote "${remote}" (${entry}): ${why}`,
+          { cause: err },
+        );
+      } finally {
+        active.delete(me);
+      }
+      // A module first seen after this load came with this remote, unless
+      // another load ran at the same time (ADR 0027, point 5).
+      tell(before, takenBefore, me.overlapped ? 'a remote' : `remote "${remote}"`);
+      return mod;
+    },
+  };
+}

@@ -47,6 +47,8 @@ export const LEADS: Record<(typeof USER_FACING)[number], string> = {
   balancer: 'Automatic placement: `createBalancer`, and the options, events and reports it takes.',
   devtools: 'The devtools panel: `connectDevtools` and its options.',
   webmcp: "`connectWebMCP`, which registers an app's tools with the browser's WebMCP API.",
+  federation:
+    'Module Federation remotes as isolates: `mfSource` for the kernel, and `defineMfLoader` and `createRemoteLoader` for the worker.',
 };
 
 /** The line at the end of every generated page. GitHub hides it; the site drops it. */

@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.lib.json",
+  "compilerOptions": {
+    // mfSource runs on the main thread; the loader in a worker, where the
+    // DOM lib's types cover what it uses (import(), console).
+    "lib": ["ES2022", "DOM", "DOM.Iterable"]
+  },
+  "include": ["src"]
+}

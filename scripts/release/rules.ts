@@ -12,7 +12,7 @@ export const APPROVAL_ORDER: readonly (readonly string[])[] = [
   ['@isoloop/protocol', '@isoloop/codec', '@isoloop/dom', '@isoloop/vite'],
   ['@isoloop/bus', '@isoloop/runtime'],
   ['@isoloop/host', '@isoloop/react', '@isoloop/preact'],
-  ['@isoloop/balancer', '@isoloop/devtools', '@isoloop/webmcp', 'isoloop'],
+  ['@isoloop/balancer', '@isoloop/devtools', '@isoloop/webmcp', '@isoloop/federation', 'isoloop'],
 ];
 
 /**

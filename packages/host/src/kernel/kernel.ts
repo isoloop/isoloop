@@ -57,7 +57,7 @@ import { createRouter, type OnNavigate, type Router } from '../router/router';
 import { checkRequires } from './version';
 import { createRegistry, type ComponentRegistry, type HostComponent } from '../render/registry';
 import { createHostLag, DEFAULT_BACKOFF, type Backoff } from '../supervisor/timers';
-import { sourcesProblem, srcKind, type SourceScheme } from './sources';
+import { sourceDetail, sourcesProblem, srcKind, type SourceScheme } from './sources';
 import {
   DEFAULT_SUPERVISOR_CONFIG,
   initialSupervision,
@@ -979,7 +979,11 @@ export function createKernel(config: KernelConfig): Kernel {
       [...slots.values()].map((slot) => {
         const kind = srcKind(slot.manifest.src, sources);
         const isolate: InspectIsolate = snapshot(slot);
-        if (kind.kind === 'scheme') isolate.source = { scheme: kind.scheme, detail: kind.rest };
+        if (kind.kind === 'scheme')
+          isolate.source = {
+            scheme: kind.scheme,
+            detail: sourceDetail(sources[kind.scheme], kind.rest),
+          };
         return isolate;
       }),
     pools: () => kernel.pools(),

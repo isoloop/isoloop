@@ -113,6 +113,19 @@ export default defineConfig({
       browser('host'),
       browser('balancer-browser', 'packages/balancer/src/**/*.browser.test.ts'),
       browser('runtime'),
+      // Module Federation remotes in workers differ by engine (the first M9
+      // spike), so @isoloop/federation's suite runs in all three, against
+      // remotes its global setup builds (ADR 0027, point 9).
+      {
+        test: {
+          ...browser('federation', 'packages/federation/src/**/*.test.ts', [
+            'chromium',
+            'firefox',
+            'webkit',
+          ]).test,
+          globalSetup: ['packages/federation/src/__fixtures__/remotes/build.ts'],
+        },
+      },
       preact(10),
       preact(11),
       react(18),

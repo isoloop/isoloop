@@ -24,6 +24,13 @@ export type SourceScheme = {
    * `invalid_config` otherwise. Default `null`.
    */
   data?: unknown;
+  /**
+   * What the inspection feed and the devtools panel show as an isolate's
+   * source, given the `src` after `<scheme>:`. It runs on the page, never in
+   * a worker. Default: that `rest` as written.
+   * @experimental
+   */
+  detail?: (rest: string) => string;
 };
 
 /** URL schemes a `src` may use as before; they can't be registered (ADR 0027, point 2). */
@@ -47,6 +54,9 @@ export function sourcesProblem(sources: unknown): string | undefined {
       typeof scheme === 'object' && scheme !== null ? Reflect.get(scheme, 'loader') : undefined;
     if (typeof loader !== 'string' || loader === '')
       return `sources.${name}: \`loader\` must be the loader module's URL`;
+    const detail: unknown = Reflect.get(scheme, 'detail');
+    if (detail !== undefined && typeof detail !== 'function')
+      return `sources.${name}: \`detail\` must be a function of the src after "${name}:"`;
     try {
       structuredClone(Reflect.get(scheme, 'data'));
     } catch (err) {
@@ -80,4 +90,19 @@ export function srcKind(src: string, sources: Readonly<Record<string, SourceSche
   // `chrome-extension://…` is: it loads as a URL, as it did before schemes.
   if (src.startsWith('//', scheme.length + 1)) return { kind: 'url' };
   return { kind: 'unknown', scheme };
+}
+
+/**
+ * What the feed shows for a scheme `src`: the scheme's `detail(rest)`, or
+ * `rest` when it has none, it throws, or it returns something other than a
+ * string.
+ */
+export function sourceDetail(scheme: SourceScheme | undefined, rest: string): string {
+  if (scheme?.detail === undefined) return rest;
+  try {
+    const detail: unknown = scheme.detail(rest);
+    return typeof detail === 'string' ? detail : rest;
+  } catch {
+    return rest;
+  }
 }

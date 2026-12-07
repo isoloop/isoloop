@@ -1,0 +1,65 @@
+{
+  "name": "@isoloop/federation",
+  "version": "0.3.0-next.1",
+  "description": "Experimental: Module Federation remotes as Isoloop isolates, through the mf: source scheme.",
+  "keywords": [
+    "isoloop",
+    "web-workers",
+    "event-loop",
+    "isolation",
+    "module-federation",
+    "micro-frontends"
+  ],
+  "homepage": "https://isoloop.dev/docs/api/federation/",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/isoloop/isoloop.git",
+    "directory": "packages/federation"
+  },
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "@isoloop/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./loader": {
+      "@isoloop/source": "./src/loader.ts",
+      "types": "./dist/loader.d.ts",
+      "import": "./dist/loader.js"
+    }
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      },
+      "./loader": {
+        "types": "./dist/loader.d.ts",
+        "import": "./dist/loader.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsdown src/index.ts src/loader.ts --platform browser --dts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@isoloop/host": "workspace:*",
+    "@module-federation/runtime": "catalog:"
+  },
+  "devDependencies": {
+    "@module-federation/rsbuild-plugin": "catalog:",
+    "@module-federation/vite": "catalog:",
+    "@rsbuild/core": "catalog:",
+    "iso-fixture-probe": "link:./src/__fixtures__/probe",
+    "typescript": "catalog:",
+    "vite": "catalog:"
+  }
+}
