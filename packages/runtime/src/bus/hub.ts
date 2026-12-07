@@ -76,7 +76,9 @@ export function createPoolHub(o: PoolHubOptions): PoolHub {
   /**
    * Joins the bus hasn't answered yet. A bus restart drops the old port's
    * calls unanswered, and the shared code re-sends only accepted joins, so
-   * these go again on the new port, before the watches (point 44).
+   * these go again on the new port, before the watches (point 44). The old
+   * call never answers: `bind` forgets its id, and the worker reads only the
+   * current port. Settling twice would do nothing anyway.
    */
   const inFlight = new Set<{ msg: IsolateToBus; settle: (r: CallResult) => void }>();
   const ask = (e: { msg: IsolateToBus; settle: (r: CallResult) => void }): void => {
