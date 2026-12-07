@@ -1405,6 +1405,12 @@
         "date": "2026-12-07",
         "ref": "#626",
         "why": "The bus side: `members` per topic beside the hub counted as one watch, and the wide-watch warning naming the members."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#627",
+        "why": "The feed's `snapshotKeys` per topic, and the devtools watcher table's pool members, ratio from the hub's totals and kept snapshot maps."
       }
     ],
     "code": ["packages/bus/src/broker/pools.ts", "packages/bus/src/broker/broker.ts"]

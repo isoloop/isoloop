@@ -201,6 +201,9 @@ test.describe('devtools: bus view (M4b task 9)', () => {
     // Metrics come about once a second.
     const watched = bus.locator('tr[data-watched="feed.v1"]');
     await expect(watched.locator('[data-watches]')).toHaveText('1');
+    // The pool member and snapshot map columns are there; no pool member, no map kept.
+    await expect(watched.locator('[data-members]')).toHaveAttribute('data-members', '0');
+    await expect(watched.locator('[data-snapshot-keys]')).toBeVisible();
     await expect(watched.locator('[data-records]')).not.toHaveAttribute('data-records', '0');
     await expect(watched.locator('[data-records]')).toContainText(
       /^showed (every record on the topic|1 of every [\d.]+ records on the topic)$/,

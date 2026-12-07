@@ -158,7 +158,11 @@ export type BrokerStats = {
     /** Records those `deliver`s carried. */
     delivered: number;
   }[];
-  /** Messages by type on each isolate's port since the broker started (the host's request port included). */
+  /**
+   * Messages by type on each isolate's port since the broker started (the
+   * host's request port included). `hub` is set on a pool's hub connection:
+   * the pool's name. @experimental `hub`
+   */
   ports: { isolate: string; messages: PortCounts; hub?: string }[];
   /** Rejected publishes and requests, by error code. */
   rejected: Partial<Record<ErrorCode, number>>;
