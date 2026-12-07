@@ -37,8 +37,10 @@ export type WatchOptions = {
 /**
  * Called with each view of a watched topic: `view` holds the current value
  * per key the watch reads, `changed` the keys added, updated or cleared since
- * the last call. Treat both as read-only. The next view waits until this
- * returns, or until its promise settles. @experimental
+ * the last call. Treat both as read-only; with the kernel's `dev: true` the
+ * values are frozen deeply, so a change throws in strict code (typed arrays,
+ * `ArrayBuffer`, `Map`, `Set` and `Date` can still change). The next view
+ * waits until this returns, or until its promise settles. @experimental
  */
 export type OnView<Out> = (
   view: ReadonlyMap<string | null, Out>,
@@ -97,6 +99,12 @@ export type WatchesOptions = {
   flushSoon: () => void;
   /** A view came: counts as a delivery for the idle report. */
   delivered: () => void;
+  /**
+   * Called on each value as a view is applied, before any `onView` sees it:
+   * the dev freeze (point 40), passed in so this module doesn't import it.
+   * Default: none.
+   */
+  freeze?: (value: unknown) => void;
 };
 
 /** One connection's watches: `bus.watch` on an isolate, `kernel.watch` on the host. @internal */
@@ -289,6 +297,7 @@ export function createWatches(o: WatchesOptions): Watches {
       for (const k of msg.p.cleared ?? []) if (w.values.delete(k)) changed.add(k);
       for (const v of msg.p.values) {
         if (w.wire && !w.wire.has(v.key)) continue;
+        o.freeze?.(v.value);
         w.values.set(v.key, { version: v.version, value: v.value });
         changed.add(v.key);
       }

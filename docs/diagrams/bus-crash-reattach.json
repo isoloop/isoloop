@@ -29,8 +29,8 @@
         },
         {
           "path": "packages/runtime/src/bus/bus-client.ts",
-          "line": 563,
-          "end_line": 592,
+          "line": 567,
+          "end_line": 596,
           "label": "reattach in order",
           "anchor": "reattach(next) {"
         }
@@ -44,22 +44,22 @@
       "sources": [
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 380,
-          "end_line": 422,
+          "line": 381,
+          "end_line": 423,
           "label": "new bus, safe mode, reattach",
           "anchor": "worker = w;"
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1596,
-          "end_line": 1604,
+          "line": 1598,
+          "end_line": 1606,
           "label": "ready again: wake headless",
           "anchor": "ready: (first) => {"
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1646,
-          "end_line": 1657,
+          "line": 1648,
+          "end_line": 1659,
           "label": "a new port per isolate",
           "anchor": "reattach: (id) => {"
         }
