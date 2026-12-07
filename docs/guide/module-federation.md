@@ -221,6 +221,23 @@ Under a strict `script-src`, with Zod schemas in your contracts, call `z.config(
 
 The remote's server also answers cross-origin: it sends `Access-Control-Allow-Origin` on its entry and its chunks, as for any cross-origin isolate ([hosting](hosting.md#cors-for-cross-origin-isolates)).
 
+## Load remotes in your own code
+
+`defineMfLoader` makes one loader per worker for the `mf:` scheme. To load remotes from code of your own in a worker, such as a headless isolate that picks a remote at run time, use `createRemoteLoader` from `@isoloop/federation/loader`. It takes the same `shared` list and the remotes, and `load('<remote>/<expose>')` returns the exposed module as `import()` would.
+
+```ts nocheck
+import { createRemoteLoader } from '@isoloop/federation/loader';
+import { version } from 'preact/package.json';
+
+const remotes = createRemoteLoader({
+  remotes: { engine: { entry: 'https://engine.example.com/remoteEntry.js' } },
+  shared: { preact: { version, import: () => import('preact') } },
+});
+const mod = await remotes.load('engine/Engine');
+```
+
+It keeps one federation instance, prints the same messages, and `add(remotes)` registers more remotes later. A name that's already known keeps its entry, and giving it another throws.
+
 ## Limits
 
 - **Isolates only.** `mf:` loads a remote's exposed module as an isolate. On the main thread, use the federation runtime's own `loadRemote`.
