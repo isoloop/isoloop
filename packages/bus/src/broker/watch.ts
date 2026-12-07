@@ -208,14 +208,19 @@ export class WatchBook {
   }
 
   /**
-   * Ends every watch of a connection going away, and returns their topics.
-   * With `suspended`, the isolate is suspending: each topic it watched keeps
-   * its snapshot map past the grace until `release` (point 45).
+   * Ends every watch of a connection going away, and returns their topics
+   * with the keys each watched (`undefined` for every key), so a suspending
+   * isolate sleeps on those keys (point 46). With `suspended`, the isolate
+   * is suspending: each topic it watched keeps its snapshot map past the
+   * grace until `release` (point 45).
    */
-  drop(watcher: Watcher, suspended = false): string[] {
+  drop(
+    watcher: Watcher,
+    suspended = false,
+  ): { topic: string; keys: ReadonlySet<WatchKey> | undefined }[] {
     const mine = this.#byWatcher.get(watcher);
     if (!mine) return [];
-    const topics = [...mine.keys()];
+    const topics = [...mine.values()].map((w) => ({ topic: w.topic, keys: w.keys }));
     for (const w of mine.values()) {
       if (suspended) this.#topics.get(w.topic)?.held.add(watcher.isolateId);
       this.#remove(w, true);
