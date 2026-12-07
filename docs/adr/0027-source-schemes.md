@@ -1,6 +1,6 @@
 # ADR 0027: Source schemes, and Module Federation remotes as isolates
 
-- **Status:** Accepted 2026-12-02 (proposed the same day), from a grilling with the maintainer (Q1–Q13, yes to all), with `0.3.0` as the release for this and for the editor, decided the same day. Amended 2026-12-07, from a review of the first implementation (isoloop#604) and a grilling with the maintainer (Q1, yes): which `src` values load as URLs, and case (point 12).
+- **Status:** Accepted 2026-12-02 (proposed the same day), from a grilling with the maintainer (Q1–Q13, yes to all), with `0.3.0` as the release for this and for the editor, decided the same day. Amended 2026-12-07, from a review of the first implementation (isoloop#604) and a grilling with the maintainer (Q1, yes): which `src` values load as URLs, and case (point 12). Amended again 2026-12-07, from a review of `@isoloop/federation` (isoloop#608) and the maintainer's grilling (Q17–Q22, yes to all): the ESM check, shared modules, the unprovided-module warning and the feed's `detail` (point 13).
 - **Date:** 2026-12-02
 - **Plan:** [M9 Large-file editor](../plans/m9-large-file-editor.md), decisions 1 to 3 and 16. Ships in `0.3.0` as `@experimental` ([releases](../plans/roadmap.md#releases)), and the editor's first tag ships on `0.3.0` with `mf:` from the start; the app's own bootstrap stays as the example in its README of loading a remote without the scheme.
 - **Touches:** [ADR 0001](0001-one-worker-per-isolate.md) (a pool's members share a worker, so they share its loader), [ADR 0012](0012-isolates-built-apart.md) (isolates built apart from the host; the `requires` stamp), [ADR 0016](0016-fewer-messages-per-record.md) (point 6: the bootstrap ships with the host), [ADR 0020](0020-inspection-feed.md) (decision 7: the feed only grows). Replaces the "pluggable `resolveRemote` hook" sketched in the [system design](../design/system-design.md) §4.2.
@@ -106,6 +106,19 @@ A `src` loads as a URL when its scheme is one of `http`, `https`, `blob`, `data`
 Every `src` that loaded before still loads, so no codemod is needed: `chrome-extension://…` and the five URL schemes work as they did. What changes is that a typo such as `mff:x` fails at `spawn`, not as a failed import in the worker.
 
 Rules: `source.unknown-scheme` (amended), `source.scheme-names` (amended)
+
+### 13. Amended 2026-12-07: the ESM check, shared modules, the warning and `detail`
+
+From a review of `@isoloop/federation` (isoloop#608) and the maintainer's grilling (Q17–Q22, yes to all). It refines points 5, 7 and 11.
+
+1. **The ESM check (point 7).** A module's format can't be known without fetching it, so the loader imports the entry and checks that it has `init` and `get`. It refuses a non-ESM entry before the federation runtime uses it, which is when the runtime's `document.getElementsByTagName` error would otherwise appear. A `var` entry is run by the import before the refusal.
+2. **Shared modules (point 5).** Each module the loader provides is `{ version, import }`, with the version written by the app, such as `import { version } from 'preact/package.json'`. Without the real version a remote's own copy wins, so the bare `react: () => import('react')` sketched in point 5 shares nothing. Subpaths may carry their own versions.
+3. **A mismatch is reported.** The loader warns when the share scope holds another version of a module it provides, naming both versions.
+4. **An equal version uses the loader's copy.** The loader registers its modules with the runtime's `loaded-first` strategy, so at an equal version the loader's copy wins and a remote's same-version copy never replaces it. The conformance suite guards this on every runtime bump. The loader registers its modules as singletons, and there is no `singleton` option.
+5. **A module the loader doesn't provide (point 5).** The warning that names the module and the remote is information, not a dev-only warning. It fires in every build, once per module per worker, since a duplicated module costs as much in production. A `warn` option redirects or silences it.
+6. **`detail` (point 11).** `SourceScheme` gains an optional `detail(rest)` hook that runs on the page (`@experimental`). The feed's `source.detail` is its result, and falls back to `rest` without it. `mfSource` supplies the remote's entry URL.
+
+Rules: `source.mf-esm-only`, `source.mf-shared-in-loader`, `source.inspect-source` (all amended)
 
 ## Consequences
 

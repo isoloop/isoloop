@@ -5906,15 +5906,15 @@ How an isolate's code is loaded when `src` isn't a URL, and the `mf` scheme for 
 | `source.loader-data-plain` | A scheme's data must survive structured clone, so it carries no functions. |  | decided, experimental | target `0.3.0` |
 | `source.load-failure` | A loader that throws or rejects fails the isolate as a failed `import(src)` does, with the same supervision and no new kernel event; its message names what failed in the scheme's terms. |  | decided, experimental | target `0.3.0` |
 | `source.mf-package` | `@isoloop/federation` provides the `mf` scheme: `mfSource({ loader, remotes })` on the host, `defineMfLoader({ shared })` for the app's worker loader entry, and `src` of the form `mf:<remote>/<expose>`. |  | decided, experimental | target `0.3.0` |
-| `source.mf-shared-in-loader` | The shared modules come from the app's loader entry (`defineMfLoader({ shared })`), built as a worker module, never from config. A shared module it doesn't provide comes from the first remote that has it, with a dev warning naming the module and the remote. |  | decided, experimental | target `0.3.0` |
+| `source.mf-shared-in-loader` | The shared modules come from the app's loader entry (`defineMfLoader({ shared })`), built as a worker module, never from config. Each provided module is `{ version, import }`, with the version written by the app; the loader registers them as singletons (no `singleton` option) with the `loaded-first` strategy, so at an equal version its copy wins, and it warns when the share scope holds another version, naming both. A shared module it doesn't provide comes from the first remote that has it, with a warning naming the module and the remote in every build, once per module per worker; a `warn` option redirects or silences it. |  | decided, experimental | target `0.3.0` |
 | `source.mf-instance-per-worker` | The `mf` loader creates one federation instance per worker on its first load; a pool's members share it and its shared modules. A restarted isolate on its own worker starts a new one. |  | decided, experimental | target `0.3.0` |
-| `source.mf-esm-only` | The `mf` loader refuses a remote whose entry isn't ESM before loading it, with a message naming the remote and saying to build it with an ESM entry. |  | decided, experimental | target `0.3.0` |
+| `source.mf-esm-only` | The `mf` loader imports a remote's entry and checks that it has `init` and `get`; it refuses a non-ESM entry before the federation runtime uses it, with a message naming the remote and saying to build it with an ESM entry. A `var` entry runs on import, before the refusal. |  | decided, experimental | target `0.3.0` |
 | `source.mf-errors-name-remote` | A failed `mf` load names the remote, the expose and the entry URL. |  | decided, experimental | target `0.3.0` |
 | `source.mf-isolates-only` | `@isoloop/federation` loads remotes into isolates only; on the main thread, apps use the federation runtime's own `loadRemote`. |  | decided, experimental | target `0.3.0` |
 | `source.mf-runtime-wrapped` | `@module-federation/runtime` is a pinned dependency of `@isoloop/federation`, wrapped in `createRemoteLoader({ remotes, shared })`, with a conformance suite against a fake remote and real Vite and Rsbuild remotes on three engines that every bump must pass. |  | decided, experimental | target `0.3.0` |
 | `source.not-seam` | Source schemes change the host's config and its `init` to its own bootstrap, not the isolate seam: isolate code doesn't change. |  | decided, experimental | target `0.3.0` |
 | `source.experimental` | `KernelConfig.sources` and `@isoloop/federation` ship in `0.3.0` as `@experimental`. |  | decided, experimental | target `0.3.0` |
-| `source.inspect-source` | The inspection feed gains `source: { scheme, detail }` for an isolate loaded through a scheme (for `mf`, the remote's entry URL), and devtools shows it in the isolate's row; the snapshot keeps `src` as written. |  | decided, experimental | target `0.3.0` |
+| `source.inspect-source` | The inspection feed gains `source: { scheme, detail }` for an isolate loaded through a scheme (from the scheme's optional `detail(rest)` hook, which runs on the page, else `rest`; `mfSource` gives the remote's entry URL), and devtools shows it in the isolate's row; the snapshot keeps `src` as written. |  | decided, experimental | target `0.3.0` |
 | `source.no-host-resolve` | There's no `resolveRemote` hook that turns a remote into a URL on the host. |  | rejected |  |
 | `source.no-config-shared` | Shared modules aren't given in the kernel's config. |  | rejected |  |
 | `source.no-peer-runtime` | `@module-federation/runtime` isn't a peer dependency. |  | rejected |  |
@@ -5996,11 +5996,12 @@ History:
 ### `source.mf-shared-in-loader`
 
 - **Related:** `source.loader-data-plain`, `source.mf-instance-per-worker`
-- **Why:** Config can't carry functions, and without a provider the first remote's own copy is downloaded.
+- **Why:** Without the app's real version a remote's own copy wins, so a bare import shares nothing; the unprovided-module warning is information, since a duplicated module costs in production too.
 
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 5. @isoloop/federation provides the mf scheme](../../docs/adr/0027-source-schemes.md#5-isoloopfederation-provides-the-mf-scheme) · Config can't carry functions, and without a provider the first remote's own copy is downloaded.
+- 2026-12-07 · amended · [ADR 0027 · 13. Amended 2026-12-07: the ESM check, shared modules, the warning and detail](../../docs/adr/0027-source-schemes.md#13-amended-2026-12-07-the-esm-check-shared-modules-the-warning-and-detail) · Without the app's real version a remote's own copy wins, so a bare import shares nothing; the unprovided-module warning is information, since a duplicated module costs in production too. Before: Shared modules were bare imports (`react: () => import('react')`), and the warning for an unprovided one was dev-only.
 
 ### `source.mf-instance-per-worker`
 
@@ -6014,11 +6015,12 @@ History:
 ### `source.mf-esm-only`
 
 - **Related:** `source.mf-errors-name-remote`
-- **Why:** A `var` entry fails in a worker with an error that names neither the remote nor the cause.
+- **Why:** A module's format can't be known without fetching it; the check is made on the imported entry, before the runtime uses it.
 
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 7. ESM entries only, and errors that name the remote](../../docs/adr/0027-source-schemes.md#7-esm-entries-only-and-errors-that-name-the-remote) · A `var` entry fails in a worker with an error that names neither the remote nor the cause.
+- 2026-12-07 · amended · [ADR 0027 · 13. Amended 2026-12-07: the ESM check, shared modules, the warning and detail](../../docs/adr/0027-source-schemes.md#13-amended-2026-12-07-the-esm-check-shared-modules-the-warning-and-detail) · A module's format can't be known without fetching it; the check is made on the imported entry, before the runtime uses it. Before: The rule said the entry is refused before it is loaded.
 
 ### `source.mf-errors-name-remote`
 
@@ -6067,11 +6069,12 @@ History:
 
 ### `source.inspect-source`
 
-- **Why:** Devtools should show where an isolate's code came from.
+- **Why:** A scheme knows best what to show; the hook runs on the page, where the feed is built.
 
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 11. The inspection feed shows the source](../../docs/adr/0027-source-schemes.md#11-the-inspection-feed-shows-the-source) · Devtools should show where an isolate's code came from.
+- 2026-12-07 · amended · [ADR 0027 · 13. Amended 2026-12-07: the ESM check, shared modules, the warning and detail](../../docs/adr/0027-source-schemes.md#13-amended-2026-12-07-the-esm-check-shared-modules-the-warning-and-detail) · A scheme knows best what to show; the hook runs on the page, where the feed is built. Before: `detail` was fixed: for `mf` the remote's entry URL.
 
 ### `source.no-host-resolve`
 
