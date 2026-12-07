@@ -130,7 +130,7 @@
     "experimental": true,
     "keywords": ["trust-boundary"],
     "since": "0.2.0",
-    "related": ["watch.current-value"],
+    "related": ["watch.current-value", "watch.pool-values-frozen", "watch.dev-values-frozen"],
     "events": [
       {
         "type": "decided",
@@ -315,7 +315,7 @@
     "code": ["packages/protocol/src/topics/watches.ts", "packages/runtime/src/bus/bus-client.ts"],
     "keywords": ["keys", "own-stack"],
     "since": "0.2.0",
-    "related": ["watch.use-watch-shared", "watch.host-shares"],
+    "related": ["watch.use-watch-shared", "watch.host-shares", "watch.pool-hub"],
     "events": [
       {
         "type": "decided",
@@ -471,7 +471,7 @@
     "experimental": true,
     "code": ["packages/bus/src/broker/watch.ts"],
     "since": "0.2.0",
-    "related": ["watch.view-built-when-sent", "watch.no-slots-on-append"],
+    "related": ["watch.view-built-when-sent", "watch.no-slots-on-append", "watch.keyed-wake"],
     "events": [
       {
         "type": "decided",
@@ -630,7 +630,7 @@
     "code": ["packages/bus/src/broker/watch.ts"],
     "keywords": ["bus-restart", "lifecycle"],
     "since": "0.2.0",
-    "related": ["watch.snapshot-parts"],
+    "related": ["watch.snapshot-parts", "watch.snapshot-map-kept"],
     "events": [
       {
         "type": "decided",
@@ -664,7 +664,9 @@
       "watch.one-view-in-flight",
       "watch.snapshot-parts",
       "watch.snapshot-grace",
-      "watch.wide-watch-warning"
+      "watch.wide-watch-warning",
+      "watch.pool-deadline",
+      "watch.pool-join-leave"
     ],
     "events": [
       {
@@ -700,7 +702,7 @@
     ],
     "keywords": ["frameworks", "commits", "rendering"],
     "since": "0.2.0",
-    "related": ["watch.burst-rule"],
+    "related": ["watch.burst-rule", "watch.pool-deadline"],
     "events": [
       {
         "type": "decided",
@@ -787,7 +789,7 @@
     "code": ["packages/bus/src/broker/watch.ts", "packages/protocol/src/topics/watches.ts"],
     "keywords": ["memory-topic", "bus-restart", "keys", "restart"],
     "since": "0.2.0",
-    "related": ["watch.version-pointers"],
+    "related": ["watch.version-pointers", "watch.pool-reattach"],
     "events": [
       {
         "type": "decided",
@@ -831,7 +833,7 @@
     "code": ["packages/bus/src/broker/broker.ts"],
     "keywords": ["keys", "suspension"],
     "since": "0.2.0",
-    "related": ["watch.w2-pools-wake"],
+    "related": ["watch.w2-pools-wake", "watch.snapshot-map-kept", "watch.keyed-wake"],
     "events": [
       {
         "type": "decided",
@@ -861,7 +863,7 @@
     "code": ["packages/bus/src/server/server.ts", "packages/devtools/src/index.ts"],
     "keywords": ["keys", "measurement", "observability"],
     "since": "0.2.0",
-    "related": ["watch.host-shares"],
+    "related": ["watch.host-shares", "watch.pool-metrics"],
     "events": [
       {
         "type": "decided",
@@ -950,7 +952,12 @@
     "experimental": true,
     "code": ["packages/protocol/src/topics/watches.ts", "packages/host/src/bus/controller.ts"],
     "since": "0.2.0",
-    "related": ["watch.kernel-watch", "watch.many-watches", "watch.metrics-rows"],
+    "related": [
+      "watch.kernel-watch",
+      "watch.many-watches",
+      "watch.metrics-rows",
+      "watch.host-lazy"
+    ],
     "events": [
       {
         "type": "decided",
@@ -981,11 +988,16 @@
   },
   {
     "id": "watch.w2-pools-wake",
-    "statement": "W2 gives a pool one watch per worker, with values handed to its members read-only, and wakes isolates from a snapshot without replay.",
-    "status": "proposed",
+    "statement": "W2 gives a pool one watch per worker, with frozen values handed to its members, and wakes isolates from a kept snapshot map without reading the whole log again; the host loads its watch code on the first `kernel.watch`.",
+    "status": "decided",
     "experimental": true,
     "target": "0.3.0",
-    "related": ["watch.wake-from-scratch"],
+    "related": [
+      "watch.wake-from-scratch",
+      "watch.pool-hub",
+      "watch.snapshot-map-kept",
+      "watch.host-lazy"
+    ],
     "keywords": ["replay", "suspension", "pools"],
     "events": [
       {
@@ -993,6 +1005,269 @@
         "date": "2026-11-25",
         "ref": "adr/0023#not-in-this-adr",
         "why": "In W1 each pool member watches on its own; W2 is decided before 0.3.0."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-07",
+        "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
+        "why": "Grilled with the maintainer (Q1–Q24, yes to all); the parts are points 35 to 48."
+      }
+    ]
+  },
+  {
+    "id": "watch.pool-hub",
+    "statement": "Each pool worker has one bus connection of its own for watches, opened when the worker starts. Its members' watches run over it, one bus watch per topic with the union of their keys, and each member gets only its own keys. Own workers and the host have no hub.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["watch.many-watches", "watch.pool-join-token", "watch.no-carrier-port"],
+    "target": "0.3.0",
+    "keywords": ["pools", "delivery"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-07",
+        "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
+        "why": "N members watching one topic cost N bus watches, N views and N decodes, and views on one member's port would break the ordering the client relies on."
+      }
+    ]
+  },
+  {
+    "id": "watch.pool-join-token",
+    "statement": "A pool member's `attach` names its pool and carries a token for this instance. The hub sends `join` (member, token, topic, keys) for every member's watch and `leave` when it stops; the bus holds a `join` that arrives before its `attach` and ignores one for a detached instance.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["watch.pool-hub", "watch.pool-member-grant"],
+    "target": "0.3.0",
+    "keywords": ["pools", "lifecycle", "restart"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-07",
+        "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
+        "why": "A member restarted under the same name can start while the old instance finishes, and its `attach` and `join` travel on different ports."
+      }
+    ]
+  },
+  {
+    "id": "watch.pool-member-grant",
+    "statement": "The bus checks each pool member's subscribe grant at its `join`. The hub serves a member only after its join is accepted; a refused join fails with `forbidden` on that member alone.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["watch.subscribe-grant", "watch.pool-join-token"],
+    "target": "0.3.0",
+    "keywords": ["grants", "pools", "errors"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-07",
+        "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
+        "why": "It keeps `forbidden` and the per-member counts working as in an own worker; members already share a realm, so it adds no containment."
+      }
+    ]
+  },
+  {
+    "id": "watch.pool-join-leave",
+    "statement": "A join the hub's union already covers is served from the hub's values with no new bus watch; a join with new keys sends a new `watch` with `have`. The union shrinks 5 s after a member leaves, and the bus ends the hub's watch on a topic when its last member leaves.",
+    "status": "decided",
+    "experimental": true,
+    "values": ["5 s"],
+    "related": ["watch.pool-hub", "watch.reattach-have"],
+    "target": "0.3.0",
+    "keywords": ["pools", "lifecycle", "keys"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-07",
+        "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
+        "why": "Balancer moves and quick restarts shouldn't make the hub drop and watch the same keys again, and no views should flow to a hub with no member granted."
+      }
+    ]
+  },
+  {
+    "id": "watch.pool-deadline",
+    "statement": "Across a pool's members, a view is settled once each member it called has settled it, or after 100 ms for one that hasn't. A skipped member gets one view with every key that changed when it's done. Within one member, its watches settle together.",
+    "status": "decided",
+    "experimental": true,
+    "values": ["100 ms"],
+    "related": ["watch.settled", "watch.pool-hub"],
+    "target": "0.3.0",
+    "keywords": ["pools", "timeouts", "tabs"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-07",
+        "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
+        "why": "A visual member on a hidden page gets no frames, so without a deadline it would stall the headless members on the same topic."
+      }
+    ]
+  },
+  {
+    "id": "watch.pool-values-frozen",
+    "statement": "A pool's hub freezes each watched value once, deeply, when it applies a view. Typed arrays and `DataView` are skipped, and `ArrayBuffer`, `Map`, `Set` and `Date` still change through their methods: a documented gap, with no copy made.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["watch.values-not-frozen", "watch.dev-values-frozen", "watch.no-clone-per-member"],
+    "target": "0.3.0",
+    "keywords": ["pools", "trust-boundary"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-07",
+        "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
+        "why": "Members share one realm, so a value one member changed would show in another member's view."
+      }
+    ]
+  },
+  {
+    "id": "watch.dev-values-frozen",
+    "statement": "With the kernel's `dev: true`, watched values are frozen in every placement, own workers and the host included.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["watch.values-not-frozen", "watch.pool-values-frozen"],
+    "target": "0.3.0",
+    "keywords": ["dev-only", "placement"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-07",
+        "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
+        "why": "A mutation then throws in dev wherever the isolate runs, so moving it into a pool doesn't break it later."
+      }
+    ]
+  },
+  {
+    "id": "watch.pool-busy-idle",
+    "statement": "In a pool, each member's `onView` is billed to that member, and the hub's work on a view is split equally among the members whose keys it changed. A view counts as a delivery for the idle rule only for the members it called.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["watch.pool-hub"],
+    "target": "0.3.0",
+    "keywords": ["pools", "suspension", "measurement"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-07",
+        "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
+        "why": "Busy time and idleness stay per member, so the balancer and suspension see each member as in its own worker."
+      }
+    ]
+  },
+  {
+    "id": "watch.pool-member-suspend",
+    "statement": "A pool member's watches end once its shutdown handlers settle. A stopped member's hub sends `leave`; a suspended member's doesn't, so its `detach` turns its joins into sleeper entries under its own isolate id. The hub's own detach has no `wake`.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["watch.wake-from-scratch", "watch.keyed-wake"],
+    "target": "0.3.0",
+    "keywords": ["pools", "suspension", "lifecycle"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-07",
+        "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
+        "why": "On suspend each member is detached before the pool's worker ends, so the hub can't carry what its members watched."
+      }
+    ]
+  },
+  {
+    "id": "watch.pool-member-errors",
+    "statement": "An error from one member's watch (a refused `join`, an unknown topic, its `onView` throwing) goes to that member's `onError`; an error for the hub's connection goes to every member with a watch.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["watch.pool-member-grant"],
+    "target": "0.3.0",
+    "keywords": ["pools", "errors"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-07",
+        "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
+        "why": "A member shouldn't see another member's errors."
+      }
+    ]
+  },
+  {
+    "id": "watch.pool-reattach",
+    "statement": "After a bus restart, a pool's hub is rebound for the pool as a whole and sends every member's `join` again before each `watch` with `have`.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["watch.reattach-have", "watch.pool-join-token"],
+    "target": "0.3.0",
+    "keywords": ["bus-restart", "pools"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-07",
+        "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
+        "why": "The new bus has lost the hub's members."
+      }
+    ]
+  },
+  {
+    "id": "watch.snapshot-map-kept",
+    "statement": "A topic's snapshot map is caught up each time a snapshot uses it and kept past the grace while any suspended isolate, visual or headless, had a watch on the topic. A woken isolate's snapshot costs the keys plus the records since the last catch-up, not a read of the whole retained log.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["watch.snapshot-grace", "watch.version-pointers", "watch.wake-from-scratch"],
+    "target": "0.3.0",
+    "keywords": ["suspension", "replay", "memory-use"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-07",
+        "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
+        "why": "Once the 5 s grace had passed, a woken isolate's snapshot read the whole retained log again, so waking cost grew with the log."
+      }
+    ]
+  },
+  {
+    "id": "watch.keyed-wake",
+    "statement": "A suspended isolate whose watch has `keys` wakes only for records with those keys, through one key lookup per append on topics that have such sleepers.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["watch.no-work-on-append", "watch.wake-from-scratch"],
+    "target": "0.3.0",
+    "keywords": ["suspension", "keys"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-07",
+        "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
+        "why": "A keyed watch otherwise woke its isolate for records it would never read."
+      }
+    ]
+  },
+  {
+    "id": "watch.host-lazy",
+    "statement": "The watch code lives in an `@internal` entry, `@isoloop/protocol/watches`, which the host loads with `import()` on the first `kernel.watch`. Watches made meanwhile wait, a failed import is retried on the next call, and a bundle without `kernel.watch` carries none of it.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["watch.host-shares", "watch.kernel-watch"],
+    "target": "0.3.0",
+    "keywords": ["host-api", "source-layout"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-07",
+        "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
+        "why": "The watch code was in every host bundle, about 1.5 KB gzipped, whether or not the page watched."
+      }
+    ]
+  },
+  {
+    "id": "watch.pool-metrics",
+    "statement": "A pool's hub counts as one watch for the `records` and `values` totals; the number of member watches is a figure of its own; each topic row shows the snapshot map kept for suspended isolates, with its key count.",
+    "status": "decided",
+    "experimental": true,
+    "related": ["watch.metrics-rows", "watch.snapshot-map-kept"],
+    "target": "0.3.0",
+    "keywords": ["observability", "pools"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-07",
+        "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
+        "why": "Counting records per member against values per hub would skew the ratio."
       }
     ]
   },
@@ -1068,6 +1343,36 @@
         "date": "2026-11-25",
         "ref": "adr/0023#alternatives-considered",
         "why": "Why not keep the last value? The watcher would show values a replay can't."
+      }
+    ]
+  },
+  {
+    "id": "watch.no-carrier-port",
+    "statement": "A pool's views don't travel on one member's port.",
+    "status": "rejected",
+    "related": ["watch.pool-hub"],
+    "keywords": ["pools"],
+    "events": [
+      {
+        "type": "rejected",
+        "date": "2026-12-07",
+        "ref": "adr/0023#alternatives-considered",
+        "why": "Why not send a pool's views on one member's port? A `watch` on another member's port would race the views, and the client tells a replaced watch's views apart only on one ordered port."
+      }
+    ]
+  },
+  {
+    "id": "watch.no-clone-per-member",
+    "statement": "A pool's hub doesn't copy values for each member.",
+    "status": "rejected",
+    "related": ["watch.pool-values-frozen"],
+    "keywords": ["pools", "trust-boundary"],
+    "events": [
+      {
+        "type": "rejected",
+        "date": "2026-12-07",
+        "ref": "adr/0023#alternatives-considered",
+        "why": "Why not give each member its own copy? Cloning per member gives up the saving one watch per worker is for."
       }
     ]
   }
