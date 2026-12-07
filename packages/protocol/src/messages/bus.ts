@@ -143,7 +143,7 @@ export type IsolateToBus =
   /** Ends the port's watch on a topic (ADR 0023, point 13). @experimental */
   | Envelope<'unwatch', { topic: string }>
   /**
-   * From a pool's hub only (ADR 0023, points 36 and 37): the member `member`,
+   * From a pool's hub only: the member `member`,
    * the instance its `attach` named by `token`, watches `topic`, with `keys`
    * or, without them, every key. The bus checks the member's subscribe grant
    * and answers with `result`: a refused join gets `forbidden`. A join whose
@@ -154,8 +154,8 @@ export type IsolateToBus =
    */
   | Envelope<'join', { member: string; token: string; topic: string; keys?: readonly WatchKey[] }>
   /**
-   * From a pool's hub only: the member instance stopped watching `topic`
-   * (ADR 0023, point 38). A `leave` naming another instance's `token` is
+   * From a pool's hub only: the member instance stopped watching `topic`.
+   * A `leave` naming another instance's `token` is
    * ignored. When the topic's last member has left, the bus ends the hub's
    * watch on it.
    * @experimental
