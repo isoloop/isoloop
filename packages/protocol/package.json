@@ -42,7 +42,7 @@
     }
   },
   "scripts": {
-    "build": "tsdown src/index.ts src/watches.ts --platform neutral --dts",
+    "build": "tsdown",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
