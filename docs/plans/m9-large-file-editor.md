@@ -183,20 +183,24 @@ For the conversation that picks this up, after `0.2.0` is published:
 
 ### Decisions after L1 and A2 (2026-12-07, grilled; maintainer, yes to all)
 
-From the review of the first source-schemes implementation (isoloop#604) and of A2's first draft, by an agent apart from the builders, then grilled with the maintainer (Q1–Q12).
+From the review of the first source-schemes implementation (isoloop#604) and of A2's first draft, by an agent apart from the builders, then grilled with the maintainer (Q1–Q12, then Q13–Q16 after a second review).
 
 36. **Which `src` is a URL** (Q1): [ADR 0027](../adr/0027-source-schemes.md) point 12, amended 2026-12-07. The five URL schemes match case-insensitively, `<scheme>://` is a URL, a registered name wins, names are lowercase only, and any other scheme without `//` throws `invalid_manifest` at `spawn`. No codemod. The amendment merges before #604.
 37. **Site impact for #604** (Q2) is tracked by isoloop/web#393 until A10, since the site section needs L3 and A9's figures.
 38. **The guide for source schemes** (Q3) is L4's page, covering schemes and `mf:`.
 39. **NDJSON only** (Q4): `editor-v0.1.0` parses NDJSON, and a line that isn't JSON is an `invalid_json` error. Decision 2 and "Done when" say so. Plain-text log lines (logfmt or a pattern) are in "Later".
 40. **Filters compare strictly** (Q5). Numbers compare by value as doubles, so `500`, `500.0` and `5e2` are equal. The query box (A4) reads a bare number as a number, `true`, `false` and `null` as themselves, and a quoted literal as a string.
-41. **An empty count is as in SQL** (Q6). With no `groupBy`, a count over no records is `{"count":0}`, there from the first parse step. An empty `groupBy` gives no lines.
+41. **An empty count is as in SQL** (Q6). With no `groupBy`, a count over no records is `{"count":0}`, there from the first parse step. An empty `groupBy` gives no lines; `checkPlan` refuses `groupBy: []` (decision 51).
 42. **Groups come out in first-appearance order** (Q7), and the contract says so. The order is append-only during a parse, and a chunked engine keeps the lowest line per group. Sorting belongs in the viewer or a later sort stage.
-43. **`reparsedBytes`** (Q8): after `open(input, from)`, the engine reports in progress how many bytes it read again below `checkpoint.offset`. A2 defines the field, A3 fills it, A9 reads it.
+43. **`reparsedBytes`** (Q8): after `open(input, from)`, the engine reports in progress how many bytes it read again below `checkpoint.offset`. A2 defines the field, A3 fills it, A9 reads it. Decision 50 refines this.
 44. **Only the app is versioned** (Q9). The editor's internal packages go in changesets' `ignore` list, and the app is tagged `editor-v*`.
-45. **A checkpoint never goes backwards** (Q10) after a resume, and progress continues from it. The suite tests two crashes in a row.
-46. **Output values are source text** (Q11). Map-stage values and group keys are written as the text of the input line, so every engine gives the same bytes. Fixtures cover floats, exponents and integers above 2^53.
-47. **A non-scalar group key is `null`** (Q12). An object or array at a `groupBy` field groups as `null`, and stats count such records.
+45. **A checkpoint never goes backwards** (Q10) after a resume, and progress continues from it. The suite tests two crashes in a row. Decision 50 refines this.
+46. **Output values are source text** (Q11). Map-stage values and group keys are written as the text of the input line, so every engine gives the same bytes. Fixtures cover floats, exponents and integers above 2^53. Group keys follow decision 48.
+47. **A non-scalar group key is `null`** (Q12). An object or array at a `groupBy` field groups as `null`, and stats count such records. Decision 51 refines this.
+48. **Group identity is by value** (Q13, refines decision 46), using decision 40's rules: numbers as doubles, strings after unescaping. A group's output key is the source text of its first record, and the null group outputs the literal `null`. Map-stage values stay as source text.
+49. **A record is defined by the JSON grammar, not `JSON.parse`** (Q14). A lone-surrogate escape is valid. An out-of-range number is valid and compares as ±Infinity. The last duplicate key wins. Source text is taken after UTF-8 decoding. The suite has a fixture for each, decided before A3 starts.
+50. **Resume and totals** (Q15, refines decisions 43 and 45). After `open(input, from)`, page totals may be below `progress.lines` until the parse is done. The checkpoint stays at `from` while the engine reads again. `reparsedBytes` depends on the engine, is bounded `0 <= reparsedBytes <= from.offset`, and resets on each `open`, so A9 sums it across crashes. A rebuild inside `open` never blocks pages.
+51. **Non-scalar group keys** (Q16, refines decisions 41 and 47). Parse stats and the checkpoint carry no counter of them, so they stay independent of the plan. A missing value, an explicit `null`, an object and an array all group as `null`, while the filter `x=null` matches only an explicit `null`. `checkPlan` refuses `groupBy: []`.
 
 ## Later
 
@@ -219,6 +223,7 @@ Where the editor's next stages land. Each is a new `editor-v*` tag after its mil
 ## Open risks
 
 - **The bus isn't for bulk data.** It carries a `File` as a handle on memory topics only; persistent topics reject it with `not_encodable`. Output and kept files depend on OPFS, with the in-memory caps of decision 28 where it's missing.
+- **An aggregate's output can't be appended to OPFS,** so a high-cardinality `count by` (by timestamp, say) on 200 MB lives in memory. A3 sizes it and says what happens over the 60 MB in-memory cap.
 - **`shared` singletons don't reach across workers.** A shared React is downloaded once but held once per isolate; the write-up shows the memory figure.
 - **An isolate entry targets the render bridge.** The editor's `./Editor.isolate` goes through the Preact adapter; a component written for the DOM directly doesn't run in a worker unchanged.
 - **The runtime's worker support is recent.** Rsbuild's `var` entry already fails in workers; the example pins its versions.
