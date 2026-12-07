@@ -125,7 +125,18 @@ Three rounds, Q1–Q24. Each round's recommendations were checked against the co
 
 Tasks 2 to 8 and 11 can run alongside M9 Large-file editor task L1. One PR per task; the steward's rows merge on green.
 
-**Open, for the maintainer's review of task 1:** the registry gains W2's rules as `decided` for `0.3.0`, and the W1 rules W2 changes (`watch.values-not-frozen`, `watch.many-watches`, `watch.settled`, `watch.snapshot-grace`, `watch.wake-from-scratch`, `watch.no-work-on-append`, `watch.fixed-constants`, `watch.metrics-rows`, `watch.wide-watch-warning`, `watch.host-shares`) keep their released wording and link the new rules. `rules:ship` doesn't amend them, so the task that builds each change, or `0.3.0`'s version PR, adds their `amended` events.
+**Open, for the maintainer's review of task 1:** the registry gains W2's rules as `decided` for `0.3.0`, and the W1 rules W2 changes (`watch.values-not-frozen`, `watch.many-watches`, `watch.settled`, `watch.snapshot-grace`, `watch.wake-from-scratch`, `watch.no-work-on-append`, `watch.fixed-constants`, `watch.metrics-rows`, `watch.wide-watch-warning`, `watch.host-shares`) keep their released wording and link the new rules. `rules:ship` doesn't amend them, so the task that builds each change adds their `amended` events in its own PR:
+
+| W1 rule | Amended by task |
+| --- | --- |
+| `watch.host-shares` | 2 |
+| `watch.snapshot-grace` | 4 |
+| `watch.no-work-on-append`, `watch.wake-from-scratch` | 5 |
+| `watch.settled`, `watch.fixed-constants` | 6 |
+| `watch.values-not-frozen` | 7 |
+| `watch.many-watches`, `watch.wide-watch-warning`, `watch.metrics-rows` | 8 |
+
+`0.3.0`'s version PR checks that none is left.
 
 ## Open risks
 
