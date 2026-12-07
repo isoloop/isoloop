@@ -24,6 +24,7 @@ export type {
 } from './agents/agents';
 export type { DeliveryConfig, OnView, RequestVia, WatchOptions } from '@isoloop/protocol';
 export type { Inspector } from './inspect/inspect';
+export type { SourceScheme } from './kernel/sources';
 export type {
   InspectBeat,
   InspectBus,

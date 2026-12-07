@@ -7,7 +7,7 @@
  * pool's worker starts with its first member and is terminated after its
  * last, and every message to a member names it in `isolate`.
  */
-import { PROTOCOL, type Grants, type HostToIsolate } from '@isoloop/protocol';
+import { PROTOCOL, type Grants, type HostToIsolate, type InitSource } from '@isoloop/protocol';
 
 /** Where one isolate runs: its own worker, or a member's place in a pool. */
 export type LoadedWorker = {
@@ -55,7 +55,19 @@ export type LoadOptions = {
   pool?: string;
   /** `KernelConfig.dev`, for the runtime's deprecation warnings (ADR 0012). */
   dev?: boolean;
+  /**
+   * Set when `src` names a source scheme (ADR 0027): `src` goes to the worker
+   * as written, with the scheme's loader resolved against the document.
+   */
+  source?: { scheme: string; rest: string; loader: string; data: unknown };
 };
+
+const sourceOf = (s: NonNullable<LoadOptions['source']>): InitSource => ({
+  scheme: s.scheme,
+  loader: new URL(s.loader, document.baseURI).href,
+  rest: s.rest,
+  data: s.data,
+});
 
 const initOf = (o: LoadOptions): HostToIsolate => ({
   v: 1,
@@ -70,7 +82,9 @@ const initOf = (o: LoadOptions): HostToIsolate => ({
     busPort: o.busPort,
     heartbeatMs: o.heartbeatMs,
     ...(o.commitIntervalMs === undefined ? {} : { commitIntervalMs: o.commitIntervalMs }),
-    src: new URL(o.src, document.baseURI).href,
+    ...(o.source === undefined
+      ? { src: new URL(o.src, document.baseURI).href }
+      : { src: o.src, source: sourceOf(o.source) }),
     ...(o.wake ? { wake: true } : {}),
     ...(o.dev ? { dev: true } : {}),
   },

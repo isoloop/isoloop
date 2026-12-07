@@ -3,7 +3,8 @@
  * Isolate worker entry, built as isolate-bootstrap.js. Waits for `init`,
  * checks the protocol range, starts the heartbeat, installs the DOM subset
  * (when it has a surface), then imports the isolate module from `init.src`
- * and starts it. The module's default export is
+ * (or, for a source scheme, loads it through the scheme's loader module, ADR
+ * 0027) and starts it. The module's default export is
  * `{ start(ctx) }`: rendered with isoloop-dom@1 into `ctx.root`, the DOM
  * subset installed as `document` when it has a surface.
  *
@@ -18,6 +19,7 @@ import {
   type HostToIsolate,
   type IdleReport,
   type InitPayload,
+  type InitSource,
   type IsolateToHost,
   type ShutdownReason,
 } from '@isoloop/protocol';
@@ -151,6 +153,45 @@ function route(msg: HostToIsolate): void {
   } else if (m.receive) busy.run(busy.of(m.name, m.life), m.receive, undefined, [msg]);
 }
 
+/*
+ * Source schemes (ADR 0027, point 3): each loader module is imported once per
+ * worker, and a pool's members share it. A failed import isn't kept, so a
+ * restarted member in the same pool tries again.
+ */
+const loaders = new Map<string, Promise<unknown>>();
+
+function loaderModule(url: string): Promise<unknown> {
+  let mod = loaders.get(url);
+  if (!mod) {
+    mod = import(/* @vite-ignore */ url);
+    loaders.set(url, mod);
+    mod.catch(() => {
+      if (loaders.get(url) === mod) loaders.delete(url);
+    });
+  }
+  return mod;
+}
+
+/** The isolate module, from the scheme's loader: its default export's `load(rest, data)`. */
+async function loadThrough(source: InitSource): Promise<unknown> {
+  let mod: unknown;
+  try {
+    mod = await loaderModule(source.loader);
+  } catch (err) {
+    throw new Error(
+      `could not import its loader ${source.loader}: ${err instanceof Error ? err.message : String(err)}`,
+      { cause: err },
+    );
+  }
+  const main: unknown =
+    typeof mod === 'object' && mod !== null && 'default' in mod ? mod.default : undefined;
+  const load: unknown =
+    typeof main === 'object' && main !== null ? Reflect.get(main, 'load') : undefined;
+  if (typeof load !== 'function')
+    throw new Error(`its loader ${source.loader} has no default export with load(rest, data)`);
+  return await Reflect.apply(load, main, [source.rest, source.data]);
+}
+
 async function boot(m: Member, init: InitPayload): Promise<void> {
   if (init.protocol.min > PROTOCOL.v || init.protocol.max < PROTOCOL.min) {
     fatal(
@@ -184,16 +225,27 @@ async function boot(m: Member, init: InitPayload): Promise<void> {
   }
 
   let mod: unknown;
-  try {
-    mod = await import(/* @vite-ignore */ init.src);
-  } catch (err) {
-    const why = err instanceof Error ? err.message : String(err);
-    const cross = new URL(init.src).origin !== self.location.origin;
-    fatal(
-      m,
-      `Could not import ${init.src}: ${why}${cross ? ' (a cross-origin isolate needs CORS headers; see docs/guide/hosting.md)' : ''}`,
-    );
-    return;
+  if (init.source) {
+    const source = init.source;
+    try {
+      mod = await loadThrough(source);
+    } catch (err) {
+      const why = err instanceof Error ? err.message : String(err);
+      fatal(m, `Could not load ${init.src} through the "${source.scheme}" scheme: ${why}`);
+      return;
+    }
+  } else {
+    try {
+      mod = await import(/* @vite-ignore */ init.src);
+    } catch (err) {
+      const why = err instanceof Error ? err.message : String(err);
+      const cross = new URL(init.src).origin !== self.location.origin;
+      fatal(
+        m,
+        `Could not import ${init.src}: ${why}${cross ? ' (a cross-origin isolate needs CORS headers; see docs/guide/hosting.md)' : ''}`,
+      );
+      return;
+    }
   }
   const main: unknown =
     typeof mod === 'object' && mod !== null && 'default' in mod ? mod.default : undefined;

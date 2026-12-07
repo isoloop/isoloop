@@ -25,8 +25,17 @@ export type InitPayload = {
   /** Transferred. */
   busPort: MessagePort;
   heartbeatMs: number;
-  /** Isolate module URL, imported by the bootstrap. */
+  /**
+   * The isolate module's URL, imported by the bootstrap; or, with `source`,
+   * the manifest's `<scheme>:<rest>` as written.
+   */
   src: string;
+  /**
+   * Set when `src` names a source scheme: the bootstrap imports
+   * `loader` (once per worker) and calls its `load(rest, data)` in place of
+   * `import(src)`. @experimental
+   */
+  source?: InitSource;
   /**
    * Set when the isolate wakes from suspension (ADR 0001): its `latest`
    * subscriptions start from `committed` instead, so it replays what it missed.
@@ -36,6 +45,18 @@ export type InitPayload = {
   commitIntervalMs?: number;
   /** `KernelConfig.dev`: the runtime warns when the isolate uses a deprecated shape (ADR 0012). Default `false`. */
   dev?: boolean;
+};
+
+/** How the bootstrap loads a scheme `src`. @experimental */
+export type InitSource = {
+  /** The scheme's name, as registered in `KernelConfig.sources`. */
+  scheme: string;
+  /** The loader module's absolute URL. */
+  loader: string;
+  /** What follows `<scheme>:` in `src`. */
+  rest: string;
+  /** The scheme's data, passed to `load` as its second argument. */
+  data: unknown;
 };
 
 /** What a beat says about whether the isolate could be suspended (ADR 0001). */
