@@ -15,7 +15,7 @@ import { checkRemotes, splitId, type MfRemotes } from './remotes';
  * config decides whether the remote takes it. A remote that shares the module
  * as a singleton uses it at an equal or newer version than its own. One that
  * doesn't takes it at an equal version with either bundler, at a newer version
- * inside its range with Rsbuild only, and keeps its own outside its range.
+ * inside its range with Rsbuild only, and keeps its own above its range.
  * @experimental
  */
 export type SharedModule = {
@@ -195,7 +195,9 @@ export function createRemoteLoader(o: RemoteLoaderOptions): RemoteLoader {
       const singleton = added.some((e) => e.pkg === pkg && e.version !== mine && e.singleton);
       const order = singleton ? compare(mine, others) : undefined;
       const uses = takenBefore.has(pkg)
-        ? `it uses the loader's ${mine} if that meets its build's requiredVersion, else its own copy`
+        ? singleton
+          ? `it uses the loader's ${mine} if that is equal or newer than its own, whatever range its build asks for`
+          : `it uses the loader's ${mine} or its own copy, as its bundler decides on version and range`
         : federation.taken().has(pkg)
           ? `it uses the loader's ${mine}${order === 'newer' ? ', which is newer than its own, whatever range its build asks for' : ''}`
           : `it uses its own copy${order === 'older' ? `, since the loader's ${mine} is older than its own,` : ','} so this worker holds two`;

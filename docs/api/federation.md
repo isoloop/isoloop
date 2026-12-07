@@ -254,7 +254,7 @@ copies. The loader registers it as a singleton, and the remote's own share
 config decides whether the remote takes it. A remote that shares the module
 as a singleton uses it at an equal or newer version than its own. One that
 doesn't takes it at an equal version with either bundler, at a newer version
-inside its range with Rsbuild only, and keeps its own outside its range.
+inside its range with Rsbuild only, and keeps its own above its range.
 
 ```ts nocheck
 type SharedModule = {

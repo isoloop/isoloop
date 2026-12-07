@@ -270,7 +270,7 @@ describe('isolates from Module Federation remotes', () => {
     spawn('V', 'mf:vite/Hello.isolate', 'p');
     await until(() => text('V') !== undefined);
     expect(warnings('V')).toContain(
-      `mf: remote "vite" brought "iso-fixture-probe" 1.0.0, and the loader provides 1.1.0; it uses the loader's 1.1.0 if that meets its build's requiredVersion, else its own copy`,
+      `mf: remote "vite" brought "iso-fixture-probe" 1.0.0, and the loader provides 1.1.0; it uses the loader's 1.1.0 if that is equal or newer than its own, whatever range its build asks for`,
     );
   });
 
