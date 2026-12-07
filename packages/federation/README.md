@@ -44,7 +44,7 @@ export default defineMfLoader({
 ```
 
 - **The loader entry** is built as its own module. Under `@isoloop/vite`, `import mfLoader from './mf-loader.ts?isolate'` gives its URL; with another bundler, build it as a worker module and pass its URL.
-- **Remotes need an ES module entry.** With Rsbuild or webpack, set `library: { type: 'module' }` in the Module Federation plugin and `output.module: true`. The Vite plugin emits one already. Any other entry is refused with a message naming the remote.
+- **Remotes need an ES module entry.** With Rsbuild, set `library: { type: 'module' }` in the Module Federation plugin and `output.module: true`; the tests build one that way. The Vite plugin emits one already. Any other entry is refused with a message naming the remote.
 - **Shared modules** the loader doesn't provide come from the first remote that has one, with a warning naming the module and the remote. A remote takes the highest version in the share scope, so give the version the app bundles.
 - **One federation instance per worker.** A pool's members share it and its shared modules.
 - **Isolates only.** On the main thread, use the federation runtime's own `loadRemote`.
