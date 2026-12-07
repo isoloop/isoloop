@@ -46,10 +46,18 @@ const errorOf = (fn: () => unknown): KernelError | undefined => {
 const until = (ok: () => boolean, timeout = 5000) => vi.waitUntil(ok, { timeout, interval: 10 });
 
 describe('KernelConfig.sources (ADR 0027, point 2)', () => {
-  it('takes lowercase letters, digits and -', () => {
+  it('takes a lowercase letter, then lowercase letters, digits and -', () => {
     expect(
-      errorOf(() => kernel({ sources: { mf: { loader }, 'a-1': { loader, data: { x: [1] } } } })),
+      errorOf(() =>
+        kernel({
+          sources: { mf: { loader }, 'a-1': { loader, data: { x: [1] } }, 'x1-': { loader } },
+        }),
+      ),
     ).toBeUndefined();
+  });
+
+  it.each(['1x', '-x'])('rejects the name %j, which starts with a digit or -', (name) => {
+    expect(errorOf(() => kernel({ sources: { [name]: { loader } } }))?.code).toBe('invalid_config');
   });
 
   it.each(['MF', 'a_b', '', 'a.b', 'a+b'])('rejects the name %j with invalid_config', (name) => {

@@ -17,8 +17,9 @@ export type MfLoaderOptions = {
    * The modules the loader provides to every remote, so a worker loads each
    * once. A React isolate needs `react`, `react-dom`, `react-dom/client` and
    * `react/jsx-runtime`; a Preact one `preact`, `preact/hooks` and
-   * `preact/jsx-runtime`. Each is a singleton: every remote that takes it
-   * from the share scope gets this one copy. Default: none.
+   * `preact/jsx-runtime`. A remote's own share config decides
+   * whether it takes the loader's copy: one that shares a module as a
+   * singleton uses it at an equal or newer version than its own. Default: none.
    */
   shared?: SharedModules;
   /**

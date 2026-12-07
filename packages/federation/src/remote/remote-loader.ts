@@ -11,16 +11,22 @@ import { checkRemotes, splitId, type MfRemotes } from './remotes';
 
 /**
  * One module the loader entry hands to the remotes in place of their own
- * copies. Every remote gets this one copy (a singleton).
+ * copies. The loader registers it as a singleton, and the remote's own share
+ * config decides whether the remote takes it. A remote that shares the module
+ * as a singleton uses it at an equal or newer version than its own. One that
+ * doesn't takes it at an equal version with either bundler, at a newer version
+ * inside its range with Rsbuild only, and keeps its own above its range.
  * @experimental
  */
 export type SharedModule = {
   /**
    * The module's version, as the remotes' builds read it from its
    * `package.json`: give the one the app bundles, such as
-   * `import { version } from 'react/package.json'`. A subpath can have a
-   * `package.json` of its own with another version (`preact/hooks` is
-   * `0.1.0`); give the version a remote's build reads for that subpath.
+   * `import { version } from 'react/package.json'`. For a subpath such as
+   * `preact/hooks`, give the version the remote's bundler records for it:
+   * Vite records the package root's version; Rsbuild records the subpath's own
+   * `package.json` version when it has one, and the root's when it has none; a
+   * `version` set in the remote's share config overrides it.
    */
   version: string;
   /** Imports the module: `() => import('react')`. */
@@ -73,6 +79,30 @@ export type RemoteLoader = {
    */
   add(remotes: MfRemotes): void;
 };
+
+const parse = (v: string): number[] | undefined =>
+  /^\d+\.\d+\.\d+$/.test(v) ? v.split('.').map(Number) : undefined;
+
+/**
+ * Whether `mine` is newer or older than every one of `others`, when all are
+ * plain `major.minor.patch` versions; undefined when they're mixed or any
+ * isn't (a prerelease), so the message claims no order it can't show.
+ */
+function compare(mine: string, others: readonly string[]): 'newer' | 'older' | undefined {
+  const a = parse(mine);
+  if (a === undefined) return undefined;
+  const sign = (b: number[]): number => {
+    for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return (a[i] ?? 0) - (b[i] ?? 0);
+    return 0;
+  };
+  const signs = others.map((o) => {
+    const b = parse(o);
+    return b === undefined ? 0 : sign(b);
+  });
+  if (signs.every((n) => n > 0)) return 'newer';
+  if (signs.every((n) => n < 0)) return 'older';
+  return undefined;
+}
 
 /** Tells copies in the share scope apart. */
 function key(e: ScopeEntry): string {
@@ -160,11 +190,17 @@ export function createRemoteLoader(o: RemoteLoaderOptions): RemoteLoader {
       // The runtime asks for the loader's copy once per instance: when an
       // earlier load already took it, this one can't tell which copy it got.
       const brought = `mf: ${from} brought "${pkg}" ${others.join(', ')}, and the loader provides ${mine};`;
+      // The range claim is the singleton case's: a remote that doesn't share
+      // it as a singleton is judged by the runtime on version and range.
+      const singleton = added.some((e) => e.pkg === pkg && e.version !== mine && e.singleton);
+      const order = singleton ? compare(mine, others) : undefined;
       const uses = takenBefore.has(pkg)
-        ? `it uses the loader's ${mine} if that meets its build's requiredVersion, else its own copy`
+        ? singleton
+          ? `it uses the loader's ${mine} if that is equal or newer than its own, whatever range its build asks for`
+          : `it uses the loader's ${mine} or its own copy, as its bundler decides on version and range`
         : federation.taken().has(pkg)
-          ? `it uses the loader's ${mine}`
-          : 'it uses its own copy, so this worker holds two';
+          ? `it uses the loader's ${mine}${order === 'newer' ? ', which is newer than its own, whatever range its build asks for' : ''}`
+          : `it uses its own copy${order === 'older' ? `, since the loader's ${mine} is older than its own,` : ','} so this worker holds two`;
       warn(`${brought} ${uses}`);
     }
   };
