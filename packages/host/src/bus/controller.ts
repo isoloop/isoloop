@@ -108,8 +108,23 @@ export type HostSubscription = {
 export type TapSpec = { topics: string[]; maxPerSec?: number };
 
 export interface BusController {
-  /** Wires a new bus connection for an isolate and returns the isolate's end. */
-  connect(isolateId: string, grants: Grants, o?: { reattach?: boolean }): MessagePort;
+  /**
+   * Wires a new bus connection for an isolate and returns the isolate's end.
+   * A pool member names its `pool` and the `token` of this instance
+   * (ADR 0023, point 36).
+   */
+  connect(
+    isolateId: string,
+    grants: Grants,
+    o?: { reattach?: boolean; pool?: string; token?: string },
+  ): MessagePort;
+  /**
+   * Wires a pool's hub (ADR 0023, point 35): one bus connection for the
+   * pool's worker, which its members' watches share. `deliver` gets the
+   * worker's end now, and a new one after each bus restart, with `reattach`.
+   * @returns The function that detaches the hub, when the pool's worker ends.
+   */
+  connectHub(pool: string, deliver: (port: MessagePort, reattach: boolean) => void): () => void;
   /**
    * Ends an isolate's connection; its committed offsets stay (ADR 0005).
    * With `wake`, the bus watches its subscriptions for a suspended isolate.
@@ -185,6 +200,13 @@ type PendingWatch = {
 
 /** The one host connection every `kernel.watch` shares (ADR 0023, point 31). */
 const WATCH_CONNECTION_ID = `${HOST_CONNECTION_PREFIX}host:watch`;
+
+/** A pool hub's connection id; one per pool worker, so a pool started again gets a new one. */
+const hubConnectionId = (pool: string, n: number): string =>
+  `${HOST_CONNECTION_PREFIX}hub:${pool}:${n}`;
+
+/** A hub's grants are ignored: each member's are checked at its `join` (ADR 0023, point 37). */
+const NO_GRANTS: Grants = { publish: [], subscribe: [] };
 
 const unavailable = (message: string): CallResult => ({
   ok: false,
@@ -262,6 +284,13 @@ export function createBusController(o: BusControllerOptions): BusController {
     { sub: HostSubscription; port: MessagePort | null; committer: Committer | null }
   >();
 
+  /** Pool hubs by connection id, each with where its worker's end goes. */
+  const hubs = new Map<
+    string,
+    { pool: string; deliver: (port: MessagePort, reattach: boolean) => void }
+  >();
+  let hubSerial = 0;
+
   /** `kernel.watch`: one host connection, made at the first watch. */
   let watchConn: WatchConnection | undefined;
   /** The port the host's watch connection is on. */
@@ -311,8 +340,10 @@ export function createBusController(o: BusControllerOptions): BusController {
     if ('code' in f) return;
     // Crash loop: isolates keep running, each on a port that rejects everything.
     for (const id of conns.keys()) {
-      if (!hostSubs.has(id) && id !== WATCH_CONNECTION_ID) o.events.reattach(id);
+      if (!hostSubs.has(id) && id !== WATCH_CONNECTION_ID && !hubs.has(id)) o.events.reattach(id);
     }
+    // A hub's worker gets a port that rejects everything too.
+    for (const h of hubs.values()) h.deliver(deadPort(), true);
     if (watchConn) {
       watchPort?.close();
       watchPort = null;
@@ -429,6 +460,7 @@ export function createBusController(o: BusControllerOptions): BusController {
       const host = hostSubs.get(id);
       if (host) bindHost(id, host.sub, true);
       else if (id === WATCH_CONNECTION_ID) bindWatch(true);
+      else if (hubs.has(id)) bindHub(id, true);
       else o.events.reattach(id);
     }
   };
@@ -478,15 +510,40 @@ export function createBusController(o: BusControllerOptions): BusController {
       conns.delete(isolateId);
       return deadPort();
     }
+    return attach(isolateId, grants, opts);
+  };
+
+  /** Sends `attach` for a connection and returns the isolate's (or the hub's) end. */
+  const attach = (
+    isolateId: string,
+    grants: Grants,
+    opts: { reattach?: boolean; pool?: string; token?: string; hub?: true },
+  ): MessagePort => {
     const { port1, port2 } = new MessageChannel();
     conns.set(isolateId, { grants, gen });
-    const attach: HostToBus = {
+    const msg: HostToBus = {
       v: 1,
       t: 'attach',
-      p: { isolateId, grants, port: port2, ...(opts.reattach ? { reattach: true } : {}) },
+      p: {
+        isolateId,
+        grants,
+        port: port2,
+        ...(opts.reattach ? { reattach: true } : {}),
+        ...(opts.pool === undefined ? {} : { pool: opts.pool }),
+        ...(opts.token === undefined ? {} : { token: opts.token }),
+        ...(opts.hub ? { hub: true as const } : {}),
+      },
     };
-    send(attach, [port2]);
+    send(msg, [port2]);
     return port1;
+  };
+
+  /** (Re)connects one pool hub and hands its worker the new end. */
+  const bindHub = (id: string, reattach: boolean): void => {
+    const h = hubs.get(id);
+    if (!h) return;
+    const port = down() ? deadPort() : attach(id, NO_GRANTS, { reattach, pool: h.pool, hub: true });
+    h.deliver(port, reattach);
   };
 
   /** (Re)opens one tap on the current (or next) bus worker. */
@@ -621,24 +678,39 @@ export function createBusController(o: BusControllerOptions): BusController {
     return c;
   };
 
+  /** Ends a connection; `detach` on the controller, and a hub's end. */
+  const detachConn: BusController['detach'] = (isolateId, opts = {}) => {
+    if (!conns.delete(isolateId)) return;
+    const i = queue.findIndex((q) => q.msg.t === 'attach' && q.msg.p.isolateId === isolateId);
+    const p = {
+      isolateId,
+      keepOffsets: true,
+      ...(opts.wake ? { wake: true } : {}),
+      ...(opts.suspended ? { suspended: true } : {}),
+    };
+    if (i >= 0) {
+      queue.splice(i, 1);
+      if (opts.wake) send({ v: 1, t: 'detach', p });
+    } else if (worker) send({ v: 1, t: 'detach', p });
+  };
+
   spawn();
 
   return {
     connect,
 
-    detach(isolateId, opts = {}) {
-      if (!conns.delete(isolateId)) return;
-      const i = queue.findIndex((q) => q.msg.t === 'attach' && q.msg.p.isolateId === isolateId);
-      const p = {
-        isolateId,
-        keepOffsets: true,
-        ...(opts.wake ? { wake: true } : {}),
-        ...(opts.suspended ? { suspended: true } : {}),
+    connectHub(pool, deliver) {
+      const id = hubConnectionId(pool, ++hubSerial);
+      hubs.set(id, { pool, deliver });
+      bindHub(id, false);
+      return () => {
+        // A hub's detach is plain: its members' detaches carry their sleep (point 42).
+        if (hubs.delete(id)) detachConn(id);
       };
-      if (i >= 0) {
-        queue.splice(i, 1);
-        if (opts.wake) send({ v: 1, t: 'detach', p });
-      } else if (worker) send({ v: 1, t: 'detach', p });
+    },
+
+    detach(isolateId, opts = {}) {
+      detachConn(isolateId, opts);
     },
 
     forget(isolateId) {

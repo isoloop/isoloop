@@ -24,6 +24,22 @@ describe('since', () => {
 });
 
 describe('deliveryRates', () => {
+  it('labels a pool’s hub row with its pool, and no other row (ADR 0023, point 35)', () => {
+    const r = deliveryRates(
+      { subscriptions: [], ports: [] },
+      {
+        subscriptions: [],
+        ports: [
+          { isolate: 'A', messages: counts(2) },
+          { isolate: 'isoloop:hub:p:1', messages: counts(2), hub: 'p' },
+        ],
+      },
+      1,
+    );
+    expect(r.ports[0]).not.toHaveProperty('hub');
+    expect(r.ports[1]).toMatchObject({ isolate: 'isoloop:hub:p:1', hub: 'p' });
+  });
+
   it('gives rates per second from two samples', () => {
     const r = deliveryRates(
       { subscriptions: [sub(10, 100)], ports: [{ isolate: 'A', messages: counts(10) }] },

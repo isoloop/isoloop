@@ -87,6 +87,15 @@ afterEach(() => {
 });
 
 describe('pool hubs', () => {
+  it('labels the hub’s ports row with its pool, and no member’s', () => {
+    const { broker, hub, member } = setup();
+    const h = hub('p');
+    member('A', 't1');
+    const rows = broker.stats().ports;
+    expect(rows.find((r) => r.isolate === h.id)).toMatchObject({ hub: 'p' });
+    expect(rows.find((r) => r.isolate === 'A')).not.toHaveProperty('hub');
+  });
+
   it('runs one watch for the members: views go to the hub, not to the members', async () => {
     const { pub, hub, member, stats } = setup();
     await pub('prices.v1', 'a', 1);

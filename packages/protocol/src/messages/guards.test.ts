@@ -62,6 +62,7 @@ describe('guards are per port', () => {
     ['watch is isolate → bus only', 'watch', [false, false, true, false, false, false]],
     ['unwatch is isolate → bus only', 'unwatch', [false, false, true, false, false, false]],
     ['view is bus → isolate only', 'view', [false, false, false, true, false, false]],
+    ['hub is host → isolate only', 'hub', [true, false, false, false, false, false]],
     [
       'result goes to isolates from host and bus, and to the host from the bus',
       'result',

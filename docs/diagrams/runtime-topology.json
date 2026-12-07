@@ -51,8 +51,8 @@
       "sources": [
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 859,
-          "end_line": 865,
+          "line": 864,
+          "end_line": 870,
           "label": "unsupported_browser",
           "anchor": "export function createKernel(config: KernelConfig): Kernel {"
         },
@@ -82,8 +82,8 @@
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1217,
-          "end_line": 1238,
+          "line": 1236,
+          "end_line": 1257,
           "label": "pool fate",
           "anchor": "* A pool's members share fate (M2c, ADR 0001). When one crashes for a",
           "anchor_offset": 1
@@ -143,8 +143,8 @@
         },
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 476,
-          "end_line": 490,
+          "line": 508,
+          "end_line": 522,
           "label": "attach: a port per isolate",
           "anchor": "const connect: BusController['connect'] = (isolateId, grants, opts = {}) => {"
         }
@@ -160,8 +160,8 @@
       "sources": [
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 730,
-          "end_line": 732,
+          "line": 802,
+          "end_line": 804,
           "label": "kernel.subscribe's own port",
           "anchor": "subscribe(sub) {"
         }
@@ -177,8 +177,8 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 239,
-          "end_line": 245,
+          "line": 255,
+          "end_line": 261,
           "label": "imports the isolate module",
           "anchor": "mod = await import(/* @vite-ignore */ init.src);"
         }
@@ -194,8 +194,8 @@
       "sources": [
         {
           "path": "packages/host/src/kernel/loader.ts",
-          "line": 149,
-          "end_line": 170,
+          "line": 165,
+          "end_line": 186,
           "label": "own worker",
           "anchor": "const loadOwn = (o: LoadOptions): LoadedWorker => {"
         },
@@ -219,8 +219,8 @@
       "sources": [
         {
           "path": "packages/host/src/kernel/loader.ts",
-          "line": 172,
-          "end_line": 218,
+          "line": 188,
+          "end_line": 234,
           "label": "members join one worker",
           "anchor": "const loadMember = (o: LoadOptions, name: string): LoadedWorker => {"
         },
@@ -243,8 +243,8 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 311,
-          "end_line": 335,
+          "line": 332,
+          "end_line": 356,
           "label": "pool init, built-ins frozen first",
           "anchor": "const name = msg.isolate;"
         },
@@ -293,8 +293,8 @@
         },
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1279,
-          "end_line": 1303,
+          "line": 1283,
+          "end_line": 1307,
           "label": "persistent values must encode",
           "anchor": "#check(name: string, r: Validated | undefined, persistent = false): CallResult {"
         }
@@ -310,15 +310,15 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1087,
-          "end_line": 1143,
+          "line": 1091,
+          "end_line": 1147,
           "label": "publish gates",
           "anchor": "#publish("
         },
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1175,
-          "end_line": 1214,
+          "line": 1179,
+          "end_line": 1218,
           "label": "dedup, check, append, fan out",
           "anchor": "#finish(name: string, topic: Topic, p: Pending): void {"
         },

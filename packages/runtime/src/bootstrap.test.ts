@@ -42,8 +42,11 @@ function spawn(src: string, protocol = { min: 1, max: 1 }, renderFmt = 'isoloop-
     },
   };
   worker.postMessage(init, [port2]);
-  const send = (msg: HostToIsolate | { v: 1; t: string; p: unknown }) => {
-    worker.postMessage(msg);
+  const send = (
+    msg: HostToIsolate | { v: 1; t: string; p: unknown },
+    transfer: Transferable[] = [],
+  ) => {
+    worker.postMessage(msg, transfer);
   };
   const click = (target: string) => {
     send({
@@ -186,6 +189,19 @@ describe('isolate bootstrap', () => {
     const types = got.map((m) => m.t);
     expect(JSON.stringify(patches(got).at(-1))).toContain('bye: stop');
     expect(types.lastIndexOf('patch')).toBeLessThan(types.indexOf('bye'));
+  });
+
+  it('keeps a hub port as the worker’s: it reaches no member, and they keep running (ADR 0023, point 35)', async () => {
+    const { got, errors, send } = spawn(fixture('dom-shutdown'), undefined, 'isoloop-dom@1');
+    await until(() => JSON.stringify(patches(got)).includes('up'));
+    const { port1 } = new MessageChannel();
+    const hub: HostToIsolate = { v: 1, t: 'hub', p: { pool: 'p', port: port1 } };
+    const before = got.length;
+    send(hub, [port1]);
+    send({ v: 1, t: 'shutdown', p: { reason: 'stop', graceMs: 1000 } });
+    await until(() => got.some((m) => m.t === 'bye'));
+    expect(errors).toEqual([]);
+    expect(got.slice(before).some((m) => m.t === 'error')).toBe(false);
   });
 });
 
