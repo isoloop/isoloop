@@ -35,7 +35,7 @@
   },
   {
     "id": "source.scheme-names",
-    "statement": "A scheme name is lowercase letters, digits and `-`, and registered names are case-sensitive, so `MF:x` is unknown. `http`, `https`, `blob`, `data`, `file` and `isoloop` are reserved, and `createKernel` rejects them in `sources` with `invalid_config`.",
+    "statement": "A scheme name matches `/^[a-z][a-z0-9-]*$/` (a lowercase letter first), and registered names are case-sensitive, so `MF:x` is unknown. `http`, `https`, `blob`, `data`, `file` and `isoloop` are reserved, and `createKernel` rejects them in `sources` with `invalid_config`.",
     "status": "decided",
     "experimental": true,
     "related": ["source.unknown-scheme"],
@@ -54,6 +54,13 @@
         "ref": "adr/0027#12-amended-2026-12-07-when-a-src-loads-as-a-url",
         "why": "Registered names are lowercase only and case-sensitive, so `MF:x` is unknown and fails at `spawn`.",
         "prev": "The rule didn't say whether names are case-sensitive."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-07",
+        "ref": "adr/0027#14-amended-2026-12-07-scheme-names-and-shared-copies",
+        "why": "A name that starts with a digit or `-` isn't a valid URL scheme; the pattern is checked in `createKernel`, before anything ships.",
+        "prev": "A name was lowercase letters, digits and `-`, in any order."
       }
     ]
   },
@@ -151,7 +158,7 @@
   },
   {
     "id": "source.mf-shared-in-loader",
-    "statement": "The shared modules come from the app's loader entry (`defineMfLoader({ shared })`), built as a worker module, never from config. Each provided module is `{ version, import }`, with the version written by the app; the loader registers them as singletons (no `singleton` option) with the `loaded-first` strategy, so at an equal version its copy wins, and it warns when the share scope holds another version, naming both. A shared module it doesn't provide comes from the first remote that has it, with a warning naming the module and the remote in every build, once per module per worker; a `warn` option redirects or silences it.",
+    "statement": "The shared modules come from the app's loader entry (`defineMfLoader({ shared })`), built as a worker module, never from config. Each provided module is `{ version, import }`, with the version written by the app; a shared subpath uses the package root's version; the loader registers them with the `loaded-first` strategy (no `singleton` option; each remote's own share config decides singleton behaviour), so a remote uses the loader's copy when its version is equal to or newer than the remote's own bundled copy, and otherwise keeps its own, and the loader warns when the share scope holds another version, naming both. A shared module it doesn't provide comes from the first remote that has it, with a warning naming the module and the remote in every build, once per module per worker; a `warn` option redirects or silences it.",
     "status": "decided",
     "experimental": true,
     "related": ["source.loader-data-plain", "source.mf-instance-per-worker"],
@@ -170,6 +177,13 @@
         "ref": "adr/0027#13-amended-2026-12-07-the-esm-check-shared-modules-the-warning-and-detail",
         "why": "Without the app's real version a remote's own copy wins, so a bare import shares nothing; the unprovided-module warning is information, since a duplicated module costs in production too.",
         "prev": "Shared modules were bare imports (`react: () => import('react')`), and the warning for an unprovided one was dev-only."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-07",
+        "ref": "adr/0027#14-amended-2026-12-07-scheme-names-and-shared-copies",
+        "why": "A remote's own share config decides singletons, so registering the loader's modules as singletons did nothing; and the range alone isn't the trigger for the loader's copy, its version being equal or newer is.",
+        "prev": "The loader registered its modules as singletons, and its copy won at an equal version."
       }
     ]
   },

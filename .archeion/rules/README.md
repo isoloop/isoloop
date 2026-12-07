@@ -5900,13 +5900,13 @@ How an isolate's code is loaded when `src` isn't a URL, and the `mf` scheme for 
 | --- | --- | --- | --- | --- |
 | `source.scheme-src` | A manifest `src` of the form `<scheme>:<rest>`, with `<scheme>` registered in `KernelConfig.sources`, is resolved by that scheme instead of as a URL. Each scheme gives a loader module URL and plain data. |  | decided, experimental | target `0.3.0` |
 | `source.core-generic` | Core knows no loader by name: Module Federation is the `mf` scheme, provided by `@isoloop/federation`. |  | decided, experimental | target `0.3.0` |
-| `source.scheme-names` | A scheme name is lowercase letters, digits and `-`, and registered names are case-sensitive, so `MF:x` is unknown. `http`, `https`, `blob`, `data`, `file` and `isoloop` are reserved, and `createKernel` rejects them in `sources` with `invalid_config`. |  | decided, experimental | target `0.3.0` |
+| `source.scheme-names` | A scheme name matches `/^[a-z][a-z0-9-]*$/` (a lowercase letter first), and registered names are case-sensitive, so `MF:x` is unknown. `http`, `https`, `blob`, `data`, `file` and `isoloop` are reserved, and `createKernel` rejects them in `sources` with `invalid_config`. |  | decided, experimental | target `0.3.0` |
 | `source.unknown-scheme` | A `src` loads as a URL when its scheme is `http`, `https`, `blob`, `data` or `file` (matched case-insensitively), or when it's written `<scheme>://`. A registered scheme name wins over the URL reading. Any other scheme with no `//`, such as `mff:x`, makes `spawn` throw `invalid_manifest` synchronously, naming the scheme. |  | decided, experimental | target `0.3.0` |
 | `source.loader-module` | The host's loader passes a scheme `src` through as written and sends the scheme's loader URL and data with `init`; the bootstrap imports the loader module and calls `load(rest, data)` in place of `import(src)`. A pool's worker imports each loader module once. |  | decided, experimental | target `0.3.0` |
 | `source.loader-data-plain` | A scheme's data must survive structured clone, so it carries no functions. |  | decided, experimental | target `0.3.0` |
 | `source.load-failure` | A loader that throws or rejects fails the isolate as a failed `import(src)` does, with the same supervision and no new kernel event; its message names what failed in the scheme's terms. |  | decided, experimental | target `0.3.0` |
 | `source.mf-package` | `@isoloop/federation` provides the `mf` scheme: `mfSource({ loader, remotes })` on the host, `defineMfLoader({ shared })` for the app's worker loader entry, and `src` of the form `mf:<remote>/<expose>`. |  | decided, experimental | target `0.3.0` |
-| `source.mf-shared-in-loader` | The shared modules come from the app's loader entry (`defineMfLoader({ shared })`), built as a worker module, never from config. Each provided module is `{ version, import }`, with the version written by the app; the loader registers them as singletons (no `singleton` option) with the `loaded-first` strategy, so at an equal version its copy wins, and it warns when the share scope holds another version, naming both. A shared module it doesn't provide comes from the first remote that has it, with a warning naming the module and the remote in every build, once per module per worker; a `warn` option redirects or silences it. |  | decided, experimental | target `0.3.0` |
+| `source.mf-shared-in-loader` | The shared modules come from the app's loader entry (`defineMfLoader({ shared })`), built as a worker module, never from config. Each provided module is `{ version, import }`, with the version written by the app; a shared subpath uses the package root's version; the loader registers them with the `loaded-first` strategy (no `singleton` option; each remote's own share config decides singleton behaviour), so a remote uses the loader's copy when its version is equal to or newer than the remote's own bundled copy, and otherwise keeps its own, and the loader warns when the share scope holds another version, naming both. A shared module it doesn't provide comes from the first remote that has it, with a warning naming the module and the remote in every build, once per module per worker; a `warn` option redirects or silences it. |  | decided, experimental | target `0.3.0` |
 | `source.mf-instance-per-worker` | The `mf` loader creates one federation instance per worker on its first load; a pool's members share it and its shared modules. A restarted isolate on its own worker starts a new one. |  | decided, experimental | target `0.3.0` |
 | `source.mf-esm-only` | The `mf` loader imports a remote's entry and checks that it has `init` and `get`; it refuses a non-ESM entry before the federation runtime uses it, with a message naming the remote and saying to build it with an ESM entry. A `var` entry runs on import, before the refusal. |  | decided, experimental | target `0.3.0` |
 | `source.mf-errors-name-remote` | A failed `mf` load names the remote, the expose and the entry URL. |  | decided, experimental | target `0.3.0` |
@@ -5940,12 +5940,13 @@ History:
 ### `source.scheme-names`
 
 - **Related:** `source.unknown-scheme`
-- **Why:** Registered names are lowercase only and case-sensitive, so `MF:x` is unknown and fails at `spawn`.
+- **Why:** A name that starts with a digit or `-` isn't a valid URL scheme; the pattern is checked in `createKernel`, before anything ships.
 
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 2. Scheme names](../../docs/adr/0027-source-schemes.md#2-scheme-names) · Schemes mustn't shadow URLs or Isoloop's own names.
 - 2026-12-07 · amended · [ADR 0027 · 12. Amended 2026-12-07: when a src loads as a URL](../../docs/adr/0027-source-schemes.md#12-amended-2026-12-07-when-a-src-loads-as-a-url) · Registered names are lowercase only and case-sensitive, so `MF:x` is unknown and fails at `spawn`. Before: The rule didn't say whether names are case-sensitive.
+- 2026-12-07 · amended · [ADR 0027 · 14. Amended 2026-12-07: scheme names and shared copies](../../docs/adr/0027-source-schemes.md#14-amended-2026-12-07-scheme-names-and-shared-copies) · A name that starts with a digit or `-` isn't a valid URL scheme; the pattern is checked in `createKernel`, before anything ships. Before: A name was lowercase letters, digits and `-`, in any order.
 
 ### `source.unknown-scheme`
 
@@ -5996,12 +5997,13 @@ History:
 ### `source.mf-shared-in-loader`
 
 - **Related:** `source.loader-data-plain`, `source.mf-instance-per-worker`
-- **Why:** Without the app's real version a remote's own copy wins, so a bare import shares nothing; the unprovided-module warning is information, since a duplicated module costs in production too.
+- **Why:** A remote's own share config decides singletons, so registering the loader's modules as singletons did nothing; and the range alone isn't the trigger for the loader's copy, its version being equal or newer is.
 
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 5. @isoloop/federation provides the mf scheme](../../docs/adr/0027-source-schemes.md#5-isoloopfederation-provides-the-mf-scheme) · Config can't carry functions, and without a provider the first remote's own copy is downloaded.
 - 2026-12-07 · amended · [ADR 0027 · 13. Amended 2026-12-07: the ESM check, shared modules, the warning and detail](../../docs/adr/0027-source-schemes.md#13-amended-2026-12-07-the-esm-check-shared-modules-the-warning-and-detail) · Without the app's real version a remote's own copy wins, so a bare import shares nothing; the unprovided-module warning is information, since a duplicated module costs in production too. Before: Shared modules were bare imports (`react: () => import('react')`), and the warning for an unprovided one was dev-only.
+- 2026-12-07 · amended · [ADR 0027 · 14. Amended 2026-12-07: scheme names and shared copies](../../docs/adr/0027-source-schemes.md#14-amended-2026-12-07-scheme-names-and-shared-copies) · A remote's own share config decides singletons, so registering the loader's modules as singletons did nothing; and the range alone isn't the trigger for the loader's copy, its version being equal or newer is. Before: The loader registered its modules as singletons, and its copy won at an equal version.
 
 ### `source.mf-instance-per-worker`
 

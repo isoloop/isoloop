@@ -1,6 +1,6 @@
 # ADR 0027: Source schemes, and Module Federation remotes as isolates
 
-- **Status:** Accepted 2026-12-02 (proposed the same day), from a grilling with the maintainer (Q1–Q13, yes to all), with `0.3.0` as the release for this and for the editor, decided the same day. Amended 2026-12-07, from a review of the first implementation (isoloop#604) and a grilling with the maintainer (Q1, yes): which `src` values load as URLs, and case (point 12). Amended again 2026-12-07, from a review of `@isoloop/federation` (isoloop#608) and the maintainer's grilling (Q17–Q22, yes to all): the ESM check, shared modules, the unprovided-module warning and the feed's `detail` (point 13).
+- **Status:** Accepted 2026-12-02 (proposed the same day), from a grilling with the maintainer (Q1–Q13, yes to all), with `0.3.0` as the release for this and for the editor, decided the same day. Amended 2026-12-07, from a review of the first implementation (isoloop#604) and a grilling with the maintainer (Q1, yes): which `src` values load as URLs, and case (point 12). Amended again 2026-12-07, from a review of `@isoloop/federation` (isoloop#608) and the maintainer's grilling (Q17–Q22, yes to all): the ESM check, shared modules, the unprovided-module warning and the feed's `detail` (point 13). Amended a third time 2026-12-07, after an independent review and the maintainer's grilling (Q27–Q30, yes to all): the scheme-name pattern, and which copy of a shared module a remote uses (point 14).
 - **Date:** 2026-12-02
 - **Plan:** [M9 Large-file editor](../plans/m9-large-file-editor.md), decisions 1 to 3 and 16. Ships in `0.3.0` as `@experimental` ([releases](../plans/roadmap.md#releases)), and the editor's first tag ships on `0.3.0` with `mf:` from the start; the app's own bootstrap stays as the example in its README of loading a remote without the scheme.
 - **Touches:** [ADR 0001](0001-one-worker-per-isolate.md) (a pool's members share a worker, so they share its loader), [ADR 0012](0012-isolates-built-apart.md) (isolates built apart from the host; the `requires` stamp), [ADR 0016](0016-fewer-messages-per-record.md) (point 6: the bootstrap ships with the host), [ADR 0020](0020-inspection-feed.md) (decision 7: the feed only grows). Replaces the "pluggable `resolveRemote` hook" sketched in the [system design](../design/system-design.md) §4.2.
@@ -119,6 +119,17 @@ From a review of `@isoloop/federation` (isoloop#608) and the maintainer's grilli
 6. **`detail` (point 11).** `SourceScheme` gains an optional `detail(rest)` hook that runs on the page (`@experimental`). The feed's `source.detail` is its result, and falls back to `rest` without it. `mfSource` supplies the remote's entry URL.
 
 Rules: `source.mf-esm-only`, `source.mf-shared-in-loader`, `source.inspect-source` (all amended)
+
+### 14. Amended 2026-12-07: scheme names and shared copies
+
+After an independent review and the maintainer's grilling (Q27–Q30, yes to all). It amends point 2 and refines and corrects point 13.
+
+1. **Scheme names (point 2).** A scheme name matches `/^[a-z][a-z0-9-]*$/`: a lowercase letter first, then lowercase letters, digits and `-`. `createKernel` throws `invalid_config` for any other name. The feature is unreleased, so no codemod is needed.
+2. **Subpaths use the root's version (point 13.2).** A shared subpath such as `preact/hooks` is registered with the package root's version, since that's the version the remote's bundler records. A test pins how the Vite and Rsbuild plugins read it.
+3. **Which copy a remote uses (point 13.4).** A remote uses the loader's copy of a shared module when the loader's version is equal to or newer than the remote's own bundled copy. Otherwise the remote keeps its own, and the worker holds two copies. The remote's `requiredVersion` range alone isn't the trigger. A test covers a loader above the range.
+4. **Singletons (correcting point 13.4).** Registering the loader's modules as singletons has no effect on remotes: each remote's own share config decides. The loader doesn't claim singleton behaviour for them.
+
+Rules: `source.scheme-names`, `source.mf-shared-in-loader` (both amended)
 
 ## Consequences
 
