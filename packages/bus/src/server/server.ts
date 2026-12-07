@@ -93,7 +93,7 @@ function contractsCode(e: unknown): ErrorCode | undefined {
 /** A topic row's watcher figures (ADR 0023, point 25), once it has had a watch. */
 function watchRow(w: WatchStats | undefined): { watch?: TopicWatchMetrics } {
   if (!w) return {};
-  const { watches, liveKeys, records, values, members } = w;
+  const { watches, liveKeys, records, values, members, snapshotKeys } = w;
   return {
     watch: {
       watches,
@@ -102,6 +102,7 @@ function watchRow(w: WatchStats | undefined): { watch?: TopicWatchMetrics } {
       records,
       values,
       ...(members === undefined ? {} : { members }),
+      ...(snapshotKeys === undefined ? {} : { snapshotKeys }),
     },
   };
 }

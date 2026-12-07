@@ -39,6 +39,8 @@ export type WatchStats = {
   values: number;
   /** Member watches of pool hubs on the topic, set by the broker (point 48). */
   members?: number;
+  /** Keys in the topic's snapshot map now; absent without one (point 48). */
+  snapshotKeys?: number;
 };
 
 /** @internal */
@@ -312,7 +314,15 @@ export class WatchBook {
         records += head - w.startHead;
         for (const k of w.sent.keys()) keys.add(k);
       }
-      out.push({ topic, watches, liveKeys: keys.size, records, values: c.values });
+      const snapshotKeys = this.snapshotKeys(topic);
+      out.push({
+        topic,
+        watches,
+        liveKeys: keys.size,
+        records,
+        values: c.values,
+        ...(snapshotKeys === undefined ? {} : { snapshotKeys }),
+      });
     }
     return out;
   }

@@ -509,6 +509,18 @@ describe('keyed sleepers (W2, ADR 0023 point 46)', () => {
     suspend(broker, 'H');
     expect(broker.watchSnapshotKeys('prices.v1')).toBe(4);
   });
+
+  it('carries the kept snapshot map in the topic stats, and none for a topic without one', async () => {
+    const { broker, pub } = wakeSetup();
+    await Promise.all(Array.from({ length: 50 }, (_, i) => pub('prices.v1', `k${i % 4}`, i)));
+    const h = connect(broker, 'H', all);
+    await h.call('watch', { topic: 'prices.v1', keys: ['k1'] });
+    suspend(broker, 'H');
+    const row = broker.stats().watches.find((w) => w.topic === 'prices.v1');
+    expect(row).toMatchObject({ watches: 0, snapshotKeys: 4 });
+    expect(row?.members).toBeUndefined();
+    expect(broker.stats().watches.some((w) => w.topic === 'recent.v1')).toBe(false);
+  });
 });
 
 /** Suspends `id` the way the host does: visual (`wake: false`) or headless. */

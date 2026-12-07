@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { highlight, pretty, shown } from './format';
+import { highlight, pretty, shown, snapshotMap } from './format';
 
 describe('log value formatting', () => {
   it('indents JSON and JSON-like text, one member to a line', () => {
@@ -60,5 +60,15 @@ describe('watched topics in words', () => {
   it('says so when nothing came yet, or nothing was shown', () => {
     expect(shown(w(0, 0))).toBe('no records yet');
     expect(shown(w(12, 0))).toBe('showed none of 12 records on the topic');
+  });
+
+  it('computes the ratio from the hub counts, whatever the member count', () => {
+    expect(shown({ ...w(400, 10), members: 12 })).toBe('showed 1 of every 40 records on the topic');
+  });
+
+  it('says whether a snapshot map is kept, with its keys', () => {
+    expect(snapshotMap(w(1, 1))).toBe('none kept');
+    expect(snapshotMap({ ...w(1, 1), snapshotKeys: 1 })).toBe('kept, 1 key');
+    expect(snapshotMap({ ...w(1, 1), snapshotKeys: 4 })).toBe('kept, 4 keys');
   });
 });

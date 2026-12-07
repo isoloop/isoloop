@@ -88,6 +88,13 @@ export type TopicWatchMetrics = {
    * member watches the topic.
    */
   members?: number;
+  /**
+   * Keys in the snapshot map the bus keeps for the topic, present while it
+   * keeps one: while a watch is on the topic, and past the last watch while a
+   * suspended isolate had a watch on it, so its wake reads records after the
+   * map instead of the whole log.
+   */
+  snapshotKeys?: number;
 };
 
 /** The bus's figures, sampled every second: `bus:metrics`. */

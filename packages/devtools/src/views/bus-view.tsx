@@ -10,7 +10,7 @@
  */
 import type { BusMetrics, InspectBus } from '@isoloop/protocol';
 import type { JSX } from 'preact';
-import { shown } from './format';
+import { shown, snapshotMap } from './format';
 
 const rate = (n: number): string => (n >= 10 ? String(Math.round(n)) : n.toFixed(1));
 
@@ -73,11 +73,20 @@ function Watches(props: { metrics: BusMetrics }) {
           <th class="dt-num" title="Watches on the topic now, from isolates and the host">
             Watches
           </th>
+          <th
+            class="dt-num"
+            title="Member watches of pool workers on the topic; a pool's worker counts as one watch"
+          >
+            Pool members
+          </th>
           <th class="dt-num" title="Distinct keys the watches hold now">
             Keys
           </th>
           <th title="Values each watch got against the records appended, since the bus worker started">
             Shown
+          </th>
+          <th title="The snapshot map the bus keeps for the topic, which a suspended isolate's wake reads after">
+            Snapshot map
           </th>
           <th title="How views reach the watches">Transport</th>
         </tr>
@@ -91,12 +100,16 @@ function Watches(props: { metrics: BusMetrics }) {
             <td class="dt-num" data-watches={w.watches}>
               {w.watches}
             </td>
+            <td class="dt-num" data-members={w.members ?? 0}>
+              {w.members ?? ''}
+            </td>
             <td class="dt-num" data-live-keys={w.liveKeys}>
               {w.liveKeys}
             </td>
             <td data-records={w.records} data-values={w.values}>
               {shown(w)}
             </td>
+            <td data-snapshot-keys={w.snapshotKeys}>{snapshotMap(w)}</td>
             <td>{w.transport}</td>
           </tr>
         ))}
