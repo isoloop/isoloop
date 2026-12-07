@@ -208,10 +208,10 @@ From a review of `@isoloop/federation` (isoloop#608) and the source in the feed 
 
 52. **The ESM check** (Q17): the loader imports the entry and checks for `init` and `get`, and refuses a non-ESM entry before the federation runtime uses it. A `var` entry runs on import before the refusal.
 53. **A shared module is `{ version, import }`** (Q18), with the version written by the app, such as `import { version } from 'preact/package.json'`. Subpaths may carry their own versions.
-54. **A version mismatch warns** (Q19): when the share scope holds another version of a module the loader provides, the loader warns and names both.
-55. **At an equal version the loader's copy wins** (Q20), by the `loaded-first` strategy, which the conformance suite guards on runtime bumps. The loader registers its modules as singletons; there is no `singleton` option.
-56. **The unprovided-module warning is information** (Q21), not dev-only: it fires in every build, once per module per worker, and a `warn` option redirects or silences it.
-57. **`SourceScheme.detail(rest)`** (Q22): an optional hook that runs on the page (`@experimental`). The feed falls back to `rest` without it, and `mfSource` supplies the remote's entry URL.
+54. **A version mismatch warns** (Q18): when the share scope holds another version of a module the loader provides, the loader warns and names both.
+55. **At an equal version the loader's copy wins** (Q21, Q22), by the `loaded-first` strategy, which the conformance suite guards on runtime bumps. The loader registers its modules as singletons; there is no `singleton` option.
+56. **The unprovided-module warning is information** (Q20), not dev-only: it fires in every build, once per module per worker, and a `warn` option redirects or silences it.
+57. **`SourceScheme.detail(rest)`** (Q19): an optional hook that runs on the page (`@experimental`). The feed falls back to `rest` without it, and `mfSource` supplies the remote's entry URL.
 58. **The editor's worker loader provides Preact** (Q23): A1's loader provides `preact`, `preact/hooks` and `preact/jsx-runtime`, not React, and the shell depends on `preact` in step with the editor remote.
 
 ## Later
