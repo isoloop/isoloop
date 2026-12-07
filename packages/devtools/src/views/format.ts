@@ -113,6 +113,12 @@ export function recordJson(r: {
   );
 }
 
+/** The topic's kept snapshot map, in words. */
+export function snapshotMap(w: TopicWatchMetrics): string {
+  if (w.snapshotKeys === undefined) return 'none kept';
+  return `kept, ${w.snapshotKeys} key${w.snapshotKeys === 1 ? '' : 's'}`;
+}
+
 /**
  * A watched topic's records against the values its watches got, in words:
  * "showed 1 of every 40 records on the topic". Every record on the topic
