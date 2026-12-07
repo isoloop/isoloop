@@ -199,7 +199,7 @@ The loader prints a message with `console.warn`, once per module in each worker.
 - **A module the loader doesn't provide.** `mf: the shared module "react" came with remote "editor"'s own copy, since the loader doesn't provide it; add it to defineMfLoader's shared to load it once per worker`. Add the module to `shared`.
 - **Another version of a module it does provide.** It names the remote, both versions and which copy the remote uses: `mf: remote "editor" brought "preact" <remote's version>, and the loader provides <loader's version>; <what it uses>`. What it uses depends on the case:
   - A singleton remote whose own copy is older: `it uses the loader's 10.30.0, which is newer than its own, whatever range its build asks for`. The loader's version is 10.30.0 and the remote's is 10.29.1.
-  - A singleton remote whose own copy is newer: `it uses its own copy, since the loader's 10.29.1 is older than its own, so this worker holds two`.
+  - A singleton remote whose own copy is newer: `it uses its own copy, since the loader's 10.29.1 is older than its own, so this worker holds two`. Here the loader's version is 10.29.1 and the remote's is 10.30.0.
   - A remote that doesn't share the module as a singleton and keeps its own copy: `it uses its own copy, so this worker holds two`. When it takes the loader's, `it uses the loader's 10.30.0`.
 
   Bring the two versions in step.
@@ -217,7 +217,7 @@ A remote's code runs in your worker, so the remotes' origins go in three directi
 Content-Security-Policy: default-src 'self'; worker-src 'self' https://editor.example.com; script-src 'self' https://editor.example.com; connect-src 'self' https://editor.example.com; style-src 'self'
 ```
 
-Send it as a response header. A worker isn't governed by the page's `<meta>` policy: it gets the policy sent with its own script, so the bootstrap's response needs these directives too ([hosting](hosting.md#content-security-policy)). Under `@isoloop/vite`, `isolateOrigins` sets all three for the origins you give it, so most apps needn't think about it.
+Send it as a response header. A worker isn't governed by the page's `<meta>` policy: it gets the policy sent with its own script, so the bootstrap's response needs these directives too ([hosting](hosting.md#content-security-policy)). Under `@isoloop/vite`, `isolateOrigins` sets all three on the dev and preview servers; your production server sends its own header.
 
 A server that can't send headers, such as GitHub Pages, runs the workers without a policy.
 
@@ -246,7 +246,7 @@ It keeps one federation instance, prints the same messages, and `add(remotes)` r
 
 - **Isolates only.** `mf:` loads a remote's exposed module as an isolate. On the main thread, use the federation runtime's own `loadRemote`.
 - **ES module entries only.** A `var` entry is refused, with a message naming the remote. Rebuild the remote with an ES module entry.
-- **One federation instance per worker.** A pool's members share it. An isolate in a worker of its own makes its own. A member of a pool that restarts alone, while the pool's worker keeps running, reuses the worker's instance. When the worker itself restarts, as when the isolate has a worker of its own or a pool crashes, the new worker makes a new instance, and the entry loads again, from the HTTP cache.
+- **One federation instance per worker.** A pool's members share it. An isolate in a worker of its own makes its own. A member of a pool that restarts alone, while the pool's worker keeps running, reuses the worker's instance. When the worker itself restarts, as when the isolate has a worker of its own or a pool crashes, the new worker makes a new instance, and the entry loads again, from the HTTP cache when the remote's headers allow it.
 - **Shared modules are held once per worker, not across workers.** A shared module is downloaded once per page, but each worker that runs a remote holds a copy. Pools put several isolates in one worker, so they share it ([pools](pools.md)).
 - **The loader entry is yours to keep current.** It lists the shared modules and their versions by hand, and a drift from the remotes' versions shows only as the message above.
 - **The CSP needs the remotes' origins** in `worker-src` and `script-src`, and in `connect-src` when the remote's code makes requests of its own. It's sent as a header, not a `<meta>` tag.
