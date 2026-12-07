@@ -24,7 +24,7 @@
  * ```
  */
 import type { SourceScheme } from '@isoloop/host';
-import { checkRemotes, type MfRemote, type MfRemotes } from './remote/remotes';
+import { checkRemotes, splitId, type MfRemote, type MfRemotes } from './remote/remotes';
 
 export type { MfRemote, MfRemotes } from './remote/remotes';
 
@@ -51,7 +51,8 @@ export type MfSourceOptions = {
  * (`./<expose>`) in the isolate's worker, through the app's loader entry.
  *
  * Each remote's `entry` is resolved against the document, so the worker gets
- * an absolute URL. The entry must be an ES module (`library: { type: 'module' }`
+ * an absolute URL, and the inspection feed shows it as an `mf:` isolate's
+ * source. The entry must be an ES module (`library: { type: 'module' }`
  * in the remote's build); the loader refuses any other, naming the remote.
  *
  * @param o The loader entry's URL and the remotes.
@@ -93,5 +94,13 @@ export function mfSource(o: MfSourceOptions): SourceScheme {
   }
   if (typeof o.loader !== 'string' || o.loader === '')
     throw new TypeError("mfSource: `loader` must be the loader entry's URL");
-  return { loader: o.loader, data: { remotes } };
+  return {
+    loader: o.loader,
+    data: { remotes },
+    // The inspection feed and devtools show the remote's entry URL.
+    detail: (rest) => {
+      const remote = splitId(rest)?.remote;
+      return remote === undefined ? rest : (remotes[remote]?.entry ?? rest);
+    },
+  };
 }

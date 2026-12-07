@@ -13,7 +13,8 @@ The `mf` source scheme for `KernelConfig.sources`: a manifest's
 (`./<expose>`) in the isolate's worker, through the app's loader entry.
 
 Each remote's `entry` is resolved against the document, so the worker gets
-an absolute URL. The entry must be an ES module (`library: { type: 'module' }`
+an absolute URL, and the inspection feed shows it as an `mf:` isolate's
+source. The entry must be an ES module (`library: { type: 'module' }`
 in the remote's build); the loader refuses any other, naming the remote.
 
 ```ts nocheck
@@ -109,19 +110,21 @@ function createRemoteLoader(o: RemoteLoaderOptions): RemoteLoader;
 
 | Parameter | Description |
 | --- | --- |
-| `o` | The remotes, the shared modules, and where warnings go. |
+| `o` | The remotes, the shared modules, and where its messages go. |
 
 **Returns:** The loader.
 
 **Throws:**
-- {TypeError} When a remote's name or entry is malformed.
+- {TypeError} When a remote's name or entry is malformed, or a shared module has no `version` or `import`.
 
 **Example:**
 
 ```ts
+import { version } from 'react/package.json';
+
 const remotes = createRemoteLoader({
   remotes: { engine: { entry: 'https://engine.example.com/remoteEntry.js' } },
-  shared: { react: { version: '19.3.1', import: () => import('react') } },
+  shared: { react: { version, import: () => import('react') } },
 });
 const mod = await remotes.load('engine/Engine');
 ```
@@ -140,7 +143,7 @@ function defineMfLoader(o?: MfLoaderOptions): MfLoader;
 
 | Parameter | Description |
 | --- | --- |
-| `o` | The shared modules, and where warnings go. |
+| `o` | The shared modules, and where its messages go. |
 
 **Returns:** The loader, to export as the module's default.
 
@@ -149,8 +152,7 @@ function defineMfLoader(o?: MfLoaderOptions): MfLoader;
 ```ts
 // mf-loader.ts, given to mfSource as `import mfLoader from './mf-loader.ts?isolate'`
 import { defineMfLoader } from '@isoloop/federation/loader';
-
-const version = '19.3.1'; // the React the app bundles
+import { version } from 'react/package.json'; // the React the app bundles
 
 export default defineMfLoader({
   shared: {
@@ -194,8 +196,8 @@ type MfLoaderOptions = {
 
 | Field | Description |
 | --- | --- |
-| `shared?` | The modules the loader provides to every remote, so a worker loads each once. A React isolate needs `react`, `react-dom`, `react-dom/client` and `react/jsx-runtime`; a Preact one `preact`, `preact/hooks` and `preact/jsx-runtime`. Default: none. |
-| `warn?` | Called once per shared module a remote brings itself because `shared` doesn't list it. Default `console.warn`. |
+| `shared?` | The modules the loader provides to every remote, so a worker loads each once. A React isolate needs `react`, `react-dom`, `react-dom/client` and `react/jsx-runtime`; a Preact one `preact`, `preact/hooks` and `preact/jsx-runtime`. Each is a singleton: every remote that takes it from the share scope gets this one copy. Default: none. |
+| `warn?` | Gets a message, once per module in a worker, when a remote brings a shared module that `shared` doesn't list, or another version of one it does, saying which copy it uses. Default `console.warn`. |
 
 ### `MfRemote`
 
@@ -241,28 +243,26 @@ type RemoteLoaderOptions = {
 | --- | --- |
 | `remotes` | The remotes it may load, by name. |
 | `shared?` | The modules it provides to every remote. Default: none. |
-| `warn?` | Called once per shared module a remote brings itself because `shared` doesn't list it, with a message naming the module and the remote. Default `console.warn`. |
+| `warn?` | Gets a message, once per module, when a remote brings a shared module that `shared` doesn't list, or another version of one it does. Default `console.warn`. |
 
 ### `SharedModule`
 
 **Experimental.**
 
 One module the loader entry hands to the remotes in place of their own
-copies.
+copies. Every remote gets this one copy (a singleton).
 
 ```ts nocheck
 type SharedModule = {
   version: string;
   import: () => Promise<unknown>;
-  singleton?: boolean;
 };
 ```
 
 | Field | Description |
 | --- | --- |
-| `version` | The module's version, as the remotes' builds read it from its `package.json`. A remote takes the highest version in the share scope, so give the one the app bundles, for example `import { version } from 'react/package.json'`. |
+| `version` | The module's version, as the remotes' builds read it from its `package.json`: give the one the app bundles, such as `import { version } from 'react/package.json'`. A subpath can have a `package.json` of its own with another version (`preact/hooks` is `0.1.0`); give the version a remote's build reads for that subpath. |
 | `import` | Imports the module: `() => import('react')`. |
-| `singleton?` | Whether every remote gets this one copy. Default `true`. |
 
 ### `SharedModules`
 

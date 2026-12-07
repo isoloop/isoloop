@@ -368,7 +368,7 @@ type InspectIsolate = {
 | `id` | The isolate's id. |
 | `state` | Its `IsolateState`. |
 | `pool?` | The pool it runs in; absent for a worker of its own. |
-| `source?` | **Experimental.** Where its code came from, for an isolate whose `src` names a source scheme registered in `KernelConfig.sources`. Absent for an isolate loaded by URL. `scheme` is the scheme's name and `detail` is what follows `<scheme>:` in its `src`. |
+| `source?` | **Experimental.** Where its code came from, for an isolate whose `src` names a source scheme registered in `KernelConfig.sources`. Absent for an isolate loaded by URL. `scheme` is the scheme's name; `detail` is what the scheme's `detail(rest)` returns, such as a remote's entry URL, or what follows `<scheme>:` in its `src` when the scheme has no `detail`. |
 | `lastBeatAt` | `performance.now()` on the host when its last beat arrived. |
 | `lagMs` | How late its worker's last beat fired, past the heartbeat interval, in ms. It keeps the last beat's value while the worker is blocked and sends no beat. To see a block in progress, read `state` and the time since `lastBeatAt`. |
 | `restarts` | Restarts after a crash since it was spawned. |
@@ -1029,6 +1029,7 @@ loader module once, and its members share it.
 type SourceScheme = {
   loader: string;
   data?: unknown;
+  detail?: (rest: string) => string;
 };
 ```
 
@@ -1036,6 +1037,7 @@ type SourceScheme = {
 | --- | --- |
 | `loader` | The loader module's URL, resolved against the document. |
 | `data?` | Passed to the loader's `load` as its second argument. It must survive `structuredClone`, so it carries no functions; `createKernel` throws `invalid_config` otherwise. Default `null`. |
+| `detail?` | **Experimental.** What the inspection feed and the devtools panel show as an isolate's source, given the `src` after `<scheme>:`. It runs on the page, never in a worker. Default: that `rest` as written. |
 
 ### `SurfaceStats`
 

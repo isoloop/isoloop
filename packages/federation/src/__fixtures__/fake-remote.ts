@@ -17,14 +17,15 @@ export function init(shareScope: Scope): void {
   const own: Shared & Record<string, unknown> = {
     get: () => () => ({ fakeOnly: true }),
     version: '1.0.0',
-    from: 'fake',
+    // Each copy of this module registers its own, as each remote would.
+    from: `fake-${Math.random()}`,
     scope: ['default'],
     useIn: [],
     deps: [],
     shareConfig: { singleton: true, requiredVersion: false },
     strategy: 'version-first',
   };
-  shareScope['fake-only'] ??= { '1.0.0': own };
+  (shareScope['fake-only'] ??= {})['1.0.0'] = own;
 }
 
 /** The probe from the share scope, if a loader provided one. */

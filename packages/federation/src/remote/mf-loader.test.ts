@@ -18,14 +18,14 @@ afterEach(async () => {
   document.body.replaceChildren();
 });
 
-function kernel(): Kernel {
+function kernel(loaderUrl = loader): Kernel {
   const k = createKernel({
     workers: { isolateBootstrap: bootstrap },
     heartbeat: { everyMs: 50, blockedAfterMs: 1000, killAfterMs: 3000 },
     supervisor: { strategy: 'never' },
     sources: {
       mf: mfSource({
-        loader,
+        loader: loaderUrl,
         remotes: {
           fake: { entry: fake },
           vite: { entry: built('vite') },
@@ -49,10 +49,12 @@ function visual(k: Kernel) {
     surfaces.set(id, surface);
     k.spawn({ id, src, surface, ...(pool === undefined ? {} : { pool }) });
   };
-  const text = (id: string) =>
-    surfaces.get(id)?.querySelector('iso-surface')?.shadowRoot?.querySelector('.src')
+  const shown = (id: string, cls: string) =>
+    surfaces.get(id)?.querySelector('iso-surface')?.shadowRoot?.querySelector(`.${cls}`)
       ?.textContent ?? undefined;
-  return { spawn, text };
+  const text = (id: string) => shown(id, 'src');
+  const warnings = (id: string) => shown(id, 'warnings');
+  return { spawn, text, warnings };
 }
 
 async function crashOf(src: string): Promise<string> {
@@ -67,9 +69,24 @@ async function crashOf(src: string): Promise<string> {
 describe('mfSource', () => {
   it('resolves entries against the document and keeps the loader', () => {
     const scheme = mfSource({ loader, remotes: { a: { entry: '/x/remoteEntry.js' } } });
-    expect(scheme).toEqual({
-      loader,
-      data: { remotes: { a: { entry: new URL('/x/remoteEntry.js', document.baseURI).href } } },
+    const entry = new URL('/x/remoteEntry.js', document.baseURI).href;
+    expect(scheme).toMatchObject({ loader, data: { remotes: { a: { entry } } } });
+    expect(structuredClone(scheme.data)).toEqual(scheme.data);
+  });
+
+  it("gives the feed the remote's entry URL as an mf isolate's source", () => {
+    const k = kernel();
+    k.spawn({ id: 'V', src: 'mf:vite/Hello.isolate' });
+    k.spawn({ id: 'N', src: 'mf:nobody/X' });
+    const isolates = k.inspect().snapshot().isolates;
+    expect(isolates.find((i) => i.id === 'V')?.source).toEqual({
+      scheme: 'mf',
+      detail: built('vite'),
+    });
+    // A remote it doesn't know shows the src as written.
+    expect(isolates.find((i) => i.id === 'N')?.source).toEqual({
+      scheme: 'mf',
+      detail: 'nobody/X',
     });
   });
 
@@ -110,6 +127,41 @@ describe('isolates from Module Federation remotes', () => {
       'vite|probe=loader',
       'fake|probe=loader|inits=1',
     ]);
+  });
+
+  // Each case in a worker of its own, so a realm holds one loader's share
+  // scope, as an app's worker does. The remotes are built with the probe's
+  // 1.0.0 and `requiredVersion: '^1.0.0'`, so the loader's 0.9.0 is lower
+  // than their copy and its 1.1.0 higher. Which copy a remote uses is its
+  // bundler's runtime's choice; the suite pins it, so a bump that changes it
+  // fails here.
+  it.each([
+    ['vite', '0.9.0', 'own', 'it uses its own copy, so this worker holds two'],
+    ['vite', '1.1.0', 'loader', "it uses the loader's 1.1.0"],
+    ['rsbuild', '0.9.0', 'own', 'it uses its own copy, so this worker holds two'],
+    ['rsbuild', '1.1.0', 'loader', "it uses the loader's 1.1.0"],
+  ])(
+    'the %s remote, with the loader at %s, uses the %s copy and says so',
+    async (remote, mine, copy, uses) => {
+      const k = kernel(`${loader}#probe=${mine}`);
+      const crashes: string[] = [];
+      k.on('isolate:crash', (e) => crashes.push(e.message));
+      const { spawn, text, warnings } = visual(k);
+      spawn('A', `mf:${remote}/Hello.isolate`);
+      await until(() => text('A') !== undefined || crashes.length > 0);
+      expect(crashes).toEqual([]);
+      expect({ shown: text('A'), said: warnings('A') }).toEqual({
+        shown: `${remote}|probe=${copy}`,
+        said: `mf: remote "${remote}" brought "iso-fixture-probe" 1.0.0, and the loader provides ${mine}; ${uses}`,
+      });
+    },
+  );
+
+  it('says nothing when a remote brings the version the loader provides', async () => {
+    const { spawn, text, warnings } = visual(kernel());
+    spawn('A', 'mf:rsbuild/Hello.isolate');
+    await until(() => text('A') !== undefined);
+    expect(warnings('A')).toBe('');
   });
 
   it('refuses a var entry, naming the remote and saying how to build it', async () => {

@@ -17,12 +17,14 @@ export type MfLoaderOptions = {
    * The modules the loader provides to every remote, so a worker loads each
    * once. A React isolate needs `react`, `react-dom`, `react-dom/client` and
    * `react/jsx-runtime`; a Preact one `preact`, `preact/hooks` and
-   * `preact/jsx-runtime`. Default: none.
+   * `preact/jsx-runtime`. Each is a singleton: every remote that takes it
+   * from the share scope gets this one copy. Default: none.
    */
   shared?: SharedModules;
   /**
-   * Called once per shared module a remote brings itself because `shared`
-   * doesn't list it. Default `console.warn`.
+   * Gets a message, once per module in a worker, when a remote brings a
+   * shared module that `shared` doesn't list, or another version of one it
+   * does, saying which copy it uses. Default `console.warn`.
    */
   warn?: (message: string) => void;
 };
@@ -48,14 +50,13 @@ export type MfLoader = {
  * built as a worker module. Its first load makes the worker's federation
  * instance, with the shared modules given here.
  *
- * @param o The shared modules, and where warnings go.
+ * @param o The shared modules, and where its messages go.
  * @returns The loader, to export as the module's default.
  * @example
  * ```ts
  * // mf-loader.ts, given to mfSource as `import mfLoader from './mf-loader.ts?isolate'`
  * import { defineMfLoader } from '@isoloop/federation/loader';
- *
- * const version = '19.3.1'; // the React the app bundles
+ * import { version } from 'react/package.json'; // the React the app bundles
  *
  * export default defineMfLoader({
  *   shared: {

@@ -9,7 +9,7 @@ import {
   type KernelConfig,
   type KernelEvents,
 } from '../index';
-import { srcKind } from './sources';
+import { srcKind, type SourceScheme } from './sources';
 
 const bootstrap = `${new URL('../../../runtime/src/bootstrap.ts', import.meta.url).href}?worker_file&type=module`;
 const loader = new URL('../__fixtures__/source-loader.ts', import.meta.url).href;
@@ -172,6 +172,33 @@ describe('the inspection feed shows the source (ADR 0027, point 11)', () => {
     // The kernel's own snapshot keeps its shape.
     expect(k.isolates().find((i) => i.id === 'A')).not.toHaveProperty('source');
     expect(structuredClone(snap)).toEqual(snap);
+  });
+
+  it("shows the scheme's detail(rest), and rest when detail throws", () => {
+    const k = kernel({
+      sources: {
+        t: { loader, detail: (rest) => `where:${rest}` },
+        u: {
+          loader,
+          detail: () => {
+            throw new Error('no detail');
+          },
+        },
+      },
+    });
+    k.spawn({ id: 'A', src: 't:part/one' });
+    k.spawn({ id: 'B', src: 'u:part/two' });
+    const snap = k.inspect().snapshot();
+    const detailOf = (id: string) => snap.isolates.find((i) => i.id === id)?.source?.detail;
+    expect(detailOf('A')).toBe('where:part/one');
+    expect(detailOf('B')).toBe('part/two');
+  });
+
+  it('refuses a detail that is not a function with invalid_config', () => {
+    // Malformed config, which the types would refuse, so through Reflect.
+    const sources: Record<string, SourceScheme> = {};
+    Reflect.set(sources, 't', { loader, detail: 'x' });
+    expect(errorOf(() => kernel({ sources }))?.code).toBe('invalid_config');
   });
 });
 

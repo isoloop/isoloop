@@ -107,7 +107,7 @@ describe('createRemoteLoader', () => {
     expect(message).toContain(`could not load ./Hello.isolate from remote "gone" (${url})`);
   });
 
-  it('warns once per shared module the loader leaves to a remote, naming both', async () => {
+  it('says once per shared module the loader leaves to a remote, naming both', async () => {
     const warnings: string[] = [];
     const loader = createRemoteLoader({
       remotes: { fake: { entry: fresh(fake) } },
@@ -117,7 +117,20 @@ describe('createRemoteLoader', () => {
     await loader.load('fake/Hello.isolate');
     await loader.load('fake/Hello.isolate');
     expect(warnings).toEqual([
-      `mf: the loader doesn't provide the shared module "fake-only", so it comes from remote "fake"; add it to defineMfLoader's shared to load it once per worker`,
+      `mf: the shared module "fake-only" came with remote "fake"'s own copy, since the loader doesn't provide it; add it to defineMfLoader's shared to load it once per worker`,
+    ]);
+  });
+
+  it('says "a remote" when two loads ran at once', async () => {
+    const warnings: string[] = [];
+    const loader = createRemoteLoader({
+      remotes: { fake: { entry: fresh(fake) }, vite: { entry: fresh(built('vite')) } },
+      shared,
+      warn: (m) => warnings.push(m),
+    });
+    await Promise.all([loader.load('fake/Hello.isolate'), loader.load('vite/Hello.isolate')]);
+    expect(warnings).toEqual([
+      `mf: the shared module "fake-only" came with a remote's own copy, since the loader doesn't provide it; add it to defineMfLoader's shared to load it once per worker`,
     ]);
   });
 

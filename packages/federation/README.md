@@ -30,8 +30,7 @@ In the worker, the app's loader entry provides the shared modules, so each worke
 ```ts
 // mf-loader.ts
 import { defineMfLoader } from '@isoloop/federation/loader';
-
-const version = '19.3.1'; // the React the app bundles
+import { version } from 'react/package.json'; // the React the app bundles
 
 export default defineMfLoader({
   shared: {
@@ -45,7 +44,7 @@ export default defineMfLoader({
 
 - **The loader entry** is built as its own module. Under `@isoloop/vite`, `import mfLoader from './mf-loader.ts?isolate'` gives its URL; with another bundler, build it as a worker module and pass its URL.
 - **Remotes need an ES module entry.** With Rsbuild, set `library: { type: 'module' }` in the Module Federation plugin and `output.module: true`; the tests build one that way. The Vite plugin emits one already. Any other entry is refused with a message naming the remote.
-- **Shared modules** the loader doesn't provide come from the first remote that has one, with a warning naming the module and the remote. A remote takes the highest version in the share scope, so give the version the app bundles.
+- **Shared modules** are singletons: give each the version the app bundles, read from its `package.json`. A subpath can have a `package.json` of its own (`preact/hooks` is `0.1.0`), so give the version a remote's build reads for it. A shared module the loader doesn't provide comes from the first remote that has one, and the loader says so once per module in each worker, naming the remote. When a remote brings another version of a module the loader provides, the loader names both versions and the remote, and says which copy the remote uses: whether a remote takes the loader's copy depends on its build's `requiredVersion` and its runtime, so a remote whose range the loader's version doesn't meet keeps its own, and the worker holds two.
 - **One federation instance per worker.** A pool's members share it and its shared modules.
 - **Isolates only.** On the main thread, use the federation runtime's own `loadRemote`.
 - **CSP:** the remotes' origins go in `script-src`, `connect-src` and `worker-src`, sent as a header, since a worker doesn't get a page's meta policy.

@@ -6,11 +6,18 @@
  */
 import { createInstance, type ModuleFederation } from '@module-federation/runtime';
 
-/** One module the loader entry provides to the remotes. */
+/** One module the loader entry provides to the remotes, always as a singleton. */
 export type Provided = {
   version: string;
-  singleton: boolean;
   import: () => Promise<unknown>;
+};
+
+/** One copy of a module in the share scope. */
+export type ScopeEntry = {
+  pkg: string;
+  version: string;
+  /** Who registered it: the loader's instance, or a remote's build name. */
+  from: string;
 };
 
 /** A remote's entry that isn't an ES module with `init` and `get`. */
@@ -25,13 +32,18 @@ export type Federation = {
   /** The exposed module `./<expose>` of `remote`, as `import()` would give it. */
   load(remote: string, expose: string): Promise<unknown>;
   /**
-   * The shared modules in the share scope that the loader entry doesn't
-   * provide: each came with a remote's own copy.
+   * Every copy in the share scopes of this realm's instances: the loaders',
+   * and those the remotes brought. The runtime passes copies between
+   * instances, so one instance's map alone can gain another's.
    */
-  unprovided(): string[];
+  scope(): ScopeEntry[];
+  /** The provided modules a remote has taken the loader's copy of. */
+  taken(): ReadonlySet<string>;
 };
 
 let instances = 0;
+/** Every instance in this realm: the runtime shares copies between them. */
+const all = new Set<ModuleFederation>();
 
 /** A federation instance over `@module-federation/runtime`. */
 export function createFederation(provided: Readonly<Record<string, Provided>>): Federation {
@@ -43,17 +55,19 @@ export function createFederation(provided: Readonly<Record<string, Provided>>): 
     {
       version: string;
       get: () => Promise<() => unknown>;
-      shareConfig: { singleton: boolean; requiredVersion: false };
+      shareConfig: { singleton: true; requiredVersion: false };
     }
   > = {};
+  const taken = new Set<string>();
   for (const [pkg, p] of Object.entries(provided)) {
     shared[pkg] = {
       version: p.version,
       get: async () => {
+        taken.add(pkg);
         const mod = await p.import();
         return () => mod;
       },
-      shareConfig: { singleton: p.singleton, requiredVersion: false },
+      shareConfig: { singleton: true, requiredVersion: false },
     };
   }
   const mf: ModuleFederation = createInstance({
@@ -62,7 +76,9 @@ export function createFederation(provided: Readonly<Record<string, Provided>>): 
     shared,
     // Our shared modules are registered `loaded-first`, so a remote's own copy
     // of the same version never replaces them in the share scope; otherwise
-    // the runtime lets the remote whose name sorts later win.
+    // the runtime lets the remote whose name sorts later win. The conformance
+    // suite's "gives the remote the loader's shared module" caught that, and
+    // gates every runtime bump on it.
     shareStrategy: 'loaded-first',
     plugins: [
       {
@@ -78,6 +94,7 @@ export function createFederation(provided: Readonly<Record<string, Provided>>): 
       },
     ],
   });
+  all.add(mf);
   const names = new Set<string>();
 
   return {
@@ -92,13 +109,17 @@ export function createFederation(provided: Readonly<Record<string, Provided>>): 
         throw new Error(`the remote returned nothing for ./${expose}`);
       return mod;
     },
-    unprovided() {
-      const out = new Set<string>();
-      for (const scope of Object.values(mf.shareScopeMap)) {
-        for (const pkg of Object.keys(scope)) if (!Object.hasOwn(provided, pkg)) out.add(pkg);
+    scope() {
+      const out: ScopeEntry[] = [];
+      for (const scope of [...all].flatMap((m) => Object.values(m.shareScopeMap))) {
+        for (const [pkg, versions] of Object.entries(scope)) {
+          for (const [version, s] of Object.entries(versions))
+            out.push({ pkg, version, from: s.from });
+        }
       }
-      return [...out];
+      return out;
     },
+    taken: () => taken,
   };
 }
 

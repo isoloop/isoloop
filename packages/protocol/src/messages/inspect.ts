@@ -26,8 +26,9 @@ export type InspectIsolate = {
   pool?: string;
   /**
    * Where its code came from, for an isolate whose `src` names a source scheme registered in
-   * `KernelConfig.sources`. Absent for an isolate loaded by URL. `scheme` is the scheme's name and
-   * `detail` is what follows `<scheme>:` in its `src`.
+   * `KernelConfig.sources`. Absent for an isolate loaded by URL. `scheme` is the scheme's name;
+   * `detail` is what the scheme's `detail(rest)` returns, such as a remote's entry URL, or what
+   * follows `<scheme>:` in its `src` when the scheme has no `detail`.
    * @experimental
    */
   source?: { scheme: string; detail: string };
