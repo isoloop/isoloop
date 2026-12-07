@@ -1,6 +1,6 @@
 # ADR 0027: Source schemes, and Module Federation remotes as isolates
 
-- **Status:** Accepted 2026-12-02 (proposed the same day), from a grilling with the maintainer (Q1–Q13, yes to all), with `0.3.0` as the release for this and for the editor, decided the same day.
+- **Status:** Accepted 2026-12-02 (proposed the same day), from a grilling with the maintainer (Q1–Q13, yes to all), with `0.3.0` as the release for this and for the editor, decided the same day. Amended 2026-12-07, from a review of the first implementation (isoloop#604) and a grilling with the maintainer (Q1, yes): which `src` values load as URLs, and case (point 12).
 - **Date:** 2026-12-02
 - **Plan:** [M9 Large-file editor](../plans/m9-large-file-editor.md), decisions 1 to 3 and 16. Ships in `0.3.0` as `@experimental` ([releases](../plans/roadmap.md#releases)), and the editor's first tag ships on `0.3.0` with `mf:` from the start; the app's own bootstrap stays as the example in its README of loading a remote without the scheme.
 - **Touches:** [ADR 0001](0001-one-worker-per-isolate.md) (a pool's members share a worker, so they share its loader), [ADR 0012](0012-isolates-built-apart.md) (isolates built apart from the host; the `requires` stamp), [ADR 0016](0016-fewer-messages-per-record.md) (point 6: the bootstrap ships with the host), [ADR 0020](0020-inspection-feed.md) (decision 7: the feed only grows). Replaces the "pluggable `resolveRemote` hook" sketched in the [system design](../design/system-design.md) §4.2.
@@ -37,7 +37,7 @@ Rules: `source.scheme-src`, `source.core-generic`
 
 ### 2. Scheme names
 
-A scheme name is lowercase letters, digits and `-`. `http`, `https`, `blob`, `data`, `file` and `isoloop` are reserved: `createKernel` rejects them in `sources` with `invalid_config`. A `src` whose scheme isn't registered, and isn't a URL scheme, makes `spawn` throw `invalid_manifest`, naming the scheme.
+A scheme name is lowercase letters, digits and `-`. `http`, `https`, `blob`, `data`, `file` and `isoloop` are reserved: `createKernel` rejects them in `sources` with `invalid_config`. A `src` whose scheme isn't registered, and isn't a URL scheme, makes `spawn` throw `invalid_manifest`, naming the scheme. Point 12 says what counts as a URL scheme.
 
 Rules: `source.scheme-names`, `source.unknown-scheme`
 
@@ -96,6 +96,16 @@ Rules: `source.not-seam`, `source.experimental`
 An isolate's snapshot keeps `src` as written. The inspection feed gains `source: { scheme, detail }` for an isolate loaded through a scheme; for `mf`, `detail` is the remote's entry URL. The devtools panel shows it in the isolate's row. This adds to the feed under ADR 0020's decision 7.
 
 Rules: `source.inspect-source`
+
+### 12. Amended 2026-12-07: when a `src` loads as a URL
+
+From a review of the first implementation (isoloop#604) and the maintainer's grilling (Q1, yes).
+
+A `src` loads as a URL when its scheme is one of `http`, `https`, `blob`, `data` or `file`, matched case-insensitively, or when it's written `<scheme>://`. A registered scheme name wins over the URL reading. Registered names are case-sensitive and lowercase only, so `MF:x` is unknown. A `src` with any other scheme and no `//`, such as `mff:x`, makes `spawn` throw `invalid_manifest` synchronously, naming the scheme.
+
+Every `src` that loaded before still loads, so no codemod is needed: `chrome-extension://…` and the five URL schemes work as they did. What changes is that a typo such as `mff:x` fails at `spawn`, not as a failed import in the worker.
+
+Rules: `source.unknown-scheme` (amended), `source.scheme-names` (amended)
 
 ## Consequences
 
