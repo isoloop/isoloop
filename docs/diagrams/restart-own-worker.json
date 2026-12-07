@@ -44,15 +44,15 @@
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1481,
-          "end_line": 1517,
+          "line": 1484,
+          "end_line": 1520,
           "label": "attach before init",
           "anchor": "const start = (slot: Slot, o: { wake?: boolean } = {}): void => {"
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1382,
-          "end_line": 1399,
+          "line": 1385,
+          "end_line": 1402,
           "label": "ready: format and version check",
           "anchor": "case 'ready': {"
         }
@@ -66,15 +66,15 @@
       "sources": [
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 467,
-          "end_line": 481,
+          "line": 469,
+          "end_line": 483,
           "label": "attach a new port",
           "anchor": "const connect: BusController['connect'] = (isolateId, grants, opts = {}) => {"
         },
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 638,
-          "end_line": 646,
+          "line": 640,
+          "end_line": 648,
           "label": "detach keeps offsets",
           "anchor": "detach(isolateId, opts = {}) {"
         }

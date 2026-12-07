@@ -1087,8 +1087,11 @@ export function createKernel(config: KernelConfig): Kernel {
     slot.loaded.terminate();
     slot.loaded = null;
     // A suspended headless isolate is woken by records on its topics (ADR 0001).
+    // Visual or headless, a suspended isolate's watched topics keep their
+    // snapshot maps for its wake (ADR 0023, point 45).
     controller?.detach(slot.manifest.id, {
       wake: slot.sup.state === 'suspended' && !slot.manifest.surface,
+      suspended: slot.sup.state === 'suspended',
     });
     if (closing.get(slot.manifest.id) === slot) closing.delete(slot.manifest.id);
     slot.onClosed();

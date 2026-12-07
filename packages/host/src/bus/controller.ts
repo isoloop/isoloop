@@ -112,8 +112,10 @@ export interface BusController {
   /**
    * Ends an isolate's connection; its committed offsets stay (ADR 0005).
    * With `wake`, the bus watches its subscriptions for a suspended isolate.
+   * With `suspended`, visual or headless, the topics it watched keep their
+   * snapshot maps until it attaches again (ADR 0023, point 45).
    */
-  detach(isolateId: string, o?: { wake?: boolean }): void;
+  detach(isolateId: string, o?: { wake?: boolean; suspended?: boolean }): void;
   /** Forgets a suspended isolate the bus may still be watching for (stopped while asleep). */
   forget(isolateId: string): void;
   publish(topic: string, key: string | undefined, value: unknown): Promise<CallResult>;
@@ -638,7 +640,12 @@ export function createBusController(o: BusControllerOptions): BusController {
     detach(isolateId, opts = {}) {
       if (!conns.delete(isolateId)) return;
       const i = queue.findIndex((q) => q.msg.t === 'attach' && q.msg.p.isolateId === isolateId);
-      const p = { isolateId, keepOffsets: true, ...(opts.wake ? { wake: true } : {}) };
+      const p = {
+        isolateId,
+        keepOffsets: true,
+        ...(opts.wake ? { wake: true } : {}),
+        ...(opts.suspended ? { suspended: true } : {}),
+      };
       if (i >= 0) {
         queue.splice(i, 1);
         if (opts.wake) send({ v: 1, t: 'detach', p });
