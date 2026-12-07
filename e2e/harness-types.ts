@@ -79,6 +79,7 @@ type HarnessConfig = {
   supervisor?: { strategy?: 'one-for-one' | 'never'; backoff?: { initialMs?: number } };
   heartbeat?: { everyMs?: number; blockedAfterMs?: number; killAfterMs?: number };
   budget?: number;
+  sources?: Record<string, { loader: string; data?: unknown }>;
   routing?: boolean;
   basePath?: string;
   agents?: { expose: string[]; timeoutMs?: number };

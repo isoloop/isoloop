@@ -9,14 +9,16 @@ import { HARNESS, ISOLATES_CORS } from './servers';
 const CONTRACTS = new URL('contracts.js', ISOLATES_CORS).href;
 const HEADLESS = new URL('headless.js', ISOLATES_CORS).href;
 const MEMBER = new URL('pool-member.js', ISOLATES_CORS).href;
+const SOURCE_LOADER = new URL('source-loader.js', ISOLATES_CORS).href;
 const PANEL = new URL('devtools-panel.js', ISOLATES_CORS).href;
 
 async function openPage(page: Page): Promise<void> {
   await page.goto(HARNESS);
   await expect(page.locator('body[data-ready]')).toBeAttached();
   await page.evaluate(
-    async ({ contracts, headless, member, panel }) => {
+    async ({ contracts, headless, member, panel, sourceLoader }) => {
       const kernel = await window.harness.createBusKernel(contracts, {
+        sources: { part: { loader: sourceLoader } },
         supervisor: { backoff: { initialMs: 50 } },
         heartbeat: { everyMs: 100, blockedAfterMs: 400, killAfterMs: 6_000 },
       });
@@ -26,6 +28,7 @@ async function openPage(page: Page): Promise<void> {
         src: headless,
         grants: { publish: ['headless.v1'], subscribe: [] },
       });
+      kernel.spawn({ id: 'scheme', src: 'part:editor/Main' });
       for (const id of ['member-a', 'member-b']) {
         kernel.spawn({
           id,
@@ -36,7 +39,13 @@ async function openPage(page: Page): Promise<void> {
       }
       await window.harness.connectDevtools(kernel, { src: panel });
     },
-    { contracts: CONTRACTS, headless: HEADLESS, member: MEMBER, panel: PANEL },
+    {
+      contracts: CONTRACTS,
+      headless: HEADLESS,
+      member: MEMBER,
+      panel: PANEL,
+      sourceLoader: SOURCE_LOADER,
+    },
   );
 }
 
@@ -73,6 +82,16 @@ test.describe('devtools: isolates view (M4b task 8)', () => {
     const pool = page.locator('[data-isoloop-devtools] tr[data-pool="p"]');
     await expect(pool).toContainText('member-a');
     await expect(pool).toContainText('member-b');
+  });
+
+  test("shows a scheme isolate's source in its row, and none for a URL isolate", async ({
+    page,
+  }) => {
+    await expect(row(page, 'scheme')).toHaveAttribute('data-state', 'running');
+    await expect(row(page, 'scheme').locator('[data-source="part"]')).toHaveText(
+      'part: editor/Main',
+    );
+    await expect(row(page, 'headless').locator('[data-source]')).toHaveCount(0);
   });
 
   test('Restart restarts the isolate', async ({ page }) => {
