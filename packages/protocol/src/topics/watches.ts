@@ -65,13 +65,13 @@ export type OnView<Out> = (
 
 /**
  * A pool member as the hub knows it, compared by identity: one instance of a
- * member (its token or its life), never only its name (point 36). @internal
+ * member (its token or its life), never only its name. @internal
  */
 export type WatchMember = object | string | number;
 
-/** How long a pool's hub waits for a member to settle a view (points 20 and 39). @internal */
+/** How long a pool's hub waits for a member to settle a view. @internal */
 export const MEMBER_DEADLINE_MS = 100;
-/** How long a member's keys stay in the union after it leaves (points 20 and 38). @internal */
+/** How long a member's keys stay in the union after it leaves. @internal */
 export const LEAVE_GRACE_MS = 5_000;
 
 type Local = {
@@ -135,7 +135,7 @@ type Watched = {
 };
 
 /**
- * What a pool's hub passes in for its members (points 36 to 43). Without it,
+ * What a pool's hub passes in for its members. Without it,
  * a member's watch is served at once and nothing is billed. @internal
  */
 export type WatchMemberHooks = {
@@ -165,14 +165,14 @@ export type WatchesOptions = {
   /**
    * A view counts as a delivery for the idle report: called with no member
    * when a view comes for the implicit member, with a member when a view
-   * called that member's `onView` (point 41).
+   * called that member's `onView`.
    */
   delivered: (member?: WatchMember) => void;
   /** A pool hub's hooks for its members. Default: none. */
   members?: WatchMemberHooks;
   /**
    * Called on each value as a view is applied, before any `onView` sees it:
-   * the dev freeze (point 40), passed in so this module doesn't import it.
+   * the dev freeze, passed in so this module doesn't import it.
    * Default: none.
    */
   freeze?: (value: unknown) => void;
@@ -188,7 +188,7 @@ export type Watches = {
     member?: WatchMember,
   ): () => void;
   /**
-   * A member's life ended (point 42): its local watches go, any view waiting
+   * A member's life ended: its local watches go, any view waiting
    * for it counts as settled, and with `leave` its `leave` goes out per topic
    * (not when it's suspended).
    */
@@ -348,7 +348,7 @@ export function createWatches(o: WatchesOptions): Watches {
     return done;
   };
 
-  /** A group skipped while busy gets every key that changed meanwhile, in one view (point 39). */
+  /** A group skipped while busy gets every key that changed meanwhile, in one view. */
   const catchUp = (w: Watched, g: Group): void => {
     const pending = g.pending;
     g.pending = undefined;

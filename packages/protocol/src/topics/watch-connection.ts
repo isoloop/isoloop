@@ -23,15 +23,15 @@ export type WatchConnectionOptions = {
   now: () => number;
   /** An error, with the pool member it belongs to (a hub only). */
   onError: (err: unknown, member?: WatchMember) => void;
-  /** A view counts as a delivery for the idle report, per member on a hub (point 41). */
+  /** A view counts as a delivery for the idle report, per member on a hub. */
   delivered: (member?: WatchMember) => void;
-  /** A pool hub's hooks for its members (points 36 to 43). Default: none. */
+  /** A pool hub's hooks for its members. Default: none. */
   members?: WatchMemberHooks;
   /** True while there's no bus to call: calls then fail at once. Default: never. */
   isDown?: () => boolean;
   /** Prefix of the call ids. Default `w`. */
   idPrefix?: string;
-  /** The dev freeze of point 40, passed on to the watches. */
+  /** The dev freeze, passed on to the watches. */
   freeze?: (value: unknown) => void;
 };
 
