@@ -722,6 +722,11 @@ type Slot = {
   /** Ends the `inspect` port of this worker (ADR 0020, decision 6), for an isolate holding `inspect`. */
   inspectEnd: (() => void) | undefined;
   warnedTopics: Set<string>;
+  /**
+   * A pool member's instance token (ADR 0023, point 36): new at each start,
+   * kept across a bus restart's reattach, since that's the same instance.
+   */
+  token: string | undefined;
 };
 
 /** `afterMs` for a suspendable manifest, or `undefined` for `'never'`. */
@@ -1114,7 +1119,21 @@ export function createKernel(config: KernelConfig): Kernel {
     }, graceMs);
   };
 
-  const loader = createLoader();
+  // A pool's hub (ADR 0023, point 35): one bus connection per pool worker,
+  // detached plainly when the worker ends.
+  const loader = createLoader({
+    hub: (pool, worker) =>
+      controller?.connectHub(pool, (port, reattach) => {
+        const msg: HostToIsolate = {
+          v: 1,
+          t: 'hub',
+          p: { pool, port, ...(reattach ? { reattach: true as const } : {}) },
+        };
+        worker.postMessage(msg, [port]);
+      }) ?? (() => {}),
+  });
+  /** Pool members' instance tokens: unique on this page, which is all the bus needs. */
+  let tokens = 0;
   /** Set once the marked bootstrap URL turned out not to be the tiny entry. */
   let entryWarned = false;
   /** Live workers: a pool counts once (ADR 0001). */
@@ -1509,8 +1528,14 @@ export function createKernel(config: KernelConfig): Kernel {
       compositor.reset(manifest.id, bridgeFor(manifest.id));
     }
     const grants = manifest.grants ?? DEFAULT_GRANTS;
+    // Each start of a pool member is a new instance, with a token of its own.
+    slot.token = manifest.pool === undefined ? undefined : `t${++tokens}`;
+    const member =
+      manifest.pool === undefined || slot.token === undefined
+        ? {}
+        : { pool: manifest.pool, token: slot.token };
     const busPort = controller
-      ? controller.connect(manifest.id, grants)
+      ? controller.connect(manifest.id, grants, member)
       : new MessageChannel().port2; // no bus worker: an unconnected port
     let loaded: LoadedWorker;
     try {
@@ -1528,6 +1553,7 @@ export function createKernel(config: KernelConfig): Kernel {
         ...(manifest.pool === undefined ? {} : { pool: manifest.pool }),
         ...(config.dev ? { dev: true } : {}),
         ...sourceFor(manifest.src),
+        ...(slot.token === undefined ? {} : { token: slot.token }),
       });
     } catch (err) {
       controller?.detach(manifest.id);
@@ -1664,6 +1690,10 @@ export function createKernel(config: KernelConfig): Kernel {
               }
               const port = controller.connect(id, slot.manifest.grants ?? DEFAULT_GRANTS, {
                 reattach: true,
+                // The same instance, so the same token (ADR 0023, point 36).
+                ...(slot.manifest.pool === undefined || slot.token === undefined
+                  ? {}
+                  : { pool: slot.manifest.pool, token: slot.token }),
               });
               slot.loaded.post({ v: 1, t: 'reattach', p: { busPort: port } }, [port]);
             },
@@ -1946,6 +1976,7 @@ export function createKernel(config: KernelConfig): Kernel {
         observers: [],
         inspectEnd: undefined,
         warnedTopics: new Set(),
+        token: undefined,
       };
       slots.set(manifest.id, slot);
       if (manifest.pool !== undefined) warnPoolSuspend(manifest.pool);

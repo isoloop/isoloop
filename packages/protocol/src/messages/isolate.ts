@@ -45,6 +45,14 @@ export type InitPayload = {
   commitIntervalMs?: number;
   /** `KernelConfig.dev`: the runtime warns when the isolate uses a deprecated shape (ADR 0012). Default `false`. */
   dev?: boolean;
+  /**
+   * A pool member's token: it names this instance of the member, and is the
+   * same on the bus's `attach` for it. The pool's hub repeats it in the
+   * member's `join` and `leave`, so a late `leave` from an instance that
+   * restarted can't end the new instance's watches. Absent in an own worker.
+   * @experimental
+   */
+  token?: string;
 };
 
 /** How the bootstrap loads a scheme `src`. @experimental */
@@ -105,7 +113,16 @@ export type HostToIsolate =
    * `IsolateToInspect` and `InspectToIsolate`. Runtimes before it ignore it.
    * @experimental
    */
-  | Envelope<'inspect', { port: MessagePort }>;
+  | Envelope<'inspect', { port: MessagePort }>
+  /**
+   * The pool's hub port: one bus connection for the whole pool worker, which
+   * carries its members' watches (`watch`, `view`, `seen`, `unwatch`) and
+   * their `join` and `leave`. Sent to a pool worker once it starts, before
+   * its first `init`, and again with `reattach` after a bus restart, with
+   * the new bus's port. Names no `isolate`: it's the worker's, not a
+   * member's. Runtimes before it ignore it. @experimental
+   */
+  | Envelope<'hub', { pool: string; port: MessagePort; reattach?: true }>;
 
 /** Isolate port: isolate → host. */
 export type IsolateToHost =
@@ -153,6 +170,7 @@ export const HOST_TO_ISOLATE: MessageTypes<HostToIsolate> = {
   reattach: true,
   block: true,
   inspect: true,
+  hub: true,
 };
 
 export const ISOLATE_TO_HOST: MessageTypes<IsolateToHost> = {

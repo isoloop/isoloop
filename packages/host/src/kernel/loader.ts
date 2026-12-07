@@ -60,7 +60,16 @@ export type LoadOptions = {
    * as written, with the scheme's loader resolved against the document.
    */
   source?: { scheme: string; rest: string; loader: string; data: unknown };
+  /** A pool member's instance token (ADR 0023, point 36), sent in `init`. */
+  token?: string;
 };
+
+/**
+ * Called when a pool's worker starts, before its first `init`: wires the
+ * pool's hub (ADR 0023, point 35) and returns what ends it, called when the
+ * worker is terminated after its last member.
+ */
+export type PoolHubHook = (pool: string, worker: Worker) => () => void;
 
 const sourceOf = (s: NonNullable<LoadOptions['source']>): InitSource => ({
   scheme: s.scheme,
@@ -87,11 +96,18 @@ const initOf = (o: LoadOptions): HostToIsolate => ({
       : { src: o.src, source: sourceOf(o.source) }),
     ...(o.wake ? { wake: true } : {}),
     ...(o.dev ? { dev: true } : {}),
+    ...(o.token === undefined ? {} : { token: o.token }),
   },
 });
 
 /** A pool's shared worker and the isolates in it. */
-type Pool = { worker: Worker; url: string; members: Set<string> };
+type Pool = {
+  worker: Worker;
+  url: string;
+  members: Set<string>;
+  /** Ends the pool's hub, if it has one. */
+  endHub: (() => void) | undefined;
+};
 
 let serial = 0;
 
@@ -134,7 +150,7 @@ export type Loader = {
   entryDenied(bootstrapUrl: string): void;
 };
 
-export function createLoader(): Loader {
+export function createLoader(hooks: { hub?: PoolHubHook } = {}): Loader {
   const pools = new Map<string, Pool>();
   let own = 0;
   /** Marked URLs whose worker turned out not to run the tiny entry. */
@@ -173,11 +189,9 @@ export function createLoader(): Loader {
     let pool = pools.get(name);
     if (!pool) {
       const url = urlOf(o.bootstrapUrl);
-      pool = {
-        worker: new Worker(url, { type: 'module', name: `pool:${name}` }),
-        url,
-        members: new Set(),
-      };
+      const worker = new Worker(url, { type: 'module', name: `pool:${name}` });
+      // Its hub port goes out before the first `init`, so it's there when members watch.
+      pool = { worker, url, members: new Set(), endHub: hooks.hub?.(name, worker) };
       pools.set(name, pool);
     }
     const p = pool;
@@ -212,6 +226,7 @@ export function createLoader(): Loader {
           return;
         }
         p.worker.terminate();
+        p.endHub?.();
         if (pools.get(name) === p) pools.delete(name);
       },
     };

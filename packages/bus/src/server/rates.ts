@@ -39,7 +39,7 @@ export function deliveryRates(
     ports: cur.ports.map((x) => {
       const was = beforePorts.get(x.isolate);
       const d = (k: keyof PortCounts): number => since(x.messages[k], was?.[k]) / secs;
-      return {
+      const row: NonNullable<BusMetrics['ports']>[number] = {
         isolate: x.isolate,
         deliver: d('deliver'),
         publish: d('publish'),
@@ -47,6 +47,8 @@ export function deliveryRates(
         result: d('result'),
         results: d('results'),
       };
+      if (x.hub !== undefined) row.hub = x.hub;
+      return row;
     }),
   };
 }

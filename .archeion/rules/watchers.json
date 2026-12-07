@@ -1041,9 +1041,20 @@
         "date": "2026-12-07",
         "ref": "#626",
         "why": "The bus side: a hub's `attach` with its pool, and its `watch` accepted only for a topic a member joined."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#628",
+        "why": "The host side: the loader opens the pool's hub when its worker starts and sends the port in a `hub` message before the first `init`; own workers get none."
       }
     ],
-    "code": ["packages/bus/src/broker/pools.ts", "packages/bus/src/broker/broker.ts"]
+    "code": [
+      "packages/bus/src/broker/pools.ts",
+      "packages/bus/src/broker/broker.ts",
+      "packages/host/src/kernel/loader.ts",
+      "packages/host/src/bus/controller.ts"
+    ]
   },
   {
     "id": "watch.pool-join-token",
@@ -1071,9 +1082,20 @@
         "date": "2026-12-07",
         "ref": "#626",
         "why": "The bus side: `join` and `leave` name the member instance by token; a join before its `attach` is held, one from a detached instance refused."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#628",
+        "why": "The host side: each start of a pool member gets a new token, sent in its `attach` with the pool's name and in its `init`, and kept across a bus restart's reattach."
       }
     ],
-    "code": ["packages/bus/src/broker/pools.ts", "packages/bus/src/broker/broker.ts"]
+    "code": [
+      "packages/bus/src/broker/pools.ts",
+      "packages/bus/src/broker/broker.ts",
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/bus/controller.ts"
+    ]
   },
   {
     "id": "watch.pool-member-grant",
@@ -1227,9 +1249,19 @@
         "date": "2026-12-07",
         "ref": "#626",
         "why": "The bus side: a suspending member's joins become sleeper entries under its own id; a hub's detach is plain."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#628",
+        "why": "The host side: the hub is detached plainly when the pool's worker ends; members' detaches keep `wake` and `suspended`."
       }
     ],
-    "code": ["packages/bus/src/broker/pools.ts", "packages/bus/src/broker/broker.ts"]
+    "code": [
+      "packages/bus/src/broker/pools.ts",
+      "packages/bus/src/broker/broker.ts",
+      "packages/host/src/kernel/loader.ts"
+    ]
   },
   {
     "id": "watch.pool-member-errors",
@@ -1268,9 +1300,19 @@
         "date": "2026-12-07",
         "ref": "#626",
         "why": "The bus side: a reattached hub's joins are taken before its `watch` with `have`."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#628",
+        "why": "The host side: after a bus restart the controller reattaches the hub itself and the pool's worker gets the new port in a `hub` message with `reattach`."
       }
     ],
-    "code": ["packages/bus/src/broker/pools.ts", "packages/bus/src/broker/broker.ts"]
+    "code": [
+      "packages/bus/src/broker/pools.ts",
+      "packages/bus/src/broker/broker.ts",
+      "packages/host/src/bus/controller.ts"
+    ]
   },
   {
     "id": "watch.snapshot-map-kept",

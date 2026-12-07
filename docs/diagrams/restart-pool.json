@@ -22,15 +22,15 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 113,
-          "end_line": 136,
+          "line": 129,
+          "end_line": 152,
           "label": "a member leaves, the worker stays",
           "anchor": "/** `shutdown` for a member: `bye` once its handlers settle or the grace runs out. */"
         },
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 91,
-          "end_line": 111,
+          "line": 107,
+          "end_line": 127,
           "label": "one beat per worker",
           "anchor": "function startHeartbeat(everyMs: number): void {"
         }
@@ -44,16 +44,16 @@
       "sources": [
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1217,
-          "end_line": 1238,
+          "line": 1236,
+          "end_line": 1257,
           "label": "pool fate",
           "anchor": "* A pool's members share fate (M2c, ADR 0001). When one crashes for a",
           "anchor_offset": 1
         },
         {
           "path": "packages/host/src/kernel/loader.ts",
-          "line": 172,
-          "end_line": 218,
+          "line": 188,
+          "end_line": 234,
           "label": "join the pool, leave it",
           "anchor": "const loadMember = (o: LoadOptions, name: string): LoadedWorker => {"
         }
@@ -67,15 +67,15 @@
       "sources": [
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 476,
-          "end_line": 490,
+          "line": 508,
+          "end_line": 522,
           "label": "attach a new port",
           "anchor": "const connect: BusController['connect'] = (isolateId, grants, opts = {}) => {"
         },
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 629,
-          "end_line": 637,
+          "line": 712,
+          "end_line": 720,
           "label": "detach keeps offsets",
           "anchor": "detach(isolateId, opts = {}) {"
         }
@@ -89,8 +89,8 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 311,
-          "end_line": 335,
+          "line": 332,
+          "end_line": 356,
           "label": "built-ins frozen before the first member",
           "anchor": "const name = msg.isolate;"
         }

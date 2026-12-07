@@ -158,8 +158,12 @@ export type BrokerStats = {
     /** Records those `deliver`s carried. */
     delivered: number;
   }[];
-  /** Messages by type on each isolate's port since the broker started (the host's request port included). */
-  ports: { isolate: string; messages: PortCounts }[];
+  /**
+   * Messages by type on each isolate's port since the broker started (the
+   * host's request port included). `hub` is set on a pool's hub connection:
+   * the pool's name. @experimental `hub`
+   */
+  ports: { isolate: string; messages: PortCounts; hub?: string }[];
   /** Rejected publishes and requests, by error code. */
   rejected: Partial<Record<ErrorCode, number>>;
   /** Topics watched now or since the broker started (ADR 0023, point 25). */
@@ -501,10 +505,14 @@ export class Broker {
       }
     }
     return {
-      ports: [...this.#conns.values()].map((c) => ({
-        isolate: c.isolateId,
-        messages: { ...c.counts },
-      })),
+      ports: [...this.#conns.values()].map((c) => {
+        const row: BrokerStats['ports'][number] = {
+          isolate: c.isolateId,
+          messages: { ...c.counts },
+        };
+        if (c.hub && c.pool !== undefined) row.hub = c.pool;
+        return row;
+      }),
       topics: [...this.#topics].map(([topic, t]) => ({
         topic,
         records: t.records,

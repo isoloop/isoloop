@@ -57,9 +57,25 @@ type Member = {
   inspectPort: MessagePort | null;
   /** Set once the runtime is built: hands it the `inspect` port. */
   onInspect: ((port: MessagePort) => void) | null;
+  /** A pool member's instance token from `init`, which its hub repeats in `join` and `leave` (ADR 0023, point 36). */
+  token: string | undefined;
 };
 
 const members = new Map<string | undefined, Member>();
+
+/**
+ * A pool worker's hub (ADR 0023, point 35): one bus connection for the
+ * worker, from the host's `hub` message, replaced by a new one after a bus
+ * restart. Its members' watches go through it.
+ */
+let hub: { pool: string; port: MessagePort; reattach: boolean } | null = null;
+
+/** Keeps the pool's hub port, closing the one it replaces. */
+function onHub(p: { pool: string; port: MessagePort; reattach?: true }): void {
+  if (!(p.port instanceof MessagePort)) return;
+  hub?.port.close();
+  hub = { pool: p.pool, port: p.port, reattach: p.reattach === true };
+}
 
 const postWorker = (msg: IsolateToHost): void => {
   self.postMessage(msg);
@@ -304,6 +320,11 @@ async function startIsolate(
 function onMessage(e: MessageEvent<unknown>): void {
   const msg = e.data;
   if (!isHostToIsolate(msg)) return;
+  // The worker's, not a member's: it names no `isolate`.
+  if (msg.t === 'hub') {
+    onHub(msg.p);
+    return;
+  }
   if (msg.t !== 'init') {
     route(msg);
     return;
@@ -328,6 +349,7 @@ function onMessage(e: MessageEvent<unknown>): void {
     receive: null,
     inspectPort: null,
     onInspect: null,
+    token: msg.p.token,
   };
   members.set(name, m);
   boot(m, msg.p).catch((err: unknown) => {

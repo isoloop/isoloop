@@ -152,6 +152,12 @@ export type BusMetrics = {
     publishes: number;
     result: number;
     results: number;
+    /**
+     * Set on a pool's hub connection, the one its members' watches share:
+     * the pool's name. `isolate` is then the hub connection's own id, not an
+     * isolate's. @experimental
+     */
+    hub?: string;
   }[];
   /** Rejected publishes by error code, since the bus worker started. */
   rejected: Partial<Record<ErrorCode, number>>;
