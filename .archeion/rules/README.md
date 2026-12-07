@@ -4637,7 +4637,8 @@ Version numbers, what a release may change, and how a version ships. Prefix `ver
 | `ver.release-workflow` | Every version, preview or release, is published by one workflow, `release.yml`. It's started by hand, it's a dry run unless told otherwise, and the npm dist-tag comes from the version. | `dry run by default` | active, repo | in force since [#373](https://github.com/isoloop/isoloop/issues/373) |
 | `ver.stage-approve-finish` | A version is staged by `release.yml`, then the maintainer approves each of the 13 packages on npmjs.com with 2FA, then a `finish` run checks every package's version, dist-tag and provenance before it tags. | `13 packages`, `2FA approval` | active, repo | in force since [#373](https://github.com/isoloop/isoloop/issues/373) |
 | `ver.approval-order` | The maintainer approves the staged packages in dependency order: protocol, codec, dom and vite; then bus and runtime; then host, react and preact; then balancer, devtools, webmcp and the `isoloop` CLI. None is approved until all 13 are staged. |  | active, repo | in force since [#373](https://github.com/isoloop/isoloop/issues/373) |
-| `ver.stage-only-trust` | Each package trusts only `release.yml` in the `npm` environment, allowed to stage and not to publish or change dist-tags. Tokens are disallowed, and there's no fallback publish. |  | active, repo | in force since [#373](https://github.com/isoloop/isoloop/issues/373) |
+| `ver.stage-only-trust` | Each package trusts only `release.yml` in the `npm` environment, allowed to stage and not to publish or change dist-tags. Tokens are disallowed, and there's no fallback publish, apart from a new package's placeholder (`ver.new-package-placeholder`). |  | active, repo | in force since [#373](https://github.com/isoloop/isoloop/issues/373) |
+| `ver.new-package-placeholder` | A new `@isoloop/*` package starts with an empty `0.0.0` placeholder that the maintainer stage-publishes by hand from a throwaway login, with a README holding only an `@next` install line and a link to the repo. Both `0.0.0-stage` and `0.0.0` are deprecated at once. Its trust entry (`release.yml`, environment `npm`, stage only) is added only once the version PR is merged and the dry run is green, and approval must follow within 48 hours or a new entry is added; entries are never edited or revoked. Every real version still comes from `release.yml` with provenance, and `latest` stays on the placeholder until the package's first minor. |  | decided, repo |  |
 | `ver.no-direct-publish` | Packages aren't published directly from a GitHub environment, for releases or previews. |  | rejected |  |
 | `ver.no-cli-approval` | Staged packages are approved in the browser, not with the npm CLI. |  | rejected |  |
 | `ver.pages-by-hand` | GitHub Pages isn't part of a release. It serves a redirect to isoloop.dev, and `pages.yml` is run by hand when that changes. |  | active, repo | in force since [#373](https://github.com/isoloop/isoloop/issues/373) |
@@ -4941,12 +4942,22 @@ History:
 ### `ver.stage-only-trust`
 
 - **Related:** `ver.stage-approve-finish`, `ver.no-direct-publish`, `ver.no-cli-approval`
-- **Why:** npm accepts a publish that matches any one trust entry, so the gate holds only if it's the only way in.
+- **Why:** npm can't create a package through trusted publishing, so a new package's empty placeholder is published by hand once, before its trust entry exists.
 
 History:
 
 - 2026-11-22 · decided · [ADR 0019 · 6. Tags and GitHub Releases](../../docs/adr/0019-versioning-and-releases.md#6-tags-and-github-releases) · npm accepts a publish that matches any one trust entry, so the gate holds only if it's the only way in.
 - 2026-11-22 · built · [#373](https://github.com/isoloop/isoloop/issues/373) · Staged releases from `release.yml`.
+- 2026-12-07 · amended · [ADR 0019 · 6. Tags and GitHub Releases](../../docs/adr/0019-versioning-and-releases.md#6-tags-and-github-releases) · npm can't create a package through trusted publishing, so a new package's empty placeholder is published by hand once, before its trust entry exists. Before: There was no fallback publish at all.
+
+### `ver.new-package-placeholder`
+
+- **Related:** `ver.stage-only-trust`, `ver.no-direct-publish`
+- **Why:** npm's trusted publishing can't create a package, and `npm trust` needs one to exist; the first case is `@isoloop/federation`.
+
+History:
+
+- 2026-12-07 · decided · [ADR 0019 · 6. Tags and GitHub Releases](../../docs/adr/0019-versioning-and-releases.md#6-tags-and-github-releases) · npm's trusted publishing can't create a package, and `npm trust` needs one to exist; the first case is `@isoloop/federation`.
 
 ### `ver.no-direct-publish`
 
