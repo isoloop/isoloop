@@ -75,7 +75,7 @@ export default defineIsolate(() => (
 - **About one view per frame.** The bus sends the next view only after the frame that follows the render showing this one. In a burst, a component gets about one view per frame, however fast the records come.
 - **A render that never commits** never confirms its view, so the bus sends no more to it until it does.
 - **StrictMode's** extra mount leaves one watch.
-- **Treat the map and its values as read-only.** In an isolate with a worker of its own, they aren't frozen, to save the time freezing would cost, except with `dev: true` on the kernel: then each value is deep-frozen before `onView` or the component sees it, so a change throws in strict code. In a pool they're always frozen ([in a pool](#in-a-pool)). Typed arrays, `ArrayBuffer`, `Map`, `Set` and `Date` inside a value are not frozen and can still change, so treat them as read-only too.
+- **Treat the map and its values as read-only.** In an isolate with a worker of its own, they aren't frozen, to save the time freezing would cost, except with `dev: true` on the kernel: then each value is deep-frozen before `onView` or the component sees it, so a change throws in strict code. In a pool they're always frozen ([in a pool](#in-a-pool)). Typed arrays, `DataView`, `ArrayBuffer`, `Map`, `Set`, `Date`, `Blob` and `File` inside a value are not frozen and can still change, so treat them as read-only too.
 
 ## Watching from code
 
@@ -106,7 +106,7 @@ export default defineIsolate({
 Isolates in one pool share a worker, and their watches share it too:
 
 - **One view per worker.** The bus sends each view once to the pool's worker, whatever the number of members watching the topic. Each member's `onView` gets only the keys it watches.
-- **Values are always frozen,** with or without `dev`, since the members share one realm: a change one member made would show in the others. A change throws in strict code. The same types as with `dev` are left unfrozen.
+- **Values are always frozen,** with or without `dev`, since the members share one realm: a change one member made would show in the others. A change throws in strict code. Typed arrays, `DataView`, `ArrayBuffer`, `Map`, `Set`, `Date`, `Blob` and `File` inside a value are still left unfrozen.
 - **A slow member is skipped.** A view waits at most 100 ms for each member's `onView` to settle. A member still busy then is skipped, and once it settles it gets one view with every key that changed meanwhile, so the other members keep going.
 - **A refused watch** is reported for that member alone.
 
