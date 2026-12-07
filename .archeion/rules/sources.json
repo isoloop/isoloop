@@ -35,7 +35,7 @@
   },
   {
     "id": "source.scheme-names",
-    "statement": "A scheme name is lowercase letters, digits and `-`. `http`, `https`, `blob`, `data`, `file` and `isoloop` are reserved, and `createKernel` rejects them in `sources` with `invalid_config`.",
+    "statement": "A scheme name is lowercase letters, digits and `-`, and registered names are case-sensitive, so `MF:x` is unknown. `http`, `https`, `blob`, `data`, `file` and `isoloop` are reserved, and `createKernel` rejects them in `sources` with `invalid_config`.",
     "status": "decided",
     "experimental": true,
     "related": ["source.unknown-scheme"],
@@ -47,12 +47,19 @@
         "date": "2026-12-02",
         "ref": "adr/0027#2-scheme-names",
         "why": "Schemes mustn't shadow URLs or Isoloop's own names."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-07",
+        "ref": "adr/0027#12-amended-2026-12-07-when-a-src-loads-as-a-url",
+        "why": "Registered names are lowercase only and case-sensitive, so `MF:x` is unknown and fails at `spawn`.",
+        "prev": "The rule didn't say whether names are case-sensitive."
       }
     ]
   },
   {
     "id": "source.unknown-scheme",
-    "statement": "A `src` whose scheme isn't registered and isn't a URL scheme makes `spawn` throw `invalid_manifest`, naming the scheme.",
+    "statement": "A `src` loads as a URL when its scheme is `http`, `https`, `blob`, `data` or `file` (matched case-insensitively), or when it's written `<scheme>://`. A registered scheme name wins over the URL reading. Any other scheme with no `//`, such as `mff:x`, makes `spawn` throw `invalid_manifest` synchronously, naming the scheme.",
     "status": "decided",
     "experimental": true,
     "related": ["source.scheme-names"],
@@ -64,6 +71,13 @@
         "date": "2026-12-02",
         "ref": "adr/0027#2-scheme-names",
         "why": "A typo in a scheme should fail at spawn, not as a failed fetch."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-07",
+        "ref": "adr/0027#12-amended-2026-12-07-when-a-src-loads-as-a-url",
+        "why": "The first implementation (isoloop#604) needed a rule for which `src` values are URLs; this one keeps every `src` that loaded before working, so no codemod.",
+        "prev": "The rule said only that an unregistered scheme that isn't a URL scheme throws."
       }
     ]
   },

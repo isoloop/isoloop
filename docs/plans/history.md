@@ -2,6 +2,10 @@
 
 What was decided and shipped, by date, newest first. The order ahead is in the [roadmap](roadmap.md), and each milestone's status in the [plans index](README.md#milestones). Until 2026-11-25 this was one paragraph in the plans index; it was split into dates with its wording kept.
 
+## 2026-12-07
+
+- [M9 Large-file editor](m9-large-file-editor.md) was grilled again after L1 and A2 (Q1–Q12, yes to all), following a review by an agent apart from the builders. [ADR 0027](../adr/0027-source-schemes.md) gains point 12: a `src` loads as a URL for `http`, `https`, `blob`, `data` and `file` (any case) or `<scheme>://`, a registered name wins and is lowercase only, and any other scheme without `//`, such as `mff:x`, throws `invalid_manifest` at `spawn`; no `src` that loaded before stops working, so no codemod. The editor parses NDJSON only in `editor-v0.1.0`; the `Engine` contract gets strict comparison, SQL-style empty counts, first-appearance group order, `reparsedBytes`, source-text output values and `null` for a non-scalar group key; a checkpoint never goes backwards. Decisions 36 to 47.
+
 ## 2026-12-06
 
 - [M10 Bus pacing](m10-bus-pacing.md): the maintainer's hidden-tab check is done. Chrome and Firefox delivered every record within 3 ms of publish and Safari within 52 ms (its hidden tab's isolates published 13 records a second instead of 85, since it slows worker timers), so decision 9's "window off while hidden" isn't needed. The bench stays for later releases (`pnpm hidden-tab`, `pnpm hidden-tab:https` for another machine).
