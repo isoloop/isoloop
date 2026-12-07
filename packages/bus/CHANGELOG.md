@@ -1,5 +1,28 @@
 # @isoloop/bus
 
+## 0.3.0-next.2
+
+### Minor Changes
+
+- b9f6908: The bus metrics' watched-topic rows (`TopicWatchMetrics`) gain an optional `snapshotKeys`: how many keys the snapshot map the bus keeps for the topic holds, present while it keeps one (`@experimental`). The devtools watcher table shows each topic's pool member watches beside its watches, and its kept snapshot map with the key count, in words ("kept, 4 keys" or "none kept"). The "showed 1 of every N records" ratio still comes from the `records` and `values` totals, in which a pool's worker counts as one watch.
+- bbe01a6: A suspended isolate whose watch has `keys` now wakes only for records with one of those keys (`@experimental` watchers). Before, any record on a topic it watched woke it. A record without a key counts as the key `null`. An isolate that also subscribes to the topic, or watches it without `keys`, still wakes on any record. On a topic with such sleepers, each append does one key lookup however many isolates sleep there; other topics do no extra work.
+- 022c1e3: The bus can serve a pool's watchers through one connection per pool (`@experimental` watchers). The host's `attach` message gains `pool` and `token` for a pool member, and `hub` for the pool's own watch connection. On that connection, `join` and `leave` messages say which member watches which topic, naming the member and its instance token, and the bus checks each member's subscribe grant at its `join`: a refused member gets `forbidden` while the others carry on. A `join` that arrives before its member's `attach` waits for it, and one from an instance already detached is refused with `not_found`. The bus ends the connection's watch of a topic when its last member leaves. A member that suspends sleeps on the keys it had joined, under its own id. The watcher figures in `bus:metrics` gain `members`, the number of member watches on a topic, while each pool connection counts as one watch.
+- 7c74e8e: Waking a suspended isolate that watches a topic no longer reads the topic's whole retained log again (`@experimental` watchers). The bus keeps a topic's snapshot map past the 5 s grace while a suspended isolate, visual or headless, had a watch on it, and each snapshot now first brings the map up to date, from where it was last read to the tail. A woken watcher's snapshot costs the topic's keys plus the records published since, whatever the length of the log. A bus restart still starts with no map. The host's `detach` message gains `suspended`, sent when an isolate suspends.
+
+### Patch Changes
+
+- bcb34ba: Each pool worker now gets a bus connection of its own for its members' watches (`@experimental` watchers). The host opens it when the pool's worker starts, sends its port to the worker in a new `hub` message before the first member's `init`, and detaches it when the worker ends; after a bus restart the worker gets a new port in a `hub` message with `reattach`. Own workers get none. Each start of a pool member is a new instance with a token of its own: the host sends it in the member's `attach` with the pool's name and in its `init` (new `token` field), and keeps it when the member is reattached after a bus restart. In `bus:metrics`, the row of `ports` for a pool's connection carries `hub` with the pool's name.
+- Updated dependencies [b9f6908]
+- Updated dependencies [91d2b9a]
+- Updated dependencies [0258a50]
+- Updated dependencies [cfda389]
+- Updated dependencies [022c1e3]
+- Updated dependencies [bcb34ba]
+- Updated dependencies [7c74e8e]
+- Updated dependencies [6c985e0]
+  - @isoloop/protocol@0.3.0-next.2
+  - @isoloop/codec@0.3.0-next.2
+
 ## 0.3.0-next.1
 
 ### Minor Changes
