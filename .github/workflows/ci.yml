@@ -7,7 +7,7 @@
 #   is under `docs/` or `.changeset/` or `.claude/`, or ends in `.md`. Then
 #   `check` runs in full and the other jobs report success without running
 #   their steps, so the required checks still pass;
-# - pushes to main and release/0.1: `check` and `cli-node24`, since the PR
+# - pushes to main and release/0.2: `check` and `cli-node24`, since the PR
 #   already ran the rest;
 # - dry runs and stage runs of release.yml, which call it: everything. A called
 #   workflow sees its caller's event, so it's never docs-only. Tags run nothing;
@@ -19,7 +19,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main, release/0.1]
+    branches: [main, release/0.2]
   workflow_call:
   workflow_dispatch:
 

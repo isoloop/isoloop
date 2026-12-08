@@ -398,7 +398,7 @@
     "statement": "A release branch can stage only once it's admitted: added to the `npm` environment by its exact name, with a ruleset of its own. `release.yml` accepts `main` and that branch by exact name.",
     "status": "active",
     "repo": true,
-    "values": ["main", "release/0.1"],
+    "values": ["main", "release/0.2"],
     "code": ["scripts/release/rules.ts", ".github/workflows/release.yml"],
     "related": ["ver.patch-branch"],
     "keywords": ["own-stack"],
