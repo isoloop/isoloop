@@ -1,10 +1,18 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { requirements } from './api-check.ts';
-import { cli, gitIn, syncCheck, type SyncInput, type SyncResult } from './sync-check.ts';
+import {
+  cli,
+  gitIn,
+  syncCheck,
+  waivers,
+  type SyncInput,
+  type SyncKind,
+  type SyncResult,
+} from './sync-check.ts';
 
 const BRANCH = 'milestone/m14-test';
 
@@ -23,7 +31,8 @@ const git = (...args: string[]): string =>
     ],
     { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
   ).trim();
-const write = (file: string, text: string): void => writeFileSync(join(dir, file), text);
+const write = (file: string, text: string | Uint8Array): void =>
+  writeFileSync(join(dir, file), text);
 const commit = (file: string, text: string, message: string): string => {
   write(file, text);
   git('add', file);
@@ -72,76 +81,81 @@ afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-/** Not a sync, for a reason that names `why`. */
-const notSync = (result: SyncResult, why: string): void => {
-  expect(result.sync).toBe(false);
-  expect(result.reason).toContain(why);
+/** The result's kind, and a reason that names `why`. */
+const expectKind = (result: SyncResult, kind: SyncKind, why?: string): void => {
+  expect(result.kind).toBe(kind);
+  if (why !== undefined) expect(result.reason).toContain(why);
 };
 
 const NO_IMPACT = { ok: true, value: 'none' } as const;
-const passes = (sync: boolean): boolean => {
+/** Whether the API check asks nothing more of an API change, given what the sync check found. */
+const passes = (result: SyncResult, labelled = false): boolean => {
+  const { sync } = waivers(result, labelled);
   const r = requirements({ level: undefined, documented: false, impact: NO_IMPACT, sync });
   return r.okBump && r.okDocs && r.okImpact;
 };
 
-describe('syncCheck: a sync of main into a milestone branch', () => {
+const bin = (n: number): Uint8Array => new Uint8Array([0, 1, 2, n, 0, 255]);
+
+const conflicted = (name: string): void => {
+  branch(name, 'milestone/m16-bin');
+  expect(() => git('merge', '-q', '--no-edit', 'bin-main')).toThrow();
+};
+
+const finish = (): void => {
+  git('rm', '-q', '-f', '--ignore-unmatch', 'gone.txt');
+  git('commit', '-q', '--no-edit');
+};
+
+const out = (): string => join(dir, 'output');
+
+const envFor = (sha: string) => ({
+  BASE_REF: BRANCH,
+  BASE_SHA: milestoneTip,
+  HEAD_SHA: sha,
+  MAIN_REF: 'main',
+});
+
+const LABELLED = { EVENT_ACTION: 'labeled', EVENT_LABEL: 'sync-resolved' };
+
+describe('syncCheck: a clean sync of main into a milestone branch', () => {
   it('passes a clean merge of main, and the API check then asks nothing more of its API change', () => {
     syncBranch('sync/clean');
     const result = check(head());
-    expect(result.sync).toBe(true);
-    expect(passes(result.sync)).toBe(true);
+    expectKind(result, 'clean');
+    expect(passes(result)).toBe(true);
+    expect(waivers(result, false)).toEqual({ sync: true, rules: true });
   });
 
   it('passes a PR straight from main', () => {
-    expect(check(git('rev-parse', 'main')).sync).toBe(true);
+    expectKind(check(git('rev-parse', 'main')), 'clean');
   });
 
   it('fails the same change made in a normal PR, whatever its branch is called', () => {
     branch('sync/main-into-m14', BRANCH);
     commit('api.ts', API_AFTER, 'chore: sync main into milestone');
     const result = check(head());
-    notSync(result, 'merge commit');
-    expect(passes(result.sync)).toBe(false);
+    expectKind(result, 'none', 'merge commit');
+    expect(passes(result)).toBe(false);
   });
 
   it('fails a cherry-pick of main’s commit', () => {
     branch('pick', BRANCH);
     git('cherry-pick', 'main');
-    expect(check(head()).sync).toBe(false);
-  });
-
-  it('fails a merge with a hand edit amended into it', () => {
-    syncBranch('sync/amended');
-    write('milestone.ts', 'export const m = 2;\n');
-    git('add', 'milestone.ts');
-    git('commit', '-q', '--amend', '--no-edit');
-    const result = check(head());
-    notSync(result, 'differ');
-    expect(passes(result.sync)).toBe(false);
+    expectKind(check(head()), 'none');
   });
 
   it('fails a commit after the merge', () => {
     syncBranch('sync/after');
     commit('extra.ts', 'export const x = 1;\n', 'extra');
-    expect(check(head()).sync).toBe(false);
+    expectKind(check(head()), 'none');
   });
 
   it('fails a commit before the merge', () => {
     branch('sync/before', BRANCH);
     commit('extra.ts', 'export const x = 1;\n', 'extra');
     git('merge', '-q', '--no-ff', '--no-edit', 'main');
-    notSync(check(head()), 'first parent');
-  });
-
-  it('fails a merge whose conflict was resolved by hand', () => {
-    branch('milestone/m15-conflict', 'main~1');
-    const tip = commit('api.ts', 'export const a = 2;\n', 'milestone edits the same line');
-    branch('sync/conflict', 'milestone/m15-conflict');
-    expect(() => git('merge', '-q', '--no-edit', 'main')).toThrow();
-    write('api.ts', API_AFTER);
-    git('add', 'api.ts');
-    git('commit', '-q', '--no-edit');
-    notSync(check(head(), { baseRef: 'milestone/m15-conflict', baseSha: tip }), 'conflicts');
+    expectKind(check(head()), 'none', 'first parent');
   });
 
   it('fails a merge of a branch that isn’t on main', () => {
@@ -149,13 +163,13 @@ describe('syncCheck: a sync of main into a milestone branch', () => {
     commit('side.ts', 'export const s = 1;\n', 'side');
     branch('sync/side', BRANCH);
     git('merge', '-q', '--no-ff', '--no-edit', 'side');
-    notSync(check(head()), 'second parent');
+    expectKind(check(head()), 'none', 'second parent');
   });
 
   it('fails a merge with main the other way round', () => {
     branch('reversed', 'main');
     git('merge', '-q', '--no-ff', '--no-edit', BRANCH);
-    expect(check(head()).sync).toBe(false);
+    expectKind(check(head()), 'none');
   });
 
   it('fails a merge with three parents', () => {
@@ -164,19 +178,115 @@ describe('syncCheck: a sync of main into a milestone branch', () => {
     branch('sync/octopus', BRANCH);
     git('merge', '-q', '--no-edit', 'main', 'octopus-side');
     expect(git('rev-list', '--parents', '--max-count=1', 'HEAD').split(' ')).toHaveLength(4);
-    notSync(check(head()), 'two parents');
+    expectKind(check(head()), 'none', 'two parents');
   });
 
   it('fails when the base isn’t a milestone branch', () => {
     syncBranch('sync/not-milestone');
-    expect(check(head(), { baseRef: 'feature/x' }).sync).toBe(false);
-    expect(check(head(), { baseRef: 'milestone/a/b' }).sync).toBe(false);
+    expectKind(check(head(), { baseRef: 'feature/x' }), 'none');
+    expectKind(check(head(), { baseRef: 'milestone/a/b' }), 'none');
   });
 
   it('fails closed when main or a commit is missing', () => {
     syncBranch('sync/no-main');
-    expect(check(head(), { mainRef: 'origin/main' }).sync).toBe(false);
-    expect(check('', {}).sync).toBe(false);
+    expectKind(check(head(), { mainRef: 'origin/main' }), 'none');
+    expectKind(check('', {}), 'none');
+  });
+});
+
+describe('syncCheck: a sync with a resolution', () => {
+  it('finds a hand edit amended into the merge, and waives nothing without the label', () => {
+    syncBranch('sync/amended');
+    write('milestone.ts', 'export const m = 2;\n');
+    git('add', 'milestone.ts');
+    git('commit', '-q', '--amend', '--no-edit');
+    const result = check(head());
+    expectKind(result, 'resolved', 'differ');
+    expect(result.resolution).toEqual(['milestone.ts']);
+    expect(passes(result)).toBe(false);
+    expect(passes(result, true)).toBe(true);
+  });
+
+  it('finds a conflict resolved by hand, with git’s message', () => {
+    branch('milestone/m15-conflict', 'main~1');
+    const tip = commit('api.ts', 'export const a = 2;\n', 'milestone edits the same line');
+    branch('sync/conflict', 'milestone/m15-conflict');
+    expect(() => git('merge', '-q', '--no-edit', 'main')).toThrow();
+    write('api.ts', API_AFTER);
+    git('add', 'api.ts');
+    git('commit', '-q', '--no-edit');
+    const result = check(head(), { baseRef: 'milestone/m15-conflict', baseSha: tip });
+    expectKind(result, 'resolved');
+    expect(result.resolution).toEqual(['api.ts']);
+    expect(result.conflicts).toEqual([expect.stringContaining('CONFLICT (content)')]);
+  });
+
+  it('waives the rules pairing only while the resolution leaves docs/adr/ alone', () => {
+    syncBranch('sync/note');
+    write('note.md', 'x\n');
+    git('add', 'note.md');
+    git('commit', '-q', '--amend', '--no-edit');
+    expect(waivers(check(head()), true)).toEqual({ sync: true, rules: true });
+
+    syncBranch('sync/adr');
+    mkdirSync(join(dir, 'docs/adr'), { recursive: true });
+    write('docs/adr/0001-x.md', '# ADR 0001\n');
+    git('add', 'docs/adr/0001-x.md');
+    git('commit', '-q', '--amend', '--no-edit');
+    const result = check(head());
+    expectKind(result, 'resolved');
+    expect(waivers(result, true)).toEqual({ sync: true, rules: false });
+    expect(waivers(result, false)).toEqual({ sync: false, rules: false });
+  });
+});
+
+describe('syncCheck: binary files and markerless conflicts', () => {
+  let tip = '';
+  const binCheck = (): SyncResult =>
+    check(head(), { baseRef: 'milestone/m16-bin', baseSha: tip, mainRef: 'bin-main' });
+
+  beforeAll(() => {
+    branch('bin-base', 'main');
+    write('logo.bin', bin(0));
+    write('gone.txt', 'kept on main\n');
+    git('add', 'logo.bin', 'gone.txt');
+    git('commit', '-q', '-m', 'binary and text');
+    branch('milestone/m16-bin', 'bin-base');
+    write('logo.bin', bin(1));
+    git('rm', '-q', 'gone.txt');
+    git('add', 'logo.bin');
+    git('commit', '-q', '-m', 'milestone: new logo, gone.txt deleted');
+    tip = head();
+    branch('bin-main', 'bin-base');
+    write('logo.bin', bin(2));
+    write('gone.txt', 'changed on main\n');
+    git('add', 'logo.bin', 'gone.txt');
+    git('commit', '-q', '-m', 'main: other logo, gone.txt changed');
+  });
+
+  it('refuses a binary resolution that matches neither parent', () => {
+    conflicted('sync/bin-new');
+    write('logo.bin', bin(3));
+    git('add', 'logo.bin');
+    finish();
+    const result = binCheck();
+    expectKind(result, 'refused', 'logo.bin');
+    expect(waivers(result, true)).toEqual({ sync: false, rules: false });
+  });
+
+  it('accepts a binary resolution that is one parent’s version, and lists the markerless conflict', () => {
+    conflicted('sync/bin-theirs');
+    git('checkout', '--theirs', 'logo.bin');
+    git('add', 'logo.bin');
+    finish();
+    const result = binCheck();
+    expectKind(result, 'resolved');
+    expect(result.conflicts).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('CONFLICT (modify/delete)'),
+        expect.stringContaining('logo.bin'),
+      ]),
+    );
   });
 });
 
@@ -191,35 +301,54 @@ describe('the CLI', () => {
     const env = { BASE_REF: BRANCH, BASE_SHA: milestoneTip, HEAD_SHA: head() };
     try {
       // With the tag, `origin/main` names the side branch, which isn't on main.
-      expect(
-        syncCheck(gitIn(dir), {
-          ...env,
-          baseRef: BRANCH,
-          baseSha: milestoneTip,
-          headSha: head(),
-          mainRef: 'origin/main',
-        }).sync,
-      ).toBe(true);
-      expect(cli(env, gitIn(dir)).sync).toBe(false);
+      expectKind(check(head(), { mainRef: 'origin/main' }), 'clean');
+      expect(cli(env, gitIn(dir)).kind).toBe('none');
     } finally {
       git('tag', '-d', 'origin/main');
       git('update-ref', '-d', 'refs/remotes/origin/main');
     }
   });
 
-  it('writes sync=true or sync=false to $GITHUB_OUTPUT', () => {
+  it('ignores the label on a PR that isn’t a sync', () => {
+    branch('feature/labelled', BRANCH);
+    commit('api.ts', API_AFTER, 'a normal change');
+    expect(cli({ ...envFor(head()), ...LABELLED }, gitIn(dir))).toMatchObject({
+      kind: 'none',
+      sync: false,
+      rules: false,
+    });
+  });
+
+  it('waives only in the event that added the label: a push after it runs without', () => {
+    syncBranch('sync/labelled');
+    write('milestone.ts', 'export const m = 3;\n');
+    git('add', 'milestone.ts');
+    git('commit', '-q', '--amend', '--no-edit');
+    expect(cli({ ...envFor(head()), ...LABELLED }, gitIn(dir)).sync).toBe(true);
+    // A new push: the label is still on the PR, but this event didn't add it.
+    write('milestone.ts', 'export const m = 4;\n');
+    git('add', 'milestone.ts');
+    git('commit', '-q', '--amend', '--no-edit');
+    const after = cli(
+      { ...envFor(head()), EVENT_ACTION: 'synchronize', EVENT_LABEL: '' },
+      gitIn(dir),
+    );
+    expect(after).toMatchObject({ kind: 'resolved', sync: false, rules: false });
+    // Another label added later doesn't count either.
+    expect(
+      cli({ ...envFor(head()), EVENT_ACTION: 'labeled', EVENT_LABEL: 'no-changeset' }, gitIn(dir))
+        .sync,
+    ).toBe(false);
+  });
+
+  it('writes kind, sync, rules and the conflicts to $GITHUB_OUTPUT', () => {
     syncBranch('sync/cli');
-    const out = join(dir, 'output');
     write('output', '');
-    const env = {
-      BASE_REF: BRANCH,
-      BASE_SHA: milestoneTip,
-      HEAD_SHA: head(),
-      MAIN_REF: 'main',
-      GITHUB_OUTPUT: out,
-    };
-    expect(cli(env, gitIn(dir)).sync).toBe(true);
-    expect(cli({ ...env, BASE_REF: 'main' }, gitIn(dir)).sync).toBe(false);
-    expect(readFileSync(out, 'utf8')).toBe('sync=true\nsync=false\n');
+    const env = { ...envFor(head()), GITHUB_OUTPUT: out() };
+    expect(cli(env, gitIn(dir)).kind).toBe('clean');
+    expect(cli({ ...env, BASE_REF: 'main' }, gitIn(dir)).kind).toBe('none');
+    const text = readFileSync(out(), 'utf8');
+    expect(text).toMatch(/^kind=clean\nsync=true\nrules=true\nconflicts<<(\S+)\n\n\1\n/);
+    expect(text).toContain('kind=none\nsync=false\nrules=false\n');
   });
 });

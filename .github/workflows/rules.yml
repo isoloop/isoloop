@@ -8,7 +8,10 @@
 #   PR is labelled `rules-moved` (rules moving to another registry).
 # A sync of main into a milestone branch (ADR 0029, decision 8) is checked as
 # if it had both labels: main's ADR and rules changes were paired, labels
-# included, on their own PRs. The rest of `archeion check` still runs in ci.yml.
+# included, on their own PRs. So is a sync with a resolved conflict, in the
+# event that adds the maintainer's `sync-resolved` label, as long as the
+# resolution leaves docs/adr/ and .archeion/ alone. The rest of
+# `archeion check` still runs in ci.yml.
 # Its own workflow, like changeset.yml, so adding or removing a label re-runs
 # only this check. ci.yml runs the rest of `archeion check` on every PR.
 name: Rules
@@ -50,22 +53,24 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EVENT_ACTION: ${{ github.event.action }}
+          EVENT_LABEL: ${{ github.event.label.name }}
         run: |
           git fetch --no-tags --quiet origin +refs/heads/main:refs/remotes/origin/main || true
           if git show refs/remotes/origin/main:scripts/ci/sync-check.ts > "$RUNNER_TEMP/sync-check.ts"; then
             node "$RUNNER_TEMP/sync-check.ts"
           else
             echo "main has no sync check: not a sync."
-            echo "sync=false" >> "$GITHUB_OUTPUT"
+            echo "kind=none" >> "$GITHUB_OUTPUT"
           fi
       - name: ADR changes come with rules changes; no rule id removed
         run: |
           flags=(--base "origin/$BASE_REF")
-          if [ "$NO_RULES" = true ] || [ "$SYNC" = true ]; then flags+=(--no-rules); fi
-          if [ "$RULES_MOVED" = true ] || [ "$SYNC" = true ]; then flags+=(--rules-moved); fi
+          if [ "$NO_RULES" = true ] || [ "$WAIVED" = true ]; then flags+=(--no-rules); fi
+          if [ "$RULES_MOVED" = true ] || [ "$WAIVED" = true ]; then flags+=(--rules-moved); fi
           pnpm rules:check "${flags[@]}"
         env:
           BASE_REF: ${{ github.base_ref }}
           NO_RULES: ${{ contains(github.event.pull_request.labels.*.name, 'no-rules') }}
           RULES_MOVED: ${{ contains(github.event.pull_request.labels.*.name, 'rules-moved') }}
-          SYNC: ${{ steps.sync.outputs.sync }}
+          WAIVED: ${{ steps.sync.outputs.rules }}

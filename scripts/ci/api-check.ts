@@ -15,7 +15,9 @@
 // A sync of `main` into a milestone branch (scripts/ci/sync-check.ts, ADR 0029,
 // decision 8) needs none of (a) to (c): each change in it passed this check on
 // its own PR into `main`, and the changesets that came with them may already be
-// consumed by a version PR there. The workflow says so with SYNC=true, from
+// consumed by a version PR there. The same goes for a sync with a resolved
+// conflict, in the event that adds the maintainer's `sync-resolved` label.
+// The workflow says so with SYNC=true, from
 // `main`'s copy of the sync check. The declarations are still compared and
 // listed, and a guide naming a removed export still fails it: that can come
 // from the merge itself.

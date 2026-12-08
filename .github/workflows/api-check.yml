@@ -3,12 +3,16 @@
 # other than none (isoloop/web ADR 0004, decision 4). Skips quickly when no
 # package source changed. Mark an export @internal to keep it out. A sync of
 # main into a milestone branch (ADR 0029, decision 8) needs none of the three:
-# its changes passed this check on main.
+# its changes passed this check on main. So does a sync with a resolved
+# conflict, in the event that adds the maintainer's `sync-resolved` label.
 name: API check
 
 on:
   pull_request:
-    types: [opened, edited, synchronize, reopened]
+    # `labeled` for the maintainer's `sync-resolved` label, which counts only in
+    # the event that adds it (scripts/ci/sync-check.ts). Any label reruns the
+    # whole check, so a run that skips never stands in for one that failed.
+    types: [opened, edited, synchronize, reopened, labeled]
 
 permissions:
   contents: read
@@ -40,13 +44,15 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EVENT_ACTION: ${{ github.event.action }}
+          EVENT_LABEL: ${{ github.event.label.name }}
         run: |
           git fetch --no-tags --quiet origin +refs/heads/main:refs/remotes/origin/main || true
           if git show refs/remotes/origin/main:scripts/ci/sync-check.ts > "$RUNNER_TEMP/sync-check.ts"; then
             node "$RUNNER_TEMP/sync-check.ts"
           else
             echo "main has no sync check: not a sync."
-            echo "sync=false" >> "$GITHUB_OUTPUT"
+            echo "kind=none" >> "$GITHUB_OUTPUT"
           fi
       - run: node scripts/ci/api-check.ts
         env:

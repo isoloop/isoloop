@@ -1,28 +1,45 @@
 // CI: whether a pull request is a sync of `main` into a milestone branch
-// (ADR 0029, decision 8): a PR that brings `main`'s commits and nothing else.
+// (ADR 0029, decision 8): a PR that brings `main`'s commits into the branch.
 // Each of those commits passed every check on its own PR into `main`, so the
 // API check, the rules pairing and the steward don't judge them a second time.
 //
-// Told from git alone, never from the branch name, title or labels. A PR is a
-// sync when its base is a `milestone/<name>` branch and its head is either:
-// - a commit on `main` (a PR straight from `main`), or
-// - a merge commit with exactly two parents, the first in the base branch's
+// Told from git alone, never from the branch name or title. The base must be a
+// `milestone/<name>` branch. Then the PR is one of:
+// - `clean`: its head is a commit on `main` (a PR straight from `main`), or a
+//   merge commit with exactly two parents, the first in the base branch's
 //   history and the second on `main`, whose tree is the one `git merge-tree`
-//   writes for those two parents: a merge without conflicts and without hand
-//   edits. A conflict resolved by hand, an edit amended into the merge, or a
-//   commit before or after it, and the PR isn't a sync.
-// Any git error counts as "not a sync": the PR is then checked as usual.
+//   writes for those two parents: no conflicts and no hand edits.
+// - `resolved`: the same two-parent shape, but the tree differs from what
+//   git's merge writes by itself, because a conflict was resolved or a file
+//   edited. It's judged on the resolution only: everything in it that differs
+//   from what git's merge writes by itself (`git show --remerge-diff`). The
+//   steward reviews that part. The API check and the rules pairing treat
+//   `main`'s changes as a sync only when the maintainer's `sync-resolved` label
+//   was added in the event being checked (a later push or edit runs the checks
+//   again without it), and the pairing only while the resolution leaves
+//   `docs/adr/` and `.archeion/` alone.
+// - `refused`: the resolved shape, but a binary file in the resolution is
+//   neither parent's version. Nobody can review a binary diff, so it isn't
+//   treated as a sync of any kind.
+// - `none`: anything else, including any git error. The PR is checked as usual.
 //
-// Workflows run this file as it is on `main` (`git show refs/remotes/origin/main:…`),
-// so a PR can't change the script it's judged by; the workflow YAML still
-// comes from the PR. It imports nothing from the repo. Reads BASE_REF (the base
-// branch's name), BASE_SHA, HEAD_SHA and MAIN_REF (default `refs/remotes/origin/main`, so a tag named `origin/main` can't stand in), and
-// writes `sync=true` or `sync=false` to $GITHUB_OUTPUT.
-import { execFileSync } from 'node:child_process';
+// Workflows run this file as it is on `main`
+// (`git show refs/remotes/origin/main:…`), so a PR can't change the script it's
+// judged by; the workflow YAML still comes from the PR. It imports nothing from
+// the repo. Reads BASE_REF (the base branch's name), BASE_SHA, HEAD_SHA,
+// MAIN_REF (default `refs/remotes/origin/main`, so a tag named `origin/main`
+// can't stand in), EVENT_ACTION and EVENT_LABEL (the event's action and, for
+// `labeled`, the label's name). Writes to $GITHUB_OUTPUT:
+// - `kind`: clean, resolved, refused or none;
+// - `sync`: true when the API check treats the PR as a sync;
+// - `rules`: true when the rules pairing is waived;
+// - `conflicts`: for a resolved PR, git's conflict messages, one per line;
+// - `reason`: why, in one line.
+import { spawnSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 
-/** Runs git with `args`; its trimmed output, or `undefined` when git exits non-zero. */
-export type Git = (args: string[]) => string | undefined;
+/** Runs git with `args`: its exit status and output, `undefined` when git can't start. */
+export type Git = (args: string[]) => { status: number; stdout: string } | undefined;
 
 export interface SyncInput {
   /** The base branch's name, `milestone/m14-big-file-split`. */
@@ -35,65 +52,135 @@ export interface SyncInput {
   mainRef: string;
 }
 
+export type SyncKind = 'clean' | 'resolved' | 'refused' | 'none';
+
 export interface SyncResult {
-  sync: boolean;
+  kind: SyncKind;
   reason: string;
+  /** For `resolved`: the paths whose entry (mode and object) differs from git's own merge. */
+  resolution?: string[];
+  /** For `resolved`: git's conflict messages, markerless ones (modify/delete, rename, binary, mode) included. */
+  conflicts?: string[];
 }
 
 /** A milestone branch's name: `milestone/` and one more segment (ADR 0029, decision 6). */
 export const MILESTONE = /^milestone\/[^/]+$/;
 
+/** The maintainer's label for a resolved sync. */
+export const RESOLVED_LABEL = 'sync-resolved';
+
+/** Paths a resolution may not touch for the rules pairing to stay waived. */
+const RULES_PATHS = /^(?:docs\/adr\/|\.archeion\/)/;
+
 const SHA = /^[0-9a-f]{40,64}$/;
 
-const no = (reason: string): SyncResult => ({ sync: false, reason });
+const none = (reason: string): SyncResult => ({ kind: 'none', reason });
+
+/** Git's output when it exits 0. */
+const ok = (git: Git, args: string[]): string | undefined => {
+  const r = git(args);
+  return r?.status === 0 ? r.stdout.trim() : undefined;
+};
 
 /** True when `a` is `b` or one of its ancestors. */
 const ancestor = (git: Git, a: string, b: string): boolean =>
-  git(['merge-base', '--is-ancestor', a, b]) !== undefined;
+  git(['merge-base', '--is-ancestor', a, b])?.status === 0;
 
-/** Whether the PR merges `main` into a milestone branch and does nothing else. */
+/** A path's tree entry in `commit` as `<mode> <object>`, or `missing`. */
+const entry = (git: Git, commit: string, path: string): string => {
+  const line = ok(git, ['ls-tree', commit, '--', path]);
+  const m = /^(\d+) \w+ ([0-9a-f]+)\t/.exec(line ?? '');
+  return m ? `${m[1]} ${m[2]}` : 'missing';
+};
+
+/** What the PR is: a clean sync, a resolved one, a refused one or none (see the file's comment). */
 export function syncCheck(git: Git, input: SyncInput): SyncResult {
   const { baseRef, baseSha, headSha, mainRef } = input;
-  if (!MILESTONE.test(baseRef)) return no(`the base branch, ${baseRef}, isn't a milestone branch`);
-  if (!SHA.test(baseSha) || !SHA.test(headSha)) return no('the base or head commit is missing');
-  const main = git(['rev-parse', '--verify', '--quiet', `${mainRef}^{commit}`]);
-  if (!main) return no(`${mainRef} isn't fetched`);
+  if (!MILESTONE.test(baseRef))
+    return none(`the base branch, ${baseRef}, isn't a milestone branch`);
+  if (!SHA.test(baseSha) || !SHA.test(headSha)) return none('the base or head commit is missing');
+  const main = ok(git, ['rev-parse', '--verify', '--quiet', `${mainRef}^{commit}`]);
+  if (!main) return none(`${mainRef} isn't fetched`);
   if (ancestor(git, headSha, main))
-    return { sync: true, reason: `the head, ${headSha}, is a commit on main` };
+    return { kind: 'clean', reason: `the head, ${headSha}, is a commit on main` };
 
-  const parents = git(['rev-list', '--parents', '--max-count=1', headSha])?.split(/\s+/).slice(1);
-  if (parents?.length !== 2) return no("the head isn't a merge commit with two parents");
+  const parents = ok(git, ['rev-list', '--parents', '--max-count=1', headSha])
+    ?.split(/\s+/)
+    .slice(1);
+  if (parents?.length !== 2) return none("the head isn't a merge commit with two parents");
   const [ours = '', theirs = ''] = parents;
   if (!ancestor(git, ours, baseSha))
-    return no(`the merge's first parent, ${ours}, isn't in ${baseRef}'s history`);
+    return none(`the merge's first parent, ${ours}, isn't in ${baseRef}'s history`);
   if (!ancestor(git, theirs, main))
-    return no(`the merge's second parent, ${theirs}, isn't on main`);
-  // Exits 1 on conflicts, and then the head can't be an untouched merge.
-  const merged = git(['merge-tree', '--write-tree', ours, theirs])?.split('\n')[0];
-  if (!merged) return no('merging the two parents conflicts');
-  const tree = git(['rev-parse', `${headSha}^{tree}`]);
-  if (merged !== tree)
-    return no("the merge commit's files differ from a plain merge of its parents");
-  return { sync: true, reason: `the head merges main at ${theirs} into ${baseRef}, untouched` };
+    return none(`the merge's second parent, ${theirs}, isn't on main`);
+
+  // Exits 0 for a clean merge and 1 with conflicts; both write a tree (with
+  // conflict markers in it on 1). The paths with conflicts come next, then a
+  // blank line, then git's messages.
+  const merge = git(['merge-tree', '--write-tree', '--name-only', ours, theirs]);
+  if (!merge || merge.status > 1) return none("git couldn't merge the two parents");
+  const [tree = '', ...rest] = merge.stdout.split('\n');
+  const head = ok(git, ['rev-parse', `${headSha}^{tree}`]);
+  if (!head) return none("the head's tree can't be read");
+  if (merge.status === 0 && tree === head)
+    return {
+      kind: 'clean',
+      reason: `the head merges main at ${theirs} into ${baseRef}, untouched`,
+    };
+
+  // The resolution: every path whose entry (mode and object id) differs from
+  // git's own merge, over the union of both trees' paths.
+  const raw = ok(git, ['diff-tree', '-r', '--no-renames', '-z', '--name-only', tree, head]);
+  if (raw === undefined) return none("the resolution can't be read");
+  const resolution = raw.split('\0').filter(Boolean);
+  const numstat = ok(git, ['diff', '--numstat', '--no-renames', '-z', tree, head]) ?? '';
+  const binary = numstat.split('\0').flatMap((line) => /^-\t-\t(.+)$/.exec(line)?.[1] ?? []);
+  for (const path of binary) {
+    const mine = entry(git, headSha, path);
+    if (mine !== entry(git, ours, path) && mine !== entry(git, theirs, path))
+      return {
+        kind: 'refused',
+        reason: `the resolution of the binary file ${path} is neither parent's version`,
+      };
+  }
+  const messages = rest.slice(rest.indexOf('') + 1).filter((l) => /^CONFLICT\b/.test(l));
+  return {
+    kind: 'resolved',
+    reason: `the head merges main at ${theirs} into ${baseRef}, and ${resolution.length} path(s) differ from git's own merge`,
+    resolution,
+    conflicts: messages,
+  };
+}
+
+/** The `sync-resolved` label counts only in the event that added it: a later push or edit runs the checks without it. */
+export const labelAdded = (action: string | undefined, label: string | undefined): boolean =>
+  action === 'labeled' && label === RESOLVED_LABEL;
+
+/** What the checks do with a result: the API check's sync, and whether the rules pairing is waived. */
+export function waivers(result: SyncResult, labelled: boolean): { sync: boolean; rules: boolean } {
+  if (result.kind === 'clean') return { sync: true, rules: true };
+  if (result.kind !== 'resolved' || !labelled) return { sync: false, rules: false };
+  return { sync: true, rules: !(result.resolution ?? []).some((p) => RULES_PATHS.test(p)) };
 }
 
 /** Git in `cwd`, as `Git` wants it. */
 export const gitIn =
   (cwd: string): Git =>
   (args) => {
-    try {
-      return execFileSync('git', args, {
-        cwd,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'ignore'],
-      }).trim();
-    } catch {
-      return undefined;
-    }
+    const r = spawnSync('git', args, {
+      cwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      maxBuffer: 1 << 28,
+    });
+    return r.error || r.status === null ? undefined : { status: r.status, stdout: r.stdout };
   };
 
-/** The CLI: reads the environment, logs the reason, writes `sync=…` to $GITHUB_OUTPUT. */
-export function cli(env: NodeJS.ProcessEnv, git: Git): SyncResult {
+/** The CLI: reads the environment, logs the reason, writes the outputs to $GITHUB_OUTPUT. */
+export function cli(
+  env: NodeJS.ProcessEnv,
+  git: Git,
+): SyncResult & { sync: boolean; rules: boolean } {
   let result: SyncResult;
   try {
     result = syncCheck(git, {
@@ -103,12 +190,27 @@ export function cli(env: NodeJS.ProcessEnv, git: Git): SyncResult {
       mainRef: env['MAIN_REF'] || 'refs/remotes/origin/main',
     });
   } catch (error) {
-    result = { sync: false, reason: `the check failed: ${String(error)}` };
+    result = none(`the check failed: ${String(error)}`);
   }
-  console.log(`${result.sync ? 'A sync of main' : 'Not a sync of main'}: ${result.reason}.`);
+  const labelled = labelAdded(env['EVENT_ACTION'], env['EVENT_LABEL']);
+  const { sync, rules } = waivers(result, labelled);
+  console.log(`${result.kind}: ${result.reason}.`);
+  if (result.kind === 'resolved')
+    console.log(
+      labelled
+        ? `The ${RESOLVED_LABEL} label was added in this event: main's changes count as a sync${rules ? '' : ', except for the rules pairing, since the resolution touches docs/adr/ or .archeion/'}.`
+        : `Without the ${RESOLVED_LABEL} label added in this event, main's changes are checked as usual.`,
+    );
   const output = env['GITHUB_OUTPUT'];
-  if (output) appendFileSync(output, `sync=${result.sync}\n`);
-  return result;
+  if (output) {
+    const lines = (result.conflicts ?? []).join('\n');
+    const end = `CONFLICTS_${Date.now()}`;
+    appendFileSync(
+      output,
+      `kind=${result.kind}\nsync=${sync}\nrules=${rules}\nconflicts<<${end}\n${lines}\n${end}\nreason=${result.reason.replaceAll(/[\r\n]+/g, ' ')}\n`,
+    );
+  }
+  return { ...result, sync, rules };
 }
 
 if (import.meta.main) cli(process.env, gitIn(process.cwd()));
