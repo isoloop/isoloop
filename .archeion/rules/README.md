@@ -5165,6 +5165,7 @@ Tools, source layout, checks and the repo's own process. Prefix `tool`.
 | `tool.rule-ids-kept` | A PR fails if a rule id or alias on `main` is missing from it. The `no-rules` label doesn't skip this; only `rules-moved` does, for moving rules to another registry. |  | active, repo | in force since [#483](https://github.com/isoloop/isoloop/issues/483) |
 | `tool.rules-lines-from-0026` | Every decision and amendment in an ADR numbered 0026 or higher has a `Rules:` line from the start, set by `rulesLinesFrom` in `.archeion/archeion.json`. Older ADRs are checked once they have `Rules:` lines. | `from ADR 0026` | active, repo | in force since [#483](https://github.com/isoloop/isoloop/issues/483) |
 | `tool.archeion-skill` | The `/archeion` skill is committed in `.agents/skills/archeion/` and `.claude/skills/archeion/`, written by `archeion skill` from the installed Archeion; upgrading Archeion reruns it in the same PR. |  | active, repo | in force since [#538](https://github.com/isoloop/isoloop/issues/538) |
+| `tool.rules-editor-schemas` | Editor hints for the files in `.archeion/` come from the JSON Schemas `@sabbz/archeion` ships in `schema/v1/`, mapped in `.vscode/settings.json`; isoloop keeps no schema of its own, and `archeion check` does the validation. |  | active, repo | in force since [#636](https://github.com/isoloop/isoloop/issues/636) |
 | `tool.rules-same-pr` | Whoever changes an ADR updates its rules in the same PR. The steward treats rules that don't match the ADR as a must-fix. |  | active, repo | in force since [#483](https://github.com/isoloop/isoloop/issues/483) |
 | `tool.rules-ship` | `pnpm rules:ship <version>` runs in the version PR. Each rule whose `target` is that version becomes `active`, with `since` set, a `shipped` event and no `target`. |  | active, repo | in force since [#483](https://github.com/isoloop/isoloop/issues/483) |
 | `tool.rules-backfill` | Rules for the existing ADRs are added one concept per PR, each reviewed by the maintainer. Supervision, Durability and Versioning & releases go first. |  | active, repo | in force since [#483](https://github.com/isoloop/isoloop/issues/483) |
@@ -5282,6 +5283,17 @@ History:
 
 - 2026-11-29 · decided · [ADR 0026 · Amended 2026-11-29: pairing in archeion check, and the skill](../../docs/adr/0026-rules-registry.md#amended-2026-11-29-pairing-in-archeion-check-and-the-skill) · Everyone working on isoloop gets the skill of the Archeion version the repo uses.
 - 2026-11-29 · built · [#538](https://github.com/isoloop/isoloop/issues/538) · In force from the PR that installed it.
+
+### `tool.rules-editor-schemas`
+
+- **Code:** `.vscode/settings.json`
+- **Related:** `tool.rules-own-repo`
+- **Why:** Archeion 0.4.0 ships a schema for each registry file, generated from its own code, so a hand-written copy could only drift.
+
+History:
+
+- 2026-12-08 · decided · [ADR 0026 · Amended 2026-12-08: the registry's schemas come from Archeion](../../docs/adr/0026-rules-registry.md#amended-2026-12-08-the-registrys-schemas-come-from-archeion) · Archeion 0.4.0 ships a schema for each registry file, generated from its own code, so a hand-written copy could only drift.
+- 2026-12-08 · built · [#636](https://github.com/isoloop/isoloop/issues/636) · In force from the PR that dropped `.archeion/rules/schema.json` and mapped the package's schemas.
 
 ### `tool.rules-same-pr`
 
