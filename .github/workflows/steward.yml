@@ -8,6 +8,10 @@ name: Steward
 #   runs and still fails on any other must-fix.
 # - `steward-override` skips the review and passes, for a finding the
 #   maintainer overrules.
+# One case passes without a review: a sync of main into a milestone branch
+# (ADR 0029, decision 8), told from git by main's copy of
+# scripts/ci/sync-check.ts, never by the PR's name, title or labels. Each change
+# in it was reviewed on its own PR into main.
 # Until a key is
 # configured (ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN in the repo's
 # Actions secrets) the check passes with a notice.
@@ -41,16 +45,48 @@ jobs:
        github.event.label.name == 'steward-override' ||
        github.event.label.name == 'maintainer-approved')
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 5
+    permissions:
+      contents: read
     outputs:
       mode: ${{ steps.mode.outputs.mode }}
     steps:
+      # Only a PR into a milestone branch can be a sync.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: startsWith(github.base_ref, 'milestone/')
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: startsWith(github.base_ref, 'milestone/')
+        with:
+          node-version-file: .nvmrc
+      - name: Is this a sync of main into a milestone branch?
+        id: sync
+        if: startsWith(github.base_ref, 'milestone/')
+        # main's copy of scripts/ci/sync-check.ts, never the PR's. Without it,
+        # or without main, the PR isn't treated as a sync.
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch --no-tags --quiet origin +refs/heads/main:refs/remotes/origin/main || true
+          if git show origin/main:scripts/ci/sync-check.ts > "$RUNNER_TEMP/sync-check.ts"; then
+            node "$RUNNER_TEMP/sync-check.ts"
+          else
+            echo "main has no sync check: not a sync."
+            echo "sync=false" >> "$GITHUB_OUTPUT"
+          fi
       - id: mode
         env:
           HAS_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' || secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
           OVERRIDE: ${{ contains(github.event.pull_request.labels.*.name, 'steward-override') }}
+          SYNC: ${{ steps.sync.outputs.sync }}
         run: |
           if [ "$OVERRIDE" = true ]; then mode=override
+          elif [ "$SYNC" = true ]; then mode=sync
           elif [ "$HAS_KEY" = true ]; then mode=review
           else mode=unconfigured; fi
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
@@ -163,6 +199,10 @@ jobs:
             override)
               post "**Steward:** skipped, the \`steward-override\` label is set."
               echo "::notice::Steward skipped by the steward-override label."
+              exit 0 ;;
+            sync)
+              post "**Steward:** not reviewed. This PR merges \`main\` into its milestone branch with nothing else, and each change in it was reviewed on its own PR into \`main\`."
+              echo "::notice::Steward: a sync of main, not reviewed."
               exit 0 ;;
           esac
           if [ "$REVIEW_RESULT" != success ] || [ -z "$RESULT" ]; then
