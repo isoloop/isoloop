@@ -2,6 +2,10 @@
 
 What was decided and shipped, by date, newest first. The order ahead is in the [roadmap](roadmap.md), and each milestone's status in the [plans index](README.md#milestones). Until 2026-11-25 this was one paragraph in the plans index; it was split into dates with its wording kept.
 
+## 2026-12-08
+
+- [M9 Large-file editor](m9-large-file-editor.md) was grilled after the app's skeleton (A1, isoloop/web#397; Q51, Q53, Q54, Q56 in the plan, yes to all). Vite's preload helper throws in an isolate, because the worker's `document.querySelector` takes only type selectors; [#634](https://github.com/isoloop/isoloop/issues/634) and a new library row L5 cover it (decision 66). Web apps pin `isoloop` through one catalog, and the plan's stale "on a branch" wording is fixed (decision 67). `?editor=main` and `?engine=main` are switches inside the Isoloop build, with the kernel as the bus, while the native builds call the `Engine` contract directly (decision 68, A7). Decision 10's topics get keys and retention: `query` and `parse.checkpoint` compacted under `'current'`, `parse.progress` and `parse.stats` keyless with `last-n: 1` (decision 69). Decisions 66 to 69.
+
 ## 2026-12-07
 
 - [ADR 0019](../adr/0019-versioning-and-releases.md) was amended for a new package's first publish (Q41a–i, yes to all). npm's trusted publishing can't create a package, so a new `@isoloop/*` package starts with an empty `0.0.0` placeholder that the maintainer stage-publishes by hand from a throwaway login (a README with an `@next` install line and a link, no code); both versions are deprecated at once; the trust entry is added only once the version PR is merged and the dry run is green, with approval within 48 hours; every real version still comes from `release.yml` with provenance; `latest` stays on the placeholder until the first minor. The first case is `@isoloop/federation` for `0.3.0-next.2`.
