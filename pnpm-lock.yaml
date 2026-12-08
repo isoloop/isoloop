@@ -280,8 +280,8 @@ importers:
         specifier: 'catalog:'
         version: 1.65.1
       '@sabbz/archeion':
-        specifier: 0.2.0
-        version: 0.2.0
+        specifier: 0.4.0-next.0
+        version: 0.4.0-next.0
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
@@ -1733,8 +1733,8 @@ packages:
       '@swc/helpers':
         optional: true
 
-  '@sabbz/archeion@0.2.0':
-    resolution: {integrity: sha512-PJcCGJz7J+U3jyLexsE0lgPh6D5Z0SyOtY/fukXYFPuZa0EH/LZe4MonANis/AZcdwbQbP9tar2qgDA0yK/KCg==}
+  '@sabbz/archeion@0.4.0-next.0':
+    resolution: {integrity: sha512-b8N15est6ozZgpAwRecjWANSykeKFTejZvCxct1G2il8X4TCwd8okBe1xPn7PPx9Kqa8wGyFoSEWlHUoE98Chw==}
     engines: {node: '>=22.12'}
     hasBin: true
 
@@ -3876,7 +3876,7 @@ snapshots:
       '@module-federation/runtime-tools': 2.9.6
       '@swc/helpers': 0.5.24
 
-  '@sabbz/archeion@0.2.0': {}
+  '@sabbz/archeion@0.4.0-next.0': {}
 
   '@swc/helpers@0.5.24': {}
 

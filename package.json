@@ -45,7 +45,7 @@
     "@changesets/cli": "catalog:",
     "@modelcontextprotocol/sdk": "catalog:",
     "@playwright/test": "catalog:",
-    "@sabbz/archeion": "0.2.0",
+    "@sabbz/archeion": "0.4.0-next.0",
     "@types/node": "catalog:",
     "@vitest/browser-playwright": "catalog:",
     "oxfmt": "catalog:",
