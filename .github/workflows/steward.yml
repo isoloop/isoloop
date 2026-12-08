@@ -17,30 +17,34 @@ name: Steward
 # Actions secrets) the check passes with a notice.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+    # `edited` only reruns it when the base branch changed (the gate's `if`):
+    # a sync stops being one when it's retargeted.
+    types: [opened, edited, synchronize, reopened, ready_for_review, labeled, unlabeled]
 
 permissions: {}
 
 # A push cancels the stale review. Adding or removing either label above
-# re-runs it; other label changes get a group of their own, so they never
-# cancel a review in progress (`gh pr create --label` sends `opened` and
+# re-runs it, and so does a change of base; other label changes and other
+# edits get a group of their own, so they never cancel a review in progress (`gh pr create --label` sends `opened` and
 # `labeled` a second apart).
 concurrency:
   group: >-
     steward-${{ github.event.pull_request.number }}-${{
-    (github.event.action == 'labeled' || github.event.action == 'unlabeled') &&
+    (((github.event.action == 'labeled' || github.event.action == 'unlabeled') &&
     github.event.label.name != 'steward-override' &&
-    github.event.label.name != 'maintainer-approved' && github.run_id || 'review' }}
+    github.event.label.name != 'maintainer-approved') ||
+    (github.event.action == 'edited' && !github.event.changes.base)) && github.run_id || 'review' }}
   cancel-in-progress: true
 
 jobs:
   gate:
-    # Drafts, Dependabot, PRs from forks (no secrets) and label changes
-    # other than the two above don't run the steward.
+    # Drafts, Dependabot, PRs from forks (no secrets), label changes other
+    # than the two above and edits that keep the base don't run the steward.
     if: >-
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login != 'dependabot[bot]' &&
+      (github.event.action != 'edited' || github.event.changes.base) &&
       ((github.event.action != 'labeled' && github.event.action != 'unlabeled') ||
        github.event.label.name == 'steward-override' ||
        github.event.label.name == 'maintainer-approved')
@@ -65,15 +69,16 @@ jobs:
       - name: Is this a sync of main into a milestone branch?
         id: sync
         if: startsWith(github.base_ref, 'milestone/')
-        # main's copy of scripts/ci/sync-check.ts, never the PR's. Without it,
-        # or without main, the PR isn't treated as a sync.
+        # main's copy of scripts/ci/sync-check.ts, so a PR can't change the
+        # script it's judged by (this YAML still comes from the PR). Without
+        # it, or without main, the PR isn't treated as a sync.
         env:
           BASE_REF: ${{ github.base_ref }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           git fetch --no-tags --quiet origin +refs/heads/main:refs/remotes/origin/main || true
-          if git show origin/main:scripts/ci/sync-check.ts > "$RUNNER_TEMP/sync-check.ts"; then
+          if git show refs/remotes/origin/main:scripts/ci/sync-check.ts > "$RUNNER_TEMP/sync-check.ts"; then
             node "$RUNNER_TEMP/sync-check.ts"
           else
             echo "main has no sync check: not a sync."

@@ -158,6 +158,15 @@ describe('syncCheck: a sync of main into a milestone branch', () => {
     expect(check(head()).sync).toBe(false);
   });
 
+  it('fails a merge with three parents', () => {
+    branch('octopus-side', 'main~1');
+    commit('octopus.ts', 'export const o = 1;\n', 'octopus side');
+    branch('sync/octopus', BRANCH);
+    git('merge', '-q', '--no-edit', 'main', 'octopus-side');
+    expect(git('rev-list', '--parents', '--max-count=1', 'HEAD').split(' ')).toHaveLength(4);
+    notSync(check(head()), 'two parents');
+  });
+
   it('fails when the base isn’t a milestone branch', () => {
     syncBranch('sync/not-milestone');
     expect(check(head(), { baseRef: 'feature/x' }).sync).toBe(false);
@@ -172,6 +181,32 @@ describe('syncCheck: a sync of main into a milestone branch', () => {
 });
 
 describe('the CLI', () => {
+  it('reads main from refs/remotes/origin/main, not from a tag named origin/main', () => {
+    git('update-ref', 'refs/remotes/origin/main', 'main');
+    branch('tagged-side', 'main');
+    commit('tagged.ts', 'export const t = 1;\n', 'not on main');
+    git('tag', 'origin/main', 'tagged-side');
+    branch('sync/tagged', BRANCH);
+    git('merge', '-q', '--no-ff', '--no-edit', 'tagged-side');
+    const env = { BASE_REF: BRANCH, BASE_SHA: milestoneTip, HEAD_SHA: head() };
+    try {
+      // With the tag, `origin/main` names the side branch, which isn't on main.
+      expect(
+        syncCheck(gitIn(dir), {
+          ...env,
+          baseRef: BRANCH,
+          baseSha: milestoneTip,
+          headSha: head(),
+          mainRef: 'origin/main',
+        }).sync,
+      ).toBe(true);
+      expect(cli(env, gitIn(dir)).sync).toBe(false);
+    } finally {
+      git('tag', '-d', 'origin/main');
+      git('update-ref', '-d', 'refs/remotes/origin/main');
+    }
+  });
+
   it('writes sync=true or sync=false to $GITHUB_OUTPUT', () => {
     syncBranch('sync/cli');
     const out = join(dir, 'output');

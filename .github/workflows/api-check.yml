@@ -32,15 +32,17 @@ jobs:
           cache: pnpm
       - name: Is this a sync of main into a milestone branch?
         id: sync
-        # main's copy of scripts/ci/sync-check.ts, never the PR's. Without it,
-        # or without main, the PR isn't treated as a sync.
+        if: startsWith(github.base_ref, 'milestone/')
+        # main's copy of scripts/ci/sync-check.ts, so a PR can't change the
+        # script it's judged by (this YAML still comes from the PR). Without
+        # it, or without main, the PR isn't treated as a sync.
         env:
           BASE_REF: ${{ github.base_ref }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           git fetch --no-tags --quiet origin +refs/heads/main:refs/remotes/origin/main || true
-          if git show origin/main:scripts/ci/sync-check.ts > "$RUNNER_TEMP/sync-check.ts"; then
+          if git show refs/remotes/origin/main:scripts/ci/sync-check.ts > "$RUNNER_TEMP/sync-check.ts"; then
             node "$RUNNER_TEMP/sync-check.ts"
           else
             echo "main has no sync check: not a sync."

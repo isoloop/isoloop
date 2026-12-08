@@ -13,9 +13,10 @@
 //   commit before or after it, and the PR isn't a sync.
 // Any git error counts as "not a sync": the PR is then checked as usual.
 //
-// Workflows run this file as it is on `main` (`git show origin/main:…`), never
-// the PR's copy, so it imports nothing from the repo. Reads BASE_REF (the base
-// branch's name), BASE_SHA, HEAD_SHA and MAIN_REF (default `origin/main`), and
+// Workflows run this file as it is on `main` (`git show refs/remotes/origin/main:…`),
+// so a PR can't change the script it's judged by; the workflow YAML still
+// comes from the PR. It imports nothing from the repo. Reads BASE_REF (the base
+// branch's name), BASE_SHA, HEAD_SHA and MAIN_REF (default `refs/remotes/origin/main`, so a tag named `origin/main` can't stand in), and
 // writes `sync=true` or `sync=false` to $GITHUB_OUTPUT.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
@@ -30,7 +31,7 @@ export interface SyncInput {
   baseSha: string;
   /** The PR's head commit (not GitHub's test merge). */
   headSha: string;
-  /** `main` as fetched: `origin/main`. */
+  /** `main` as fetched: `refs/remotes/origin/main`. */
   mainRef: string;
 }
 
@@ -99,7 +100,7 @@ export function cli(env: NodeJS.ProcessEnv, git: Git): SyncResult {
       baseRef: env['BASE_REF'] ?? '',
       baseSha: env['BASE_SHA'] ?? '',
       headSha: env['HEAD_SHA'] ?? '',
-      mainRef: env['MAIN_REF'] || 'origin/main',
+      mainRef: env['MAIN_REF'] || 'refs/remotes/origin/main',
     });
   } catch (error) {
     result = { sync: false, reason: `the check failed: ${String(error)}` };
