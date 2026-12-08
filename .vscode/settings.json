@@ -11,16 +11,32 @@
   "editor.codeActionsOnSave": {
     "source.fixAll.oxc": "explicit"
   },
-  // Editor hints for the rules registry (ADR 0026); `archeion check` validates.
+  // Editor hints for the rules registry, from the schemas @sabbz/archeion ships
+  // (ADR 0026); `archeion check` validates.
   "json.schemas": [
     {
+      "fileMatch": ["/.archeion/archeion.json"],
+      "url": "./node_modules/@sabbz/archeion/schema/v1/archeion.json"
+    },
+    {
+      "fileMatch": ["/.archeion/theme.json"],
+      "url": "./node_modules/@sabbz/archeion/schema/v1/theme.json"
+    },
+    {
+      "fileMatch": ["/.archeion/rules/concepts.json"],
+      "url": "./node_modules/@sabbz/archeion/schema/v1/concepts.json"
+    },
+    {
+      "fileMatch": ["/.archeion/rules/keywords.json"],
+      "url": "./node_modules/@sabbz/archeion/schema/v1/keywords.json"
+    },
+    {
       "fileMatch": [
-        ".archeion/rules/*.json",
-        "!.archeion/rules/concepts.json",
-        "!.archeion/rules/keywords.json",
-        "!.archeion/rules/schema.json"
+        "/.archeion/rules/*.json",
+        "!/.archeion/rules/concepts.json",
+        "!/.archeion/rules/keywords.json"
       ],
-      "url": "./.archeion/rules/schema.json"
+      "url": "./node_modules/@sabbz/archeion/schema/v1/rules.json"
     }
   ],
   "[markdown]": {
