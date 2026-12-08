@@ -8,10 +8,10 @@
 #   PR is labelled `rules-moved` (rules moving to another registry).
 # A sync of main into a milestone branch (ADR 0029, decision 8) is checked as
 # if it had both labels: main's ADR and rules changes were paired, labels
-# included, on their own PRs. So is a sync with a resolved conflict, in the
-# event that adds the maintainer's `sync-resolved` label, as long as the
-# resolution leaves docs/adr/ and .archeion/ alone. The rest of
-# `archeion check` still runs in ci.yml.
+# included, on their own PRs. With the maintainer's `sync-resolved` label, in
+# the event that adds it, a sync with a resolved conflict is waived too, unless
+# the resolution touches docs/adr/ or .archeion/. The rest of `archeion check`
+# still runs in ci.yml.
 # Its own workflow, like changeset.yml, so adding or removing a label re-runs
 # only this check. ci.yml runs the rest of `archeion check` on every PR.
 name: Rules

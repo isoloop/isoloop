@@ -13,14 +13,16 @@
 //   git's merge writes by itself, because a conflict was resolved or a file
 //   edited. It's judged on the resolution only: everything in it that differs
 //   from what git's merge writes by itself (`git show --remerge-diff`). The
-//   steward reviews that part. The API check and the rules pairing treat
-//   `main`'s changes as a sync only when the maintainer's `sync-resolved` label
-//   was added in the event being checked (a later push or edit runs the checks
-//   again without it), and the pairing only while the resolution leaves
-//   `docs/adr/` and `.archeion/` alone.
-// - `refused`: the resolved shape, but a binary file in the resolution is
-//   neither parent's version. Nobody can review a binary diff, so it isn't
-//   treated as a sync of any kind.
+//   steward reviews that part. With the maintainer's `sync-resolved` label,
+//   added in the event being checked (a later push, edit or label runs the
+//   checks again without it), the API check asks the PR for nothing, the
+//   resolution's own API changes included, so the maintainer reads the
+//   resolution for them first. The rules pairing is waived too, unless the
+//   resolution touches `docs/adr/` or `.archeion/`.
+// - `refused`: the resolved shape, but the merge was committed with its
+//   conflict markers, or a binary file in the resolution is neither parent's
+//   version (nobody can review a binary diff). It isn't treated as a sync of
+//   any kind.
 // - `none`: anything else, including any git error. The PR is checked as usual.
 //
 // Workflows run this file as it is on `main`
@@ -127,6 +129,8 @@ export function syncCheck(git: Git, input: SyncInput): SyncResult {
       kind: 'clean',
       reason: `the head merges main at ${theirs} into ${baseRef}, untouched`,
     };
+  if (tree === head)
+    return { kind: 'refused', reason: 'the merge was committed with its conflict markers' };
 
   // The resolution: every path whose entry (mode and object id) differs from
   // git's own merge, over the union of both trees' paths.
@@ -134,7 +138,7 @@ export function syncCheck(git: Git, input: SyncInput): SyncResult {
   if (raw === undefined) return none("the resolution can't be read");
   const resolution = raw.split('\0').filter(Boolean);
   const numstat = ok(git, ['diff', '--numstat', '--no-renames', '-z', tree, head]) ?? '';
-  const binary = numstat.split('\0').flatMap((line) => /^-\t-\t(.+)$/.exec(line)?.[1] ?? []);
+  const binary = numstat.split('\0').flatMap((line) => /^-\t-\t([\s\S]+)$/.exec(line)?.[1] ?? []);
   for (const path of binary) {
     const mine = entry(git, headSha, path);
     if (mine !== entry(git, ours, path) && mine !== entry(git, theirs, path))
@@ -143,7 +147,17 @@ export function syncCheck(git: Git, input: SyncInput): SyncResult {
         reason: `the resolution of the binary file ${path} is neither parent's version`,
       };
   }
-  const messages = rest.slice(rest.indexOf('') + 1).filter((l) => /^CONFLICT\b/.test(l));
+  // A conflicted file committed with git's markers in it, whatever names the
+  // markers carry (`git merge` writes branch names, merge-tree commit ids).
+  const blank = rest.indexOf('');
+  const conflicted = new Set(blank < 0 ? rest : rest.slice(0, blank));
+  for (const path of resolution) {
+    if (!conflicted.has(path) || binary.includes(path)) continue;
+    const text = ok(git, ['cat-file', '-p', `${headSha}:${path}`]) ?? '';
+    if (/^<{7} /m.test(text) && /^>{7} /m.test(text))
+      return { kind: 'refused', reason: `${path} was committed with its conflict markers` };
+  }
+  const messages = rest.slice(blank + 1).filter((l) => /^CONFLICT\b/.test(l));
   return {
     kind: 'resolved',
     reason: `the head merges main at ${theirs} into ${baseRef}, and ${resolution.length} path(s) differ from git's own merge`,
@@ -195,12 +209,14 @@ export function cli(
   const labelled = labelAdded(env['EVENT_ACTION'], env['EVENT_LABEL']);
   const { sync, rules } = waivers(result, labelled);
   console.log(`${result.kind}: ${result.reason}.`);
-  if (result.kind === 'resolved')
-    console.log(
-      labelled
-        ? `The ${RESOLVED_LABEL} label was added in this event: main's changes count as a sync${rules ? '' : ', except for the rules pairing, since the resolution touches docs/adr/ or .archeion/'}.`
-        : `Without the ${RESOLVED_LABEL} label added in this event, main's changes are checked as usual.`,
-    );
+  if (result.kind === 'resolved') {
+    const note = labelled
+      ? `The ${RESOLVED_LABEL} label was added in this event: the API check asks this PR for nothing, the resolution's own API changes included${rules ? ', and the rules pairing is waived' : '; the rules pairing still runs, since the resolution touches docs/adr/ or .archeion/'}.`
+      : `This PR merges main with a resolution. Without the maintainer's ${RESOLVED_LABEL} label, added last and by itself (it counts only in the event that adds it), main's changes are checked as usual.`;
+    console.log(`::notice title=Sync with a resolution::${note}`);
+    const summary = env['GITHUB_STEP_SUMMARY'];
+    if (summary) appendFileSync(summary, `**Sync with a resolution:** ${note}\n\n`);
+  }
   const output = env['GITHUB_OUTPUT'];
   if (output) {
     const lines = (result.conflicts ?? []).join('\n');

@@ -3,16 +3,19 @@
 # other than none (isoloop/web ADR 0004, decision 4). Skips quickly when no
 # package source changed. Mark an export @internal to keep it out. A sync of
 # main into a milestone branch (ADR 0029, decision 8) needs none of the three:
-# its changes passed this check on main. So does a sync with a resolved
-# conflict, in the event that adds the maintainer's `sync-resolved` label.
+# its changes passed this check on main. With the maintainer's
+# `sync-resolved` label, in the event that adds it, a sync with a resolved
+# conflict is asked for nothing either, the resolution's own API changes
+# included: the maintainer reads the resolution for them first.
 name: API check
 
 on:
   pull_request:
-    # `labeled` for the maintainer's `sync-resolved` label, which counts only in
-    # the event that adds it (scripts/ci/sync-check.ts). Any label reruns the
-    # whole check, so a run that skips never stands in for one that failed.
-    types: [opened, edited, synchronize, reopened, labeled]
+    # `labeled` and `unlabeled` for the maintainer's `sync-resolved` label,
+    # which counts only in the event that adds it (scripts/ci/sync-check.ts):
+    # removing it withdraws the pass. Any label reruns the whole check, so a run
+    # that skips never stands in for one that failed.
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
 
 permissions:
   contents: read

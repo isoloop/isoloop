@@ -221,6 +221,18 @@ describe('syncCheck: a sync with a resolution', () => {
     expect(result.conflicts).toEqual([expect.stringContaining('CONFLICT (content)')]);
   });
 
+  it('refuses a merge committed with its conflict markers', () => {
+    branch('milestone/m17-markers', 'main~1');
+    const tip = commit('api.ts', 'export const a = 3;\n', 'milestone edits the same line');
+    branch('sync/markers', 'milestone/m17-markers');
+    expect(() => git('merge', '-q', '--no-edit', 'main')).toThrow();
+    git('add', 'api.ts');
+    git('commit', '-q', '--no-edit');
+    const result = check(head(), { baseRef: 'milestone/m17-markers', baseSha: tip });
+    expectKind(result, 'refused', 'conflict markers');
+    expect(waivers(result, true)).toEqual({ sync: false, rules: false });
+  });
+
   it('waives the rules pairing only while the resolution leaves docs/adr/ alone', () => {
     syncBranch('sync/note');
     write('note.md', 'x\n');
