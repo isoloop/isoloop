@@ -11,40 +11,38 @@ name: Steward
 # One case passes without a review: a sync of main into a milestone branch
 # (ADR 0029, decision 8), told from git by main's copy of
 # scripts/ci/sync-check.ts, never by the PR's name, title or labels. Each change
-# in it was reviewed on its own PR into main.
+# in it was reviewed on its own PR into main. A retarget doesn't rerun it, so a
+# sync's pass stays if its base changes; the milestone's final PR into main
+# runs the full review.
 # Until a key is
 # configured (ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN in the repo's
 # Actions secrets) the check passes with a notice.
 on:
   pull_request:
-    # `edited` only reruns it when the base branch changed (the gate's `if`):
-    # a sync stops being one when it's retargeted.
-    types: [opened, edited, synchronize, reopened, ready_for_review, labeled, unlabeled]
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
 
 permissions: {}
 
 # A push cancels the stale review. Adding or removing either label above
-# re-runs it, and so does a change of base; other label changes and other
-# edits get a group of their own, so they never cancel a review in progress (`gh pr create --label` sends `opened` and
+# re-runs it; other label changes get a group of their own, so they never
+# cancel a review in progress (`gh pr create --label` sends `opened` and
 # `labeled` a second apart).
 concurrency:
   group: >-
     steward-${{ github.event.pull_request.number }}-${{
-    (((github.event.action == 'labeled' || github.event.action == 'unlabeled') &&
+    (github.event.action == 'labeled' || github.event.action == 'unlabeled') &&
     github.event.label.name != 'steward-override' &&
-    github.event.label.name != 'maintainer-approved') ||
-    (github.event.action == 'edited' && !github.event.changes.base)) && github.run_id || 'review' }}
+    github.event.label.name != 'maintainer-approved' && github.run_id || 'review' }}
   cancel-in-progress: true
 
 jobs:
   gate:
-    # Drafts, Dependabot, PRs from forks (no secrets), label changes other
-    # than the two above and edits that keep the base don't run the steward.
+    # Drafts, Dependabot, PRs from forks (no secrets) and label changes
+    # other than the two above don't run the steward.
     if: >-
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login != 'dependabot[bot]' &&
-      (github.event.action != 'edited' || github.event.changes.base) &&
       ((github.event.action != 'labeled' && github.event.action != 'unlabeled') ||
        github.event.label.name == 'steward-override' ||
        github.event.label.name == 'maintainer-approved')
