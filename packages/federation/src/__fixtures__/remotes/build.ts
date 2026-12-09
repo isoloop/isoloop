@@ -35,8 +35,12 @@ const exposes = { './Hello.isolate': './hello.ts' };
 // dependencies: a chunk with imports, and CSS.
 const viteExposes = { ...exposes, './Lazy.isolate': './lazy.ts' };
 // The Rsbuild remote also exposes an isolate that imports CSS, statically and
-// in a lazy chunk.
-const rsbuildExposes = { ...exposes, './Styled.isolate': './styled-both.ts' };
+// in a lazy chunk, and one that passes CSS to `ctx.styles` as a string.
+const rsbuildExposes = {
+  ...exposes,
+  './Styled.isolate': './styled-both.ts',
+  './Inline.isolate': './inline.ts',
+};
 /** What a remote's build shares: the probe, and two of its subpaths. */
 type Sharing = { singleton: boolean; version?: string };
 
@@ -159,19 +163,23 @@ async function rsbuildRemote(
 
 /**
  * Fails the setup if the Rsbuild remote's build no longer has what
- * `./Styled.isolate` is there to test: CSS files of their own, for the static
- * import and for the lazy one, that its runtime loads. Without that, the test
- * would pass whatever the runtime does with CSS in a worker.
+ * `./Styled.isolate` is there to test: a CSS file for the expose's static
+ * import, another for its lazy one, and the runtime that loads them. Without
+ * that, the tests would say nothing about CSS in a worker.
  */
 async function checkStyled(out: string): Promise<void> {
   const files = await readdir(out, { recursive: true });
-  const read = (ext: string) =>
-    Promise.all(files.filter((f) => f.endsWith(ext)).map((f) => readFile(`${out}${f}`, 'utf8')));
-  const [css, js] = await Promise.all([read('.css'), read('.js')]);
+  const read = (names: string[]) => Promise.all(names.map((f) => readFile(`${out}${f}`, 'utf8')));
+  const own = files.filter((f) => f.endsWith('__federation_expose_Styled.isolate.css'));
+  const other = files.filter((f) => f.endsWith('.css') && !own.includes(f));
+  const [exposed, lazy, js] = await Promise.all([
+    read(own),
+    read(other),
+    read(files.filter((f) => f.endsWith('.js'))),
+  ]);
   const problems = [
-    ...['.static', '.lazy'].map((cls) =>
-      css.some((c) => c.includes(cls)) ? '' : `no CSS file with ${cls}`,
-    ),
+    exposed.some((c) => c.includes('.static')) ? '' : "no CSS file for the expose's static import",
+    lazy.some((c) => c.includes('.lazy')) ? '' : 'no CSS file for the lazy import',
     js.some((c) => c.includes('__webpack_require__.f.miniCss')) ? '' : 'no CSS loading runtime',
   ].filter(Boolean);
   if (problems.length > 0) throw new Error(`${out}: ./Styled.isolate has ${problems.join(', ')}`);
