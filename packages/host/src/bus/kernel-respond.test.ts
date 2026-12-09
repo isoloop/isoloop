@@ -271,9 +271,9 @@ describe('kernel.respond: off()', () => {
       signal = req.signal;
       return new Promise<Answer>(() => {});
     });
-    expect((await rejection(kernel.request(page, { n: 1 }, { timeoutMs: 100 }))).code).toBe(
-      'timeout',
-    );
+    const call = rejection(kernel.request(page, { n: 1 }, { timeoutMs: 1000 }));
+    await vi.waitUntil(() => signal !== undefined);
+    expect((await call).code).toBe('timeout');
     expect(signal?.aborted).toBe(false);
   });
 
@@ -396,9 +396,7 @@ describe('kernel.respond: bus restarts', () => {
     },
   );
 
-  // Waits for #668: on a persistent topic the broker refuses the answer to a
-  // request delivered again after a restart (#663). Unskip once it's on main.
-  it.skip('on a persistent topic, a host caller gets its answer across a bus crash (needs #668)', async () => {
+  it('on a persistent topic, a host caller gets its answer across a bus crash', async () => {
     const kernel = setup({ bus: { commitIntervalMs: 0 } });
     const { runs, handler } = twice();
     // One settled request first, so the connection's first commit reaches the old bus.
@@ -415,5 +413,37 @@ describe('kernel.respond: bus restarts', () => {
     kernel.debug.crashBus();
     expect(await call).toEqual({ n: 2, by: 'second run' });
     expect(runs[0]?.signal.aborted).toBe(true);
+  });
+
+  it('on a persistent topic, an isolate caller gets its answer across a bus crash', async () => {
+    const kernel = setup({ bus: { commitIntervalMs: 0 } });
+    const got = outcomes(kernel);
+    const { runs, handler } = twice();
+    let warm = true;
+    kernel.respond(saved, (v, req) => {
+      if (warm) return { n: v.n, by: 'warm' };
+      return handler(v, req);
+    });
+    kernel.spawn({
+      id: 'C',
+      src,
+      grants: { publish: [out.name, saved.name], subscribe: [go.name] },
+      config: { mode: 'caller', topic: 'saved' },
+    });
+    await vi.waitUntil(() => got.some((o) => o.n === -1), { timeout: 5000 });
+    // One settled request first, so the connection's first commit reaches the old bus.
+    await kernel.publish(go, 1);
+    await vi.waitUntil(() => got.some((o) => o.n === 1));
+    await sleep(100);
+    warm = false;
+    await kernel.publish(go, 2);
+    await vi.waitUntil(() => runs.length === 1);
+    kernel.debug.crashBus();
+    await vi.waitUntil(() => got.some((o) => o.n === 2), { timeout: 8000 });
+    expect(got.find((o) => o.n === 2)).toEqual({
+      n: 2,
+      ok: true,
+      reply: { n: 2, by: 'second run' },
+    });
   });
 });
