@@ -223,7 +223,7 @@ export default defineIsolate({
 | No reply within `timeoutMs` (default 30 s) | rejects with `timeout` |
 | Retention removed the request before any subscriber got it | rejects with `dropped`, at once |
 | The reply fails the `reply` schema | the responder's `reply` rejects with `invalid`, and the caller gets `reply_invalid` at once |
-| A second valid reply | rejects with `already_replied`: the first one wins |
+| A reply after the first, valid or not | rejects with `already_replied`: the first reply settles the request |
 | An isolate that wasn't delivered the request replies | rejects with `forbidden` |
 
 A request can reach several subscribers, and a crash after the side effect but before the reply delivers the record again. So a handler that changes anything should do it once per `r.req.id`.
