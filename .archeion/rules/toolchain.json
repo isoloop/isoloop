@@ -162,6 +162,28 @@
     ]
   },
   {
+    "id": "tool.rules-editor-schemas",
+    "statement": "Editor hints for the files in `.archeion/` come from the JSON Schemas `@sabbz/archeion` ships in `schema/v1/`, mapped in `.vscode/settings.json`; isoloop keeps no schema of its own, and `archeion check` does the validation.",
+    "status": "active",
+    "repo": true,
+    "code": [".vscode/settings.json"],
+    "related": ["tool.rules-own-repo"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-08",
+        "ref": "adr/0026#amended-2026-12-08-the-registrys-schemas-come-from-archeion",
+        "why": "Archeion 0.4.0 ships a schema for each registry file, generated from its own code, so a hand-written copy could only drift."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-08",
+        "ref": "#636",
+        "why": "In force from the PR that dropped `.archeion/rules/schema.json` and mapped the package's schemas."
+      }
+    ]
+  },
+  {
     "id": "tool.rules-same-pr",
     "statement": "Whoever changes an ADR updates its rules in the same PR. The steward treats rules that don't match the ADR as a must-fix.",
     "status": "active",

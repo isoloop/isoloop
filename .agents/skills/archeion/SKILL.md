@@ -2,8 +2,8 @@
 name: archeion
 description: Turn a repo's decision records (ADRs) into a registry of facts with history, keep it in step as ADRs change, and build interactive views of it. Use for /archeion init, update, run or build, or when the user asks to extract, update or view the rules behind their ADRs.
 metadata:
-  archeion-version: "0.4.0-next.0"
-  archeion-fingerprint: "sha256-30b836846a60bea08434cc0bfe1e1636e3f3d23bca3e98f3a3cf34c6d777ab14"
+  archeion-version: "0.4.0"
+  archeion-fingerprint: "sha256-368ae775ff5a35a0318e0005adda6d7a00b8e4b67cdb8c09306b88d227f3e722"
 ---
 
 # Archeion

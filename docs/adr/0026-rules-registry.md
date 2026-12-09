@@ -1,6 +1,6 @@
 # ADR 0026: Rules registry
 
-- **Status:** Accepted 2026-11-27 (proposed the same day), from a grilling with the maintainer (Q1–Q31, yes to all), with a `superseded` event and `Rules:` lines required from ADR 0026 on, added in review. Amended 2026-11-27 (accepted the same day), from the four open points of the infrastructure PR (#483), grilled yes to all: every ADR ref names a heading (decision 6), rules about the repo (decisions 2, 5 and 10), when `rules:ship` is due (decision 13) and what counts as a decision (decision 9). Amended 2026-11-28 (accepted the same day), from the maintainer's review of the view prototypes: the views and their tabs, an "as of" option, derived links, keywords, a config file and one module per view (decisions 2 and 15). Amended again 2026-11-28 (accepted the same day), from a grilling on the design system (Q1–Q11 and Q15, yes to all): the tool becomes Archeion, a product-neutral tool with its own design system, Isoloop's palette as one theme, token layers, a literal ban, components, layout and type rules, a chart toolkit, a specimen page and its tests (decision 15). Amended 2026-11-28 (accepted the same day, #534): the move to Archeion. Amended 2026-11-29 (proposed): pairing in `archeion check`, and the skill. Amended 2026-12-03 (proposed): the theme is `.archeion/theme.json`, for Archeion 0.2.0. Amended 2026-12-03 (proposed): the board on isoloop.dev.
+- **Status:** Accepted 2026-11-27 (proposed the same day), from a grilling with the maintainer (Q1–Q31, yes to all), with a `superseded` event and `Rules:` lines required from ADR 0026 on, added in review. Amended 2026-11-27 (accepted the same day), from the four open points of the infrastructure PR (#483), grilled yes to all: every ADR ref names a heading (decision 6), rules about the repo (decisions 2, 5 and 10), when `rules:ship` is due (decision 13) and what counts as a decision (decision 9). Amended 2026-11-28 (accepted the same day), from the maintainer's review of the view prototypes: the views and their tabs, an "as of" option, derived links, keywords, a config file and one module per view (decisions 2 and 15). Amended again 2026-11-28 (accepted the same day), from a grilling on the design system (Q1–Q11 and Q15, yes to all): the tool becomes Archeion, a product-neutral tool with its own design system, Isoloop's palette as one theme, token layers, a literal ban, components, layout and type rules, a chart toolkit, a specimen page and its tests (decision 15). Amended 2026-11-28 (accepted the same day, #534): the move to Archeion. Amended 2026-11-29 (proposed): pairing in `archeion check`, and the skill. Amended 2026-12-03 (proposed): the theme is `.archeion/theme.json`, for Archeion 0.2.0. Amended 2026-12-03 (proposed): the board on isoloop.dev. Amended 2026-12-08 (proposed): the registry's schemas come from Archeion 0.4.0.
 - **Date:** 2026-11-27
 - **Plan:** none. This is internal tooling for the repo, not a milestone, and it ships nothing to npm.
 - **Touches:** every ADR (each decision gains a `Rules:` line), [ADR 0019](0019-versioning-and-releases.md) (version PRs run `rules:ship`), [ADR 0009](0009-toolchain.md) (scripts run on Node with no new dependency).
@@ -332,6 +332,15 @@ The maintainer wants the registry where users can read it, from the 0.2.0 releas
 - **A rule still isn't a promise beyond the docs.** The docs stay the reference for using Isoloop; the board is the record of what was decided and why.
 
 Rules: `tool.rules-on-site`
+
+### Amended 2026-12-08: the registry's schemas come from Archeion
+
+Archeion 0.4.0 gives the registry a format version and ships JSON Schemas for its files in `schema/v1/`. Isoloop moved to format 1 in #636 and dropped its hand-written `.archeion/rules/schema.json`, which decision 8's folder listing still shows. It amends decision 8 and the move to Archeion:
+
+- **The registry has no schema file of its own.** `.vscode/settings.json` maps each file in `.archeion/` to its schema in `node_modules/@sabbz/archeion/schema/v1/`, for editor hints only. `archeion check` still does the validation.
+- **`.archeion/archeion.json` says `"formatVersion": 1`.** A later format comes with `archeion migrate`, run in the PR that bumps Archeion.
+
+Rules: `tool.rules-editor-schemas`
 
 ## Consequences
 
