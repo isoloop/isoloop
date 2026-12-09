@@ -74,12 +74,7 @@
     "status": "active",
     "code": ["packages/host/src/bus/controller.ts"],
     "since": "0.1.0",
-    "related": [
-      "bus.reserved-ids",
-      "bus.direct-ports",
-      "bus.respond-own-connection",
-      "bus.host-responder-counts"
-    ],
+    "related": ["bus.reserved-ids", "bus.direct-ports", "bus.respond-own-connection"],
     "keywords": ["reserved-names", "commits", "own-stack", "host-api"],
     "events": [
       {
@@ -301,7 +296,7 @@
     "status": "decided",
     "experimental": true,
     "errors": ["no_responder"],
-    "related": ["agent.no-responder", "bus.host-subscriptions", "bus.respond-bound-first"],
+    "related": ["agent.no-responder", "bus.respond-bound-first"],
     "target": "0.3.0",
     "keywords": ["requests", "bus-restart", "errors"],
     "events": [
@@ -537,6 +532,27 @@
         "date": "2026-12-09",
         "ref": "adr/0030#10-reading-from-latest-and-the-gap-before-the-first-commit",
         "why": "An accepted limit: a reattached subscription with no commit starts again at `latest`, and closing the window belongs in the broker."
+      }
+    ]
+  },
+  {
+    "id": "bus.respond-host-requests-wait",
+    "statement": "While a bus worker is up, the host holds its own `kernel.request` calls on a topic from `kernel.respond` until the bus answers the responder's subscribe, whether it succeeded or failed, or until the responder's `off()`. Then it sends them. A held request's timeout runs from its call. Isolates' requests aren't held.",
+    "status": "decided",
+    "experimental": true,
+    "related": [
+      "bus.respond-from-latest",
+      "bus.host-responder-counts",
+      "bus.respond-host-request-through-bus"
+    ],
+    "target": "0.3.0",
+    "keywords": ["requests", "timeouts"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-09",
+        "ref": "adr/0030#10-reading-from-latest-and-the-gap-before-the-first-commit",
+        "why": "A request on the control port can reach the bus before the subscribe on the responder's own port, and a responder reading from `latest` would never get it."
       }
     ]
   },
