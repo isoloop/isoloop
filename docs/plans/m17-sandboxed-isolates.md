@@ -26,7 +26,7 @@ An app can run an isolate whose code it doesn't trust in an opaque-origin sandbo
 ADR 0031 is still to be written. It goes to review as *Proposed* in its own PR. These are the starting points it takes up:
 
 - **Opt-in per isolate,** for example a manifest field `trust: 'first-party' | 'sandboxed'`. First-party stays the default.
-- **An opaque origin:** the loader creates a hidden frame with `sandbox="allow-scripts"` (no `allow-same-origin`), which starts the isolate's worker from a `blob:` URL. The worker gets no cookies, no storage and no OPFS of its own, and can't reach the host's.
+- **An opaque origin:** the loader creates a hidden frame with `sandbox="allow-scripts"` (no `allow-same-origin`), which starts the isolate's worker from a `blob:` URL. The worker can't read the host's cookies, storage or OPFS, and has no storage of its own.
 - **Input and output through the bus only:** requestable topics answered by the host with `kernel.respond` (from `0.3.0`, ADR 0030), checked by grants.
 - **Pools and the balancer stay within one tier.** For pooled isolates, sandboxing is per pool.
 - **Relay or hand over.** Design §11 says the frame "forwards the same protocol"; the starting point here is a frame that hands the worker's ports over after set-up, so no message passes through it afterwards. The ADR settles which one, and updates §11 to match.
@@ -38,7 +38,7 @@ ADR 0031 is still to be written. It goes to review as *Proposed* in its own PR. 
 3. A CSP in the frame (`connect-src`) is inherited by a `blob:` worker. Offer a per-isolate network allow-list?
 4. Cookies marked `SameSite=None` can still go with a request from the frame. What do the docs tell apps?
 5. Does each engine give the frame a process of its own? The tier claims only what's measured.
-6. Errors and kills: the host can't see the worker's `error` event directly. The frame relays it, and removing the frame ends the worker.
+6. Errors and kills: the host can't see the worker's `error` event directly. Does the frame relay it, and does removing the frame end the worker?
 7. Cost: memory and start-up per frame, measured on the [M13 Benchmark gate](m13-benchmark-gate.md) bench.
 8. Is M17 part of the [1.0 done-when](roadmap.md#the-10-done-when)?
 

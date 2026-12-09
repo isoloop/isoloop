@@ -24,7 +24,7 @@ The order from `0.1` to `2.0`, decided in a grilling on 2026-11-24. The order af
 
 ### Why this order after `0.3.0`
 
-- **Sandboxed isolates before more adapters.** The sandbox changes how an isolate's worker starts and how pools work, so it settles before three more adapters build on it. The adapter conformance suite then runs each new adapter in both tiers from the start.
+- **Sandboxed isolates before more adapters.** The sandbox changes how an isolate's worker starts and how pools work, so it settles before three more adapters build on it. The adapter conformance suite can then run each new adapter in both tiers from the start.
 - **Tauri after the sandbox.** By `0.5.0`, M5's verdict is known, so M12 reuses M5's Rust segment code or writes its own.
 - **One adapter per minor.** A shared minor makes the easier adapter wait for the harder one.
 - **M7 has no slot.** It waits on browsers, not on work, and `@isoloop/webmcp` is outside the isolate seam, so any minor can carry it.

@@ -4,7 +4,7 @@
 
 **Done when:** each of Vue `^3`, Svelte `^5` and Solid `^1` and `^2` has an adapter that passes the [M3a](m3a-adapters.md) adapter conformance suite on its major, with a DOM usage log, a smoke test and one small example app. No benchmarks and no dashboard ports: a framework port of markets or the plant would measure the framework, not Isoloop.
 
-**Depends on:** 0.1 ([M4](m4-devtools-release.md)). The adapters only add packages and members of the DOM subset, so they don't have to land before the API freeze. Comes after [M17 Sandboxed isolates](m17-sandboxed-isolates.md), so the adapter conformance suite runs each adapter in both tiers; one framework per minor, from `0.6.0` to `0.8.0` (the [releases table](roadmap.md#releases)).
+**Depends on:** 0.1 ([M4](m4-devtools-release.md)). The adapters only add packages and members of the DOM subset, so they don't have to land before the API freeze. Comes after [M17 Sandboxed isolates](m17-sandboxed-isolates.md), so the adapter conformance suite can run each adapter in both tiers; one framework per minor, from `0.6.0` to `0.8.0` (the [releases table](roadmap.md#releases)).
 
 Gets a full task list per epic when it's next to start. Decided in a grilling on 2026-11-16; [ADR 0010](../adr/0010-own-render-bridge.md#amended-2026-11-16-adapters-after-01) records the order and the rules below.
 
@@ -18,6 +18,8 @@ Gets a full task list per epic when it's next to start. Decided in a grilling on
 | M6d Solid (`0.8.0`) | The Solid 1 and Solid 2 adapter (Solid 2.0.0 went stable on 2026-11-17) | Conformance suite on Solid 1 and Solid 2 |
 
 **Order:** one adapter per minor, so the easier one doesn't wait for the harder. M6a's spike comes first. If `createRenderer` works, Vue needs no HTML parsing and ships in `0.6.0` without M6b, which then ships with Svelte in `0.7.0`; otherwise M6b ships with Vue. Svelte comes before Solid because more people use it, and Solid reuses the same DOM work.
+
+The `dom.html-parsing` rule keeps target `0.6.0`, since a rule takes one version; if M6b ships with Svelte, it lands in `0.7.0`.
 
 ## Rules
 
