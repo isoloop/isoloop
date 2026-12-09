@@ -85,32 +85,73 @@ const ok = (git: Git, args: string[]): string | undefined => {
   return r?.status === 0 ? r.stdout.trim() : undefined;
 };
 
+/** Git's output, untrimmed, when it exits 0: for `-z` output and file contents, where a leading space is part of a path. */
+const out = (git: Git, args: string[]): string | undefined => {
+  const r = git(args);
+  return r?.status === 0 ? r.stdout : undefined;
+};
+
 /** True when `a` is `b` or one of its ancestors. */
 const ancestor = (git: Git, a: string, b: string): boolean =>
   git(['merge-base', '--is-ancestor', a, b])?.status === 0;
 
-/** A path's tree entry in `commit` as `<mode> <object>`, or `missing`. */
-const entry = (git: Git, commit: string, path: string): string => {
-  const line = ok(git, ['ls-tree', commit, '--', path]);
-  const m = /^(\d+) \w+ ([0-9a-f]+)\t/.exec(line ?? '');
-  return m ? `${m[1]} ${m[2]}` : 'missing';
+/**
+ * A path's tree entry in `commit` as `<mode> <type> <object>`, `missing` when
+ * the commit has no such path, or `undefined` when git can't list it. The path
+ * is matched literally, whatever characters it holds.
+ */
+const entry = (git: Git, commit: string, path: string): string | undefined => {
+  const listed = out(git, ['--literal-pathspecs', 'ls-tree', '-z', commit, '--', path]);
+  if (listed === undefined) return undefined;
+  for (const line of listed.split('\0')) {
+    const tab = line.indexOf('\t');
+    if (tab > 0 && line.slice(tab + 1) === path) return line.slice(0, tab);
+  }
+  return 'missing';
 };
 
+/** The bytes of a blob entry, as text; `undefined` when git can't read it. */
+const blob = (git: Git, found: string): string | undefined =>
+  out(git, ['cat-file', 'blob', found.split(' ')[2] ?? '']);
+
+/** A path's contents in `commit`: `missing` when it isn't a file there, `undefined` when git can't read it. */
+const contents = (git: Git, commit: string, path: string): string | undefined => {
+  const found = entry(git, commit, path);
+  if (found === undefined) return undefined;
+  return found.split(' ')[1] === 'blob' ? blob(git, found) : 'missing';
+};
+
+/** A name from the PR as a Markdown code span, so it can't mention anyone or link anywhere. */
+export const code = (name: string): string => {
+  const run = Math.max(0, ...(name.match(/`+/g) ?? []).map((r) => r.length));
+  const fence = '`'.repeat(run + 1);
+  const pad = name.startsWith('`') || name.endsWith('`') ? ' ' : '';
+  return `${fence}${pad}${name}${pad}${fence}`;
+};
+
+/** True when git would take `text` for binary: a NUL in its first 8000 bytes. */
+export const looksBinary = (text: string): boolean => text.slice(0, 8000).includes('\0');
+
 /** `git merge-tree --write-tree -z --name-only` output: the tree, the conflicted paths, and the CONFLICT messages. */
-export function parseMergeTree(out: string): {
+export function parseMergeTree(stdout: string): {
   tree: string;
   conflicted: string[];
   messages: string[];
+  related: Map<string, string[]>;
 } {
-  const fields = out.split('\0');
+  const fields = stdout.split('\0');
   const tree = fields[0]?.trim() ?? '';
   let i = 1;
   const conflicted: string[] = [];
   for (; i < fields.length && fields[i] !== ''; i++) conflicted.push(fields[i] ?? '');
   const messages: string[] = [];
+  // For each path, the paths git's messages name with it (a rename's source).
+  const related = new Map<string, string[]>();
   for (i++; i < fields.length;) {
     const count = Number(fields[i]);
     if (!Number.isInteger(count) || count < 0) break;
+    const paths = fields.slice(i + 1, i + count + 1);
+    for (const path of paths) related.set(path, [...(related.get(path) ?? []), ...paths]);
     const type = fields[i + count + 1] ?? '';
     const text = (fields[i + count + 2] ?? '').trim();
     // Kept by its type: a binary conflict's text is a warning, not `CONFLICT …`.
@@ -118,7 +159,7 @@ export function parseMergeTree(out: string): {
       messages.push(text.startsWith('CONFLICT') ? text : `${type}: ${text}`);
     i += count + 3;
   }
-  return { tree, conflicted, messages };
+  return { tree, conflicted, messages, related };
 }
 
 /**
@@ -130,9 +171,20 @@ export function parseMergeTree(out: string): {
 const markerSize = (git: Git, parents: string[], path: string): number | undefined => {
   let size = Infinity;
   for (const commit of parents) {
-    const r = git(['check-attr', '--source', commit, 'conflict-marker-size', '--', path]);
-    if (r?.status !== 0) return undefined;
-    const n = Number(/: conflict-marker-size: (\d+)\s*$/.exec(r.stdout)?.[1]);
+    const r = out(git, [
+      '--literal-pathspecs',
+      'check-attr',
+      '-z',
+      '--source',
+      commit,
+      'conflict-marker-size',
+      '--',
+      path,
+    ]);
+    if (r === undefined) return undefined;
+    // -z: the path, the attribute and its value, each ended by a NUL.
+    const value = r.split('\0').at(-2) ?? '';
+    const n = /^\d+$/.test(value) ? Number(value) : NaN;
     size = Math.min(size, Number.isInteger(n) && n > 0 ? n : 7);
   }
   return Number.isFinite(size) ? size : 7;
@@ -147,15 +199,29 @@ export const markerLines = (text: string, size = 7): { open: string[]; close: st
   };
 };
 
+/** How many times each line occurs. */
+const counts = (lines: readonly string[]): Map<string, number> => {
+  const map = new Map<string, number>();
+  for (const l of lines) map.set(l, (map.get(l) ?? 0) + 1);
+  return map;
+};
+
 /**
- * True when `text` has an opening and a closing marker line that `before` (the
- * parents' versions of the file) doesn't: markers the merge left, not lines
- * the file already held on either side.
+ * True when `text` has an opening and a closing marker line more times than
+ * any of `before` (the earlier versions of the file) has it: markers the merge
+ * left, not lines the file already held on either side. Counted, so markers
+ * git writes with the same text as a line the file holds still count.
  */
 export const hasNewMarkers = (text: string, before: readonly string[], size = 7): boolean => {
-  const old = new Set(before.flatMap((t) => t.split(/\r?\n/)));
+  const most = new Map<string, number>();
+  for (const old of before) {
+    const { open, close } = markerLines(old, size);
+    for (const [l, n] of counts([...open, ...close])) most.set(l, Math.max(most.get(l) ?? 0, n));
+  }
   const { open, close } = markerLines(text, size);
-  return open.some((l) => !old.has(l)) && close.some((l) => !old.has(l));
+  const added = (lines: string[]): boolean =>
+    [...counts(lines)].some(([l, n]) => n > (most.get(l) ?? 0));
+  return added(open) && added(close);
 };
 
 /**
@@ -164,12 +230,12 @@ export const hasNewMarkers = (text: string, before: readonly string[], size = 7)
  * workflow command.
  */
 export const oneLine = (text: string): string => {
-  let out = '';
+  let line = '';
   for (let i = 0; i < text.length; i++) {
-    const code = text.charCodeAt(i);
-    out += code < 0x20 || code === 0x7f ? `\\x${code.toString(16).padStart(2, '0')}` : text[i];
+    const c = text.charCodeAt(i);
+    line += c < 0x20 || c === 0x7f ? `\\x${c.toString(16).padStart(2, '0')}` : text[i];
   }
-  return out;
+  return line;
 };
 
 /** What the PR is: a clean sync, a resolved one, a refused one or none (see the file's comment). */
@@ -210,51 +276,95 @@ export function syncCheck(git: Git, input: SyncInput): SyncResult {
     theirs,
   ]);
   if (!merge || merge.status > 1) return none("git couldn't merge the two parents");
-  const { tree, conflicted, messages } = parseMergeTree(merge.stdout);
+  const { tree, conflicted, messages, related } = parseMergeTree(merge.stdout);
   const head = ok(git, ['rev-parse', `${headSha}^{tree}`]);
   if (!tree || !head) return none("the merged or the head tree can't be read");
   if (merge.status === 0 && tree === head)
     return {
       kind: 'clean',
-      reason: `the head merges main at ${theirs} into ${baseRef}, untouched`,
+      reason: `the head merges main at ${theirs} into ${code(baseRef)}, untouched`,
     };
 
   // The resolution: every path whose entry (mode and object id) differs from
-  // git's own merge, over the union of both trees' paths.
-  const raw = ok(git, ['diff-tree', '-r', '--no-renames', '-z', '--name-only', tree, head]);
+  // git's own merge, over the union of both trees' paths. Every git call from
+  // here on reads only commits and the first parent's attributes, never the
+  // working tree, so it gives the same answer whatever is checked out.
+  const raw = out(git, ['diff-tree', '-r', '--no-renames', '-z', '--name-only', tree, head]);
   if (raw === undefined) return none("the resolution can't be read");
   const resolution = raw.split('\0').filter(Boolean);
-  const numstat = ok(git, ['diff', '--numstat', '--no-renames', '-z', tree, head]) ?? '';
-  const binary = numstat.split('\0').flatMap((line) => /^-\t-\t([\s\S]+)$/.exec(line)?.[1] ?? []);
+  const numstat = out(git, [
+    `--attr-source=${ours}`,
+    'diff',
+    '--numstat',
+    '--no-renames',
+    '-z',
+    tree,
+    head,
+  ]);
+  if (numstat === undefined) return none("the resolution can't be read");
+  const binary = new Set(
+    numstat.split('\0').flatMap((line) => /^-\t-\t([\s\S]+)$/.exec(line)?.[1] ?? []),
+  );
 
-  // Conflict markers committed in the head, in a file git reported as
-  // conflicted or in any file the resolution changed (markers moved to another
-  // path included), whatever names the markers carry (`git merge` writes
-  // branch names, merge-tree commit ids). Only marker lines neither parent's
-  // version of that path holds count, so a file that already held such lines
-  // isn't refused. Every file is read as text, whatever bytes it holds. A
-  // conflict without markers (modify/delete, rename, binary) left as git wrote
-  // it is a resolution like any other.
+  // Each path git reported as conflicted or the resolution changed (markers
+  // moved to another path included), read from the head as text whatever
+  // bytes it holds. A path git can't read makes the PR no sync at all.
+  //
+  // Conflict markers: refused when the head's file has an opening and a
+  // closing marker line that neither parent's version of that path holds, nor
+  // of a path git's messages name with it (a rename's source), nor git's own
+  // merge at a path where git saw no conflict. Whatever names the markers carry: `git merge`
+  // writes branch names, merge-tree commit ids. A conflict without markers
+  // (modify/delete, rename, binary) left as git wrote it is a resolution like
+  // any other.
+  //
+  // Binary files (by git's diff with the first parent's attributes, or a NUL
+  // in the first 8000 bytes): refused when the head's entry is neither
+  // parent's.
+  const conflictedSet = new Set(conflicted);
   for (const path of new Set([...conflicted, ...resolution])) {
-    const text = ok(git, ['cat-file', '-p', `${headSha}:${path}`]);
-    if (text === undefined) continue;
-    const size = markerSize(git, [ours, theirs], path);
-    if (size === undefined) return none(`the attributes of ${path} can't be read`);
-    const before = [ours, theirs].flatMap((c) => ok(git, ['cat-file', '-p', `${c}:${path}`]) ?? []);
-    if (hasNewMarkers(text, before, size))
-      return { kind: 'refused', reason: `${path} was committed with conflict markers` };
-  }
-  for (const path of binary) {
     const mine = entry(git, headSha, path);
-    if (mine !== entry(git, ours, path) && mine !== entry(git, theirs, path))
-      return {
-        kind: 'refused',
-        reason: `the resolution of the binary file ${path} is neither parent's version`,
-      };
+    if (mine === undefined) return none(`${code(path)} can't be read`);
+    const neither = (): SyncResult | undefined => {
+      const oursEntry = entry(git, ours, path);
+      const theirsEntry = entry(git, theirs, path);
+      if (oursEntry === undefined || theirsEntry === undefined)
+        return none(`${code(path)} can't be read`);
+      if (mine !== oursEntry && mine !== theirsEntry)
+        return {
+          kind: 'refused',
+          reason: `the resolution of the binary file ${code(path)} is neither parent's version`,
+        };
+      return undefined;
+    };
+    if (mine === 'missing' || mine.split(' ')[1] !== 'blob') {
+      const verdict = binary.has(path) ? neither() : undefined;
+      if (verdict) return verdict;
+      continue;
+    }
+    const text = blob(git, mine);
+    if (text === undefined) return none(`${code(path)} can't be read`);
+    const size = markerSize(git, [ours, theirs], path);
+    if (size === undefined) return none(`the attributes of ${code(path)} can't be read`);
+    const sources = [...new Set([path, ...(related.get(path) ?? [])])].flatMap((p) =>
+      [ours, theirs, ...(conflictedSet.has(p) ? [] : [tree])].map((c) => [c, p] as const),
+    );
+    const before: string[] = [];
+    for (const [source, at] of sources) {
+      const old = contents(git, source, at);
+      if (old === undefined) return none(`${code(at)} can't be read`);
+      if (old !== 'missing') before.push(old);
+    }
+    if (hasNewMarkers(text, before, size))
+      return { kind: 'refused', reason: `${code(path)} was committed with conflict markers` };
+    if (binary.has(path) || looksBinary(text)) {
+      const verdict = neither();
+      if (verdict) return verdict;
+    }
   }
   return {
     kind: 'resolved',
-    reason: `the head merges main at ${theirs} into ${baseRef}, with ${conflicted.length} conflicted path(s), and ${resolution.length} path(s) differ from git's own merge`,
+    reason: `the head merges main at ${theirs} into ${code(baseRef)}, with ${conflicted.length} conflicted path(s), and ${resolution.length} path(s) differ from git's own merge`,
     resolution,
     conflicts: messages,
   };

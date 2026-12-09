@@ -1,12 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { requirements } from './api-check.ts';
 import {
   cli,
   gitIn,
+  code,
   hasNewMarkers,
   labelAdded,
   oneLine,
@@ -34,8 +35,10 @@ const git = (...args: string[]): string =>
     ],
     { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
   ).trim();
-const write = (file: string, text: string | Uint8Array): void =>
+const write = (file: string, text: string | Uint8Array): void => {
+  mkdirSync(dirname(join(dir, file)), { recursive: true });
   writeFileSync(join(dir, file), text);
+};
 const commit = (file: string, text: string, message: string): string => {
   write(file, text);
   git('add', file);
@@ -445,6 +448,100 @@ describe('syncCheck: conflicts without markers, and names git would quote', () =
     expectKind(result, 'refused', 'moved.ts');
   });
 
+  it.each([
+    ['a space', ' moved.ts'],
+    ['a tab', '\tmoved.ts'],
+    ['a newline', '\nmoved.ts'],
+    ['a trailing space', 'moved.ts '],
+  ])('refuses markers moved to a path that starts or ends with %s', (_, name) => {
+    const id = `ws${name.charCodeAt(0)}${name.length}${name.endsWith(' ') ? 'e' : ''}`;
+    const result = scenario(id, {
+      base: () => put('f.ts', 'one\ntwo\nthree\nfour\n'),
+      milestone: () => put('f.ts', 'one\ntwo\nTHREE\nfour\n'),
+      main: () => put('f.ts', 'one\ntwo\n3\nfour\n'),
+      resolve: () => {
+        renameSync(join(dir, 'f.ts'), join(dir, name));
+        git('add', '-A');
+      },
+    });
+    expectKind(result, 'refused', code(name));
+  });
+
+  it.each([
+    ['committed in the head', true],
+    ['only in the working tree', false],
+  ])(
+    'refuses a binary resolution matching neither parent whatever .gitattributes says %s',
+    (_, committed) => {
+      const result = scenario(`ga${committed ? 'c' : 'w'}`, {
+        base: () => put('logo.bin', bin(20)),
+        milestone: () => put('logo.bin', bin(21)),
+        main: () => put('logo.bin', bin(22)),
+        resolve: () => {
+          put('logo.bin', bin(23));
+          if (committed) put('.gitattributes', '*.bin diff\n');
+          git('add', '-A');
+          if (!committed) put('.gitattributes', '*.bin diff\n');
+        },
+      });
+      rmSync(join(dir, '.gitattributes'), { force: true });
+      expectKind(result, 'refused', 'logo.bin');
+    },
+  );
+
+  it('takes binary from the first parent’s attributes, not from a head that drops them', () => {
+    const result = scenario('gab', {
+      base: () => {
+        put('.gitattributes', '*.dat binary\n');
+        put('table.dat', 'a\n');
+      },
+      milestone: () => put('table.dat', 'b\n'),
+      main: () => put('table.dat', 'c\n'),
+      resolve: () => {
+        put('table.dat', 'd\n');
+        put('.gitattributes', '');
+        git('add', '-A');
+      },
+    });
+    expectKind(result, 'refused', 'table.dat');
+  });
+
+  it('takes a file with a NUL in its first 8000 bytes as binary, whatever the attributes say', () => {
+    const result = scenario('gan', {
+      base: () => {
+        put('.gitattributes', '*.bin diff\n');
+        put('logo.bin', bin(30));
+      },
+      milestone: () => put('logo.bin', bin(31)),
+      main: () => put('logo.bin', bin(32)),
+      resolve: () => {
+        put('logo.bin', bin(33));
+        git('add', '-A');
+      },
+    });
+    expectKind(result, 'refused', 'logo.bin');
+  });
+
+  it('doesn’t refuse marker lines git’s own directory rename moved, merged as git wrote it', () => {
+    const fixture = 'start\n<<<<<<< ours\nk\n=======\nk\n>>>>>>> theirs\nend\n';
+    const result = scenario('dr', {
+      base: () => {
+        put('x/a.md', 'a\n');
+        put('x/b.md', 'b\n');
+      },
+      milestone: () => put('x/fixture.md', fixture),
+      main: () => git('mv', 'x', 'y'),
+      resolve: () => git('add', '-A'),
+    });
+    expectKind(result, 'resolved');
+  });
+
+  it('writes names as code spans, so they can’t mention anyone', () => {
+    expect(code('@user.ts')).toBe('`@user.ts`');
+    expect(code('a`b.ts')).toBe('``a`b.ts``');
+    expect(code('`x')).toBe('`` `x ``');
+  });
+
   it('refuses markers in a file with a NUL past the first 8000 bytes, which git merges as text', () => {
     const lead = 'x\n'.repeat(4500);
     const result = scenario('p9', {
@@ -454,6 +551,20 @@ describe('syncCheck: conflicts without markers, and names git would quote', () =
       resolve: () => git('add', '-A'),
     });
     expectKind(result, 'refused', 'late.txt');
+  });
+
+  it('refuses git’s markers in a file that already held lines just like them', () => {
+    const doc = 'To resolve:\n<<<<<<< HEAD\nx\n=======\ny\n>>>>>>> lm-main\n\na\nb\nc\nd\ne\n';
+    const result = scenario('lm', {
+      base: () => put('doc.md', `${doc}line\n`),
+      milestone: () => put('doc.md', `${doc}MILESTONE\n`),
+      main: () => put('doc.md', `${doc}MAIN\n`),
+      resolve: () => {
+        expect(readFileSync(join(dir, 'doc.md'), 'utf8').split('>>>>>>> lm-main')).toHaveLength(3);
+        git('add', '-A');
+      },
+    });
+    expectKind(result, 'refused', 'doc.md');
   });
 
   it('doesn’t refuse marker lines a file already held on both sides', () => {
@@ -481,6 +592,7 @@ describe('syncCheck: conflicts without markers, and names git would quote', () =
     const merged = '<<<<<<< HEAD\nb\n=======\nc\n>>>>>>> main\n';
     expect(hasNewMarkers(merged, ['a\n', 'a\n'])).toBe(true);
     expect(hasNewMarkers(merged, [merged, 'a\n'])).toBe(false);
+    expect(hasNewMarkers(`${merged}x\n${merged}`, [merged, merged])).toBe(true);
     expect(hasNewMarkers('<<<<<<<<<< x\n>>>>>>>>>> y\n', [], 10)).toBe(true);
     expect(hasNewMarkers('<<<<<<< x\n>>>>>>> y\n', [], 10)).toBe(false);
     expect(hasNewMarkers('a line with <<<<<<< in it\n', [])).toBe(false);
