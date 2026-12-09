@@ -117,12 +117,12 @@ export default defineConfig({
       // differ by engine, so it runs in all three.
       {
         test: {
-          ...browser('vite-browser', 'packages/vite/browser/**/*.browser.test.ts', [
+          ...browser('vite-browser', 'packages/vite/src/**/*.browser.test.ts', [
             'chromium',
             'firefox',
             'webkit',
           ]).test,
-          globalSetup: ['packages/vite/browser/setup.ts'],
+          globalSetup: ['packages/vite/src/__fixtures__/preload/build.ts'],
         },
       },
       browser('runtime'),

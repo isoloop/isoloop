@@ -3,8 +3,8 @@
 // browser suite can spawn the built isolates: `inject('preloadApp')` is that
 // origin. Its isolates make lazy `import()`s whose chunks have imports or CSS
 // of their own, so Vite adds its preload helper to them. Vitest runs this as
-// the `vite-browser` project's global setup; the build tests call
-// `buildApp` directly.
+// the `vite-browser` project's global setup; the build tests
+// (plugins/preload.test.ts) call `buildApp` directly.
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -13,8 +13,8 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, defaultClientConditions } from 'vite';
 import type { TestProject } from 'vitest/node';
-import { frameworkPlugins } from '../../../frameworks.config';
-import { isoloop } from '../src/index';
+import { frameworkPlugins } from '../../../../../frameworks.config';
+import { isoloop } from '../../index';
 
 declare module 'vitest' {
   export interface ProvidedContext {
@@ -29,6 +29,7 @@ const root = fileURLToPath(new URL('./app', import.meta.url));
 export const ISOLATES: Readonly<Record<string, string>> = {
   imports: 'iso/imports.ts',
   styled: 'iso/styled.ts',
+  'static-css': 'iso/static-css.ts',
   headless: 'iso/headless.ts',
   remote: 'iso/remote.ts',
   'mf-loader': 'mf-loader.ts',

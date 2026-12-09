@@ -46,7 +46,7 @@
   },
   "scripts": {
     "build": "tsdown --platform node --dts --no-fixed-extension",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p browser"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/__fixtures__/preload"
   },
   "peerDependencies": {
     "vite": "^8"

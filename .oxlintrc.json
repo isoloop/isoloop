@@ -424,9 +424,12 @@
       }
     },
     {
-      // The browser suite and its fixture app are an app that uses the
-      // plugin: they import Isoloop packages, as an app does.
-      "files": ["packages/vite/browser/**"],
+      // The preload browser suite and its fixture app are an app that uses
+      // the plugin: they import Isoloop packages, as an app does.
+      "files": [
+        "packages/vite/src/__fixtures__/preload/**",
+        "packages/vite/src/plugins/preload.browser.test.ts"
+      ],
       "rules": {
         "no-restricted-imports": "off"
       }

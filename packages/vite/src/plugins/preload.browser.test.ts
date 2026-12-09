@@ -1,18 +1,19 @@
+/// <reference lib="dom" />
 // Lazy `import()`s in isolates built inside a Vite app (#634). Vite's preload
 // helper, which a build adds to every chunk with a lazy import of a chunk
 // that has imports or CSS of its own, works on the page's `document`; an
 // isolate's worker has the DOM subset's `document`, or none when headless.
-// The isolates are built by the project's global setup (./setup.ts) from
-// ./app and served from their own origin.
+// The isolates are built by the project's global setup
+// (src/__fixtures__/preload/build.ts) and served from their own origin.
 import { createKernel, type Kernel, type KernelEvents } from '@isoloop/host';
 import { mfSource } from '@isoloop/federation';
 import { afterEach, beforeAll, describe, expect, inject, it } from 'vitest';
-import { CHANNEL, type Report } from './app/report';
+import { CHANNEL, type Report } from '../__fixtures__/preload/app/report';
 
-const bootstrap = `${new URL('../../runtime/src/bootstrap.ts', import.meta.url).href}?worker_file&type=module`;
+const bootstrap = `${new URL('../../../runtime/src/bootstrap.ts', import.meta.url).href}?worker_file&type=module`;
 const app = inject('preloadApp');
 // Served by Vitest, as a remote's entry would be by its own server.
-const remoteEntry = new URL('./fake-remote.ts', import.meta.url).href;
+const remoteEntry = new URL('../__fixtures__/preload/fake-remote.ts', import.meta.url).href;
 
 const isolates: Record<string, string> = {};
 beforeAll(async () => {
@@ -105,6 +106,15 @@ describe('lazy imports in isolates built by @isoloop/vite', () => {
     // The stylesheet the isolate passed to ctx.styles, from a `?inline` import.
     const out = root.querySelector('iso-surface')?.shadowRoot?.querySelector('.out');
     expect(out && getComputedStyle(out).color).toBe('rgb(1, 2, 3)');
+  });
+
+  it('a visual isolate that imports CSS directly runs, and the CSS gives no styles', async () => {
+    const root = surface();
+    const report = await run('static-css', { src: src('static-css'), surface: root });
+    expect(report).toEqual({ id: 'static-css', ok: true, text: 'static-css', document: 'object' });
+    await expect.poll(() => shown(root)).toBe('static-css');
+    const out = root.querySelector('iso-surface')?.shadowRoot?.querySelector('.out');
+    expect(out && getComputedStyle(out).color).not.toBe('rgb(4, 5, 6)');
   });
 
   it('a headless isolate imports the same chunks', async () => {

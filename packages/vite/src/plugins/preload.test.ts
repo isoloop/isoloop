@@ -2,11 +2,11 @@ import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildApp } from '../../browser/setup';
+import { buildApp } from '../__fixtures__/preload/build';
 import { guardPreload, preloadPlugin } from './preload';
 
 // #634: Vite's preload helper imports directly in a worker. The browser suite
-// (browser/preload.browser.test.ts) runs the built isolates; these check the
+// (preload.browser.test.ts) runs the built isolates; these check the
 // build it runs against, and the patch itself.
 
 const GUARD = 'typeof WorkerGlobalScope !== "undefined"';
@@ -81,6 +81,13 @@ describe('the fixture app build', () => {
     const helpers = [...code.values()].filter((src) => src.includes('meta[property=csp-nonce]'));
     expect(helpers.length).toBeGreaterThan(0);
     for (const src of helpers) expect(count(src, GUARD)).toBe(1);
+  });
+
+  it("emits an isolate's own stylesheet, and nothing in the isolate loads it", async () => {
+    const code = await chunks();
+    const isolate = [...code].find(([f]) => f.startsWith('static-css-'));
+    expect(isolate).toBeDefined();
+    expect(isolate?.[1]).not.toContain('.css');
   });
 
   it('adds it in a minified build too', async () => {
