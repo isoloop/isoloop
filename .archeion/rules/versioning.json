@@ -414,6 +414,13 @@
         "date": "2026-11-24",
         "ref": "#420",
         "why": "`RELEASE_BRANCHES` lists `main` and `release/0.1`."
+      },
+      {
+        "type": "clarified",
+        "date": "2026-12-08",
+        "ref": "adr/0019#5-patches-during-a-preview-cycle",
+        "why": "A pattern such as `release/*` would also match version-PR branches, which no ruleset protects. The ADR now names the current `release/0.N` branch rather than `release/0.1`; the statement doesn't change.",
+        "prev": "A release branch can stage only once it's admitted: added to the `npm` environment by its exact name, with a ruleset of its own. `release.yml` accepts `main` and that branch by exact name."
       }
     ]
   },
