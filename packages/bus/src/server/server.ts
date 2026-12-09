@@ -68,7 +68,11 @@ const RESTART_LOCK_WAIT_MS = 2000;
 /** How often metrics are sampled and retention runs (design §6.2, §6.3). */
 const METRICS_MS = 1000;
 
-type Failure = { code: ErrorCode; message: string };
+/**
+ * Why the bus can't go on. With a contracts `code` the host doesn't restart it
+ * (ADR 0003, decision 7); without one it does, as after a crash.
+ */
+type Failure = { code?: ErrorCode; message: string };
 
 /** A contracts load failure: deterministic, so the host doesn't retry it (ADR 0003, decision 7). */
 class BootError extends Error {
@@ -274,9 +278,14 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
   const ports = new Map<string, HeldPort>();
   let earlyPublishes = 0;
 
+  /** Stops taking messages, posts the fatal error and drops what was held before boot. */
   const fatal = (f: Failure): void => {
     failed = true;
-    post({ v: 1, t: 'error', p: { message: f.message, fatal: true, code: f.code } });
+    post({
+      v: 1,
+      t: 'error',
+      p: { message: f.message, fatal: true, ...(f.code ? { code: f.code } : {}) },
+    });
     for (const p of heldPorts.values()) p.close();
     heldPorts.clear();
     ports.clear();
@@ -601,11 +610,7 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
         // A stored record broke the restore: a crash while loading. The host
         // restarts the bus, and after a second one boots it in safe mode.
         const message = e instanceof Error ? e.message : String(e);
-        post({
-          v: 1,
-          t: 'error',
-          p: { message: `Restoring persistent topics failed: ${message}`, fatal: true },
-        });
+        fatal({ message: `Restoring persistent topics failed: ${message}` });
         return;
       }
       // The files, not a record: run in memory, as when they don't open.
