@@ -17,6 +17,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseRecord } from './finish.ts';
 import { tarballName } from './packages.ts';
+import { RELEASE_BRANCHES } from './rules.ts';
 
 const workflow = (name: string): string =>
   readFileSync(`.github/workflows/${name}.yml`, 'utf8').replaceAll('\r\n', '\n');
@@ -408,5 +409,15 @@ esac
     const ran = finish({ stable: true, taggedAt: 'b'.repeat(40) });
     expect(ran.status).not.toBe(0);
     expect(ran.calls.join('\n')).not.toMatch(/-X POST|release create/);
+  });
+});
+
+describe('ci.yml', () => {
+  it('runs on pushes to the release branches and to milestone branches', () => {
+    const ci = workflow('ci');
+    const filter = /^ {2}push:\n {4}branches: \[(.*)\]$/m.exec(ci);
+    expect(filter, 'on.push.branches as an inline list').not.toBeNull();
+    const branches = filter![1]!.split(',').map((name) => name.trim().replace(/^'(.*)'$/, '$1'));
+    expect(branches).toEqual([...RELEASE_BRANCHES, 'milestone/*']);
   });
 });
