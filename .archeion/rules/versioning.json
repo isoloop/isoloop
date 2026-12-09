@@ -587,10 +587,10 @@
   },
   {
     "id": "ver.stage-approve-finish",
-    "statement": "A version is staged by `release.yml`, then the maintainer approves each of the 13 packages on npmjs.com with 2FA, then a `finish` run checks every package's version, dist-tag and provenance before it tags.",
+    "statement": "A version is staged by `release.yml`, then the maintainer approves every package on npmjs.com with 2FA, then a `finish` run checks every package's version, dist-tag and provenance before it tags.",
     "status": "active",
     "repo": true,
-    "values": ["13 packages", "2FA approval"],
+    "values": ["2FA approval"],
     "code": [".github/workflows/release.yml", "scripts/release/finish.ts"],
     "related": ["ver.approval-order", "ver.stage-only-trust"],
     "events": [
@@ -605,12 +605,19 @@
         "date": "2026-11-22",
         "ref": "#373",
         "why": "Staged releases from `release.yml`."
+      },
+      {
+        "type": "clarified",
+        "date": "2026-12-09",
+        "ref": "adr/0019#6-tags-and-github-releases",
+        "why": "A publish then needs the maintainer's 2FA, which no tool or job holding GitHub credentials has.",
+        "prev": "A version is staged by `release.yml`, then the maintainer approves each of the 13 packages on npmjs.com with 2FA, then a `finish` run checks every package's version, dist-tag and provenance before it tags."
       }
     ]
   },
   {
     "id": "ver.approval-order",
-    "statement": "The maintainer approves the staged packages in dependency order: protocol, codec, dom and vite; then bus and runtime; then host, react and preact; then balancer, devtools, webmcp and the `isoloop` CLI. None is approved until all 13 are staged.",
+    "statement": "The maintainer approves the staged packages in dependency order: protocol, codec, dom and vite; then bus and runtime; then host, react and preact; then balancer, devtools, webmcp, federation and the `isoloop` CLI. None is approved until all of them are staged.",
     "status": "active",
     "repo": true,
     "code": ["scripts/release/rules.ts"],
@@ -628,6 +635,19 @@
         "date": "2026-11-22",
         "ref": "#373",
         "why": "`APPROVAL_ORDER` holds the order, and the stage summary follows it."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#608",
+        "why": "`APPROVAL_ORDER` gained `@isoloop/federation` with the package, in the last group."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-09",
+        "ref": "adr/0019#6-tags-and-github-releases",
+        "why": "Each approval moves a dist-tag at once, so this order keeps what's on npm installable at every step; `@isoloop/federation` depends only on packages in the earlier groups.",
+        "prev": "The maintainer approves the staged packages in dependency order: protocol, codec, dom and vite; then bus and runtime; then host, react and preact; then balancer, devtools, webmcp and the `isoloop` CLI. None is approved until all 13 are staged."
       }
     ]
   },
@@ -636,7 +656,16 @@
     "statement": "Each package trusts only `release.yml` in the `npm` environment, allowed to stage and not to publish or change dist-tags. Tokens are disallowed, and there's no fallback publish, apart from a new package's placeholder (`ver.new-package-placeholder`).",
     "status": "active",
     "repo": true,
-    "related": ["ver.stage-approve-finish", "ver.no-direct-publish", "ver.no-cli-approval"],
+    "related": [
+      "ver.stage-approve-finish",
+      "ver.no-direct-publish",
+      "ver.no-cli-approval",
+      "ver.one-trust-entry",
+      "ver.trust-entry-check",
+      "ver.trust-entry-changes",
+      "ver.trust-entry-deadline",
+      "ver.trust-entry-identity"
+    ],
     "events": [
       {
         "type": "decided",
@@ -661,16 +690,144 @@
   },
   {
     "id": "ver.new-package-placeholder",
-    "statement": "A new `@isoloop/*` package starts with an empty `0.0.0` placeholder that the maintainer stage-publishes by hand from a throwaway login, with a README holding only an `@next` install line and a link to the repo. Both `0.0.0-stage` and `0.0.0` are deprecated at once. Its trust entry (`release.yml`, environment `npm`, stage only) is added only once the version PR is merged and the dry run is green, and approval must follow within 48 hours or a new entry is added; entries are never edited or revoked. Every real version still comes from `release.yml` with provenance, and `latest` stays on the placeholder until the package's first minor.",
-    "status": "decided",
+    "statement": "A new `@isoloop/*` package starts with an empty `0.0.0` placeholder that the maintainer stage-publishes by hand from a throwaway login, with a README holding only an `@next` install line and a link to the repo. Both `0.0.0-stage` and `0.0.0` are deprecated at once. Its trust entry (`release.yml`, environment `npm`, stage only) is added only once the version PR is merged and the dry run is green. Every real version still comes from `release.yml` with provenance, and `latest` stays on the placeholder until the package's first minor.",
+    "status": "active",
     "repo": true,
-    "related": ["ver.stage-only-trust", "ver.no-direct-publish"],
+    "related": [
+      "ver.stage-only-trust",
+      "ver.no-direct-publish",
+      "ver.trust-entry-deadline",
+      "ver.trust-entry-changes"
+    ],
     "events": [
       {
         "type": "decided",
         "date": "2026-12-07",
         "ref": "adr/0019#6-tags-and-github-releases",
         "why": "npm's trusted publishing can't create a package, and `npm trust` needs one to exist; the first case is `@isoloop/federation`."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#630",
+        "why": "`@isoloop/federation` went through it for `0.3.0-next.2`."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-09",
+        "ref": "adr/0019#6-tags-and-github-releases",
+        "why": "npm's trusted publishing can't create a package, and `npm trust` needs one to exist; the 48 hours and what happens to an expired entry are in the `ver.trust-entry-*` rules.",
+        "prev": "A new `@isoloop/*` package starts with an empty `0.0.0` placeholder that the maintainer stage-publishes by hand from a throwaway login, with a README holding only an `@next` install line and a link to the repo. Both `0.0.0-stage` and `0.0.0` are deprecated at once. Its trust entry (`release.yml`, environment `npm`, stage only) is added only once the version PR is merged and the dry run is green, and approval must follow within 48 hours or a new entry is added; entries are never edited or revoked. Every real version still comes from `release.yml` with provenance, and `latest` stays on the placeholder until the package's first minor."
+      }
+    ]
+  },
+  {
+    "id": "ver.one-trust-entry",
+    "statement": "Each package has exactly one trust entry: `release.yml` in `isoloop/isoloop`, environment `npm`, stage only.",
+    "status": "active",
+    "repo": true,
+    "related": ["ver.stage-only-trust", "ver.trust-entry-check", "ver.trust-entry-changes"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-09",
+        "ref": "adr/0019#6-tags-and-github-releases",
+        "why": "npm accepts a publish that matches any one of a package's entries, so a second entry would be a second way in."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#653",
+        "why": "In force from this PR: ADR 0019's *Trust entries* and CONTRIBUTING's steps."
+      }
+    ]
+  },
+  {
+    "id": "ver.trust-entry-check",
+    "statement": "The maintainer checks each package's trust entry in the browser after any trust change and before each minor. A mismatch stops the stage until it's fixed.",
+    "status": "active",
+    "repo": true,
+    "related": ["ver.one-trust-entry", "ver.trust-entry-changes"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-09",
+        "ref": "adr/0019#6-tags-and-github-releases",
+        "why": "`finish` checks provenance on every publish, but no check looks at the entries themselves, so only this one would catch an entry that has drifted."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#653",
+        "why": "In force from this PR: ADR 0019's *Trust entries* and CONTRIBUTING's steps."
+      }
+    ]
+  },
+  {
+    "id": "ver.trust-entry-changes",
+    "statement": "Only the maintainer adds or deletes a trust entry, and only in the browser. An entry is deleted only when it has expired or is wrong, and always before its replacement is added.",
+    "status": "active",
+    "repo": true,
+    "related": [
+      "ver.one-trust-entry",
+      "ver.trust-entry-deadline",
+      "ver.trust-entry-check",
+      "ver.no-cli-approval"
+    ],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-09",
+        "ref": "adr/0019#6-tags-and-github-releases",
+        "why": "An expired entry can't be used or edited, so deleting it is the only way to clear it; keeping changes to the maintainer in the browser keeps a working entry safe from a mistake or a tool."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#653",
+        "why": "In force from this PR: ADR 0019's *Trust entries* and CONTRIBUTING's steps."
+      }
+    ]
+  },
+  {
+    "id": "ver.trust-entry-deadline",
+    "statement": "The stage that first uses a new or re-added trust entry is approved within 48 hours of the time the entry was added. If that can't be met, the entry is left to expire and is replaced; there's no direct publish and no token.",
+    "status": "active",
+    "repo": true,
+    "related": ["ver.trust-entry-changes", "ver.new-package-placeholder", "ver.no-direct-publish"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-09",
+        "ref": "adr/0019#6-tags-and-github-releases",
+        "why": "A new entry expires unless its first successful publish happens within 2 days, and a stage can't be told apart from its approval as that publish."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#653",
+        "why": "In force from this PR: ADR 0019's *Trust entries* and CONTRIBUTING's steps."
+      }
+    ]
+  },
+  {
+    "id": "ver.trust-entry-identity",
+    "statement": "Before the repository is renamed, transferred or recreated, `release.yml` or the `npm` environment is renamed, or a package's `repository.url` changes, the maintainer checks the trust entries. A stage refused at sign-in stops everything: nothing is added or deleted until the maintainer decides.",
+    "status": "active",
+    "repo": true,
+    "related": ["ver.one-trust-entry", "ver.trust-entry-changes"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-09",
+        "ref": "adr/0019#6-tags-and-github-releases",
+        "why": "npm's docs say an entry's first successful publish binds it to the repository's immutable identity, but not what a rename, transfer or recreation does, so we take it that such a change can stop the entries matching while each still looks correct."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#653",
+        "why": "In force from this PR: ADR 0019's *Trust entries* and CONTRIBUTING's steps."
       }
     ]
   },

@@ -1,6 +1,6 @@
 # ADR 0019: Versioning and releases
 
-- **Status:** Accepted (2026-11-17), after grilling (Q1–Q12, yes to all). Amended on 2026-11-22 for releases the maintainer approves on npm (*How a version is released* in decision 6, with the version table and decisions 5 and 7 to match); grilled the same day (Q1–Q13, yes to all). Amended on 2026-11-23 for what is supported (decision 5's branch rules and the new decision 9); grilled that day (Q1–Q13, yes to all). Its code follows each amendment's acceptance. The branch release path was built on 2026-11-24 for 0.1.1 (#420, with `release/0.1` cut from `v0.1.0`). Amended on 2026-11-24 for codemods (the new decision 10, #427); grilled that day (yes to all). Its tooling is built in 0.2, before the first breaking change lands on `main`. Amended on 2026-11-28 for standing release branches (decision 5 and the alternatives), from the branch-model grilling that day (Q1–Q6, yes to all), with `isoloop/web` taking the same model. Amended on 2026-12-07 for a new package's first publish (*A new package* in decision 6), from the maintainer's grilling that day (Q41a–i, yes to all). Amended on 2026-12-08 (accepted the same day, with [ADR 0029](0029-delivery-workflow.md)): decision 5 names the current `release/0.N` branch, not `release/0.1`.
+- **Status:** Accepted (2026-11-17), after grilling (Q1–Q12, yes to all). Amended on 2026-11-22 for releases the maintainer approves on npm (*How a version is released* in decision 6, with the version table and decisions 5 and 7 to match); grilled the same day (Q1–Q13, yes to all). Amended on 2026-11-23 for what is supported (decision 5's branch rules and the new decision 9); grilled that day (Q1–Q13, yes to all). Its code follows each amendment's acceptance. The branch release path was built on 2026-11-24 for 0.1.1 (#420, with `release/0.1` cut from `v0.1.0`). Amended on 2026-11-24 for codemods (the new decision 10, #427); grilled that day (yes to all). Its tooling is built in 0.2, before the first breaking change lands on `main`. Amended on 2026-11-28 for standing release branches (decision 5 and the alternatives), from the branch-model grilling that day (Q1–Q6, yes to all), with `isoloop/web` taking the same model. Amended on 2026-12-07 for a new package's first publish (*A new package* in decision 6), from the maintainer's grilling that day (Q41a–i, yes to all). Amended on 2026-12-08 (accepted the same day, with [ADR 0029](0029-delivery-workflow.md)): decision 5 names the current `release/0.N` branch, not `release/0.1`. Amended on 2026-12-09 for trust entries (*Trust entries* in decision 6), from the maintainer's grillings of 2026-12-08 and 2026-12-09 (yes to all).
 - **Date:** 2026-11-17
 - **Builds on:** [ADR 0011](0011-dom-package.md) decision 8 (one Changesets `fixed` group), [ADR 0012](0012-isolates-built-apart.md) (the isolate seam and its `[FLOOR, VERSION]` check), and the release steps of #221 (Changesets pre mode `next`, the version PR, the Prerelease workflow).
 - **Plan:** [M4d](../plans/m4d-release.md), item 2's "semver policy for the protocol version vs package versions".
@@ -99,8 +99,8 @@ Rules: `ver.patch-branch`, `ver.fix-main-first`, `ver.small-backports`, `ver.rel
    - A stage job installs no dependencies and runs `npm stage publish` on those tarballs. It runs in the GitHub environment `npm`, which admits only `main` and such branches.
    - The run's summary is the approval checklist: the packages in the order below, with version, shasum and link.
 2. **Approve.** The maintainer approves each package on npmjs.com with 2FA.
-   - None is approved until all 13 are staged, scanned by npm and match the run.
-   - The order follows the dependencies: protocol, codec, dom and vite; then bus and runtime; then host, react and preact; then balancer, devtools, webmcp and the `isoloop` CLI.
+   - None is approved until all of them are staged, scanned by npm and match the run.
+   - The order follows the dependencies: protocol, codec, dom and vite; then bus and runtime; then host, react and preact; then balancer, devtools, webmcp, federation and the `isoloop` CLI.
 3. **Finish.** A second run checks every package on npm: the version, the dist-tag, the provenance, and the workflow, ref and commit that provenance attests. Only then does it make the annotated tag on the staged commit and, for a release, the GitHub Release.
 
 When it goes wrong:
@@ -114,10 +114,19 @@ Pages isn't part of a release. It serves a redirect to isoloop.dev, and `pages.y
 
 **What the gate is.** Each package trusts only `release.yml` in the environment `npm`, allowed to stage and neither to publish directly nor to change dist-tags. Tokens are disallowed. There is no fallback to a token or to a publish from someone's machine: if the gate doesn't work, the release waits. One exception is for a new package's placeholder (*A new package*, below).
 
-- **It stops** a publish without the maintainer's 2FA. That holds against a mistake, an agent or a job holding GitHub credentials, and a dependency that runs during the build.
+- **It stops** a publish without the maintainer's 2FA. That holds against a mistake, any tool or job holding GitHub credentials, and a dependency that runs during the build.
 - **It doesn't stop** a bad tarball from being staged, or approved. Anyone who can change `main` or the repository's settings can change what gets staged, and what a run's summary says about it. The approval is only as good as what the maintainer checks before giving it, and `finish` checks after the publish.
-- **It doesn't protect** the maintainer's npm account or a session signed in to it. So approvals and trust changes are made in the browser, and the machines agents work on stay signed out of npm.
+- **It doesn't protect** the maintainer's npm account or a session signed in to it. So approvals and trust changes are made in the browser, and the machines where automated tools run stay signed out of npm.
 - **It doesn't protect the tags.** The `tags` ruleset stops a tag moving or being deleted, not being created, so npm's provenance, not the tag, proves what was published.
+
+**Trust entries** (amended 2026-12-09). Each package has exactly one trust entry: `release.yml` in `isoloop/isoloop`, environment `npm`, stage only, with direct publishing and dist-tag changes both off.
+
+- **Who changes an entry, and when.** Only the maintainer adds or deletes an entry, and only in the browser: no script, workflow or command line adds or deletes one. When adding an entry, the maintainer notes its id and the time it was added (UTC). An entry is deleted only when it has expired (added more than 2 days ago, with nothing published through it) or is wrong (anything other than the one entry above: a second entry, another workflow, direct publishing or dist-tag changes allowed), and always before its replacement is added. No stage runs until the package's entry is right. When it's unclear whether an entry has expired or is wrong, nothing is deleted and no stage runs until the maintainer decides. A correct entry that a publish has used is removed only by an ADR decision.
+- **Expiry.** A new entry expires unless its first successful publish happens within 2 days; npm's docs give no expiry for a validated entry; an expired entry can't be used or edited.
+- **One entry, checked.** After any trust change, the maintainer checks in the browser that the package shows exactly the one entry above. If it doesn't, no stage runs, and the entry is handled as a wrong one. Nobody tests on a live package how many entries npm allows.
+- **Repository identity.** npm's docs say an entry's first successful publish binds it to the repository's immutable identity, and that the workflow file, the environment and a package's `repository.url` must match exactly. They don't say what a rename, transfer or recreation of the repository does. We take it that any of these, or renaming `release.yml` or the `npm` environment, or changing a package's `repository.url`, can stop the entries matching, while each still looks correct in the browser. Before any of these, the maintainer checks the trust entries. The only sign of a broken entry is a stage refused at sign-in, and then everything stops: nothing is added or deleted until the maintainer decides. If the repository's identity does change, every package's entry counts as wrong: each is deleted and added again, and all of them are approved within one 48-hour window.
+- **The 48 hours.** They apply to every new or re-added entry: the stage that first uses it is approved within 48 hours of the time the entry was added, counted from the earliest when there are several. If that can't be met, the entry is left to expire and is replaced as above. There's no direct publish and no token instead.
+- **Before each minor,** the maintainer checks in the browser that every package has exactly the one entry above. A mismatch is a wrong entry: no stage runs until it's fixed. `finish` checks provenance on every publish, but no check looks at the entries themselves, so only this one would catch an entry that has drifted.
 
 **Moving to it.** The gate holds only once it's the only way in, because npm accepts a publish that matches any one of a package's trust entries.
 
@@ -129,7 +138,7 @@ The rehearsal is also where these are found out, since npm's docs don't say or w
 
 - whether provenance survives an approval (`finish` fails if it doesn't);
 - how long the scan takes;
-- whether a staged and approved version counts as the publish a new trust entry needs within 2 days;
+- whether a staged and approved version counts as the publish a new trust entry needs within 2 days (answered 2026-11-27: `0.2.0-next.0`, staged and approved, validated its new entries; the approval still comes within 48 hours, since stage and approval can't be told apart);
 - whether a version can be staged again after a reject (if not, a failed stage means the next version);
 - whether the approval page shows the shasum to compare.
 
@@ -137,13 +146,13 @@ The rehearsal is also where these are found out, since npm's docs don't say or w
 
 1. **The placeholder.** The maintainer stage-publishes an empty `0.0.0` by hand, from a throwaway login. npm publishes `0.0.0-stage` publicly at stage time, and the maintainer approves `0.0.0`. The placeholder holds a README with only an `@next` install line and a link to the repo, and has no code.
 2. **Both versions are deprecated at once,** with "Placeholder. Install @isoloop/<pkg>@next until <first minor>".
-3. **Then the trust entry** is added (`release.yml`, environment `npm`, stage publish only), and only once the version PR is merged and the dry run is green. Approval must follow within 48 hours, because npm drops an entry that no publish has used within 2 days. If it expires, a new entry is added; entries are never edited or revoked.
+3. **Then the trust entry** is added (`release.yml`, environment `npm`, stage publish only), and only once the version PR is merged and the dry run is green. Approval must follow within 48 hours of adding it (*Trust entries*).
 4. **Every real version** still comes only from `release.yml`, with provenance, which `finish` enforces.
 5. **`latest` stays on the placeholder** until the package's first minor release.
 
 The first case is `@isoloop/federation`, for `0.3.0-next.2`.
 
-Rules: `ver.tag-per-version`, `ver.github-releases`, `ver.release-workflow`, `ver.stage-approve-finish`, `ver.approval-order`, `ver.stage-only-trust` (amended), `ver.pages-by-hand`, `ver.new-package-placeholder`
+Rules: `ver.tag-per-version`, `ver.github-releases`, `ver.release-workflow`, `ver.stage-approve-finish`, `ver.approval-order` (amended), `ver.stage-only-trust` (amended), `ver.pages-by-hand`, `ver.new-package-placeholder` (amended), `ver.one-trust-entry`, `ver.trust-entry-check`, `ver.trust-entry-changes`, `ver.trust-entry-deadline`, `ver.trust-entry-identity`
 
 ### 7. Guards in CI
 
@@ -194,7 +203,7 @@ Rules: `ver.codemod-rule`, `ver.codemod-gate`, `ver.migrate-command`, `ver.migra
 
 - **Every published version sorts in the order it was made.** `^0.1.0-next.0` ranges and npm's `next` behave as people expect.
 - **One version number answers "which build is this":** across packages, through the tag, and in each package's `CHANGELOG.md`.
-- **Every version costs the maintainer 13 approvals and a wait for npm's scan,** previews included (amended 2026-11-22). Previews will be fewer or slower, and a release can't go out while the maintainer is away.
+- **Every version costs the maintainer one approval per package and a wait for npm's scan,** previews included (amended 2026-11-22). Previews will be fewer or slower, and a release can't go out while the maintainer is away.
 - **A release can be partly public for a while** (amended 2026-11-22). Each approval moves that package's dist-tag at once. The order means a published package never depends on one that isn't published yet.
 - **A version can be on npm without its tag** until `finish` runs (amended 2026-11-22).
 - **The isolate seam check stays sound on 0.x** at the cost of one rule: a seam addition waits for a minor.
