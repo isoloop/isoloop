@@ -4,6 +4,7 @@
 // all three engines.
 import { createKernel, type Kernel, type KernelEvents } from '@isoloop/host';
 import { afterEach, describe, expect, inject, it, vi } from 'vitest';
+import { CHANNEL } from '../__fixtures__/remotes/lazy/channel';
 import { mfSource } from '../index';
 
 const bootstrap = `${new URL('../../../runtime/src/bootstrap.ts', import.meta.url).href}?worker_file&type=module`;
@@ -68,7 +69,7 @@ function visual(k: Kernel) {
   const subWarnings = (id: string) => shown(id, 'sub-warnings');
   const nover = (id: string) => shown(id, 'nover');
   const noverWarnings = (id: string) => shown(id, 'nover-warnings');
-  return { spawn, text, warnings, sub, subWarnings, nover, noverWarnings };
+  return { spawn, shown, text, warnings, sub, subWarnings, nover, noverWarnings };
 }
 
 async function crashOf(src: string): Promise<string> {
@@ -261,6 +262,37 @@ describe('isolates from Module Federation remotes', () => {
           ? ''
           : `mf: remote "${remote}" brought "iso-fixture-probe" 1.0.0, and the loader provides ${mine}; ${uses}`,
     });
+  });
+
+  // A lazy import in the remote's isolate whose chunk has dependencies (a
+  // chunk with imports, and CSS): Vite's preload helper looks for the page's
+  // document for those, which an isolate's worker doesn't have. The remote is
+  // built with `isoloop()`, as the guide's config is, so the import goes
+  // straight to the chunk, in a surface and headless.
+  it.each([
+    ['in a surface', true],
+    ['headless', false],
+  ])("loads the Vite remote's lazy chunks with dependencies, %s", async (_, inSurface) => {
+    const k = kernel();
+    const crashes: string[] = [];
+    k.on('isolate:crash', (e) => crashes.push(e.message));
+    const posted: unknown[] = [];
+    const channel = new BroadcastChannel(CHANNEL);
+    channel.addEventListener('message', (e: MessageEvent) => posted.push(e.data));
+    try {
+      const { spawn, shown } = visual(k);
+      if (inSurface) spawn('L', 'mf:vite/Lazy.isolate');
+      else k.spawn({ id: 'L', src: 'mf:vite/Lazy.isolate' });
+      // The message can come before the surface shows what the isolate rendered.
+      const done = () => posted.length > 0 && (!inSurface || shown('L', 'lazy') !== undefined);
+      await until(() => done() || crashes.length > 0);
+      expect(crashes).toEqual([]);
+      const got = 'a:shared+b:shared+styled';
+      expect(posted).toEqual([{ visual: inSurface, got }]);
+      if (inSurface) expect(shown('L', 'lazy')).toBe(got);
+    } finally {
+      channel.close();
+    }
   });
 
   it("doesn't claim a copy when an earlier remote already took the loader's", async () => {

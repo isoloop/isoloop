@@ -104,16 +104,18 @@ A worker makes its federation instance on its first `mf:` load. A pool's members
 
 A remote's exposed module is an ordinary isolate module: `export default defineIsolate(...)`. Build the remote with an **ES module entry**. A `var` entry, which is Rsbuild's default, fails in a worker, because the federation runtime mistakes the worker for a page. The loader imports the entry first and refuses one that isn't an ES module, with a message that names the remote and says how to build it.
 
-With Vite, `@module-federation/vite` emits an ES module entry:
+With Vite, `@module-federation/vite` emits an ES module entry. Add `isoloop()` from `@isoloop/vite` as well: without it, a lazy `import()` in the remote's code whose chunk has imports or CSS of its own runs Vite's preload helper, which looks for the page's `document`, and the isolate crashes ([hosting](hosting.md#how-an-isolate-loads)).
 
 ```ts
 // vite.config.ts
 import { defineConfig } from 'vite';
 import { federation } from '@module-federation/vite';
+import { isoloop } from '@isoloop/vite';
 
 export default defineConfig({
   build: { target: 'esnext' },
   plugins: [
+    isoloop(),
     federation({
       name: 'editor',
       filename: 'remoteEntry.js',
@@ -127,6 +129,8 @@ export default defineConfig({
   ],
 });
 ```
+
+On the remote's dev and preview servers, `isoloop()` also sends Isoloop's Content-Security-Policy with every response, as it does for an app ([hosting](hosting.md#content-security-policy)). The isolates that load the remote don't see it: a worker follows the policy sent with its own script, not the policies of the modules it imports. Pages that the remote's server shows do, such as a page for working on the remote alone. Pass `isoloop({ csp: false })` to send no policy.
 
 With Rsbuild, ask for the module format twice, in the plugin and in the output:
 

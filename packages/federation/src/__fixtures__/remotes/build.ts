@@ -4,7 +4,7 @@
 // as the federation project's global setup, so CI builds them on every run,
 // and serves them from their own origin, with CORS, as a team's remotes
 // would be: the tests get its URL as `inject('remotes')`.
-import { readFile, rm } from 'node:fs/promises';
+import { readdir, readFile, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, normalize } from 'node:path';
@@ -14,6 +14,10 @@ import { federation } from '@module-federation/vite';
 import { createRsbuild } from '@rsbuild/core';
 import { build } from 'vite';
 import type { TestProject } from 'vitest/node';
+// The plugin by its source, not by name: @isoloop/vite's own tests depend on
+// @isoloop/federation, so a dependency back would make a cycle.
+import { isoloop } from '../../../../vite/src/index';
+import { CHANNEL } from './lazy/channel';
 
 declare module 'vitest' {
   export interface ProvidedContext {
@@ -26,6 +30,9 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 const dist = `${here}dist/`;
 
 const exposes = { './Hello.isolate': './hello.ts' };
+// The Vite remotes also expose an isolate whose lazy imports have
+// dependencies: a chunk with imports, and CSS.
+const viteExposes = { ...exposes, './Lazy.isolate': './lazy.ts' };
 /** What a remote's build shares: the probe, and two of its subpaths. */
 type Sharing = { singleton: boolean; version?: string };
 
@@ -66,16 +73,44 @@ async function viteRemote(name: string, sharing: Sharing): Promise<void> {
       minify: false,
       rolldownOptions: { input: { stub: `${here}stub.js` } },
     },
+    // As the guide's remote config: `isoloop()` keeps Vite's preload helper
+    // out of lazy imports in a worker.
     plugins: [
+      ...isoloop(),
       federation({
         name: `${name}Remote`,
         filename: 'remoteEntry.js',
-        exposes,
+        exposes: viteExposes,
         shared: shareOf(sharing),
         dts: false,
       }),
     ],
   });
+  await checkLazy(`${dist}${name}/`);
+}
+
+/**
+ * Fails the setup if a Vite remote's build no longer has what `./Lazy.isolate`
+ * is there to test: lazy imports that preload dependencies, CSS among them,
+ * through a helper that skips them in a worker. Without that, the test would
+ * pass whether `isoloop()` works or not.
+ */
+async function checkLazy(out: string): Promise<void> {
+  const files = await readdir(out, { recursive: true });
+  const js = await Promise.all(
+    files.filter((f) => f.endsWith('.js')).map((f) => readFile(`${out}${f}`, 'utf8')),
+  );
+  const lazy = js.find((c) => c.includes(CHANNEL)) ?? '';
+  const problems = [
+    /__vitePreload\(.*, __vite__mapDeps\(\[\d/.test(lazy) ? '' : 'no lazy import with dependencies',
+    /__vite__mapDeps=.*\.css"/.test(lazy) && files.some((f) => f.endsWith('.css'))
+      ? ''
+      : 'no CSS among them',
+    js.some((c) => c.includes('typeof WorkerGlobalScope !== "undefined"'))
+      ? ''
+      : "no worker guard in Vite's preload helper",
+  ].filter(Boolean);
+  if (problems.length > 0) throw new Error(`${out}: ./Lazy.isolate has ${problems.join(', ')}`);
 }
 
 async function rsbuildRemote(
