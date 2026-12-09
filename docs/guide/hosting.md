@@ -12,6 +12,8 @@ Read it before deploying an app. In development, `@isoloop/vite` sends the heade
 2. The bootstrap `import()`s the isolate module at `manifest.src`. That URL can be on another origin, such as a CDN.
 3. The isolate replies `ready` within `heartbeat.readyTimeoutMs` (10 s by default), or it crashes with reason `ready_timeout`.
 
+An isolate's lazy `import()`s load in its worker too. In a Vite build, Vite preloads a lazy chunk's imports and CSS by adding `<link>` tags to the page. A worker has no page, so under `@isoloop/vite` a lazy `import()` that runs in a worker skips that step and loads the chunk, which imports what it needs as it runs. On the page, Vite preloads as usual.
+
 ## The bus worker and the contracts module
 
 The bus runs in its own worker, which the kernel starts before any isolate. It needs two URLs, given together:
@@ -119,6 +121,7 @@ Isolate modules on another origin load in CORS mode under either value, so the [
 - **A contracts module that fails to load isn't retried:** the bus fails and every isolate with it ([above](#the-bus-worker-and-the-contracts-module)).
 - **COEP `credentialless` doesn't isolate the page in Safari or Firefox for Android** ([above](#cross-origin-isolation)).
 - **The worker budget only warns.** It never blocks a spawn, and the right number depends on the device.
+- **CSS that an isolate's code imports isn't loaded.** A worker has no page to add a stylesheet to, so `import './panel.css'` in an isolate, or in a chunk it imports lazily, gives no styles. Pass the CSS to `ctx.styles` instead, as a string from `import css from './panel.css?inline'`.
 
 ## See also
 

@@ -424,6 +424,14 @@
       }
     },
     {
+      // The browser suite and its fixture app are an app that uses the
+      // plugin: they import Isoloop packages, as an app does.
+      "files": ["packages/vite/browser/**"],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    },
+    {
       // Vite's `?worker&url` imports give the built worker's URL as their
       // default export. Once `dist/` exists, import/default resolves the
       // package's worker script instead and finds no default export. An inline

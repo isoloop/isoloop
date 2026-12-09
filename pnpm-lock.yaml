@@ -654,6 +654,9 @@ importers:
       '@isoloop/bus':
         specifier: workspace:*
         version: link:../bus
+      '@isoloop/federation':
+        specifier: workspace:*
+        version: link:../federation
       '@isoloop/host':
         specifier: workspace:*
         version: link:../host
