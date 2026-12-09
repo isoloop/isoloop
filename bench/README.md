@@ -59,7 +59,7 @@ A local run is for finding out whether a change moves something. Its figures com
 
 ### On bench machine 1
 
-`bench/gate/server-run.sh` does a full run there. The maintainer asks for it ("run the gate on #NNN"); a session does these steps:
+`bench/gate/server-run.sh` does a full run there, on the maintainer's word for that run ("run the gate on #NNN"). The steps:
 
 1. Copy the code of the PR's head to the machine with `git archive` and `scp`, and unpack it. The copy has no `.git`, so pass the two commits yourself.
 2. Run the script with the environment variables below. Anything after the script name goes to `run.ts`.
@@ -147,7 +147,7 @@ node bench/gate/post.ts --pr <number> --baseline bench/baselines/0.2.0.json --cu
 
 ### Accepting a regression
 
-The maintainer accepts a regression in the session that runs the gate, naming the metric and the reason. The session then runs `compare.ts` or `post.ts` again with `--accept "<metric>: <reason>"`. The metric is an id such as `throughput.memory.deliveredPerSec` (every engine) or `id@engine` (one engine). The status becomes `accepted` and the report records "accepted by the maintainer: <reason>". An `--accept` that matches no failing metric is listed in the report as unused. Accepting doesn't change the baseline: baselines move only as described next.
+The maintainer accepts a regression by naming the metric and the reason. `compare.ts` or `post.ts` is then run again with `--accept "<metric>: <reason>"`. The metric is an id such as `throughput.memory.deliveredPerSec` (every engine) or `id@engine` (one engine). The status becomes `accepted` and the report records "accepted by the maintainer: <reason>". An `--accept` that matches no failing metric is listed in the report as unused. Accepting doesn't change the baseline: baselines move only as described next.
 
 ## Baselines
 
