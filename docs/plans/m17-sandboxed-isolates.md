@@ -2,7 +2,7 @@
 
 ## Why and where
 
-Today an isolate's worker runs on the page's origin, so it can `fetch` with the user's cookies, read and write IndexedDB, the Cache API and OPFS, and use `BroadcastChannel` and `navigator.locks`. The [system design](../design/system-design.md#11-security-posture) (§11) and [RFC 0001](../rfcs/0001-threaded-runtime.md#problem-goals-and-non-goals) plan an iframe tier for code you don't trust, and no milestone covered it until now.
+Today an isolate's worker runs on the page's origin, so it can `fetch` with the user's cookies, read and write IndexedDB, the Cache API and OPFS, and use `BroadcastChannel` and `navigator.locks`. The [system design](../design/system-design.md#11-security-posture) (§11) and [RFC 0001](../rfcs/0001-threaded-runtime.md#problem-goals-and-non-goals) plan an iframe tier for code you don't trust, and no milestone covered it before 2026-12-06.
 
 Planned for `0.4.0`, before the next adapters: the sandbox changes how an isolate's worker starts and how pools work, so it settles before [M6 Vue, Svelte and Solid adapters](m6-adapters.md) build on it, and the adapter conformance suite can run each new adapter in both tiers. If M17 isn't ready for `0.4.0`, it moves to `0.5.0`, ahead of [M12 Tauri](m12-tauri.md), and the targets of its rules move with it ([releases table](roadmap.md#releases)). Added on 2026-12-06 and confirmed on 2026-12-09.
 
@@ -16,8 +16,8 @@ An app can run an isolate whose code it doesn't trust in an opaque-origin sandbo
 
 **Depends on:**
 
-- **`kernel.respond`,** from `0.3.0` ([M9 Large-file editor](m9-large-file-editor.md) row L6, ADR 0030): requestable topics the host answers are how a sandboxed isolate reaches anything outside the bus.
-- **[M11 Pure kernel core](m11-pure-kernel-core.md) and [M14 Big-file split](m14-big-file-split.md),** which run before `0.4.0` and change the same areas (next item).
+- **`kernel.respond`,** planned for `0.3.0` with [M9 Large-file editor](m9-large-file-editor.md) (row L6 and ADR 0030, in their own PR): requestable topics the host answers are how a sandboxed isolate reaches anything outside the bus.
+- **[M11 Pure kernel core](m11-pure-kernel-core.md) and [M14 Big-file split](m14-big-file-split.md),** which run alongside `0.3.0` and change the same areas (next item).
 
 **Touches:** provisional, set at gate 2. Likely `packages/host` (the loader, worker start-up, pools) and `packages/balancer`, the same areas M11 and M14 restructure: the planning check for overlaps has to look at worker start-up, the loader, pools and the balancer.
 
@@ -27,7 +27,7 @@ ADR 0031 is still to be written. It goes to review as *Proposed* in its own PR. 
 
 - **Opt-in per isolate,** for example a manifest field `trust: 'first-party' | 'sandboxed'`. First-party stays the default.
 - **An opaque origin:** the loader creates a hidden frame with `sandbox="allow-scripts"` (no `allow-same-origin`), which starts the isolate's worker from a `blob:` URL. The worker can't read the host's cookies, storage or OPFS, and has no storage of its own.
-- **Input and output through the bus only:** requestable topics answered by the host with `kernel.respond` (from `0.3.0`, ADR 0030), checked by grants.
+- **Input and output through the bus only:** requestable topics answered by the host with `kernel.respond` (planned for `0.3.0`, ADR 0030 in its own PR), checked by grants.
 - **Pools and the balancer stay within one tier.** For pooled isolates, sandboxing is per pool.
 - **Relay or hand over.** Design §11 says the frame "forwards the same protocol"; the starting point here is a frame that hands the worker's ports over after set-up, so no message passes through it afterwards. The ADR settles which one, and updates §11 to match.
 
@@ -41,6 +41,7 @@ ADR 0031 is still to be written. It goes to review as *Proposed* in its own PR. 
 6. Errors and kills: the host can't see the worker's `error` event directly. Does the frame relay it, and does removing the frame end the worker?
 7. Cost: memory and start-up per frame, measured on the [M13 Benchmark gate](m13-benchmark-gate.md) bench.
 8. Is M17 part of the [1.0 done-when](roadmap.md#the-10-done-when)?
+9. Does the adapter conformance suite run each adapter in both tiers, and from which adapter on?
 
 ## Related
 

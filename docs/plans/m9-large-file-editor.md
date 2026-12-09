@@ -253,7 +253,7 @@ Where the editor's next stages land. Each is a new `editor-v*` tag after its mil
 | `0.6.0`–`0.8.0` | [M6 adapters](m6-adapters.md) | Optional: an editor remote rebuilt in Vue, Svelte or Solid, swapped in through Module Federation |
 | `1.x` or `2.0` | [M16 Native runtimes](m16-native-runtimes.md) | The engine run natively in the Tauri shell, compared with WASM and TypeScript on the same files |
 | `2.0.0` | [Node, Bun and server-side rendering](roadmap.md#towards-20-node-bun-and-server-side-rendering) | The same engine on a server, parsing a file with no page |
-| First minor from `0.6.0` to `1.0.0` after WebMCP ships without a flag | [M7 WebMCP to stable](m7-webmcp-stable.md) | The engine's queries as agent tools |
+| Floating: first minor from `0.6.0` to `1.0.0` after WebMCP ships without a flag | [M7 WebMCP to stable](m7-webmcp-stable.md) | The engine's queries as agent tools |
 | Not scheduled | A second engine for plain-text log lines | Logfmt or a pattern per line, to JSON. `editor-v0.1.0` parses NDJSON only (decision 39) |
 
 ## Open risks

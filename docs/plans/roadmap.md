@@ -42,7 +42,7 @@ flowchart LR
   M10 --> V03["0.3.0"]
   M8 -. "W3: shared watch slots" .-> M5
   V03 --> M17
-  M9 -. "kernel.respond (L6)" .-> M17
+  M9 -. "kernel.respond, planned (L6)" .-> M17
   M17 -- "release order" --> M12
   M11 --> M12
   M5 -. "segment code reused" .-> M12
