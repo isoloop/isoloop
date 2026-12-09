@@ -104,7 +104,7 @@ A worker makes its federation instance on its first `mf:` load. A pool's members
 
 A remote's exposed module is an ordinary isolate module: `export default defineIsolate(...)`. Build the remote with an **ES module entry**. A `var` entry, which is Rsbuild's default, fails in a worker, because the federation runtime mistakes the worker for a page. The loader imports the entry first and refuses one that isn't an ES module, with a message that names the remote and says how to build it.
 
-With Vite, `@module-federation/vite` emits an ES module entry. Add `isoloop()` from `@isoloop/vite` as well: without it, a lazy `import()` in the remote's code whose chunk has imports or CSS of its own runs Vite's preload helper, which looks for the page's `document`, and the isolate crashes ([hosting](hosting.md#how-an-isolate-loads)).
+With Vite, `@module-federation/vite` emits an ES module entry. Add `isoloop()` from `@isoloop/vite` as well: without it, a lazy `import()` in the remote's code whose chunk has imports or CSS of its own runs Vite's preload helper, which looks for the page's `document`, and the isolate crashes ([hosting](hosting.md#how-an-isolate-loads)). With `isoloop()`, the chunk loads, though CSS it imports isn't applied ([Limits](#limits)).
 
 ```ts
 // vite.config.ts
@@ -253,6 +253,7 @@ It keeps one federation instance, prints the same messages, and `add(remotes)` r
 - **One federation instance per worker.** A pool's members share it. An isolate in a worker of its own makes its own. A member of a pool that restarts alone, while the pool's worker keeps running, reuses the worker's instance. When the worker itself restarts, as when the isolate has a worker of its own or a pool crashes, the new worker makes a new instance, and the entry loads again, from the HTTP cache when the remote's headers allow it.
 - **Shared modules are held once per worker, not across workers.** A shared module is downloaded once per page, but each worker that runs a remote holds a copy. Pools put several isolates in one worker, so they share it ([pools](pools.md)).
 - **The loader entry is yours to keep current.** It lists the shared modules and their versions by hand, and a drift from the remotes' versions shows only as the message above.
+- **CSS that a remote's code imports isn't applied** in an isolate, and under `vite dev` an isolate whose code imports CSS fails to load from the remote's dev server. Pass the CSS to `ctx.styles` as a string instead: with Vite, `import css from './panel.css?inline'` gives it ([hosting](hosting.md#limits)).
 - **The CSP needs the remotes' origins** in `worker-src` and `script-src`, and in `connect-src` when the remote's code makes requests of its own. It's sent as a header, not a `<meta>` tag.
 - **Experimental.** `KernelConfig.sources` and `@isoloop/federation` may change before 1.0.
 
