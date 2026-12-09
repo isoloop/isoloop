@@ -187,6 +187,8 @@ function holdPort(
       for (const msg of held.held.splice(0)) h(msg);
     },
     close() {
+      // What a closed port buffered is dropped: its isolate was stopped before the broker took it.
+      held.held.length = 0;
       port.close();
     },
   };
