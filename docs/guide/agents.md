@@ -70,7 +70,7 @@ createKernel({
 
 ## Answering a tool call
 
-An isolate answers a tool call the way it answers any request: it subscribes to the topic and replies to records that carry `req`. Markets' alerts isolate:
+An isolate answers a tool call the way it answers any request: it subscribes to the topic and replies to records that carry `req`. The host can't answer a tool: `kernel.respond` refuses a topic exposed to agents with `invalid`, so tool calls never run on the main thread. Markets' alerts isolate:
 
 ```ts
 import { defineIsolate } from '@isoloop/runtime';
@@ -132,7 +132,7 @@ const reply = await kernel.request(tool.topic, { symbol: 'BTC-USD' }, {
 | `key` | The request record's key. |
 
 It rejects with a `BusError`:
-- `no_responder` at once when no isolate could answer: none has a subscribe grant for the topic, or every one that has is stopped or `failed`. Passing this check doesn't promise a reply.
+- `no_responder` at once when nothing could answer: the host has no responder for the topic (`kernel.respond`), and no isolate has a subscribe grant for it, or every one that has is stopped or `failed`. Passing this check doesn't promise a reply.
 - `timeout` after `timeoutMs`. An isolate that restarts within the timeout still gets the request and can answer it.
 - `aborted` when `signal` aborts.
 - `dropped` at once when the topic's retention removed the request before the bus handed it to any subscriber, as in a burst of more calls than the topic keeps. A request already delivered stays its responder's to answer.

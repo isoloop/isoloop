@@ -8,7 +8,7 @@ Use the bus for everything that crosses between isolates, and between isolates a
 
 - **State others read:** a compacted topic keeps the latest record per key, so a widget that starts late reads the current value from `earliest`.
 - **Work to share out:** a consumer group splits a topic's records among its members (`@experimental`).
-- **A question with one answer:** request and reply on a topic with a `reply` schema (`@experimental`).
+- **A question with one answer:** request and reply on a topic with a `reply` schema (`@experimental`). The host can answer too, for work that has to run on the main thread.
 - **State that must survive a reload:** a `persistent` topic.
 
 It isn't a database or a queue between tabs. Each tab has its own bus ([Limits](#limits)).
@@ -17,7 +17,7 @@ To declare topics and schemas, see [contracts and grants](contracts.md). To give
 
 ## Where the bus runs
 
-The kernel starts the bus worker before any isolate. Each isolate gets a `MessageChannel` of its own to it, so records go from an isolate's worker to the bus worker and on to the subscribers' workers without passing through the main thread. The records that do reach the main thread are the host's own: `kernel.publish`, `kernel.subscribe` and `kernel.request`.
+The kernel starts the bus worker before any isolate. Each isolate gets a `MessageChannel` of its own to it, so records go from an isolate's worker to the bus worker and on to the subscribers' workers without passing through the main thread. The records that do reach the main thread are the host's own: `kernel.publish`, `kernel.subscribe`, `kernel.request` and `kernel.respond`.
 
 The bus worker runs only Isoloop's code, never an isolate's. It checks each publish against the isolate's **grants**, the topic's schema and size limit, and appends the validated output to the topic's log ([diagram: a record through the bus](../diagrams/bus-publish.html)).
 
@@ -356,7 +356,49 @@ The rules:
 - **`dropped`:** a request is a record, so retention can remove it. When a burst of requests pushes older ones out of the log before the bus handed them to any subscriber, their requesters get `dropped` at once, rather than waiting for the timeout. A request already delivered is its responder's to answer. Size a requestable topic's `retention` for its largest burst.
 - **A responder that restarts within the timeout** gets the request again when it subscribes with `from: 'committed'` or `earliest`, and can answer it.
 
-From the host, `kernel.request` is the same call, with two more codes: `no_responder` at once when no isolate that could answer is alive, and `aborted` when its `signal` aborts. It's `@experimental`. See [tools for agents](agents.md#calling-from-the-host-kernelrequest).
+From the host, `kernel.request` is the same call, with two more codes: `no_responder` at once when nothing could answer (no host responder, and no isolate that could answer is alive), and `aborted` when its `signal` aborts. It's `@experimental`. See [tools for agents](agents.md#calling-from-the-host-kernelrequest).
+
+### Answering from the host
+
+Some answers can only come from the main thread: an API that needs `window`, or an engine your app runs there. `kernel.respond(topic, handler)` answers a requestable topic from the host, and returns `off()`. It's `@experimental`. Callers don't change: isolates call `ctx.bus.request`, the host calls `kernel.request`, and neither sees who answered.
+
+```ts
+import { topic } from '@isoloop/bus';
+import { z } from 'zod';
+
+// In the contracts module: a topic the main thread answers.
+export const clipboardText = topic('app.clipboard.text.v1', {
+  schema: z.object({}),
+  reply: z.union([
+    z.object({ ok: z.literal(true), text: z.string() }),
+    z.object({ ok: z.literal(false), reason: z.string() }),
+  ]),
+  retention: { kind: 'last-n', n: 100 },
+});
+
+// In the app, right after createKernel, before spawning the isolates that ask.
+const off = kernel.respond(clipboardText, async () => {
+  try {
+    return { ok: true as const, text: await navigator.clipboard.readText() };
+  } catch (err) {
+    // A failure the caller hears at once, as a value the reply schema allows.
+    return { ok: false as const, reason: String(err) };
+  }
+});
+```
+
+- **Call it right after `createKernel`,** before spawning the isolates that request the topic. The responder reads from `latest`, so a request appended before it subscribed isn't delivered to it, and its caller waits out its timeout. A `kernel.request` made right after `respond` waits until the responder has subscribed.
+- **The handler** gets the request's value, checked against the topic's schema, and `{ id, from, via, key, signal }`: the caller's request id, the caller's isolate id or `'host'`, the agent transport when one made the call, and the record's key. What it returns, or what its promise resolves with, is the reply. The bus checks it against the `reply` schema, and one that fails it answers the caller with `reply_invalid`.
+- **It checks the topic at the call.** `respond` throws a `BusError` at once and registers nothing: `forbidden` for `isoloop.*` topics, `bus_unavailable` without contracts, `unknown_topic`, `not_requestable` for a topic with no `reply` schema, and `invalid` when the topic already has a host responder or is exposed to agents. A topic has one host responder at a time: call `off()` before registering another. A tool is answered from an isolate.
+- **Requests take the bus's usual path,** the host's own included: they're in the log and the inspection feed sees them, and timeouts and `via` work as for any request. A `kernel.request` to the host's own responder costs two trips to the bus worker.
+- **`no_responder` counts it.** While the topic has a host responder, from `respond` until `off()`, `kernel.request` doesn't fail with `no_responder`, during a bus restart included.
+- **Handlers run at once.** Each one starts when its request arrives, so a slow request holds up none behind it, and replies go out in any order.
+- **Every handler must settle.** The responder commits every request before the oldest one still running. A handler that never settles holds that commit: about 1,000 later requests are still answered, then the responder gets nothing more until it settles.
+- **A handler that throws or rejects** is logged with `console.error` and sends nothing, so its caller waits out its timeout (30 s by default for `kernel.request`). Return a failure as a value the `reply` schema allows, as above.
+- **With isolates answering the topic too,** every responder's handler runs on every request, and the first reply the bus receives settles it, valid or not. The later ones get `already_replied`, which `kernel.respond` doesn't log.
+- **Records cross the main thread** for the topics the host responds to, and only those.
+- **`off()`** stops new requests at once, and the topic is free for a new `respond`. Handlers already running still send their replies, and the responder's bus connection closes after the last one.
+- **`signal`** aborts when the reply can no longer be delivered: on `kernel.destroy()`, or when the bus worker that delivered the request dies. It doesn't abort on `off()`, nor when the caller times out or aborts. Pass it to the work the handler starts.
 
 ## Handlers must be idempotent
 
@@ -364,7 +406,7 @@ Delivery is at least once. A record can reach a handler more than once, so a han
 
 - **An isolate crashes or restarts.** Up to one commit interval of records it had already handled come again with `from: 'committed'`, because the last commit hadn't gone out.
 - **A group member leaves.** Its unsettled records go to the others, some of which it may have handled.
-- **The bus restarts.** A persistent topic redelivers up to one interval of records ([below](#when-the-bus-worker-crashes)).
+- **The bus restarts.** A persistent topic redelivers up to one interval of records ([below](#when-the-bus-worker-crashes)). A request whose answer the old bus never passed on is sent again by its caller, so its responder answers it again, `kernel.respond` handlers included.
 - **A handler throws.** The record and those after it aren't committed, so they come again at the next start.
 
 Make the effect idempotent: write to a place named by something in the record (an id in the value) instead of appending, and have the other side ignore an id it has seen. Don't rely on `offset` for that on a memory topic, because a bus restart starts it again from 0.
@@ -409,6 +451,8 @@ Isolates keep running. Each one gets a new port to the new bus as soon as it boo
 2. **Re-sends every publish and request the old bus never answered,** in order. While the new bus loads, it buffers what arrives. A persistent topic recognises a publish it already wrote and answers with the original offset, without appending it again. Past 1,000 unanswered calls, new ones reject with `bus_unavailable`.
 3. **Drops the commits it hadn't sent.** A persistent topic redelivers up to one commit interval of records, as after a crash.
 
+A **host responder** (`kernel.respond`) comes back with no code of yours. It's bound to the new bus before the kernel sends its calls again and before isolates reconnect, so the re-sent requests reach it. Its handlers still running for the old bus see `signal` abort, and their replies are dropped. The handler then runs again for the re-sent request, so make it idempotent by `id`, and count a run still in progress as taken.
+
 A **memory topic** is gone with the old bus. Each subscription to it gets `onReset`, then records from the new bus. Clear whatever you built from the topic there (`useTopic` in the React and Preact adapters does). An isolate that can't handle that sets `bus: { onReset: 'restart' }` in its manifest, and the kernel restarts it instead.
 
 If the new bus crashes while it loads, or within 2 s of becoming ready, twice in a row, the next one starts in **safe mode**. For each persistent topic it sets the newest segment aside, renamed to `<segment>.quarantined` and never deleted, and starts from the one before. The kernel emits `bus:recovered` with the quarantined names.
@@ -428,6 +472,9 @@ If the new bus crashes while it loads, or within 2 s of becoming ready, twice in
 - **1,000 calls waiting.** Past it, `publish` and `request` reject with `bus_unavailable`; see [publishing many records at once](#publishing-many-records-at-once).
 - **A restart limit.** Past the bus's [restart limit](#when-the-bus-worker-crashes) (by default, a 4th crash unless it ran 60 s or more before one of them), the bus is down for good until the page reloads.
 - **An isolate's own request doesn't check for a responder.** With nobody answering, it waits for its timeout. Only `kernel.request` fails at once with `no_responder`.
+- **`kernel.respond` misses requests made before it subscribed.** Their callers wait out their timeouts. Call it before spawning the isolates that request its topic.
+- **A host responder on a persistent topic can miss requests across a bus crash** that happens before its first commit reaches the bus: the requests already in the log aren't delivered to it again, and their callers wait out their timeouts. The window runs from `respond` until about one commit interval after its first request settles.
+- **One host responder per topic, and none for a topic exposed to agents.**
 
 ## See also
 
