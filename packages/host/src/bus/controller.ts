@@ -163,7 +163,8 @@ export interface BusController {
    * `signal` aborts on `destroy()` and when the bus that delivered the
    * request dies.
    * @returns `off()`: unsubscribes at once; running handlers still reply,
-   *   and the connection detaches, its offsets dropped, after the last one.
+   *   and the connection detaches, its offsets dropped, once the last one
+   *   has settled and the bus has answered its reply.
    */
   respond(topic: string, handler: (r: BusRecord, signal: AbortSignal) => unknown): () => void;
   /**
@@ -264,7 +265,13 @@ type Responder = {
   highest: number;
   /** Handlers running for requests the live bus delivered. */
   runs: Set<RespondRun>;
-  /** `off()` was called: it detaches once `runs` is empty. */
+  /**
+   * Ids of the replies sent on `port` that the bus hasn't answered yet. A
+   * stopped responder waits for them, so its `detach`, sent on the control
+   * port, can't reach the bus before a reply sent on this one.
+   */
+  replies: Set<string>;
+  /** `off()` was called: it detaches once `runs` and `replies` are empty. */
   stopped: boolean;
   /** Generation of the bus it's bound to; `-1` before its first bind. */
   gen: number;
@@ -370,6 +377,8 @@ export function createBusController(o: BusControllerOptions): BusController {
     for (const [id, r] of responders) {
       for (const job of r.runs) job.ac.abort();
       r.runs.clear();
+      // The dead bus answers no reply.
+      r.replies.clear();
       // Held requests count as sent to the dead bus: the loop below re-sends them.
       r.held.length = 0;
       r.subscribing = undefined;
@@ -704,6 +713,7 @@ export function createBusController(o: BusControllerOptions): BusController {
     r.gen = gen;
     r.running = createRunning();
     r.highest = -1;
+    r.replies.clear();
     port.addEventListener('message', (e: MessageEvent<unknown>) => {
       const msg = e.data;
       if (r.port !== port || !isBusToIsolate(msg)) return;
@@ -721,6 +731,7 @@ export function createBusController(o: BusControllerOptions): BusController {
           console.error(
             `[isoloop] kernel.respond: the bus refused a reply on ${r.topic}: ${msg.p.error.message}`,
           );
+        if (msg.re !== undefined && r.replies.delete(msg.re)) endIfDone(r);
         return;
       }
       // After off(), nothing new starts (decision 7).
@@ -758,7 +769,7 @@ export function createBusController(o: BusControllerOptions): BusController {
       // Forgotten when its bus died: nothing to commit on the new one.
       if (!r.runs.delete(job)) return;
       if (r.stopped) {
-        if (r.runs.size === 0) endResponder(r.id, true);
+        endIfDone(r);
         return;
       }
       const moved = r.running.settle(token);
@@ -771,13 +782,16 @@ export function createBusController(o: BusControllerOptions): BusController {
     }
     r.runs.add(job);
     const reply = (value: unknown): void => {
-      if (r.runs.has(job))
+      if (r.runs.has(job)) {
+        const id = `respond${++replyIds}`;
+        r.replies.add(id);
         port.postMessage({
           v: 1,
           t: 'reply',
-          id: `respond${++replyIds}`,
+          id,
           p: { topic: r.topic, offset: rec.offset, value },
         });
+      }
       settled();
     };
     const failed = (err: unknown): void => {
@@ -792,6 +806,15 @@ export function createBusController(o: BusControllerOptions): BusController {
       return;
     }
     Promise.resolve(out).then(reply, failed);
+  };
+
+  /**
+   * Ends a stopped responder once no handler runs and the bus has answered
+   * every reply it sent (decision 7). The wait for those answers ends when
+   * they come, or when the bus dies (`kill`) or the kernel is destroyed.
+   */
+  const endIfDone = (r: Responder): void => {
+    if (r.stopped && r.runs.size === 0 && r.replies.size === 0) endResponder(r.id, true);
   };
 
   /** Ends a stopped responder's connection, detaching it with its offsets dropped when a bus runs. */
@@ -1025,6 +1048,7 @@ export function createBusController(o: BusControllerOptions): BusController {
         running: createRunning(),
         highest: -1,
         runs: new Set(),
+        replies: new Set(),
         stopped: false,
         gen: -1,
         subscribing: undefined,
@@ -1040,7 +1064,7 @@ export function createBusController(o: BusControllerOptions): BusController {
         r.committer?.dispose();
         if (r.port && r.gen === gen && worker)
           r.port.postMessage({ v: 1, t: 'unsubscribe', p: { topic } });
-        if (r.runs.size === 0) endResponder(id, true);
+        endIfDone(r);
       };
     },
 
@@ -1088,6 +1112,7 @@ export function createBusController(o: BusControllerOptions): BusController {
       for (const r of responders.values()) {
         for (const job of r.runs) job.ac.abort();
         r.runs.clear();
+        r.replies.clear();
         r.committer?.dispose();
         r.port?.close();
       }

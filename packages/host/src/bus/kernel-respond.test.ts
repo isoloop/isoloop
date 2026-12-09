@@ -87,6 +87,9 @@ function gate() {
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
+/** The code of a `BusError`, or `undefined` for anything else. */
+const codeOf = (e: unknown): string | undefined => (e instanceof BusError ? e.code : undefined);
+
 describe('kernel.respond: the call', () => {
   it('answers with what the handler returns; the handler gets the value, id, from, via, key and a signal', async () => {
     const kernel = setup();
@@ -184,12 +187,16 @@ describe('kernel.respond: the call', () => {
     expect(logged).toEqual(expect.arrayContaining(['Error: thrown', 'Error: rejected']));
   });
 
-  it('a reply that fails the reply schema answers the caller with reply_invalid', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+  it('a reply that fails the reply schema answers the caller with reply_invalid, and the refusal is logged', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const kernel = setup();
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an invalid reply on purpose
     kernel.respond(page, () => ({ nope: true }) as unknown as Answer);
     expect((await rejection(kernel.request(page, { n: 1 }))).code).toBe('reply_invalid');
+    await vi.waitUntil(() => error.mock.calls.length > 0);
+    expect(String(error.mock.calls[0]?.[0])).toMatch(
+      /the bus refused a reply on respond\.page\.v1/,
+    );
   });
 
   it('runs handlers at once: a slow request holds up none behind it', async () => {
@@ -262,6 +269,56 @@ describe('kernel.respond: off()', () => {
     expect(signals[0]?.aborted).toBe(false);
     slow.open();
     expect(await owed).toEqual({ n: 1, by: 'old' });
+  });
+
+  it('the reply of the last handler running at off() reaches its caller', async () => {
+    const kernel = setup();
+    let timeouts = 0;
+    for (let i = 0; i < 10; i++) {
+      const slow = gate();
+      let started = false;
+      const off = kernel.respond(page, async (v) => {
+        started = true;
+        await slow.promise;
+        return { n: v.n, by: 'old' };
+      });
+      const call = kernel.request(page, { n: i }, { timeoutMs: 500 });
+      // oxlint-disable-next-line no-await-in-loop -- one responder at a time, each stopped mid-request
+      await vi.waitUntil(() => started);
+      off();
+      slow.open();
+      // oxlint-disable-next-line no-await-in-loop -- one responder at a time, each stopped mid-request
+      const got = await call.then(
+        (v) => v,
+        (e: unknown) => e,
+      );
+      if (codeOf(got) === 'timeout') timeouts++;
+      else expect(got).toEqual({ n: i, by: 'old' });
+    }
+    expect(timeouts).toBe(0);
+  });
+
+  it('a refused reply from the last handler running at off() is logged', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const kernel = setup();
+    const slow = gate();
+    let started = false;
+    const off = kernel.respond(page, async () => {
+      started = true;
+      await slow.promise;
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an invalid reply on purpose
+      return { nope: true } as unknown as Answer;
+    });
+    const call = rejection(kernel.request(page, { n: 1 }, { timeoutMs: 2000 }));
+    await vi.waitUntil(() => started);
+    off();
+    await sleep(50);
+    slow.open();
+    expect((await call).code).toBe('reply_invalid');
+    await vi.waitUntil(() => error.mock.calls.length > 0);
+    expect(String(error.mock.calls[0]?.[0])).toMatch(
+      /the bus refused a reply on respond\.page\.v1/,
+    );
   });
 
   it("doesn't abort the signal when the caller times out", async () => {

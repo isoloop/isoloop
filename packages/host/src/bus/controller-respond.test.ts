@@ -33,6 +33,7 @@ const scriptedBus = URL.createObjectURL(
             const answer = () => port.postMessage({ v: 1, t: 'result', re: d.id, p: { ok: true, value: null } });
             if (d.id === undefined) return;
             if (d.t === 'subscribe' && ${JSON.stringify([HELD, HELD_TOO])}.includes(d.p.topic)) held.push(answer);
+            else if (d.t === 'reply' && holdReplies) held.push(answer);
             else answer();
           };
           return;
@@ -41,8 +42,10 @@ const scriptedBus = URL.createObjectURL(
         if (m.t === 'boot') self.postMessage({ v: 1, t: 'ready', p: {} });
       });
       const held = [];
+      let holdReplies = false;
       cmd.onmessage = (e) => {
-        if (e.data.release) for (const answer of held.splice(0)) answer();
+        if (e.data.holdReplies) holdReplies = true;
+        else if (e.data.release) for (const answer of held.splice(0)) answer();
         else ports.get(e.data.to)?.postMessage(e.data.msg);
       };`,
     ],
@@ -62,6 +65,7 @@ const noop = (): void => {};
 const controllers: BusController[] = [];
 const channels: BroadcastChannel[] = [];
 afterEach(() => {
+  vi.restoreAllMocks();
   for (const c of controllers.splice(0)) c.destroy();
   for (const ch of channels.splice(0)) ch.close();
 });
@@ -112,11 +116,15 @@ async function setup(o: { commitIntervalMs?: number } = {}) {
     if (id === undefined) throw new Error('no respond connection');
     return id;
   };
-  /** Confirms every subscribe to `HELD` the bus is holding. */
+  /** Confirms every subscribe to `HELD`, and every reply, the bus is holding. */
   const release = (): void => {
     cmd.postMessage({ release: true });
   };
-  return { c, log, deliver, connId, release, ready: () => ready };
+  /** From now on the stand-in bus answers a `reply` only on `release()`. */
+  const holdReplies = (): void => {
+    cmd.postMessage({ holdReplies: true });
+  };
+  return { c, log, deliver, connId, release, holdReplies, ready: () => ready };
 }
 
 const req = (offset: number, n = offset): BusRecord => ({
@@ -227,6 +235,82 @@ describe('BusController.respond', () => {
     const mine = log.filter((l) => l.on === id || l.t === 'detach');
     expect(mine.map((l) => l.t)).toEqual(['subscribe', 'unsubscribe', 'reply', 'detach']);
     expect(log.find((l) => l.t === 'detach')?.p).toEqual({ isolateId: id, keepOffsets: false });
+  });
+
+  it("after off(), a record delivered on the open port doesn't run the handler", async () => {
+    const { c, log, deliver, connId } = await setup();
+    const slow = gate();
+    const seen: number[] = [];
+    const off = c.respond(TOPIC, async (r) => {
+      seen.push(r.offset);
+      await slow.promise;
+      return { n: r.offset, by: 'host' };
+    });
+    const id = await connId();
+    deliver(id, 1, [req(0)]);
+    await vi.waitUntil(() => seen.length === 1);
+    off();
+    await vi.waitUntil(() => log.some((l) => l.on === id && l.t === 'unsubscribe'));
+    deliver(id, 2, [req(1)]);
+    await tick();
+    expect(seen).toEqual([0]);
+    slow.open();
+    await vi.waitUntil(() => log.some((l) => l.t === 'detach'));
+    expect(log.filter((l) => l.on === id && l.t === 'reply').map((l) => l.p?.offset)).toEqual([0]);
+  });
+
+  it("after off(), detaches only once the bus has answered the last handler's reply", async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { c, log, deliver, connId, release, holdReplies } = await setup();
+    holdReplies();
+    const slow = gate();
+    let started = false;
+    const off = c.respond(TOPIC, async (r) => {
+      started = true;
+      await slow.promise;
+      return { n: r.offset, by: 'host' };
+    });
+    const id = await connId();
+    deliver(id, 1, [req(0)]);
+    await vi.waitUntil(() => started);
+    off();
+    slow.open();
+    await vi.waitUntil(() => log.some((l) => l.on === id && l.t === 'reply'));
+    await tick();
+    expect(log.some((l) => l.t === 'detach')).toBe(false);
+    release();
+    await vi.waitUntil(() => log.some((l) => l.t === 'detach'));
+    expect(log.find((l) => l.t === 'detach')?.p).toEqual({ isolateId: id, keepOffsets: false });
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it("off() right after the last reply went out waits for the bus's answer to it", async () => {
+    const { c, log, deliver, connId, release, holdReplies } = await setup();
+    holdReplies();
+    const off = c.respond(TOPIC, (r) => ({ n: r.offset, by: 'host' }));
+    const id = await connId();
+    deliver(id, 1, [req(0)]);
+    await vi.waitUntil(() => log.some((l) => l.on === id && l.t === 'reply'));
+    off();
+    await tick();
+    expect(log.some((l) => l.t === 'detach')).toBe(false);
+    release();
+    await vi.waitUntil(() => log.some((l) => l.t === 'detach'));
+  });
+
+  it('a stopped responder waiting for the answer to its reply ends when the bus crashes', async () => {
+    const { c, log, deliver, connId, holdReplies, ready } = await setup();
+    holdReplies();
+    const off = c.respond(TOPIC, (r) => ({ n: r.offset, by: 'host' }));
+    const id = await connId();
+    deliver(id, 1, [req(0)]);
+    await vi.waitUntil(() => log.some((l) => l.on === id && l.t === 'reply'));
+    off();
+    c.crash();
+    await vi.waitUntil(() => ready() === 2);
+    await tick();
+    expect(log.filter((l) => l.t === 'attach' && l.id === id).length).toBe(1);
   });
 
   it('off() with nothing running detaches at once', async () => {
