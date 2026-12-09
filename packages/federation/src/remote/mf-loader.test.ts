@@ -289,7 +289,14 @@ describe('isolates from Module Federation remotes', () => {
       expect(crashes).toEqual([]);
       const got = 'a:shared+b:shared+styled';
       expect(posted).toEqual([{ visual: inSurface, got }]);
-      if (inSurface) expect(shown('L', 'lazy')).toBe(got);
+      if (inSurface) {
+        expect(shown('L', 'lazy')).toBe(got);
+        // The chunk loaded, but the CSS it imports isn't applied in an isolate.
+        const el = document.querySelector('iso-surface')?.shadowRoot?.querySelector('.lazy');
+        expect(el).toBeInstanceOf(Element);
+        // look.css sets `rebeccapurple`.
+        if (el) expect(getComputedStyle(el).color).not.toBe('rgb(102, 51, 153)');
+      }
     } finally {
       channel.close();
     }
