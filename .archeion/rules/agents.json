@@ -529,6 +529,7 @@
     "errors": ["no_responder"],
     "code": ["packages/host/src/kernel/kernel.ts"],
     "since": "0.1.0",
+    "related": ["bus.host-responder-counts"],
     "keywords": ["grants", "requests", "errors", "host-api"],
     "events": [
       {
