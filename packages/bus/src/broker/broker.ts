@@ -225,7 +225,7 @@ type Request = {
   recipients: Set<string>;
   done: boolean;
   /** The answer for a caller that hasn't re-sent its request yet. */
-  held?: CallResult;
+  held?: CallResult | undefined;
   /** The timeout that forgets this request; an earlier one no longer does. */
   timer: object;
 };
@@ -1399,9 +1399,7 @@ export class Broker {
 
   /** True for a record of a persistent topic that an earlier bus wrote. */
   #writtenBefore(topic: string, offset: number): boolean {
-    return (
-      this.#engine.durable(topic) && offset < (this.#firstAppended.get(topic) ?? Infinity)
-    );
+    return this.#engine.durable(topic) && offset < (this.#firstAppended.get(topic) ?? Infinity);
   }
 
   /**
