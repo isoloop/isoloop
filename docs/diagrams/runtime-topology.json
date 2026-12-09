@@ -324,8 +324,8 @@
         },
         {
           "path": "packages/bus/src/server/server.ts",
-          "line": 488,
-          "end_line": 495,
+          "line": 494,
+          "end_line": 501,
           "label": "the bus worker's beat",
           "anchor": "const startBeat = (everyMs: number): void => {"
         }
@@ -341,8 +341,8 @@
       "sources": [
         {
           "path": "packages/bus/src/server/server.ts",
-          "line": 577,
-          "end_line": 591,
+          "line": 583,
+          "end_line": 597,
           "label": "OPFS or the memory fallback",
           "anchor": "const persistent = p.topics.some((t) => t.durability === 'persistent');"
         },
