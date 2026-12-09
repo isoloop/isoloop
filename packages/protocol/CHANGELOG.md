@@ -1,5 +1,9 @@
 # @isoloop/protocol
 
+## 0.3.0-next.3
+
+No changes in this release.
+
 ## 0.3.0-next.2
 
 ### Minor Changes
