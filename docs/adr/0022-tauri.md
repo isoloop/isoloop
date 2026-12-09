@@ -30,7 +30,7 @@ The forces:
 
 ### 1. `@isoloop/tauri`, an `@experimental` package, built in M12
 
-One npm package, plus one Rust crate (`isoloop-tauri`, a Tauri plugin), versioned with the rest under [ADR 0019](0019-versioning-and-releases.md). The package follows ADR 0021's layout. It ships in `0.4.0`, after [M11 Pure kernel core](../plans/m11-pure-kernel-core.md) (a Tauri host is a second shell around the kernel's decisions) and beside M5, so it can reuse M5's Rust code for the segment format (decision 4) and its cross-origin isolated test setup. That's reuse, not a block: if M5's engine doesn't ship, M12 writes the segment code in Rust itself, on the M2b segment layout.
+One npm package, plus one Rust crate (`isoloop-tauri`, a Tauri plugin), versioned with the rest under [ADR 0019](0019-versioning-and-releases.md). The package follows ADR 0021's layout. It ships in `0.5.0`, after [M11 Pure kernel core](../plans/m11-pure-kernel-core.md) (a Tauri host is a second shell around the kernel's decisions) and a minor after M5, so M5's verdict is known: if M5's engine ships, M12 reuses its Rust code for the segment format (decision 4); if it doesn't, M12 writes the segment code in Rust itself, on the M2b segment layout. Either way it reuses M5's cross-origin isolated test setup.
 
 Rules: `tauri.package`
 

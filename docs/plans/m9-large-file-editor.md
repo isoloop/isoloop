@@ -249,10 +249,10 @@ Where the editor's next stages land. Each is a new `editor-v*` tag after its mil
 | `0.3.0` | [M5b](m5b-delivery-batching.md), [M10 Bus pacing](m10-bus-pacing.md), M8 Watchers W2 | Fewer messages for bursts of `parse.errors` and `parse.progress`; one watch per engine pool, waking from a snapshot. In the first tag if they land first, otherwise measured again in the next |
 | `0.4.0` | [M5 Shared-memory engine](m5-shared-memory-engine.md), M8 Watchers W3 | A Rust/WASM engine remote behind the same `Engine` interface, passing the same suite; `parse.stats` in shared slots. Needs COOP and COEP headers, which GitHub Pages can't send, so it runs in dev and on the bench, and the live site keeps the TypeScript engine |
 | Not scheduled | A second engine for plain-text log lines | Logfmt or a pattern per line, to JSON. `editor-v0.1.0` parses NDJSON only (decision 39) |
-| `0.4.0` | [M12 Tauri](m12-tauri.md) | A desktop build reading files from disk, with no OPFS copy, compared with the file hand-off cost from `editor-v0.1.0` |
 | `0.4.0` | [M15 Derived topics](m15-derived-topics.md) | The query box's plan becomes a derived topic, kept by a derive isolate; the TypeScript and Rust derive engines compared on the editor's files at 1 to 200 MB |
-| `0.5.0` | [M7 WebMCP to stable](m7-webmcp-stable.md) | The engine's queries as agent tools, if WebMCP has shipped |
+| `0.5.0` | [M12 Tauri](m12-tauri.md) | A desktop build reading files from disk, with no OPFS copy, compared with the file hand-off cost from `editor-v0.1.0` |
 | `0.6.0`–`0.8.0` | [M6 adapters](m6-adapters.md) | Optional: an editor remote rebuilt in Vue, Svelte or Solid, swapped in through Module Federation |
+| First minor from `0.6.0` to `1.0.0` after WebMCP ships without a flag | [M7 WebMCP to stable](m7-webmcp-stable.md) | The engine's queries as agent tools |
 | `1.x` or `2.0` | [M16 Native runtimes](m16-native-runtimes.md) | The engine run natively in the Tauri shell, compared with WASM and TypeScript on the same files |
 | `2.0.0` | [Node, Bun and server-side rendering](roadmap.md#towards-20-node-bun-and-server-side-rendering) | The same engine on a server, parsing a file with no page |
 
