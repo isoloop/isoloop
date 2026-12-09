@@ -268,7 +268,7 @@ From the review of the TypeScript engine (isoloop/web#411, A3).
 80. **Output on the main thread stays in memory until A7 decides.** The main thread has no sync access handle, so output is kept in memory there, under decision 28's cap, even where OPFS exists. A7 settles whether the builds write output the same way.
 81. **`parse.errors` is at-least-once.** A restarted engine can report some errors again (decision 27). The error list keeps one entry per line, so a repeat doesn't show twice.
 82. **The E2E hook goes in A7.** A3's test builds put the kernel and topics on `globalThis.editorE2E`. A7 removes it once the page can open files and crash parts, and the specs use the page's controls.
-83. **The engine reads `parse.checkpoint` with a watch before it opens a file.** On the main thread each subscription has its own connection, so the checkpoint can arrive after the file. The engine waits for the watch's first view, under the subscribe grant it already has, so it never publishes a checkpoint below the one on the bus (decision 45).
+83. **The engine reads `parse.checkpoint` with a watch before it opens a file.** On the main thread each subscription has its own connection, so the checkpoint can arrive after the file. The engine waits for the watch's first view, under the subscribe grant it already has, so its first publish isn't below the checkpoint on the bus (decision 45). If no view has come 1 s after a file arrives, which happens only when the watch is refused or its code fails to load, the engine logs a warning and opens the file anyway. In that case a checkpoint that arrives later still opens the file again from it, but a lower one may have been published first.
 
 ## Later
 
