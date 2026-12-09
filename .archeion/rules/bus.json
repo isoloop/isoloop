@@ -929,7 +929,7 @@
     "status": "decided",
     "code": ["packages/runtime/src/bus/bus-client.ts"],
     "target": "0.3.0",
-    "related": ["bus.old-connection-commits", "con.who-replies"],
+    "related": ["bus.old-connection-commits", "con.who-replies", "bus.respond-old-replies-dropped"],
     "keywords": ["bus-restart", "requests", "delivery"],
     "events": [
       {

@@ -1106,7 +1106,7 @@ History:
 ### `bus.old-connection-replies`
 
 - **Code:** `packages/runtime/src/bus/bus-client.ts`
-- **Related:** `bus.old-connection-commits`, `con.who-replies`
+- **Related:** `bus.old-connection-commits`, `con.who-replies`, `bus.respond-old-replies-dropped`
 - **Why:** A reply names its request by offset, and a memory topic's offsets start again from 0, so an old reply could answer another request on the new bus (#662).
 
 History:
