@@ -615,6 +615,30 @@ Topics, publishing, subscribing, requests and how records reach a reader. Prefix
 | `bus.grants-enforced` | The kernel hands an isolate's grants from its manifest to the bus worker when it attaches the isolate, and the bus worker enforces them. An isolate can't widen its own grants. |  | active | since `0.1.0` |
 | `bus.offsets-kept` | An isolate keeps its committed offsets when it stops, restarts or is suspended. |  | active | since `0.1.0` |
 | `bus.host-subscriptions` | Each `kernel.subscribe` is its own bus connection, named `isoloop:host:<n>`, that may subscribe to every topic and publish to none. Unsubscribing detaches it and drops its offsets. |  | active | since `0.1.0` |
+| `bus.kernel-respond` | `kernel.respond(topic, handler)` lets the host answer a requestable topic, with the topic's schemas, grants and timeouts, and returns `off()`. It adds no grant and doesn't change the isolate seam. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-handler` | A `kernel.respond` handler gets the request's value and `{ id, from, via, key, signal }`. What it returns, or what its promise resolves with, is the reply, checked against the topic's `reply` schema. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-topic-checks` | `kernel.respond` throws a `BusError` at once and registers nothing for a topic it can't answer, with `kernel.request`'s codes and order: `forbidden` for an `isoloop.*` topic, `bus_unavailable` without contracts, `unknown_topic`, then `not_requestable` for a topic with no `reply` schema. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-one-per-topic` | A topic has at most one host responder per kernel: a second `kernel.respond` on it throws `BusError('invalid')`. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-refuses-agent-tools` | `kernel.respond` throws `BusError('invalid')` for a topic exposed to agents, one listed in `kernel.tools()`. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-own-connection` | Each `kernel.respond` is its own bus connection, which subscribes to its topic and answers on the same port with the existing `reply` message. A reply appends no record. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-crosses-main-thread` | Records of the topics the host responds to cross the main thread, and only those. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-host-request-through-bus` | A `kernel.request` to a topic the host itself responds to takes the bus's usual path: the record is appended, delivered to the responder's connection and answered there. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-every-handler-runs` | With a host responder and isolate responders on one topic, every responder's handler runs on every request, and the first reply the bus receives settles it, valid or not. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-handler-throws` | A `kernel.respond` handler that throws or rejects is logged with `console.error` and sends no reply, so its caller times out. |  | decided, experimental | target `0.3.0` |
+| `bus.host-responder-counts` | `kernel.request`'s `no_responder` check counts a host responder on the topic, from its `kernel.respond` call until its `off()`, through bus restarts. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-concurrent` | A `kernel.respond` handler starts when its request arrives, so several run at once and their replies go out in any order. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-commit-before-running` | A respond connection commits every request before the oldest one still running, and never that one, so at most 1,000 requests from one bus are delivered to it and not yet settled. | `credit 1,000` | decided, experimental | target `0.3.0` |
+| `bus.respond-hung-handler` | A `kernel.respond` handler that never settles holds its connection's commit: about 1,000 later requests are still answered, then the responder gets nothing more until it settles. | `about 1,000 requests` | decided, experimental | target `0.3.0` |
+| `bus.respond-off` | `off()` from `kernel.respond` unsubscribes its topic at once, lets handlers already running send their replies, and detaches the connection when the last one settles. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-off-frees-topic` | A topic is free for a new `kernel.respond` as soon as `off()` returns, while the old connection's handlers finish. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-off-drops-offsets` | After `off()`, a respond connection sends no commits, and it detaches with its offsets dropped. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-off-no-timer` | After `off()`, a handler that never settles keeps its connection until it settles, until `kernel.destroy()`, or until the bus that delivered its request dies. There's no drain timer. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-bound-first` | After a bus restart, respond connections are bound to the new bus first: before the host's queued calls are sent, and before any other connection is bound again. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-old-replies-dropped` | The host drops a respond handler's reply to a request delivered by a bus that has since died, and never sends it to the new bus. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-idempotent` | A `kernel.respond` handler may run twice for one request after a bus restart, so it must be idempotent by `id` and treat a run still in progress as taken. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-signal` | A `kernel.respond` handler's `signal` aborts on `kernel.destroy()` and when the bus that delivered the request dies, and on nothing else. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-from-latest` | A respond connection subscribes from `latest`, so a request appended before its subscription is in place isn't delivered to it. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-first-commit-gap` | On a persistent requestable topic, if the bus dies before a respond connection's first commit reaches it, the requests already in the log aren't delivered to it again on the new bus. |  | decided, experimental | target `0.3.0` |
 | `bus.reserved-ids` | Isolate ids that start with `isoloop:` belong to the kernel, and `spawn` rejects them. |  | active | since `0.1.0` |
 | `bus.no-main-thread-routing` | We don't route records through a bus bridge on the main thread. |  | rejected |  |
 | `bus.no-broadcast-channel` | We don't carry bus traffic on a `BroadcastChannel`. |  | rejected |  |
@@ -678,13 +702,239 @@ History:
 ### `bus.host-subscriptions`
 
 - **Code:** `packages/host/src/bus/controller.ts`
-- **Related:** `bus.reserved-ids`, `bus.direct-ports`
+- **Related:** `bus.reserved-ids`, `bus.direct-ports`, `bus.respond-own-connection`, `bus.host-responder-counts`
 - **Why:** The host reads records it asked for over its own port, without a bridge on the main thread for everyone else.
 
 History:
 
 - 2026-11-03 · decided · [ADR 0005 · Decision](../../docs/adr/0005-bus-topology-message-channels.md#decision) · The host reads records it asked for over its own port, without a bridge on the main thread for everyone else.
 - 2026-11-23 · shipped · [v0.1.0](https://github.com/isoloop/isoloop/releases/tag/v0.1.0) · First released in 0.1.0.
+
+### `bus.kernel-respond`
+
+- **Change it:** `kernel.respond`
+- **Related:** `bus.respond-handler`, `bus.respond-crosses-main-thread`, `agent.kernel-request`, `tauri.expose-commands`
+- **Old ids:** `tauri.kernel-respond`
+- **Why:** M9 Large-file editor's main-thread engine has to answer `results.page` in `0.3.0`, ahead of M12 Tauri, and the API is generic.
+
+History:
+
+- 2026-11-18 · proposed · [ADR 0022 · 2. kernel.respond: the host answers requestable topics](../../docs/adr/0022-tauri.md#2-kernelrespond-the-host-answers-requestable-topics) · Tauri's `invoke` needs `window`, and today nothing on the host can answer a request; it also serves other main-thread-only APIs.
+- 2026-12-09 · decided · [ADR 0030 · 1. The call and its handler](../../docs/adr/0030-kernel-respond.md#1-the-call-and-its-handler) · M9 Large-file editor's main-thread engine has to answer `results.page` in `0.3.0`, ahead of M12 Tauri, and the API is generic. Before: `kernel.respond(topic, handler)` lets the host answer a requestable topic, with the topic's schemas, grants, timeouts and `no_responder`. It adds no grant and doesn't change the isolate seam.
+
+### `bus.respond-handler`
+
+- **Change it:** `kernel.respond`
+- **Related:** `bus.kernel-respond`, `bus.respond-signal`
+- **Why:** The handler needs `id` to stay idempotent and `via` to refuse or log agent calls, and the usual handler stays one line.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 1. The call and its handler](../../docs/adr/0030-kernel-respond.md#1-the-call-and-its-handler) · The handler needs `id` to stay idempotent and `via` to refuse or log agent calls, and the usual handler stays one line.
+
+### `bus.respond-topic-checks`
+
+- **Errors and events:** `forbidden`, `bus_unavailable`, `unknown_topic`, `not_requestable`
+- **Related:** `bus.respond-one-per-topic`, `bus.respond-refuses-agent-tools`, `agent.request-errors`
+- **Why:** Respond is the other half of `request`, so both sides get the same codes, and a mistake shows at the call instead of as callers timing out.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 2. Checks at the call](../../docs/adr/0030-kernel-respond.md#2-checks-at-the-call) · Respond is the other half of `request`, so both sides get the same codes, and a mistake shows at the call instead of as callers timing out.
+
+### `bus.respond-one-per-topic`
+
+- **Errors and events:** `invalid`
+- **Related:** `bus.respond-off-frees-topic`
+- **Why:** Two host handlers would both run on every request, and a silent replace would let a library and the app take each other's topic.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 2. Checks at the call](../../docs/adr/0030-kernel-respond.md#2-checks-at-the-call) · Two host handlers would both run on every request, and a silent replace would let a library and the app take each other's topic.
+
+### `bus.respond-refuses-agent-tools`
+
+- **Errors and events:** `invalid`
+- **Related:** `agent.no-register-tool-api`, `agent.kernel-tools`
+- **Why:** ADR 0018 rejected a host-side tool handler, because it would run agent calls on the main thread.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 2. Checks at the call](../../docs/adr/0030-kernel-respond.md#2-checks-at-the-call) · ADR 0018 rejected a host-side tool handler, because it would run agent calls on the main thread.
+
+### `bus.respond-own-connection`
+
+- **Related:** `bus.host-subscriptions`, `bus.respond-crosses-main-thread`
+- **Why:** The broker already takes a reply from any connection it delivered the request to, so neither the protocol nor the broker changes.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 3. The reply goes out on the responder's own connection](../../docs/adr/0030-kernel-respond.md#3-the-reply-goes-out-on-the-responders-own-connection) · The broker already takes a reply from any connection it delivered the request to, so neither the protocol nor the broker changes.
+
+### `bus.respond-crosses-main-thread`
+
+- **Related:** `bus.no-main-thread-routing`, `bus.respond-own-connection`
+- **Old ids:** `tauri.respond-crosses-main-thread`
+- **Why:** It's a host consumer the app asked for, like `kernel.subscribe`, so ADR 0005 holds.
+
+History:
+
+- 2026-11-18 · proposed · [ADR 0022 · 2. kernel.respond: the host answers requestable topics](../../docs/adr/0022-tauri.md#2-kernelrespond-the-host-answers-requestable-topics) · It's a host consumer the app chose, like `kernel.subscribe`.
+- 2026-12-09 · decided · [ADR 0030 · 3. The reply goes out on the responder's own connection](../../docs/adr/0030-kernel-respond.md#3-the-reply-goes-out-on-the-responders-own-connection) · It's a host consumer the app asked for, like `kernel.subscribe`, so ADR 0005 holds.
+
+### `bus.respond-host-request-through-bus`
+
+- **Related:** `agent.kernel-request`
+- **Why:** One path keeps the schema checks, the record in the log for inspection and taps, and timeouts and `via`; a shortcut in the kernel would skip them all.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 4. Requests take the bus's usual path](../../docs/adr/0030-kernel-respond.md#4-requests-take-the-buss-usual-path) · One path keeps the schema checks, the record in the log for inspection and taps, and timeouts and `via`; a shortcut in the kernel would skip them all.
+
+### `bus.respond-every-handler-runs`
+
+- **Related:** `bus.respond-one-per-topic`
+- **Why:** No special rule: the host's connection is one more recipient, so the broker doesn't change, and one responder per topic stays the usual case.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 4. Requests take the bus's usual path](../../docs/adr/0030-kernel-respond.md#4-requests-take-the-buss-usual-path) · No special rule: the host's connection is one more recipient, so the broker doesn't change, and one responder per topic stays the usual case.
+
+### `bus.respond-handler-throws`
+
+- **Related:** `bus.respond-handler`
+- **Why:** The protocol has no error reply and an isolate's failing handler behaves the same; an app returns a failure as a value its `reply` schema allows.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 4. Requests take the bus's usual path](../../docs/adr/0030-kernel-respond.md#4-requests-take-the-buss-usual-path) · The protocol has no error reply and an isolate's failing handler behaves the same; an app returns a failure as a value its `reply` schema allows.
+
+### `bus.host-responder-counts`
+
+- **Errors and events:** `no_responder`
+- **Related:** `agent.no-responder`, `bus.host-subscriptions`, `bus.respond-bound-first`
+- **Why:** While the bus restarts, the host's requests are queued and the responder is bound again first, so a request made then is answered.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 5. A host responder counts for no_responder](../../docs/adr/0030-kernel-respond.md#5-a-host-responder-counts-for-no_responder) · While the bus restarts, the host's requests are queued and the responder is bound again first, so a request made then is answered.
+
+### `bus.respond-concurrent`
+
+- **Related:** `bus.respond-commit-before-running`
+- **Why:** A slow request shouldn't hold up the ones behind it; unlike an isolate's subscription, which runs one record at a time.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 6. Handlers run at once](../../docs/adr/0030-kernel-respond.md#6-handlers-run-at-once) · A slow request shouldn't hold up the ones behind it; unlike an isolate's subscription, which runs one record at a time.
+
+### `bus.respond-commit-before-running`
+
+- **Related:** `bus.respond-hung-handler`, `bus.combined-commits`
+- **Why:** A commit is a prefix and gives back credit, so committing past a running handler would remove the bound on how many run at once.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 6. Handlers run at once](../../docs/adr/0030-kernel-respond.md#6-handlers-run-at-once) · A commit is a prefix and gives back credit, so committing past a running handler would remove the bound on how many run at once.
+
+### `bus.respond-hung-handler`
+
+- **Related:** `bus.respond-commit-before-running`, `bus.respond-off-no-timer`
+- **Why:** It's the cost of bounding the handlers that run at once; handlers must settle and watch `signal`.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 6. Handlers run at once](../../docs/adr/0030-kernel-respond.md#6-handlers-run-at-once) · It's the cost of bounding the handlers that run at once; handlers must settle and watch `signal`.
+
+### `bus.respond-off`
+
+- **Related:** `bus.respond-off-frees-topic`, `bus.respond-off-drops-offsets`, `bus.respond-off-no-timer`
+- **Why:** Callers in flight get the answer they were already owed instead of waiting out their timeout.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 7. Stopping a responder](../../docs/adr/0030-kernel-respond.md#7-stopping-a-responder) · Callers in flight get the answer they were already owed instead of waiting out their timeout.
+
+### `bus.respond-off-frees-topic`
+
+- **Related:** `bus.respond-one-per-topic`
+- **Why:** Replacing a responder is `off()` then `respond`, with no wait.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 7. Stopping a responder](../../docs/adr/0030-kernel-respond.md#7-stopping-a-responder) · Replacing a responder is `off()` then `respond`, with no wait.
+
+### `bus.respond-off-drops-offsets`
+
+- **Related:** `bus.host-subscriptions`
+- **Why:** The broker refuses a commit after the unsubscribe, and the offsets are dropped at detach as a `kernel.subscribe` connection's are.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 7. Stopping a responder](../../docs/adr/0030-kernel-respond.md#7-stopping-a-responder) · The broker refuses a commit after the unsubscribe, and the offsets are dropped at detach as a `kernel.subscribe` connection's are.
+
+### `bus.respond-off-no-timer`
+
+- **Related:** `bus.respond-hung-handler`, `bus.respond-signal`
+- **Why:** A fixed drain time could drop a reply promised to a caller with a longer timeout, and the delivery doesn't carry each request's deadline.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 7. Stopping a responder](../../docs/adr/0030-kernel-respond.md#7-stopping-a-responder) · A fixed drain time could drop a reply promised to a caller with a longer timeout, and the delivery doesn't carry each request's deadline.
+
+### `bus.respond-bound-first`
+
+- **Related:** `bus.respond-from-latest`, `bus.respond-old-replies-dropped`
+- **Why:** A request re-sent by the host or an isolate then reaches a responder that reads from `latest`.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 8. Bus restarts](../../docs/adr/0030-kernel-respond.md#8-bus-restarts) · A request re-sent by the host or an isolate then reaches a responder that reads from `latest`.
+
+### `bus.respond-old-replies-dropped`
+
+- **Related:** `bus.respond-signal`, `bus.respond-idempotent`
+- **Why:** The broker matches a reply by topic, offset and recipient only, and a memory topic's offsets start again from 0 on a new bus.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 8. Bus restarts](../../docs/adr/0030-kernel-respond.md#8-bus-restarts) · The broker matches a reply by topic, offset and recipient only, and a memory topic's offsets start again from 0 on a new bus.
+
+### `bus.respond-idempotent`
+
+- **Related:** `agent.idempotent-handlers`
+- **Why:** The old bus's delivery and the re-sent request both reach the handler; delivery is at least once.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 8. Bus restarts](../../docs/adr/0030-kernel-respond.md#8-bus-restarts) · The old bus's delivery and the re-sent request both reach the handler; delivery is at least once.
+
+### `bus.respond-signal`
+
+- **Related:** `bus.respond-handler`, `bus.respond-off-no-timer`
+- **Why:** It aborts exactly when the reply can no longer be delivered; the broker doesn't tell recipients when a caller gives up.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 9. The handler's signal](../../docs/adr/0030-kernel-respond.md#9-the-handlers-signal) · It aborts exactly when the reply can no longer be delivered; the broker doesn't tell recipients when a caller gives up.
+
+### `bus.respond-from-latest`
+
+- **Related:** `bus.respond-bound-first`, `bus.respond-first-commit-gap`
+- **Why:** Reading from `earliest` would hand answered and expired requests to the handler again; calling `respond` before spawning isolates that request avoids the gap.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 10. Reading from latest, and the gap before the first commit](../../docs/adr/0030-kernel-respond.md#10-reading-from-latest-and-the-gap-before-the-first-commit) · Reading from `earliest` would hand answered and expired requests to the handler again; calling `respond` before spawning isolates that request avoids the gap.
+
+### `bus.respond-first-commit-gap`
+
+- **Related:** `bus.respond-from-latest`
+- **Why:** An accepted limit: a reattached subscription with no commit starts again at `latest`, and closing the window belongs in the broker.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 10. Reading from latest, and the gap before the first commit](../../docs/adr/0030-kernel-respond.md#10-reading-from-latest-and-the-gap-before-the-first-commit) · An accepted limit: a reattached subscription with no commit starts again at `latest`, and closing the window belongs in the broker.
 
 ### `bus.reserved-ids`
 
@@ -3479,6 +3729,7 @@ History:
 
 - **Errors and events:** `no_responder`
 - **Code:** `packages/host/src/kernel/kernel.ts`
+- **Related:** `bus.host-responder-counts`
 - **Why:** Ten seconds of silence when every responder has given up looks like a hang, and the host already knows.
 
 History:
@@ -6342,8 +6593,6 @@ Isoloop inside a Tauri app. Prefix `tauri`.
 | Rule | Statement | Values | Status | Version |
 | --- | --- | --- | --- | --- |
 | `tauri.package` | `@isoloop/tauri` is an `@experimental` npm package, with a Rust crate, `isoloop-tauri`, as its Tauri plugin. Both are versioned with the other packages. |  | proposed, experimental | target `0.4.0` |
-| `tauri.kernel-respond` | `kernel.respond(topic, handler)` lets the host answer a requestable topic, with the topic's schemas, grants, timeouts and `no_responder`. It adds no grant and doesn't change the isolate seam. |  | proposed, experimental | target `0.4.0` |
-| `tauri.respond-crosses-main-thread` | Records of the topics the host responds to cross the main thread, and only those. |  | proposed, experimental | target `0.4.0` |
 | `tauri.expose-commands` | `exposeCommands(kernel, { topic: command })` answers each topic by `invoke`-ing its command. Isoloop's grant on the topic and Tauri's capability on the command both guard each call, and a command not listed can't be reached through the bus. |  | proposed, experimental | target `0.4.0` |
 | `tauri.native-storage` | `TauriStorage` is a third `LogStorage`, `kind: 'native'`, that writes the same `isoloop-codec@1` segment bytes as `OpfsStorage` and passes the same storage conformance suite. |  | proposed, experimental | target `0.4.0` |
 | `tauri.native-group-commit` | The Rust side writes `TauriStorage` segments under the app's data folder with the same group commit as OPFS, so a persistent publish is acked only once it's on disk. | `5 ms`, `256 records` | proposed, experimental | target `0.4.0` |
@@ -6358,25 +6607,10 @@ History:
 
 - 2026-11-18 · proposed · [ADR 0022 · 1. @isoloop/tauri, an @experimental package, built in M12](../../docs/adr/0022-tauri.md#1-isolooptauri-an-experimental-package-built-in-m12) · A Tauri app is a web page in the system webview; the package adds what a tab can't have: native storage and commands.
 
-### `tauri.kernel-respond`
-
-- **Change it:** `kernel.respond`
-- **Related:** `tauri.respond-crosses-main-thread`, `tauri.expose-commands`
-
-History:
-
-- 2026-11-18 · proposed · [ADR 0022 · 2. kernel.respond: the host answers requestable topics](../../docs/adr/0022-tauri.md#2-kernelrespond-the-host-answers-requestable-topics) · Tauri's `invoke` needs `window`, and today nothing on the host can answer a request; it also serves other main-thread-only APIs.
-
-### `tauri.respond-crosses-main-thread`
-
-History:
-
-- 2026-11-18 · proposed · [ADR 0022 · 2. kernel.respond: the host answers requestable topics](../../docs/adr/0022-tauri.md#2-kernelrespond-the-host-answers-requestable-topics) · It's a host consumer the app chose, like `kernel.subscribe`.
-
 ### `tauri.expose-commands`
 
 - **Change it:** `exposeCommands`
-- **Related:** `tauri.kernel-respond`
+- **Related:** `bus.kernel-respond`
 
 History:
 
