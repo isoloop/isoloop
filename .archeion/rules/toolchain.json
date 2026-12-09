@@ -1469,5 +1469,596 @@
         "prev": "isoloop.dev serves the rules board at `/rules/`, built from this repo's `.archeion/` at the commit the site pins, and links it from the footer and one docs page. The board is Archeion's page as the package writes it, with inline script and style, so it's the one page outside the site's `default-src 'self'` policy. Rule statements and event reasons follow `docs/writing.md`."
       }
     ]
+  },
+  {
+    "id": "tool.delivery-scope",
+    "statement": "New behaviour goes through the delivery stages and gates on a milestone branch. Fixes, backports, chores, Dependabot updates, docs-only PRs and version PRs go straight to `main`.",
+    "status": "active",
+    "repo": true,
+    "related": ["tool.delivery-stages", "tool.refactor-milestones"],
+    "keywords": ["releases"],
+    "events": [
+      {
+        "type": "proposed",
+        "date": "2026-12-08",
+        "ref": "adr/0029#1-what-goes-through-the-stages",
+        "why": "A `next` version cut for one milestone shipped another milestone's half-built PRs; work that isn't a feature has nothing to wait for."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-08",
+        "ref": "adr/0029#1-what-goes-through-the-stages",
+        "why": "The maintainer accepted ADR 0029 the day it was proposed."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#637",
+        "why": "In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README."
+      }
+    ]
+  },
+  {
+    "id": "tool.refactor-milestones",
+    "statement": "A refactor milestone takes a milestone branch and starts at Planning.",
+    "status": "active",
+    "repo": true,
+    "related": ["tool.delivery-scope"],
+    "events": [
+      {
+        "type": "proposed",
+        "date": "2026-12-08",
+        "ref": "adr/0029#1-what-goes-through-the-stages",
+        "why": "A refactor has no product question to answer, but its tasks still shouldn't reach `main` half done."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-08",
+        "ref": "adr/0029#1-what-goes-through-the-stages",
+        "why": "The maintainer accepted ADR 0029 the day it was proposed."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#637",
+        "why": "In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README."
+      }
+    ]
+  },
+  {
+    "id": "tool.delivery-stages",
+    "statement": "A milestone goes through the product stage, gate 1, Planning, gate 2, Implementation, the release round and gate 3, merge to main. The stages are called \"release round\" and \"merge to main\", never a bare \"release\".",
+    "status": "active",
+    "repo": true,
+    "related": ["tool.delivery-gates", "tool.delivery-plan"],
+    "keywords": ["releases"],
+    "events": [
+      {
+        "type": "proposed",
+        "date": "2026-12-08",
+        "ref": "adr/0029#2-stages-and-gates",
+        "why": "Each stage has its own question, and neither the round nor the merge publishes a version."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-08",
+        "ref": "adr/0029#2-stages-and-gates",
+        "why": "The maintainer accepted ADR 0029 the day it was proposed."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#637",
+        "why": "In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README."
+      }
+    ]
+  },
+  {
+    "id": "tool.delivery-gates",
+    "statement": "The maintainer holds all three gates: product to planning, the plan and its ADR accepted, and merge to main. The maintainer can overrule the product verdict at gate 1. The approval at gate 3 covers the `maintainer-approved` label; `steward-override` stays the maintainer's alone.",
+    "status": "active",
+    "repo": true,
+    "related": ["tool.delivery-stages"],
+    "events": [
+      {
+        "type": "proposed",
+        "date": "2026-12-08",
+        "ref": "adr/0029#2-stages-and-gates",
+        "why": "Each gate commits the project to something the maintainer owns: the work, its design, and what reaches `main`."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-08",
+        "ref": "adr/0029#2-stages-and-gates",
+        "why": "The maintainer accepted ADR 0029 the day it was proposed."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#637",
+        "why": "In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README."
+      }
+    ]
+  },
+  {
+    "id": "tool.delivery-boards",
+    "statement": "Requests before gate 1 are tracked on a private board that isn't linked from anywhere public. From gate 1 on, work is tracked on the public \"Isoloop delivery\" board, linked to `isoloop/isoloop`, as draft items. A card leaves a gate only on the maintainer's word.",
+    "status": "active",
+    "repo": true,
+    "related": ["tool.delivery-board-content"],
+    "events": [
+      {
+        "type": "proposed",
+        "date": "2026-12-08",
+        "ref": "adr/0029#3-two-boards",
+        "why": "Accepted work suits a public board in an open-source repo; unreviewed requests could carry private material or security reports."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-08",
+        "ref": "adr/0029#3-two-boards",
+        "why": "The maintainer accepted ADR 0029 the day it was proposed."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#637",
+        "why": "In force from the ADR's PR; the boards were set up before it."
+      }
+    ]
+  },
+  {
+    "id": "tool.delivery-board-content",
+    "statement": "A delivery card links to the repo, and nothing public links to a card. Nothing that isn't public, and no security report, goes on either board; delivery cards follow the public copy rules.",
+    "status": "active",
+    "repo": true,
+    "related": ["tool.delivery-boards"],
+    "events": [
+      {
+        "type": "proposed",
+        "date": "2026-12-08",
+        "ref": "adr/0029#3-two-boards",
+        "why": "The public board is public copy, and links one way keep a card's removal from breaking anything."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-08",
+        "ref": "adr/0029#3-two-boards",
+        "why": "The maintainer accepted ADR 0029 the day it was proposed."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#637",
+        "why": "In force from the ADR's PR; the boards were set up before it."
+      }
+    ]
+  },
+  {
+    "id": "tool.delivery-plan",
+    "statement": "A milestone's plan opens with \"Why and where\" above its Goal, and adds a test plan for each task, a release-round checklist and a Touches line. The plan and its roadmap row go to `main`; the milestone's ADR and its rules change are the first PR on the milestone branch.",
+    "status": "active",
+    "repo": true,
+    "related": ["tool.touches-line", "tool.release-round"],
+    "events": [
+      {
+        "type": "proposed",
+        "date": "2026-12-08",
+        "ref": "adr/0029#4-planning",
+        "why": "The plan on `main` shows what's coming, and the ADR lands with the code it describes."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-08",
+        "ref": "adr/0029#4-planning",
+        "why": "The maintainer accepted ADR 0029 the day it was proposed."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#637",
+        "why": "In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README."
+      }
+    ]
+  },
+  {
+    "id": "tool.parallel-restructuring",
+    "statement": "A restructuring change (a refactor, move, rename, split, or a behaviour change other code relies on) never runs alongside another milestone touching the same package. Additive work may. The rule covers chores on `main` and milestones that finish the old way; fixes are exempt.",
+    "status": "active",
+    "repo": true,
+    "related": ["tool.touches-line"],
+    "events": [
+      {
+        "type": "proposed",
+        "date": "2026-12-08",
+        "ref": "adr/0029#5-parallel-work-and-the-touches-line",
+        "why": "Two branches that restructure the same package conflict on every sync."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-08",
+        "ref": "adr/0029#5-parallel-work-and-the-touches-line",
+        "why": "The maintainer accepted ADR 0029 the day it was proposed."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#637",
+        "why": "In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README."
+      }
+    ]
+  },
+  {
+    "id": "tool.touches-line",
+    "statement": "Each plan has a Touches line under \"Depends on\" that lists the packages it changes, plus \"repo tooling\", each marked additive or restructuring. An export restructuring counts the package's importers. The lines are checked before a milestone branch is cut. An unplanned restructuring overlap stops the work and goes to the maintainer.",
+    "status": "active",
+    "repo": true,
+    "related": ["tool.parallel-restructuring", "tool.milestone-branch"],
+    "events": [
+      {
+        "type": "proposed",
+        "date": "2026-12-08",
+        "ref": "adr/0029#5-parallel-work-and-the-touches-line",
+        "why": "Planning finds conflicting work before a branch is cut, not during it."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-08",
+        "ref": "adr/0029#5-parallel-work-and-the-touches-line",
+        "why": "The maintainer accepted ADR 0029 the day it was proposed."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#637",
+        "why": "In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README."
+      }
+    ]
+  },
+  {
+    "id": "tool.milestone-branch",
+    "statement": "Each plan, epic or phase gets one branch, named `milestone/m<N>[-<phase>]-<slug>` with no second slash. Its task branches target it.",
+    "status": "active",
+    "repo": true,
+    "related": ["tool.milestone-ruleset", "tool.ci-push-milestone"],
+    "keywords": ["ci"],
+    "events": [
+      {
+        "type": "proposed",
+        "date": "2026-12-08",
+        "ref": "adr/0029#6-milestone-branches",
+        "why": "A feature reaches `main` whole; GitHub's `*` doesn't match `/`, so `milestone/*` covers every name."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-08",
+        "ref": "adr/0029#6-milestone-branches",
+        "why": "The maintainer accepted ADR 0029 the day it was proposed."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#637",
+        "why": "In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README."
+      }
+    ]
+  },
+  {
+    "id": "tool.milestone-ruleset",
+    "statement": "Two rulesets cover `milestone/*`. `milestone/*`, with no bypass, requires a PR, blocks force-pushes, requires `main`'s checks (not enforced when a branch is created), and allows squash and merge commits. `milestone/* deletion` only blocks deletion, with an admin bypass.",
+    "status": "active",
+    "repo": true,
+    "related": ["tool.milestone-branch"],
+    "keywords": ["ci"],
+    "events": [
+      {
+        "type": "proposed",
+        "date": "2026-12-08",
+        "ref": "adr/0029#6-milestone-branches",
+        "why": "A milestone branch holds reviewed work, like `main`."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-08",
+        "ref": "adr/0029#6-milestone-branches",
+        "why": "The maintainer accepted ADR 0029 the day it was proposed."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#637",
+        "why": "In force from the ADR's PR; the maintainer made both rulesets before it merged. GitHub applies a bypass to a whole ruleset, so deletion has its own."
+      }
+    ]
+  },
+  {
+    "id": "tool.ci-push-milestone",
+    "statement": "Pushes to `milestone/*` branches run `check` and `cli-node24`, as pushes to `main` do.",
+    "status": "active",
+    "repo": true,
+    "code": [".github/workflows/ci.yml"],
+    "related": ["tool.milestone-branch"],
+    "keywords": ["ci"],
+    "events": [
+      {
+        "type": "proposed",
+        "date": "2026-12-08",
+        "ref": "adr/0029#6-milestone-branches",
+        "why": "A merged task PR or sync is checked on the branch it landed on."
+      },
+      {
+        "type": "proposed",
+        "date": "2026-12-08",
+        "ref": "adr/0009#amended-2026-11-27-what-runs-when",
+        "why": "ADR 0029 amends this section: pushes to `milestone/*` join pushes to `main` and the current release branch."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-08",
+        "ref": "adr/0029#6-milestone-branches",
+        "why": "The maintainer accepted ADR 0029 the day it was proposed."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#637",
+        "why": "`ci.yml`'s push filter lists `milestone/*`."
+      }
+    ]
+  },
+  {
+    "id": "tool.milestone-task-prs",
+    "statement": "A task PR into a milestone branch runs every check a PR into `main` runs, has its own changeset, and is squash-merged. Syncs of `main` and a sync's conflict PR merge into the branch with a merge commit instead. The changesets are proofread together in the release round.",
+    "status": "active",
+    "repo": true,
+    "related": ["tool.code-pr-verification"],
+    "keywords": ["ci"],
+    "events": [
+      {
+        "type": "proposed",
+        "date": "2026-12-08",
+        "ref": "adr/0029#7-task-pull-requests",
+        "why": "Each task stays reviewable and bisectable on its own."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-08",
+        "ref": "adr/0029#7-task-pull-requests",
+        "why": "The maintainer accepted ADR 0029 the day it was proposed."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#637",
+        "why": "In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README."
+      }
+    ]
+  },
+  {
+    "id": "tool.code-pr-verification",
+    "statement": "A code PR, into `main` or a milestone branch, merges only after independent verification at its head commit, and merges at that commit (`--match-head-commit`). A sync of `main` into a milestone branch is the exception.",
+    "status": "active",
+    "repo": true,
+    "related": ["tool.milestone-task-prs"],
+    "keywords": ["ci"],
+    "events": [
+      {
+        "type": "proposed",
+        "date": "2026-12-08",
+        "ref": "adr/0029#7-task-pull-requests",
+        "why": "Green checks don't show that the change does what its task asked."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-08",
+        "ref": "adr/0029#7-task-pull-requests",
+        "why": "The maintainer accepted ADR 0029 the day it was proposed."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#637",
+        "why": "In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README."
+      }
+    ]
+  },
+  {
+    "id": "tool.milestone-sync",
+    "statement": "`main` is merged into each milestone branch daily, and on any day another milestone lands, through a PR with a merge commit, the `no-changeset` label and \"Site impact: none\", merged on green with no verification of its own. The API check, the rules pairing and the steward recognise a sync from git and don't judge `main`'s changes a second time. A sync with conflicts isn't merged as a sync: `main` is synced up to the last commit that merges cleanly, and the conflict is resolved in a `chore/` PR whose head is the merge of `main` with the resolution, merged with a merge commit. That PR is judged on what differs from git's own merge: the steward reviews it and it needs independent verification. With the maintainer's `sync-resolved` label, the API check asks the PR for nothing, the resolution's own API changes included, so the maintainer reads the resolution for them first. The rules pairing is waived too, unless the resolution touches `docs/adr/` or `.archeion/`.",
+    "status": "active",
+    "repo": true,
+    "code": [
+      "scripts/ci/sync-check.ts",
+      ".github/workflows/api-check.yml",
+      ".github/workflows/rules.yml",
+      ".github/workflows/steward.yml"
+    ],
+    "related": ["tool.milestone-fixes-via-main"],
+    "keywords": ["ci"],
+    "events": [
+      {
+        "type": "proposed",
+        "date": "2026-12-08",
+        "ref": "adr/0029#8-syncing-with-main",
+        "why": "Small, frequent syncs keep conflicts small, and a conflict fix is a code change like any other."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-08",
+        "ref": "adr/0029#8-syncing-with-main",
+        "why": "The maintainer accepted ADR 0029 the day it was proposed."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#639",
+        "why": "`scripts/ci/sync-check.ts` tells a clean sync and one with a resolution from git, and the API check, the rules pairing and the steward act on it."
+      }
+    ]
+  },
+  {
+    "id": "tool.milestone-fixes-via-main",
+    "statement": "A fix goes to `main` first and reaches milestone branches through the syncs.",
+    "status": "active",
+    "repo": true,
+    "related": ["tool.milestone-sync"],
+    "events": [
+      {
+        "type": "proposed",
+        "date": "2026-12-08",
+        "ref": "adr/0029#8-syncing-with-main",
+        "why": "A fix on a milestone branch would wait for the landing to reach `main` and the other branches."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-08",
+        "ref": "adr/0029#8-syncing-with-main",
+        "why": "The maintainer accepted ADR 0029 the day it was proposed."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#637",
+        "why": "In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README."
+      }
+    ]
+  },
+  {
+    "id": "tool.release-round",
+    "statement": "Before gate 3, the PR from a milestone branch into `main`, synced with `main`, runs the full CI on its head, every per-PR check, an independent verification of the whole feature, and the benchmark gate when the plan's checklist lists it. A website done-when counts only from a preview of the round's head, or of a commit that differs only outside `packages/`. A milestone's web PRs stay unmerged until the milestone lands on `main` and a `next` version from `main` is published.",
+    "status": "active",
+    "repo": true,
+    "related": ["tool.release-round-clean", "tool.milestone-landing"],
+    "keywords": ["ci", "releases"],
+    "events": [
+      {
+        "type": "proposed",
+        "date": "2026-12-08",
+        "ref": "adr/0029#9-the-release-round",
+        "why": "The tasks were checked one by one; the round checks the feature they make together."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-08",
+        "ref": "adr/0029#9-the-release-round",
+        "why": "The maintainer accepted ADR 0029 the day it was proposed."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#637",
+        "why": "In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README."
+      }
+    ]
+  },
+  {
+    "id": "tool.release-round-clean",
+    "statement": "A release round is clean when it ran on one head commit, every check is green, and the steward's only open item is \"Needs the maintainer\". Any fix reruns the whole round; one rerun of a known flaky test with an open issue is allowed.",
+    "status": "active",
+    "repo": true,
+    "related": ["tool.release-round"],
+    "keywords": ["ci"],
+    "events": [
+      {
+        "type": "proposed",
+        "date": "2026-12-08",
+        "ref": "adr/0029#9-the-release-round",
+        "why": "A fix can break what an earlier check passed."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-08",
+        "ref": "adr/0029#9-the-release-round",
+        "why": "The maintainer accepted ADR 0029 the day it was proposed."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#637",
+        "why": "In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README."
+      }
+    ]
+  },
+  {
+    "id": "tool.milestone-landing",
+    "statement": "A milestone lands on `main` as a merge commit, at the head commit its release round passed, and publishes nothing. Every other PR into `main` is squash-merged.",
+    "status": "active",
+    "repo": true,
+    "related": ["tool.release-round", "tool.milestone-branch-deletion"],
+    "keywords": ["releases"],
+    "events": [
+      {
+        "type": "proposed",
+        "date": "2026-12-08",
+        "ref": "adr/0029#10-merge-to-main-and-the-branchs-end",
+        "why": "`git log --first-parent` gives one line per milestone, and bisect can still reach each task."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-08",
+        "ref": "adr/0029#10-merge-to-main-and-the-branchs-end",
+        "why": "The maintainer accepted ADR 0029 the day it was proposed."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#637",
+        "why": "In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README."
+      }
+    ]
+  },
+  {
+    "id": "tool.milestone-branch-deletion",
+    "statement": "A milestone branch is deleted after its landing, through the admin bypass of the `milestone/* deletion` ruleset, once no PR targets it and no preview of it waits for its finish.",
+    "status": "active",
+    "repo": true,
+    "related": ["tool.milestone-landing"],
+    "events": [
+      {
+        "type": "proposed",
+        "date": "2026-12-08",
+        "ref": "adr/0029#10-merge-to-main-and-the-branchs-end",
+        "why": "The ruleset blocks deletion, so a branch can't vanish while work still targets it."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-08",
+        "ref": "adr/0029#10-merge-to-main-and-the-branchs-end",
+        "why": "The maintainer accepted ADR 0029 the day it was proposed."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#637",
+        "why": "In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README."
+      }
+    ]
+  },
+  {
+    "id": "tool.delivery-exempt-0-3",
+    "statement": "`0.3` work started before the delivery workflow (M8 Watchers W2 and M9 Large-file editor) finishes PR by PR on `main`. M14 Big-file split is the first milestone on the workflow.",
+    "status": "active",
+    "repo": true,
+    "related": ["tool.delivery-scope"],
+    "events": [
+      {
+        "type": "proposed",
+        "date": "2026-12-08",
+        "ref": "adr/0029#11-work-already-started",
+        "why": "Moving running work onto a branch midway would cost more than finishing it as planned."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-08",
+        "ref": "adr/0029#11-work-already-started",
+        "why": "The maintainer accepted ADR 0029 the day it was proposed."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#637",
+        "why": "In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README."
+      }
+    ]
   }
 ]

@@ -4627,7 +4627,7 @@ Version numbers, what a release may change, and how a version ships. Prefix `ver
 | `ver.patch-branch` | A patch to the current release comes from its `release/0.N` branch, cut at `v0.N.0` when the minor ships. Fixes collect there as cherry-picks from `main`, and a patch ships when the maintainer stages it. |  | active, repo | in force since [#420](https://github.com/isoloop/isoloop/issues/420) |
 | `ver.fix-main-first` | A fix goes to `main` first. It reaches the release branch as a cherry-pick, or the same fix redone by hand where the pick doesn't apply, in its own PR that links the `main` PR, with its own regression test. |  | active, repo | in force since [#396](https://github.com/isoloop/isoloop/issues/396) |
 | `ver.small-backports` | Only a small, reviewable backport goes to a release branch. A larger fix ships in the next minor, brought forward if it's urgent. |  | active, repo | in force since [#396](https://github.com/isoloop/isoloop/issues/396) |
-| `ver.release-branch-admitted` | A release branch can stage only once it's admitted: added to the `npm` environment by its exact name, with a ruleset of its own. `release.yml` accepts `main` and that branch by exact name. | `main`, `release/0.1` | active, repo | in force since [#420](https://github.com/isoloop/isoloop/issues/420) |
+| `ver.release-branch-admitted` | A release branch can stage only once it's admitted: added to the `npm` environment by its exact name, with a ruleset of its own. `release.yml` accepts `main` and that branch by exact name. | `main`, `release/0.2` | active, repo | in force since [#420](https://github.com/isoloop/isoloop/issues/420) |
 | `ver.release-branch-lifetime` | One release branch exists at a time. It's deleted when the next minor takes `latest`, keeps its tags, and is never merged back into `main`. |  | active, repo | in force since [#396](https://github.com/isoloop/isoloop/issues/396) |
 | `ver.no-older-line-patch` | No patch is released for an older line. `release.yml` refuses a version that would move `latest` or `next` back. |  | active, repo | in force since [#373](https://github.com/isoloop/isoloop/issues/373) |
 | `ver.no-standing-branches` | There's no standing `release/0.x` branch for every minor. |  | superseded |  |
@@ -4837,12 +4837,13 @@ History:
 
 - **Code:** `scripts/release/rules.ts`, `.github/workflows/release.yml`
 - **Related:** `ver.patch-branch`
-- **Why:** A pattern such as `release/*` would also match version-PR branches, which no ruleset protects.
+- **Why:** A pattern such as `release/*` would also match version-PR branches, which no ruleset protects. The ADR now names the current `release/0.N` branch rather than `release/0.1`; the statement doesn't change.
 
 History:
 
 - 2026-11-22 · decided · [ADR 0019 · 5. Patches during a preview cycle](../../docs/adr/0019-versioning-and-releases.md#5-patches-during-a-preview-cycle) · A pattern such as `release/*` would also match version-PR branches, which no ruleset protects.
 - 2026-11-24 · built · [#420](https://github.com/isoloop/isoloop/issues/420) · `RELEASE_BRANCHES` lists `main` and `release/0.1`.
+- 2026-12-08 · clarified · [ADR 0019 · 5. Patches during a preview cycle](../../docs/adr/0019-versioning-and-releases.md#5-patches-during-a-preview-cycle) · A pattern such as `release/*` would also match version-PR branches, which no ruleset protects. The ADR now names the current `release/0.N` branch rather than `release/0.1`; the statement doesn't change. Before: A release branch can stage only once it's admitted: added to the `npm` environment by its exact name, with a ruleset of its own. `release.yml` accepts `main` and that branch by exact name.
 
 ### `ver.release-branch-lifetime`
 
@@ -5222,6 +5223,27 @@ Tools, source layout, checks and the repo's own process. Prefix `tool`.
 | `tool.rules-own-repo` | Archeion lives in its own repo, sabbz-dev/archeion, and isoloop installs it as `@sabbz/archeion`, a root devDependency; Isoloop's published packages never depend on it. |  | active, repo | in force since [#534](https://github.com/isoloop/isoloop/issues/534) |
 | `tool.rules-theme` | Isoloop's palette is one theme, `.archeion/theme.json`, which `.archeion/archeion.json` picks with `"theme": "custom"`; it sets the brand colours for light and dark and the font, and the rest of the palette is derived from them. |  | active, repo | in force since [#510](https://github.com/isoloop/isoloop/issues/510) |
 | `tool.rules-on-site` | isoloop.dev serves the rules board at `/rules/`, built from this repo's `.archeion/` at the commit the site pins, and links it from the footer and one docs page. The board is Archeion's page as the package writes it, with inline script and style, so it's the one page outside the site's `default-src 'self'` policy; the site only adds a `noindex` robots meta tag, which keeps it out of search. Rule statements and event reasons follow `docs/writing.md`. |  | decided, repo |  |
+| `tool.delivery-scope` | New behaviour goes through the delivery stages and gates on a milestone branch. Fixes, backports, chores, Dependabot updates, docs-only PRs and version PRs go straight to `main`. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
+| `tool.refactor-milestones` | A refactor milestone takes a milestone branch and starts at Planning. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
+| `tool.delivery-stages` | A milestone goes through the product stage, gate 1, Planning, gate 2, Implementation, the release round and gate 3, merge to main. The stages are called "release round" and "merge to main", never a bare "release". |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
+| `tool.delivery-gates` | The maintainer holds all three gates: product to planning, the plan and its ADR accepted, and merge to main. The maintainer can overrule the product verdict at gate 1. The approval at gate 3 covers the `maintainer-approved` label; `steward-override` stays the maintainer's alone. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
+| `tool.delivery-boards` | Requests before gate 1 are tracked on a private board that isn't linked from anywhere public. From gate 1 on, work is tracked on the public "Isoloop delivery" board, linked to `isoloop/isoloop`, as draft items. A card leaves a gate only on the maintainer's word. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
+| `tool.delivery-board-content` | A delivery card links to the repo, and nothing public links to a card. Nothing that isn't public, and no security report, goes on either board; delivery cards follow the public copy rules. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
+| `tool.delivery-plan` | A milestone's plan opens with "Why and where" above its Goal, and adds a test plan for each task, a release-round checklist and a Touches line. The plan and its roadmap row go to `main`; the milestone's ADR and its rules change are the first PR on the milestone branch. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
+| `tool.parallel-restructuring` | A restructuring change (a refactor, move, rename, split, or a behaviour change other code relies on) never runs alongside another milestone touching the same package. Additive work may. The rule covers chores on `main` and milestones that finish the old way; fixes are exempt. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
+| `tool.touches-line` | Each plan has a Touches line under "Depends on" that lists the packages it changes, plus "repo tooling", each marked additive or restructuring. An export restructuring counts the package's importers. The lines are checked before a milestone branch is cut. An unplanned restructuring overlap stops the work and goes to the maintainer. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
+| `tool.milestone-branch` | Each plan, epic or phase gets one branch, named `milestone/m<N>[-<phase>]-<slug>` with no second slash. Its task branches target it. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
+| `tool.milestone-ruleset` | Two rulesets cover `milestone/*`. `milestone/*`, with no bypass, requires a PR, blocks force-pushes, requires `main`'s checks (not enforced when a branch is created), and allows squash and merge commits. `milestone/* deletion` only blocks deletion, with an admin bypass. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
+| `tool.ci-push-milestone` | Pushes to `milestone/*` branches run `check` and `cli-node24`, as pushes to `main` do. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
+| `tool.milestone-task-prs` | A task PR into a milestone branch runs every check a PR into `main` runs, has its own changeset, and is squash-merged. Syncs of `main` and a sync's conflict PR merge into the branch with a merge commit instead. The changesets are proofread together in the release round. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
+| `tool.code-pr-verification` | A code PR, into `main` or a milestone branch, merges only after independent verification at its head commit, and merges at that commit (`--match-head-commit`). A sync of `main` into a milestone branch is the exception. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
+| `tool.milestone-sync` | `main` is merged into each milestone branch daily, and on any day another milestone lands, through a PR with a merge commit, the `no-changeset` label and "Site impact: none", merged on green with no verification of its own. The API check, the rules pairing and the steward recognise a sync from git and don't judge `main`'s changes a second time. A sync with conflicts isn't merged as a sync: `main` is synced up to the last commit that merges cleanly, and the conflict is resolved in a `chore/` PR whose head is the merge of `main` with the resolution, merged with a merge commit. That PR is judged on what differs from git's own merge: the steward reviews it and it needs independent verification. With the maintainer's `sync-resolved` label, the API check asks the PR for nothing, the resolution's own API changes included, so the maintainer reads the resolution for them first. The rules pairing is waived too, unless the resolution touches `docs/adr/` or `.archeion/`. |  | active, repo | in force since [#639](https://github.com/isoloop/isoloop/issues/639) |
+| `tool.milestone-fixes-via-main` | A fix goes to `main` first and reaches milestone branches through the syncs. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
+| `tool.release-round` | Before gate 3, the PR from a milestone branch into `main`, synced with `main`, runs the full CI on its head, every per-PR check, an independent verification of the whole feature, and the benchmark gate when the plan's checklist lists it. A website done-when counts only from a preview of the round's head, or of a commit that differs only outside `packages/`. A milestone's web PRs stay unmerged until the milestone lands on `main` and a `next` version from `main` is published. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
+| `tool.release-round-clean` | A release round is clean when it ran on one head commit, every check is green, and the steward's only open item is "Needs the maintainer". Any fix reruns the whole round; one rerun of a known flaky test with an open issue is allowed. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
+| `tool.milestone-landing` | A milestone lands on `main` as a merge commit, at the head commit its release round passed, and publishes nothing. Every other PR into `main` is squash-merged. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
+| `tool.milestone-branch-deletion` | A milestone branch is deleted after its landing, through the admin bypass of the `milestone/* deletion` ruleset, once no PR targets it and no preview of it waits for its finish. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
+| `tool.delivery-exempt-0-3` | `0.3` work started before the delivery workflow (M8 Watchers W2 and M9 Large-file editor) finishes PR by PR on `main`. M14 Big-file split is the first milestone on the workflow. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
 
 ### `tool.rules-lines`
 
@@ -5881,6 +5903,240 @@ History:
 
 - 2026-12-03 · decided · [ADR 0026 · Amended 2026-12-03: the board on isoloop.dev](../../docs/adr/0026-rules-registry.md#amended-2026-12-03-the-board-on-isoloopdev) · The maintainer wants users to read what holds and why, from the 0.2.0 release.
 - 2026-12-03 · clarified · [ADR 0026 · Amended 2026-12-03: the board on isoloop.dev](../../docs/adr/0026-rules-registry.md#amended-2026-12-03-the-board-on-isoloopdev) · Every page on the site is in the sitemap or says noindex, and the board can't be indexed well without a description, canonical link or preview image. Before: isoloop.dev serves the rules board at `/rules/`, built from this repo's `.archeion/` at the commit the site pins, and links it from the footer and one docs page. The board is Archeion's page as the package writes it, with inline script and style, so it's the one page outside the site's `default-src 'self'` policy. Rule statements and event reasons follow `docs/writing.md`.
+
+### `tool.delivery-scope`
+
+- **Related:** `tool.delivery-stages`, `tool.refactor-milestones`
+- **Why:** The maintainer accepted ADR 0029 the day it was proposed.
+
+History:
+
+- 2026-12-08 · proposed · [ADR 0029 · 1. What goes through the stages](../../docs/adr/0029-delivery-workflow.md#1-what-goes-through-the-stages) · A `next` version cut for one milestone shipped another milestone's half-built PRs; work that isn't a feature has nothing to wait for.
+- 2026-12-08 · decided · [ADR 0029 · 1. What goes through the stages](../../docs/adr/0029-delivery-workflow.md#1-what-goes-through-the-stages) · The maintainer accepted ADR 0029 the day it was proposed.
+- 2026-12-09 · built · [#637](https://github.com/isoloop/isoloop/issues/637) · In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README.
+
+### `tool.refactor-milestones`
+
+- **Related:** `tool.delivery-scope`
+- **Why:** The maintainer accepted ADR 0029 the day it was proposed.
+
+History:
+
+- 2026-12-08 · proposed · [ADR 0029 · 1. What goes through the stages](../../docs/adr/0029-delivery-workflow.md#1-what-goes-through-the-stages) · A refactor has no product question to answer, but its tasks still shouldn't reach `main` half done.
+- 2026-12-08 · decided · [ADR 0029 · 1. What goes through the stages](../../docs/adr/0029-delivery-workflow.md#1-what-goes-through-the-stages) · The maintainer accepted ADR 0029 the day it was proposed.
+- 2026-12-09 · built · [#637](https://github.com/isoloop/isoloop/issues/637) · In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README.
+
+### `tool.delivery-stages`
+
+- **Related:** `tool.delivery-gates`, `tool.delivery-plan`
+- **Why:** The maintainer accepted ADR 0029 the day it was proposed.
+
+History:
+
+- 2026-12-08 · proposed · [ADR 0029 · 2. Stages and gates](../../docs/adr/0029-delivery-workflow.md#2-stages-and-gates) · Each stage has its own question, and neither the round nor the merge publishes a version.
+- 2026-12-08 · decided · [ADR 0029 · 2. Stages and gates](../../docs/adr/0029-delivery-workflow.md#2-stages-and-gates) · The maintainer accepted ADR 0029 the day it was proposed.
+- 2026-12-09 · built · [#637](https://github.com/isoloop/isoloop/issues/637) · In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README.
+
+### `tool.delivery-gates`
+
+- **Related:** `tool.delivery-stages`
+- **Why:** The maintainer accepted ADR 0029 the day it was proposed.
+
+History:
+
+- 2026-12-08 · proposed · [ADR 0029 · 2. Stages and gates](../../docs/adr/0029-delivery-workflow.md#2-stages-and-gates) · Each gate commits the project to something the maintainer owns: the work, its design, and what reaches `main`.
+- 2026-12-08 · decided · [ADR 0029 · 2. Stages and gates](../../docs/adr/0029-delivery-workflow.md#2-stages-and-gates) · The maintainer accepted ADR 0029 the day it was proposed.
+- 2026-12-09 · built · [#637](https://github.com/isoloop/isoloop/issues/637) · In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README.
+
+### `tool.delivery-boards`
+
+- **Related:** `tool.delivery-board-content`
+- **Why:** The maintainer accepted ADR 0029 the day it was proposed.
+
+History:
+
+- 2026-12-08 · proposed · [ADR 0029 · 3. Two boards](../../docs/adr/0029-delivery-workflow.md#3-two-boards) · Accepted work suits a public board in an open-source repo; unreviewed requests could carry private material or security reports.
+- 2026-12-08 · decided · [ADR 0029 · 3. Two boards](../../docs/adr/0029-delivery-workflow.md#3-two-boards) · The maintainer accepted ADR 0029 the day it was proposed.
+- 2026-12-09 · built · [#637](https://github.com/isoloop/isoloop/issues/637) · In force from the ADR's PR; the boards were set up before it.
+
+### `tool.delivery-board-content`
+
+- **Related:** `tool.delivery-boards`
+- **Why:** The maintainer accepted ADR 0029 the day it was proposed.
+
+History:
+
+- 2026-12-08 · proposed · [ADR 0029 · 3. Two boards](../../docs/adr/0029-delivery-workflow.md#3-two-boards) · The public board is public copy, and links one way keep a card's removal from breaking anything.
+- 2026-12-08 · decided · [ADR 0029 · 3. Two boards](../../docs/adr/0029-delivery-workflow.md#3-two-boards) · The maintainer accepted ADR 0029 the day it was proposed.
+- 2026-12-09 · built · [#637](https://github.com/isoloop/isoloop/issues/637) · In force from the ADR's PR; the boards were set up before it.
+
+### `tool.delivery-plan`
+
+- **Related:** `tool.touches-line`, `tool.release-round`
+- **Why:** The maintainer accepted ADR 0029 the day it was proposed.
+
+History:
+
+- 2026-12-08 · proposed · [ADR 0029 · 4. Planning](../../docs/adr/0029-delivery-workflow.md#4-planning) · The plan on `main` shows what's coming, and the ADR lands with the code it describes.
+- 2026-12-08 · decided · [ADR 0029 · 4. Planning](../../docs/adr/0029-delivery-workflow.md#4-planning) · The maintainer accepted ADR 0029 the day it was proposed.
+- 2026-12-09 · built · [#637](https://github.com/isoloop/isoloop/issues/637) · In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README.
+
+### `tool.parallel-restructuring`
+
+- **Related:** `tool.touches-line`
+- **Why:** The maintainer accepted ADR 0029 the day it was proposed.
+
+History:
+
+- 2026-12-08 · proposed · [ADR 0029 · 5. Parallel work and the Touches line](../../docs/adr/0029-delivery-workflow.md#5-parallel-work-and-the-touches-line) · Two branches that restructure the same package conflict on every sync.
+- 2026-12-08 · decided · [ADR 0029 · 5. Parallel work and the Touches line](../../docs/adr/0029-delivery-workflow.md#5-parallel-work-and-the-touches-line) · The maintainer accepted ADR 0029 the day it was proposed.
+- 2026-12-09 · built · [#637](https://github.com/isoloop/isoloop/issues/637) · In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README.
+
+### `tool.touches-line`
+
+- **Related:** `tool.parallel-restructuring`, `tool.milestone-branch`
+- **Why:** The maintainer accepted ADR 0029 the day it was proposed.
+
+History:
+
+- 2026-12-08 · proposed · [ADR 0029 · 5. Parallel work and the Touches line](../../docs/adr/0029-delivery-workflow.md#5-parallel-work-and-the-touches-line) · Planning finds conflicting work before a branch is cut, not during it.
+- 2026-12-08 · decided · [ADR 0029 · 5. Parallel work and the Touches line](../../docs/adr/0029-delivery-workflow.md#5-parallel-work-and-the-touches-line) · The maintainer accepted ADR 0029 the day it was proposed.
+- 2026-12-09 · built · [#637](https://github.com/isoloop/isoloop/issues/637) · In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README.
+
+### `tool.milestone-branch`
+
+- **Related:** `tool.milestone-ruleset`, `tool.ci-push-milestone`
+- **Why:** The maintainer accepted ADR 0029 the day it was proposed.
+
+History:
+
+- 2026-12-08 · proposed · [ADR 0029 · 6. Milestone branches](../../docs/adr/0029-delivery-workflow.md#6-milestone-branches) · A feature reaches `main` whole; GitHub's `*` doesn't match `/`, so `milestone/*` covers every name.
+- 2026-12-08 · decided · [ADR 0029 · 6. Milestone branches](../../docs/adr/0029-delivery-workflow.md#6-milestone-branches) · The maintainer accepted ADR 0029 the day it was proposed.
+- 2026-12-09 · built · [#637](https://github.com/isoloop/isoloop/issues/637) · In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README.
+
+### `tool.milestone-ruleset`
+
+- **Related:** `tool.milestone-branch`
+- **Why:** The maintainer accepted ADR 0029 the day it was proposed.
+
+History:
+
+- 2026-12-08 · proposed · [ADR 0029 · 6. Milestone branches](../../docs/adr/0029-delivery-workflow.md#6-milestone-branches) · A milestone branch holds reviewed work, like `main`.
+- 2026-12-08 · decided · [ADR 0029 · 6. Milestone branches](../../docs/adr/0029-delivery-workflow.md#6-milestone-branches) · The maintainer accepted ADR 0029 the day it was proposed.
+- 2026-12-09 · built · [#637](https://github.com/isoloop/isoloop/issues/637) · In force from the ADR's PR; the maintainer made both rulesets before it merged. GitHub applies a bypass to a whole ruleset, so deletion has its own.
+
+### `tool.ci-push-milestone`
+
+- **Code:** `.github/workflows/ci.yml`
+- **Related:** `tool.milestone-branch`
+- **Why:** The maintainer accepted ADR 0029 the day it was proposed.
+
+History:
+
+- 2026-12-08 · proposed · [ADR 0029 · 6. Milestone branches](../../docs/adr/0029-delivery-workflow.md#6-milestone-branches) · A merged task PR or sync is checked on the branch it landed on.
+- 2026-12-08 · proposed · [ADR 0009 · Amended 2026-11-27: what runs when](../../docs/adr/0009-toolchain.md#amended-2026-11-27-what-runs-when) · ADR 0029 amends this section: pushes to `milestone/*` join pushes to `main` and the current release branch.
+- 2026-12-08 · decided · [ADR 0029 · 6. Milestone branches](../../docs/adr/0029-delivery-workflow.md#6-milestone-branches) · The maintainer accepted ADR 0029 the day it was proposed.
+- 2026-12-09 · built · [#637](https://github.com/isoloop/isoloop/issues/637) · `ci.yml`'s push filter lists `milestone/*`.
+
+### `tool.milestone-task-prs`
+
+- **Related:** `tool.code-pr-verification`
+- **Why:** The maintainer accepted ADR 0029 the day it was proposed.
+
+History:
+
+- 2026-12-08 · proposed · [ADR 0029 · 7. Task pull requests](../../docs/adr/0029-delivery-workflow.md#7-task-pull-requests) · Each task stays reviewable and bisectable on its own.
+- 2026-12-08 · decided · [ADR 0029 · 7. Task pull requests](../../docs/adr/0029-delivery-workflow.md#7-task-pull-requests) · The maintainer accepted ADR 0029 the day it was proposed.
+- 2026-12-09 · built · [#637](https://github.com/isoloop/isoloop/issues/637) · In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README.
+
+### `tool.code-pr-verification`
+
+- **Related:** `tool.milestone-task-prs`
+- **Why:** The maintainer accepted ADR 0029 the day it was proposed.
+
+History:
+
+- 2026-12-08 · proposed · [ADR 0029 · 7. Task pull requests](../../docs/adr/0029-delivery-workflow.md#7-task-pull-requests) · Green checks don't show that the change does what its task asked.
+- 2026-12-08 · decided · [ADR 0029 · 7. Task pull requests](../../docs/adr/0029-delivery-workflow.md#7-task-pull-requests) · The maintainer accepted ADR 0029 the day it was proposed.
+- 2026-12-09 · built · [#637](https://github.com/isoloop/isoloop/issues/637) · In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README.
+
+### `tool.milestone-sync`
+
+- **Code:** `scripts/ci/sync-check.ts`, `.github/workflows/api-check.yml`, `.github/workflows/rules.yml`, `.github/workflows/steward.yml`
+- **Related:** `tool.milestone-fixes-via-main`
+- **Why:** The maintainer accepted ADR 0029 the day it was proposed.
+
+History:
+
+- 2026-12-08 · proposed · [ADR 0029 · 8. Syncing with main](../../docs/adr/0029-delivery-workflow.md#8-syncing-with-main) · Small, frequent syncs keep conflicts small, and a conflict fix is a code change like any other.
+- 2026-12-08 · decided · [ADR 0029 · 8. Syncing with main](../../docs/adr/0029-delivery-workflow.md#8-syncing-with-main) · The maintainer accepted ADR 0029 the day it was proposed.
+- 2026-12-09 · built · [#639](https://github.com/isoloop/isoloop/issues/639) · `scripts/ci/sync-check.ts` tells a clean sync and one with a resolution from git, and the API check, the rules pairing and the steward act on it.
+
+### `tool.milestone-fixes-via-main`
+
+- **Related:** `tool.milestone-sync`
+- **Why:** The maintainer accepted ADR 0029 the day it was proposed.
+
+History:
+
+- 2026-12-08 · proposed · [ADR 0029 · 8. Syncing with main](../../docs/adr/0029-delivery-workflow.md#8-syncing-with-main) · A fix on a milestone branch would wait for the landing to reach `main` and the other branches.
+- 2026-12-08 · decided · [ADR 0029 · 8. Syncing with main](../../docs/adr/0029-delivery-workflow.md#8-syncing-with-main) · The maintainer accepted ADR 0029 the day it was proposed.
+- 2026-12-09 · built · [#637](https://github.com/isoloop/isoloop/issues/637) · In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README.
+
+### `tool.release-round`
+
+- **Related:** `tool.release-round-clean`, `tool.milestone-landing`
+- **Why:** The maintainer accepted ADR 0029 the day it was proposed.
+
+History:
+
+- 2026-12-08 · proposed · [ADR 0029 · 9. The release round](../../docs/adr/0029-delivery-workflow.md#9-the-release-round) · The tasks were checked one by one; the round checks the feature they make together.
+- 2026-12-08 · decided · [ADR 0029 · 9. The release round](../../docs/adr/0029-delivery-workflow.md#9-the-release-round) · The maintainer accepted ADR 0029 the day it was proposed.
+- 2026-12-09 · built · [#637](https://github.com/isoloop/isoloop/issues/637) · In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README.
+
+### `tool.release-round-clean`
+
+- **Related:** `tool.release-round`
+- **Why:** The maintainer accepted ADR 0029 the day it was proposed.
+
+History:
+
+- 2026-12-08 · proposed · [ADR 0029 · 9. The release round](../../docs/adr/0029-delivery-workflow.md#9-the-release-round) · A fix can break what an earlier check passed.
+- 2026-12-08 · decided · [ADR 0029 · 9. The release round](../../docs/adr/0029-delivery-workflow.md#9-the-release-round) · The maintainer accepted ADR 0029 the day it was proposed.
+- 2026-12-09 · built · [#637](https://github.com/isoloop/isoloop/issues/637) · In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README.
+
+### `tool.milestone-landing`
+
+- **Related:** `tool.release-round`, `tool.milestone-branch-deletion`
+- **Why:** The maintainer accepted ADR 0029 the day it was proposed.
+
+History:
+
+- 2026-12-08 · proposed · [ADR 0029 · 10. Merge to main and the branch's end](../../docs/adr/0029-delivery-workflow.md#10-merge-to-main-and-the-branchs-end) · `git log --first-parent` gives one line per milestone, and bisect can still reach each task.
+- 2026-12-08 · decided · [ADR 0029 · 10. Merge to main and the branch's end](../../docs/adr/0029-delivery-workflow.md#10-merge-to-main-and-the-branchs-end) · The maintainer accepted ADR 0029 the day it was proposed.
+- 2026-12-09 · built · [#637](https://github.com/isoloop/isoloop/issues/637) · In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README.
+
+### `tool.milestone-branch-deletion`
+
+- **Related:** `tool.milestone-landing`
+- **Why:** The maintainer accepted ADR 0029 the day it was proposed.
+
+History:
+
+- 2026-12-08 · proposed · [ADR 0029 · 10. Merge to main and the branch's end](../../docs/adr/0029-delivery-workflow.md#10-merge-to-main-and-the-branchs-end) · The ruleset blocks deletion, so a branch can't vanish while work still targets it.
+- 2026-12-08 · decided · [ADR 0029 · 10. Merge to main and the branch's end](../../docs/adr/0029-delivery-workflow.md#10-merge-to-main-and-the-branchs-end) · The maintainer accepted ADR 0029 the day it was proposed.
+- 2026-12-09 · built · [#637](https://github.com/isoloop/isoloop/issues/637) · In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README.
+
+### `tool.delivery-exempt-0-3`
+
+- **Related:** `tool.delivery-scope`
+- **Why:** The maintainer accepted ADR 0029 the day it was proposed.
+
+History:
+
+- 2026-12-08 · proposed · [ADR 0029 · 11. Work already started](../../docs/adr/0029-delivery-workflow.md#11-work-already-started) · Moving running work onto a branch midway would cost more than finishing it as planned.
+- 2026-12-08 · decided · [ADR 0029 · 11. Work already started](../../docs/adr/0029-delivery-workflow.md#11-work-already-started) · The maintainer accepted ADR 0029 the day it was proposed.
+- 2026-12-09 · built · [#637](https://github.com/isoloop/isoloop/issues/637) · In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README.
 
 ## Derived topics
 

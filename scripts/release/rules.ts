@@ -20,7 +20,7 @@ export const APPROVAL_ORDER: readonly (readonly string[])[] = [
  * `main`, and the one release branch while it lives. Never a pattern:
  * version-PR branches have names that would match one.
  */
-export const RELEASE_BRANCHES: readonly string[] = ['main', 'release/0.1'];
+export const RELEASE_BRANCHES: readonly string[] = ['main', 'release/0.2'];
 
 /** The branch of an admitted ref, or `undefined` for any other ref. */
 export function releaseBranch(ref: string): string | undefined {
