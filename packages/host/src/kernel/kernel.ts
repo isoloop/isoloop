@@ -653,7 +653,8 @@ export interface Kernel {
     ) => RIn | Promise<RIn>,
   ): () => void;
   /**
-   * Subscribes from the host. Records cross the main thread only here.
+   * Subscribes from the host. Records cross the main thread only here and in
+   * {@link Kernel.respond}, for the topics it answers.
    * @param topic The topic, from the contracts.
    * @param fn Called with each record, in order.
    * @param opts `from`: where to start. Default `latest`.
