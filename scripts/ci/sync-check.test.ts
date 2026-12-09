@@ -1,13 +1,15 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { requirements } from './api-check.ts';
 import {
   cli,
   gitIn,
-  hasMarkers,
+  hasNewMarkers,
+  labelAdded,
+  oneLine,
   syncCheck,
   waivers,
   type SyncInput,
@@ -356,7 +358,9 @@ describe('syncCheck: conflicts without markers, and names git would quote', () =
       },
     });
     expectKind(result, 'resolved');
-    expect(result.conflicts).toEqual([expect.stringContaining('logo.bin')]);
+    expect(result.conflicts).toEqual(
+      expect.arrayContaining([expect.stringContaining('CONFLICT (binary)')]),
+    );
   });
 
   it('takes a rename/rename conflict kept as git wrote it as a resolution', () => {
@@ -380,11 +384,104 @@ describe('syncCheck: conflicts without markers, and names git would quote', () =
     expectKind(result, 'refused', 'tést.ts');
   });
 
-  it('reads markers of the size .gitattributes sets', () => {
-    expect(hasMarkers('<<<<<<< ours\na\n=======\nb\n>>>>>>> theirs\n')).toBe(true);
-    expect(hasMarkers('<<<<<<<<<< ours\na\n>>>>>>>>>> theirs\n', 10)).toBe(true);
-    expect(hasMarkers('<<<<<<< ours\na\n>>>>>>> theirs\n', 10)).toBe(false);
-    expect(hasMarkers('a line with <<<<<<< in it\n')).toBe(false);
+  it('reads the marker size from the parents’ .gitattributes', () => {
+    const result = scenario('p6', {
+      base: () => {
+        put('.gitattributes', '*.ts conflict-marker-size=4\n');
+        put('f.ts', 'a\n');
+      },
+      milestone: () => put('f.ts', 'b\n'),
+      main: () => put('f.ts', 'c\n'),
+      resolve: () => git('add', '-A'),
+    });
+    expect(readFileSync(join(dir, 'f.ts'), 'utf8')).toMatch(/^<{4} /m);
+    expect(readFileSync(join(dir, 'f.ts'), 'utf8')).not.toMatch(/^<{7}/m);
+    expectKind(result, 'refused', 'conflict markers');
+  });
+
+  it('ignores a marker size the PR raises in its own .gitattributes', () => {
+    const result = scenario('p7', {
+      base: () => put('f.ts', 'a\n'),
+      milestone: () => put('f.ts', 'b\n'),
+      main: () => put('f.ts', 'c\n'),
+      resolve: () => {
+        put('.gitattributes', '* conflict-marker-size=20\n');
+        git('add', '-A');
+      },
+    });
+    expectKind(result, 'refused', 'f.ts');
+  });
+
+  it('refuses markers moved to a path git didn’t report as conflicted', () => {
+    const result = scenario('p8', {
+      base: () => put('f.ts', 'one\ntwo\nthree\nfour\nfive\nsix\n'),
+      milestone: () => {
+        git('mv', 'f.ts', 'g.ts');
+        put('g.ts', 'one\ntwo\nTHREE\nfour\nfive\nsix\n');
+      },
+      main: () => put('f.ts', 'one\ntwo\n3\nfour\nfive\nsix\n'),
+      resolve: () => {
+        expect(readFileSync(join(dir, 'g.ts'), 'utf8')).toMatch(/^<{7} /m);
+        renameSync(join(dir, 'g.ts'), join(dir, 'moved.ts'));
+        git('add', '-A');
+      },
+    });
+    expectKind(result, 'refused', 'moved.ts');
+  });
+
+  it('refuses markers in a file with a NUL past the first 8000 bytes, which git merges as text', () => {
+    const lead = 'x\n'.repeat(4500);
+    const result = scenario('p9', {
+      base: () => put('late.txt', `${lead}\0\na\n`),
+      milestone: () => put('late.txt', `${lead}\0\nb\n`),
+      main: () => put('late.txt', `${lead}\0\nc\n`),
+      resolve: () => git('add', '-A'),
+    });
+    expectKind(result, 'refused', 'late.txt');
+  });
+
+  it('doesn’t refuse marker lines a file already held on both sides', () => {
+    const fixture = 'start\n<<<<<<< ours\nkept\n=======\nkept\n>>>>>>> theirs\nend\n';
+    branch('p10-base', 'main');
+    put('fixture.txt', fixture);
+    git('commit', '-q', '-m', 'base');
+    branch('milestone/p10', 'p10-base');
+    put('m.txt', 'm\n');
+    git('commit', '-q', '-m', 'milestone');
+    const tip = head();
+    branch('p10-main', 'p10-base');
+    put('n.txt', 'n\n');
+    git('commit', '-q', '-m', 'main');
+    branch('sync/p10', 'milestone/p10');
+    git('merge', '-q', '--no-ff', '--no-edit', 'p10-main');
+    put('fixture.txt', `${fixture}edited\n`);
+    git('commit', '-q', '--amend', '--no-edit');
+    const result = check(head(), { baseRef: 'milestone/p10', baseSha: tip, mainRef: 'p10-main' });
+    expectKind(result, 'resolved');
+    expect(result.resolution).toEqual(['fixture.txt']);
+  });
+
+  it('counts only marker lines the parents don’t hold', () => {
+    const merged = '<<<<<<< HEAD\nb\n=======\nc\n>>>>>>> main\n';
+    expect(hasNewMarkers(merged, ['a\n', 'a\n'])).toBe(true);
+    expect(hasNewMarkers(merged, [merged, 'a\n'])).toBe(false);
+    expect(hasNewMarkers('<<<<<<<<<< x\n>>>>>>>>>> y\n', [], 10)).toBe(true);
+    expect(hasNewMarkers('<<<<<<< x\n>>>>>>> y\n', [], 10)).toBe(false);
+    expect(hasNewMarkers('a line with <<<<<<< in it\n', [])).toBe(false);
+  });
+});
+
+describe('labelAdded: the label counts only in the event that adds it', () => {
+  it('counts sync-resolved being added', () => {
+    expect(labelAdded('labeled', 'sync-resolved')).toBe(true);
+  });
+
+  it('doesn’t count it being removed, a push, an edit or another label', () => {
+    expect(labelAdded('unlabeled', 'sync-resolved')).toBe(false);
+    expect(labelAdded('synchronize', 'sync-resolved')).toBe(false);
+    expect(labelAdded('synchronize', undefined)).toBe(false);
+    expect(labelAdded('edited', '')).toBe(false);
+    expect(labelAdded('labeled', 'no-changeset')).toBe(false);
   });
 });
 
@@ -448,5 +545,39 @@ describe('the CLI', () => {
     const text = readFileSync(out(), 'utf8');
     expect(text).toMatch(/^kind=clean\nsync=true\nrules=true\nconflicts<<(\S+)\n\n\1\n/);
     expect(text).toContain('kind=none\nsync=false\nrules=false\n');
+  });
+});
+
+describe('the log', () => {
+  it('escapes control characters in names, so a path can’t start a workflow command', () => {
+    expect(oneLine('a\n::warning::x\r\tb')).toBe('a\\x0a::warning::x\\x0d\\x09b');
+    const name = 'evil\n::warning::x.ts';
+    const result = scenario('p11', {
+      base: () => put(name, 'a\n'),
+      milestone: () => put(name, 'b\n'),
+      main: () => put(name, 'c\n'),
+      resolve: () => git('add', '-A'),
+    });
+    expectKind(result, 'refused');
+    const lines: string[] = [];
+    const spy = vi.spyOn(console, 'log').mockImplementation((t: unknown) => {
+      lines.push(String(t));
+    });
+    try {
+      cli(
+        {
+          BASE_REF: 'milestone/p11',
+          BASE_SHA: git('rev-parse', 'milestone/p11'),
+          HEAD_SHA: head(),
+          MAIN_REF: 'p11-main',
+        },
+        gitIn(dir),
+      );
+    } finally {
+      spy.mockRestore();
+    }
+    const logged = lines.join('\n');
+    expect(logged).not.toMatch(/^::warning::/m);
+    expect(logged).toContain('evil\\x0a::warning::x.ts');
   });
 });

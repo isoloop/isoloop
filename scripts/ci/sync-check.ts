@@ -111,23 +111,66 @@ export function parseMergeTree(out: string): {
   for (i++; i < fields.length;) {
     const count = Number(fields[i]);
     if (!Number.isInteger(count) || count < 0) break;
+    const type = fields[i + count + 1] ?? '';
     const text = (fields[i + count + 2] ?? '').trim();
-    if (/^CONFLICT\b/.test(text)) messages.push(text);
+    // Kept by its type: a binary conflict's text is a warning, not `CONFLICT …`.
+    if (type.startsWith('CONFLICT'))
+      messages.push(text.startsWith('CONFLICT') ? text : `${type}: ${text}`);
     i += count + 3;
   }
   return { tree, conflicted, messages };
 }
 
-/** The conflict marker size for `path` in `commit` (`conflict-marker-size` in .gitattributes), 7 by default. */
-const markerSize = (git: Git, commit: string, path: string): number => {
-  const out = ok(git, ['check-attr', '--source', commit, 'conflict-marker-size', '--', path]);
-  const n = Number(/: conflict-marker-size: (\d+)$/.exec(out ?? '')?.[1]);
-  return Number.isInteger(n) && n > 0 ? n : 7;
+/**
+ * The conflict marker size at `path` (`conflict-marker-size` in
+ * .gitattributes, 7 by default), the smallest in the two parents. Never read
+ * from the head: a PR could raise it there to hide its markers. `undefined`
+ * when git can't read the attributes.
+ */
+const markerSize = (git: Git, parents: string[], path: string): number | undefined => {
+  let size = Infinity;
+  for (const commit of parents) {
+    const r = git(['check-attr', '--source', commit, 'conflict-marker-size', '--', path]);
+    if (r?.status !== 0) return undefined;
+    const n = Number(/: conflict-marker-size: (\d+)\s*$/.exec(r.stdout)?.[1]);
+    size = Math.min(size, Number.isInteger(n) && n > 0 ? n : 7);
+  }
+  return Number.isFinite(size) ? size : 7;
 };
 
-/** True when `text` holds an opening and a closing conflict marker of at least `size` characters. */
-export const hasMarkers = (text: string, size = 7): boolean =>
-  new RegExp(`^<{${size},} `, 'm').test(text) && new RegExp(`^>{${size},} `, 'm').test(text);
+/** The opening and closing conflict marker lines in `text` of at least `size` characters. */
+export const markerLines = (text: string, size = 7): { open: string[]; close: string[] } => {
+  const lines = text.split(/\r?\n/);
+  return {
+    open: lines.filter((l) => new RegExp(`^<{${size},}(?: |$)`).test(l)),
+    close: lines.filter((l) => new RegExp(`^>{${size},}(?: |$)`).test(l)),
+  };
+};
+
+/**
+ * True when `text` has an opening and a closing marker line that `before` (the
+ * parents' versions of the file) doesn't: markers the merge left, not lines
+ * the file already held on either side.
+ */
+export const hasNewMarkers = (text: string, before: readonly string[], size = 7): boolean => {
+  const old = new Set(before.flatMap((t) => t.split(/\r?\n/)));
+  const { open, close } = markerLines(text, size);
+  return open.some((l) => !old.has(l)) && close.some((l) => !old.has(l));
+};
+
+/**
+ * A string from the PR (a path, a branch name) made safe for one line of a
+ * log: control characters are escaped, so a name can't start a new line or a
+ * workflow command.
+ */
+export const oneLine = (text: string): string => {
+  let out = '';
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    out += code < 0x20 || code === 0x7f ? `\\x${code.toString(16).padStart(2, '0')}` : text[i];
+  }
+  return out;
+};
 
 /** What the PR is: a clean sync, a resolved one, a refused one or none (see the file's comment). */
 export function syncCheck(git: Git, input: SyncInput): SyncResult {
@@ -154,7 +197,18 @@ export function syncCheck(git: Git, input: SyncInput): SyncResult {
   // markers in it for content conflicts. With -z, paths aren't quoted: the
   // tree, the conflicted paths and an empty field, then each message as a
   // count of paths, the paths, a type and the text.
-  const merge = git(['merge-tree', '--write-tree', '-z', '--name-only', ours, theirs]);
+  // Attributes come from the first parent, not from whatever is checked out
+  // (`--attr-source`, git 2.42 and later; older git can't run it and the PR
+  // isn't treated as a sync).
+  const merge = git([
+    `--attr-source=${ours}`,
+    'merge-tree',
+    '--write-tree',
+    '-z',
+    '--name-only',
+    ours,
+    theirs,
+  ]);
   if (!merge || merge.status > 1) return none("git couldn't merge the two parents");
   const { tree, conflicted, messages } = parseMergeTree(merge.stdout);
   const head = ok(git, ['rev-parse', `${headSha}^{tree}`]);
@@ -165,17 +219,6 @@ export function syncCheck(git: Git, input: SyncInput): SyncResult {
       reason: `the head merges main at ${theirs} into ${baseRef}, untouched`,
     };
 
-  // A conflicted file committed with git's markers in it, whatever names the
-  // markers carry (`git merge` writes branch names, merge-tree commit ids). A
-  // conflict without markers (modify/delete, rename, binary) left as git wrote
-  // it is a resolution like any other.
-  for (const path of conflicted) {
-    const text = ok(git, ['cat-file', '-p', `${headSha}:${path}`]);
-    if (text === undefined || text.includes('\0')) continue;
-    if (hasMarkers(text, markerSize(git, headSha, path)))
-      return { kind: 'refused', reason: `${path} was committed with its conflict markers` };
-  }
-
   // The resolution: every path whose entry (mode and object id) differs from
   // git's own merge, over the union of both trees' paths.
   const raw = ok(git, ['diff-tree', '-r', '--no-renames', '-z', '--name-only', tree, head]);
@@ -183,6 +226,24 @@ export function syncCheck(git: Git, input: SyncInput): SyncResult {
   const resolution = raw.split('\0').filter(Boolean);
   const numstat = ok(git, ['diff', '--numstat', '--no-renames', '-z', tree, head]) ?? '';
   const binary = numstat.split('\0').flatMap((line) => /^-\t-\t([\s\S]+)$/.exec(line)?.[1] ?? []);
+
+  // Conflict markers committed in the head, in a file git reported as
+  // conflicted or in any file the resolution changed (markers moved to another
+  // path included), whatever names the markers carry (`git merge` writes
+  // branch names, merge-tree commit ids). Only marker lines neither parent's
+  // version of that path holds count, so a file that already held such lines
+  // isn't refused. Every file is read as text, whatever bytes it holds. A
+  // conflict without markers (modify/delete, rename, binary) left as git wrote
+  // it is a resolution like any other.
+  for (const path of new Set([...conflicted, ...resolution])) {
+    const text = ok(git, ['cat-file', '-p', `${headSha}:${path}`]);
+    if (text === undefined) continue;
+    const size = markerSize(git, [ours, theirs], path);
+    if (size === undefined) return none(`the attributes of ${path} can't be read`);
+    const before = [ours, theirs].flatMap((c) => ok(git, ['cat-file', '-p', `${c}:${path}`]) ?? []);
+    if (hasNewMarkers(text, before, size))
+      return { kind: 'refused', reason: `${path} was committed with conflict markers` };
+  }
   for (const path of binary) {
     const mine = entry(git, headSha, path);
     if (mine !== entry(git, ours, path) && mine !== entry(git, theirs, path))
@@ -241,7 +302,7 @@ export function cli(
   }
   const labelled = labelAdded(env['EVENT_ACTION'], env['EVENT_LABEL']);
   const { sync, rules } = waivers(result, labelled);
-  console.log(`${result.kind}: ${result.reason}.`);
+  console.log(`${result.kind}: ${oneLine(result.reason)}.`);
   if (result.kind === 'resolved') {
     const note = labelled
       ? `The ${RESOLVED_LABEL} label was added in this event: the API check asks this PR for nothing, the resolution's own API changes included${rules ? ', and the rules pairing is waived' : '; the rules pairing still runs, since the resolution touches docs/adr/ or .archeion/'}.`
@@ -252,11 +313,11 @@ export function cli(
   }
   const output = env['GITHUB_OUTPUT'];
   if (output) {
-    const lines = (result.conflicts ?? []).join('\n');
+    const lines = (result.conflicts ?? []).map(oneLine).join('\n');
     const end = `CONFLICTS_${randomUUID()}`;
     appendFileSync(
       output,
-      `kind=${result.kind}\nsync=${sync}\nrules=${rules}\nconflicts<<${end}\n${lines}\n${end}\nreason=${result.reason.replaceAll(/[\r\n]+/g, ' ')}\n`,
+      `kind=${result.kind}\nsync=${sync}\nrules=${rules}\nconflicts<<${end}\n${lines}\n${end}\nreason=${oneLine(result.reason)}\n`,
     );
   }
   return { ...result, sync, rules };
