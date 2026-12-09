@@ -22,7 +22,8 @@
 // - `refused`: the resolved shape, but the merge was committed with its
 //   conflict markers, or a binary file in the resolution is neither parent's
 //   version (nobody can review a binary diff). It isn't treated as a sync of
-//   any kind.
+//   any kind. A check for mistakes, not a guard against a deliberate edit: the
+//   counts can be kept level.
 // - `none`: anything else, including any git error. The PR is checked as usual.
 //
 // Workflows run this file as it is on `main`
