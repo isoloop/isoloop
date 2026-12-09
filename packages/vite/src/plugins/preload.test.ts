@@ -17,13 +17,13 @@ afterEach(async () => {
   await Promise.all(dirs.splice(0).map((d) => rm(d, { recursive: true, force: true })));
 });
 
-/** Builds the fixture app and reads its chunks, by file name. */
+/** Builds the fixture app and reads its chunks and stylesheets, by file name. */
 async function chunks(minify = false): Promise<Map<string, string>> {
   const out = await mkdtemp(join(tmpdir(), 'isoloop-vite-preload-'));
   dirs.push(out);
   await buildApp(out, minify);
   const assets = join(out, 'assets');
-  const files = (await readdir(assets)).filter((f) => f.endsWith('.js'));
+  const files = (await readdir(assets)).filter((f) => /\.(js|css)$/.test(f));
   return new Map(
     await Promise.all(
       files.map(async (f) => [f, await readFile(join(assets, f), 'utf8')] as const),
@@ -85,8 +85,11 @@ describe('the fixture app build', () => {
 
   it("emits an isolate's own stylesheet, and nothing in the isolate loads it", async () => {
     const code = await chunks();
-    const isolate = [...code].find(([f]) => f.startsWith('static-css-'));
+    const sheet = [...code].find(([f, src]) => f.endsWith('.css') && src.includes('rgb(4, 5, 6)'));
+    expect(sheet).toBeDefined();
+    const isolate = [...code].find(([f]) => f.startsWith('static-css-') && f.endsWith('.js'));
     expect(isolate).toBeDefined();
+    expect(isolate?.[1]).not.toContain(sheet?.[0] ?? '.css');
     expect(isolate?.[1]).not.toContain('.css');
   });
 

@@ -1,7 +1,8 @@
 // Builds the fixture app in ./app with `isoloop()`, as an app's own build
 // would, and serves its output from an origin of its own, with CORS, so the
 // browser suite can spawn the built isolates: `inject('preloadApp')` is that
-// origin. Its isolates make lazy `import()`s whose chunks have imports or CSS
+// origin. It also serves the app's source from a Vite dev server
+// (`inject('preloadDev')`). Its isolates make lazy `import()`s whose chunks have imports or CSS
 // of their own, so Vite adds its preload helper to them. Vitest runs this as
 // the `vite-browser` project's global setup; the build tests
 // (plugins/preload.test.ts) call `buildApp` directly.
@@ -11,7 +12,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build, defaultClientConditions } from 'vite';
+import { build, createServer as createViteServer, defaultClientConditions } from 'vite';
 import type { TestProject } from 'vitest/node';
 import { frameworkPlugins } from '../../../../../frameworks.config';
 import { isoloop } from '../../index';
@@ -20,6 +21,8 @@ declare module 'vitest' {
   export interface ProvidedContext {
     /** The origin the built fixture app is served from, ending in `/`. */
     preloadApp: string;
+    /** The origin a Vite dev server serves the fixture app's source from, ending in `/`. */
+    preloadDev: string;
   }
 }
 
@@ -30,6 +33,7 @@ export const ISOLATES: Readonly<Record<string, string>> = {
   imports: 'iso/imports.ts',
   styled: 'iso/styled.ts',
   'static-css': 'iso/static-css.ts',
+  'inline-css': 'iso/inline-css.ts',
   headless: 'iso/headless.ts',
   remote: 'iso/remote.ts',
   'mf-loader': 'mf-loader.ts',
@@ -76,7 +80,22 @@ export default async function setup(project: TestProject): Promise<() => Promise
   const address: string | AddressInfo | null = server.address();
   const port = typeof address === 'object' && address !== null ? address.port : 0;
   project.provide('preloadApp', `http://127.0.0.1:${port}/`);
+  // The same app's source under `vite dev`, on a dev server of its own, as a
+  // remote's dev server is to the page that spawns its isolates.
+  const dev = await createViteServer({
+    root,
+    configFile: false,
+    logLevel: 'warn',
+    plugins: [...isoloop({ csp: false }), ...frameworkPlugins('preact', 11)],
+    resolve: { conditions: ['@isoloop/source', ...defaultClientConditions] },
+    server: { port: 0, host: '127.0.0.1', cors: true },
+  });
+  await dev.listen();
+  const devAddress: string | AddressInfo | null | undefined = dev.httpServer?.address();
+  const devPort = typeof devAddress === 'object' && devAddress !== null ? devAddress.port : 0;
+  project.provide('preloadDev', `http://127.0.0.1:${devPort}/`);
   return async () => {
+    await dev.close();
     await new Promise((resolve) => server.close(resolve));
     await rm(dist, { recursive: true, force: true });
   };

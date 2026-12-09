@@ -12,6 +12,7 @@ import { CHANNEL, type Report } from '../__fixtures__/preload/app/report';
 
 const bootstrap = `${new URL('../../../runtime/src/bootstrap.ts', import.meta.url).href}?worker_file&type=module`;
 const app = inject('preloadApp');
+const dev = inject('preloadDev');
 // Served by Vitest, as a remote's entry would be by its own server.
 const remoteEntry = new URL('../__fixtures__/preload/fake-remote.ts', import.meta.url).href;
 
@@ -117,6 +118,15 @@ describe('lazy imports in isolates built by @isoloop/vite', () => {
     expect(out && getComputedStyle(out).color).not.toBe('rgb(4, 5, 6)');
   });
 
+  it('a visual isolate styles itself with ctx.styles from a ?inline import', async () => {
+    const root = surface();
+    const report = await run('inline-css', { src: src('inline-css'), surface: root });
+    expect(report).toEqual({ id: 'inline-css', ok: true, text: 'inline-css', document: 'object' });
+    await expect.poll(() => shown(root)).toBe('inline-css');
+    const out = root.querySelector('iso-surface')?.shadowRoot?.querySelector('.out');
+    expect(out && getComputedStyle(out).color).toBe('rgb(4, 5, 6)');
+  });
+
   it('a headless isolate imports the same chunks', async () => {
     const report = await run('headless', { src: src('headless') });
     expect(report).toEqual({
@@ -143,5 +153,38 @@ describe('lazy imports in isolates built by @isoloop/vite', () => {
       text: 'preact,preact/hooks',
       document: 'undefined',
     });
+  });
+});
+
+// Under `vite dev`, an isolate's CSS import goes through Vite's dev client,
+// which needs the page's `document`. Here the page is Vitest's and the
+// isolates come from another dev server, as a remote's do, so the client
+// first runs inside the isolate, after the DOM subset is in place.
+describe('CSS imports in isolates from another Vite dev server', () => {
+  it('a visual isolate that imports CSS fails to load', async () => {
+    const report = await run('static-css', {
+      src: new URL('iso/static-css.ts', dev).href,
+      surface: surface(),
+    });
+    expect(report.ok).toBe(false);
+    expect(report.text).toContain('querySelector: "meta[property=csp-nonce]"');
+  });
+
+  it("a headless isolate's lazy import of a chunk with CSS fails", async () => {
+    const report = await run('headless', { src: new URL('iso/headless.ts', dev).href });
+    expect(report.ok).toBe(false);
+    expect(report.text).toMatch(/document/);
+  });
+
+  it('a visual isolate styles itself with ctx.styles from a ?inline import', async () => {
+    const root = surface();
+    const report = await run('inline-css', {
+      src: new URL('iso/inline-css.ts', dev).href,
+      surface: root,
+    });
+    expect(report).toEqual({ id: 'inline-css', ok: true, text: 'inline-css', document: 'object' });
+    await expect.poll(() => shown(root)).toBe('inline-css');
+    const out = root.querySelector('iso-surface')?.shadowRoot?.querySelector('.out');
+    expect(out && getComputedStyle(out).color).toBe('rgb(4, 5, 6)');
   });
 });
