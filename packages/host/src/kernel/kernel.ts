@@ -26,6 +26,7 @@ import {
   type OnView,
   type StartPosition,
   type WatchOptions,
+  type RequestVia,
   type TopicRef,
   type TypedRecord,
   type ErrorCode,
@@ -558,8 +559,9 @@ export interface Kernel {
    * @param opts The key, the timeout, an abort signal and the `via` label.
    * @returns The reply's value, checked against the `reply` schema.
    * @throws Rejects with a `BusError`:
-   * - `no_responder` at once when no isolate could answer: none has a
-   *   subscribe grant for the topic, or every one that has is stopped or
+   * - `no_responder` at once when nothing could answer: the host has no
+   *   responder for the topic (see {@link Kernel.respond}), and no isolate
+   *   has a subscribe grant for it, or every one that has is stopped or
    *   `failed`. A positive check doesn't promise a reply;
    * - `timeout` after `timeoutMs` (default 30 s, the bus's);
    * - `aborted` when `signal` aborts;
@@ -590,6 +592,66 @@ export interface Kernel {
    * @experimental
    */
   tools(): readonly AgentTool[];
+  /**
+   * Answers a requestable topic from the host: each request on `topic`, from
+   * `kernel.request` or an isolate's `bus.request`, runs `handler`, and what
+   * it returns, or what its promise resolves with, is the reply, checked
+   * against the topic's `reply` schema. The requests take the bus's usual
+   * path, so the host's own requests to its responder are in the log too.
+   *
+   * Call it right after `createKernel`, before spawning isolates that
+   * request the topic: the responder reads from `latest`, so a request
+   * appended before it subscribes isn't delivered to it. It's answered
+   * through a bus restart with no extra code.
+   *
+   * Handlers start as their requests arrive, several at once, and replies
+   * go out in any order. Every handler must settle: one that never does
+   * holds the responder's commit, and after about 1,000 later requests the
+   * responder gets nothing more until it settles. A handler that throws or
+   * rejects is logged with `console.error` and sends nothing, so its caller
+   * times out; return a failure as a value the `reply` schema allows instead.
+   * After a bus restart a handler may run twice for one request, so make
+   * it idempotent by `id`, counting a run still in progress as taken.
+   * @param topic A topic with a `reply` schema, not exposed to agents.
+   * @param handler Called with the request's value, checked against the
+   *   topic's schema, and the request: `id` (the caller's request id),
+   *   `from` (the caller's isolate id, or `'host'`), `via` (the agent
+   *   transport, when one made the call), the record's `key`, and `signal`,
+   *   which aborts when the reply can no longer be delivered: on
+   *   `kernel.destroy()`, or when the bus worker that delivered the request
+   *   dies. It doesn't abort when the caller times out or aborts, nor on
+   *   `off()`.
+   * @returns `off()`: the responder takes no new requests from then on, and
+   *   the topic is free for a new `respond` at once. Handlers already
+   *   running still send their replies. Calling it again does nothing.
+   * @throws `BusError` at once, registering nothing: `forbidden` for
+   *   `isoloop.*` topics, `bus_unavailable` without contracts,
+   *   `unknown_topic`, `not_requestable` for a topic with no `reply`
+   *   schema, and `invalid` when the topic already has a host responder or
+   *   is exposed to agents (it's in {@link Kernel.tools}).
+   * @example
+   * ```ts
+   * import { pageTopic } from './contracts';
+   *
+   * const off = kernel.respond(pageTopic, async (value, { signal }) => {
+   *   return engine.page(value.offset, value.count, { signal });
+   * });
+   * ```
+   * @experimental
+   */
+  respond<Out, RIn>(
+    topic: TopicRef<any, Out, RIn, any>,
+    handler: (
+      value: Out,
+      request: {
+        id: string;
+        from: string;
+        via: RequestVia | undefined;
+        key: string | undefined;
+        signal: AbortSignal;
+      },
+    ) => RIn | Promise<RIn>,
+  ): () => void;
   /**
    * Subscribes from the host. Records cross the main thread only here.
    * @param topic The topic, from the contracts.
@@ -1064,12 +1126,17 @@ export function createKernel(config: KernelConfig): Kernel {
     queueMicrotask(() => emit('agents:unmatched', { patterns: [...patterns] }));
   }
 
+  /** Topics the host answers with `kernel.respond`, from the call until `off()` (ADR 0030). */
+  const hostResponders = new Set<string>();
+
   /**
-   * An isolate could answer a request on `topic` (ADR 0018, decision 6): its
-   * grants let it subscribe, and it isn't stopped or failed. Stopped isolates
-   * leave `slots`, so only `failed` is left to rule out.
+   * The host or an isolate could answer a request on `topic` (ADR 0018,
+   * decision 6; ADR 0030, decision 5): the host responds to it, or an
+   * isolate's grants let it subscribe and it isn't stopped or failed.
+   * Stopped isolates leave `slots`, so only `failed` is left to rule out.
    */
   const hasResponder = (topic: string): boolean => {
+    if (hostResponders.has(topic)) return true;
     for (const slot of slots.values()) {
       if (slot.sup.state === 'failed' || slot.sup.state === 'stopped') continue;
       if (matchAny((slot.manifest.grants ?? DEFAULT_GRANTS).subscribe, topic)) return true;
@@ -2057,7 +2124,7 @@ export function createKernel(config: KernelConfig): Kernel {
       if (!hasResponder(name))
         throw new BusError({
           code: 'no_responder',
-          message: `No isolate can answer ${name}: none with a subscribe grant for it is running or restarting`,
+          message: `Nothing can answer ${name}: no host responder, and no isolate with a subscribe grant for it is running or restarting`,
         });
       const timeoutMs = opts.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
       const call = controller.request(name, opts.key, value, {
@@ -2089,6 +2156,43 @@ export function createKernel(config: KernelConfig): Kernel {
     },
 
     tools: () => tools,
+
+    respond(topic, handler) {
+      const name = topic.name;
+      if (isSystemTopic(name))
+        throw new BusError({ code: 'forbidden', message: `${name} belongs to the kernel` });
+      if (!controller)
+        throw new BusError({
+          code: 'bus_unavailable',
+          message: 'No bus worker: KernelConfig.contracts is not set',
+        });
+      const shape = topicsByName.get(name);
+      if (!shape) throw new BusError({ code: 'unknown_topic', message: `unknown topic ${name}` });
+      if (shape.reply === undefined)
+        throw new BusError({ code: 'not_requestable', message: `${name} has no reply schema` });
+      if (hostResponders.has(name))
+        throw new BusError({ code: 'invalid', message: `${name} already has a host responder` });
+      if (tools.some((t) => t.name === name))
+        throw new BusError({
+          code: 'invalid',
+          message: `${name} is exposed to agents; answer it from an isolate`,
+        });
+      hostResponders.add(name);
+      const stop = controller.respond(name, (r, signal) => {
+        const req = r.req;
+        if (!req) return undefined;
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the broker validated the value against the topic's schema
+        const value = r.value as never;
+        return handler(value, { id: req.id, from: req.from, via: req.via, key: r.key, signal });
+      });
+      let on = true;
+      return () => {
+        if (!on) return;
+        on = false;
+        hostResponders.delete(name);
+        stop();
+      };
+    },
 
     async dropTopic(name, opts) {
       if (!controller)

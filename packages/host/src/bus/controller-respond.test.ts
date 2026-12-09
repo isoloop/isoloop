@@ -67,7 +67,10 @@ async function setup() {
     workerUrl: scriptedBus,
     contracts: { url: 'about:blank', list },
     heartbeatMs: 100,
-    supervisor: { ...DEFAULT_SUPERVISOR_CONFIG, backoff: { ...DEFAULT_SUPERVISOR_CONFIG.backoff, initialMs: 20 } },
+    supervisor: {
+      ...DEFAULT_SUPERVISOR_CONFIG,
+      backoff: { ...DEFAULT_SUPERVISOR_CONFIG.backoff, initialMs: 20 },
+    },
     hostLagMs: () => 0,
     dev: false,
     commitIntervalMs: 0,
@@ -106,6 +109,7 @@ const req = (offset: number, n = offset): BusRecord => ({
   offset,
   value: { n },
   ts: Date.now(),
+  producer: 'host',
   req: { from: 'host', id: `r${offset}` },
 });
 
@@ -135,7 +139,7 @@ describe('BusController.respond', () => {
     const { c, log, deliver, connId } = await setup();
     const first = gate();
     c.respond(TOPIC, async (r) => {
-      const { n } = r.value as { n: number };
+      const n = r.offset;
       if (n === 0) await first.promise;
       return { n, by: 'host' };
     });
@@ -162,7 +166,7 @@ describe('BusController.respond', () => {
       return { n: 0, by: 'host' };
     });
     const id = await connId();
-    deliver(id, 1, [{ offset: 0, value: { n: 0 }, ts: 0 }]);
+    deliver(id, 1, [{ offset: 0, value: { n: 0 }, ts: 0, producer: 'host' }]);
     await vi.waitUntil(() => log.some((l) => l.on === id && l.t === 'commits'));
     expect(calls).toEqual([]);
     expect(log.find((l) => l.on === id && l.t === 'commits')?.p).toEqual({
@@ -263,6 +267,7 @@ describe('BusController.respond', () => {
     deliver(id, 1, [req(0)]);
     await vi.waitUntil(() => signal !== undefined);
     off();
+    await vi.waitUntil(() => log.some((l) => l.on === id && l.t === 'unsubscribe'));
     const before = log.length;
     c.crash();
     await vi.waitUntil(() => ready() === 2);

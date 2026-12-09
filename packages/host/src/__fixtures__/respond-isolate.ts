@@ -2,7 +2,8 @@
 // `kernel.respond` tests. Typed structurally: host may not import
 // @isoloop/runtime. `config.mode`:
 // - `caller`: for each record on `go`, requests a page on `page` (or on
-//   `saved` with `config.topic: 'saved'`) and publishes the outcome on `out`;
+//   `saved` with `config.topic: 'saved'`) and publishes the outcome on `out`.
+//   Once subscribed to `go`, it publishes `{ n: -1 }` on `out`;
 // - `responder`: answers each request on `page` with `{ n, by: <its id> }`.
 import { go, out, page, saved, type Outcome } from './respond-contracts';
 
@@ -29,7 +30,7 @@ export default {
       ctx.bus.subscribe(go, (r) => {
         const n = Number(r.value);
         void ctx.bus.request(topic, { n }, { timeoutMs: 10_000 }).then(
-          (reply) => ctx.bus.publish(out, { n, ok: true, reply } as Outcome),
+          (reply) => ctx.bus.publish(out, { n, ok: true, reply }),
           (e: unknown) => {
             const code =
               typeof e === 'object' && e !== null ? String(Reflect.get(e, 'code')) : String(e);
@@ -37,6 +38,9 @@ export default {
           },
         );
       });
+      // Published after the subscribe on the same port: once the host sees
+      // it, the subscription is in place.
+      void ctx.bus.publish(out, { n: -1, ok: false, code: 'ready' } satisfies Outcome);
       return;
     }
     if (mode === 'responder') {

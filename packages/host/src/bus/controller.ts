@@ -12,6 +12,7 @@
 import {
   createCommitter,
   deepFreeze,
+  deliveryPoints,
   DEFAULT_COMMIT_INTERVAL_MS,
   topicConfigOf,
   type BusMetrics,
@@ -46,6 +47,7 @@ import {
   type SupervisorEffect,
   type SupervisorInput,
 } from '../supervisor/machine';
+import { createRunning, type Running } from './respond';
 
 export type BusFailure =
   /** The contracts module couldn't be used: the kernel can't start (ADR 0003). */
@@ -152,6 +154,19 @@ export interface BusController {
   drop(topic: string, force: boolean): Promise<CallResult>;
   subscribe(sub: HostSubscription): () => void;
   /**
+   * `kernel.respond` (ADR 0030): answers the requests on `topic` on a bus
+   * connection of its own, subscribed from `latest`. `handler` gets each
+   * request record as it arrives, several at once, and what it returns or
+   * resolves with goes back as the reply. The connection commits every
+   * request before the oldest one still running. After a bus restart it is
+   * bound first, and a reply to a request the old bus delivered is dropped.
+   * `signal` aborts on `destroy()` and when the bus that delivered the
+   * request dies.
+   * @returns `off()`: unsubscribes at once; running handlers still reply,
+   *   and the connection detaches, its offsets dropped, after the last one.
+   */
+  respond(topic: string, handler: (r: BusRecord, signal: AbortSignal) => unknown): () => void;
+  /**
    * `kernel.watch` (ADR 0023, points 30 to 34): every host watch shares one
    * host connection to the bus, and the watches on one topic share one bus
    * watch. After a bus restart the connection watches again with `have`.
@@ -233,6 +248,43 @@ function deadPort(): MessagePort {
 
 type Conn = { grants: Grants; gen: number };
 
+/** One handler run of a `kernel.respond` connection. */
+type RespondRun = { ac: AbortController };
+
+/** A `kernel.respond` connection (ADR 0030). */
+type Responder = {
+  id: string;
+  topic: string;
+  handler: (r: BusRecord, signal: AbortSignal) => unknown;
+  port: MessagePort | null;
+  committer: Committer | null;
+  /** Requests delivered on `port` and not yet covered by a commit. */
+  running: Running;
+  /** The highest offset delivered on `port`, `-1` for none. */
+  highest: number;
+  /** Handlers running for requests the live bus delivered. */
+  runs: Set<RespondRun>;
+  /** `off()` was called: it detaches once `runs` is empty. */
+  stopped: boolean;
+  /** Generation of the bus it's bound to; `-1` before its first bind. */
+  gen: number;
+  /** The id of its `subscribe` while the bus hasn't confirmed it. */
+  subscribing: string | undefined;
+  /**
+   * The host's requests on `topic` made while `subscribing`: sent once the
+   * subscription is in place, since they'd otherwise reach the bus on the
+   * control port before the subscribe on this one.
+   */
+  held: HostToBus[];
+};
+
+/** Refusals of a respond reply that aren't the handler's fault: another reply won, or the request is gone. */
+const QUIET_REPLY_ERRORS: ReadonlySet<ErrorCode> = new Set([
+  'already_replied',
+  'timeout',
+  'forbidden',
+]);
+
 /** A crash this soon after `ready` still counts as one while loading (ADR 0007, decision 5). */
 export const SAFE_MODE_WINDOW_MS = 2000;
 /** Crashes while loading, in a row, before the next bus boots in safe mode. */
@@ -284,6 +336,11 @@ export function createBusController(o: BusControllerOptions): BusController {
     { sub: HostSubscription; port: MessagePort | null; committer: Committer | null }
   >();
 
+  /** `kernel.respond` connections by id, bound to a new bus before anything else. */
+  const responders = new Map<string, Responder>();
+  /** Ids for the respond connections' `subscribe` and `reply` messages. */
+  let replyIds = 0;
+
   /** Pool hubs by connection id, each with where its worker's end goes. */
   const hubs = new Map<
     string,
@@ -312,6 +369,16 @@ export function createBusController(o: BusControllerOptions): BusController {
     worker.terminate();
     worker = null;
     gen++;
+    // Respond handlers can no longer reply to the dead bus: abort and forget
+    // them. A responder already stopped is done (ADR 0030, decisions 7 to 9).
+    for (const [id, r] of responders) {
+      for (const job of r.runs) job.ac.abort();
+      r.runs.clear();
+      // Held requests count as sent to the dead bus: the loop below re-sends them.
+      r.held.length = 0;
+      r.subscribing = undefined;
+      if (r.stopped) endResponder(id, false);
+    }
     // Calls the dead worker never answered. Publishes go to the next bus, in
     // order: a persistent topic answers one it already wrote by its id, and a
     // memory topic's log is gone, so nothing duplicates (ADR 0007, step 6).
@@ -340,7 +407,8 @@ export function createBusController(o: BusControllerOptions): BusController {
     if ('code' in f) return;
     // Crash loop: isolates keep running, each on a port that rejects everything.
     for (const id of conns.keys()) {
-      if (!hostSubs.has(id) && id !== WATCH_CONNECTION_ID && !hubs.has(id)) o.events.reattach(id);
+      if (!hostSubs.has(id) && !responders.has(id) && id !== WATCH_CONNECTION_ID && !hubs.has(id))
+        o.events.reattach(id);
     }
     // A hub's worker gets a port that rejects everything too.
     for (const h of hubs.values()) h.deliver(deadPort(), true);
@@ -445,6 +513,9 @@ export function createBusController(o: BusControllerOptions): BusController {
         ...(o.delivery ? { delivery: o.delivery } : {}),
       },
     } satisfies HostToBus);
+    // Respond connections first, so the requests re-sent below and by
+    // isolates reach them (ADR 0030, decision 8).
+    for (const [id, r] of responders) if (!r.stopped && r.gen < mine) bindRespond(id, r.gen >= 0);
     for (const q of queue.splice(0)) w.postMessage(q.msg, q.transfer);
     for (const p of results.values()) p.sentTo ??= mine;
     feed({ k: 'spawned', at: performance.now() });
@@ -456,7 +527,7 @@ export function createBusController(o: BusControllerOptions): BusController {
     // Connections made to an older bus move to this one. The bus buffers
     // their publishes while it loads its contracts (ADR 0003, decision 8).
     for (const [id, c] of conns) {
-      if (c.gen >= mine) continue;
+      if (c.gen >= mine || responders.has(id)) continue;
       const host = hostSubs.get(id);
       if (host) bindHost(id, host.sub, true);
       else if (id === WATCH_CONNECTION_ID) bindWatch(true);
@@ -614,6 +685,134 @@ export function createBusController(o: BusControllerOptions): BusController {
     port.postMessage({ v: 1, t: 'subscribe', p: { topic: sub.topic, from: sub.from } });
   };
 
+  /**
+   * (Re)connects one respond connection and subscribes it from `latest`
+   * (ADR 0030, decisions 3, 6 and 8). Offsets settled on the old port go
+   * after the subscribe on the new one.
+   */
+  const bindRespond = (id: string, reattach: boolean): void => {
+    const r = responders.get(id);
+    if (!r) return;
+    r.port?.close();
+    const carried = r.committer?.pending();
+    r.committer?.dispose();
+    const port = connect(id, { publish: [], subscribe: [r.topic] }, { reattach });
+    const committer = createCommitter({
+      send: (offsets) => {
+        port.postMessage({ v: 1, t: 'commits', p: { offsets } });
+      },
+      ...(o.commitIntervalMs === undefined ? {} : { intervalMs: o.commitIntervalMs }),
+    });
+    r.port = port;
+    r.committer = committer;
+    r.gen = gen;
+    r.running = createRunning();
+    r.highest = -1;
+    port.addEventListener('message', (e: MessageEvent<unknown>) => {
+      const msg = e.data;
+      if (r.port !== port || !isBusToIsolate(msg)) return;
+      if (msg.t === 'result' && msg.re !== undefined && msg.re === r.subscribing) {
+        r.subscribing = undefined;
+        if (!msg.p.ok)
+          console.error(
+            `[isoloop] kernel.respond could not subscribe to ${r.topic}: ${msg.p.error.message}`,
+          );
+        for (const held of r.held.splice(0)) send(held);
+        return;
+      }
+      if (msg.t === 'result') {
+        if (!msg.p.ok && !QUIET_REPLY_ERRORS.has(msg.p.error.code))
+          console.error(
+            `[isoloop] kernel.respond: the bus refused a reply on ${r.topic}: ${msg.p.error.message}`,
+          );
+        return;
+      }
+      // After off(), nothing new starts (decision 7).
+      if (msg.t !== 'deliver' || r.stopped) return;
+      const points = deliveryPoints(
+        msg.p.seq,
+        msg.p.records.map((rec) => rec.offset),
+        r.highest,
+      );
+      msg.p.records.forEach((rec, i) => {
+        r.highest = Math.max(r.highest, rec.offset);
+        const point = points[i];
+        if (point) runRespond(r, port, rec, r.running.add(point));
+      });
+    });
+    port.start();
+    r.subscribing = `subscribe${++replyIds}`;
+    port.postMessage({
+      v: 1,
+      t: 'subscribe',
+      id: r.subscribing,
+      p: { topic: r.topic, from: 'latest' },
+    });
+    if (carried)
+      for (const [topic, { offset }] of carried) committer.settle(topic, { offset, seq: 0 }, 0);
+    committer.flush();
+  };
+
+  /**
+   * Runs the handler for one delivered record at once (decision 6). Its
+   * reply goes out on `port` only while the bus that delivered the record
+   * runs (decision 8). A record without `req` isn't a request: it settles
+   * at once.
+   */
+  const runRespond = (r: Responder, port: MessagePort, rec: BusRecord, token: number): void => {
+    const job: RespondRun = { ac: new AbortController() };
+    const settled = (): void => {
+      // Forgotten when its bus died: nothing to commit on the new one.
+      if (!r.runs.delete(job)) return;
+      if (r.stopped) {
+        if (r.runs.size === 0) endResponder(r.id, true);
+        return;
+      }
+      const moved = r.running.settle(token);
+      if (moved) r.committer?.settle(r.topic, moved.point, moved.records);
+    };
+    if (!rec.req) {
+      const moved = r.running.settle(token);
+      if (moved) r.committer?.settle(r.topic, moved.point, moved.records);
+      return;
+    }
+    r.runs.add(job);
+    const reply = (value: unknown): void => {
+      if (r.runs.has(job))
+        port.postMessage({
+          v: 1,
+          t: 'reply',
+          id: `respond${++replyIds}`,
+          p: { topic: r.topic, offset: rec.offset, value },
+        });
+      settled();
+    };
+    const failed = (err: unknown): void => {
+      console.error(`[isoloop] kernel.respond handler threw on ${r.topic}`, err);
+      settled();
+    };
+    let out: unknown;
+    try {
+      out = r.handler(rec, job.ac.signal);
+    } catch (err) {
+      failed(err);
+      return;
+    }
+    Promise.resolve(out).then(reply, failed);
+  };
+
+  /** Ends a stopped responder's connection, detaching it with its offsets dropped when a bus runs. */
+  const endResponder = (id: string, detach: boolean): void => {
+    const r = responders.get(id);
+    if (!r) return;
+    responders.delete(id);
+    r.committer?.dispose();
+    r.port?.close();
+    for (const held of r.held.splice(0)) send(held);
+    if (conns.delete(id) && detach && worker)
+      send({ v: 1, t: 'detach', p: { isolateId: id, keepOffsets: false } });
+  };
+
   /** (Re)connects the watch connection; on a new bus, every topic is watched again with `have`. */
   const bindWatch = (reattach: boolean): void => {
     if (!watchConn) return;
@@ -750,9 +949,15 @@ export function createBusController(o: BusControllerOptions): BusController {
         ...(via === undefined ? {} : { via }),
       };
       const msg: HostToBus = { v: 1, t: 'request', id, p: { ...p, epoch, seq: ++seq } };
+      // A respond connection on the topic not yet subscribed: wait for it.
+      let waiting: Responder | undefined;
+      for (const r of responders.values())
+        if (worker && r.topic === topic && r.subscribing !== undefined && r.gen === gen)
+          waiting = r;
       const result = new Promise<CallResult>((resolve) => {
         results.set(id, { resolve, sentTo: worker ? gen : undefined, resend: msg });
-        send(msg);
+        if (waiting) waiting.held.push(msg);
+        else send(msg);
       });
       return {
         result,
@@ -760,6 +965,8 @@ export function createBusController(o: BusControllerOptions): BusController {
           results.delete(id);
           const i = queue.findIndex((q) => q.msg === msg);
           if (i >= 0) queue.splice(i, 1);
+          const h = waiting?.held.indexOf(msg) ?? -1;
+          if (waiting && h >= 0) waiting.held.splice(h, 1);
         },
       };
     },
@@ -814,6 +1021,36 @@ export function createBusController(o: BusControllerOptions): BusController {
       };
     },
 
+    respond(topic, handler) {
+      const id = `${HOST_CONNECTION_PREFIX}host:${++nextId}`;
+      responders.set(id, {
+        id,
+        topic,
+        handler,
+        port: null,
+        committer: null,
+        running: createRunning(),
+        highest: -1,
+        runs: new Set(),
+        stopped: false,
+        gen: -1,
+        subscribing: undefined,
+        held: [],
+      });
+      // With no bus running, the next one binds it first.
+      if (worker && !down()) bindRespond(id, false);
+      return () => {
+        const r = responders.get(id);
+        if (!r || r.stopped) return;
+        r.stopped = true;
+        // No commits after off(): the broker would refuse them (decision 7).
+        r.committer?.dispose();
+        if (r.port && r.gen === gen && worker)
+          r.port.postMessage({ v: 1, t: 'unsubscribe', p: { topic } });
+        if (r.runs.size === 0) endResponder(id, true);
+      };
+    },
+
     watch(topic, onView, opts) {
       if (watchConn) return watchConn.watches.watch(topic, onView, opts);
       // The watch code loads on the first call; this watch waits for it.
@@ -855,6 +1092,13 @@ export function createBusController(o: BusControllerOptions): BusController {
         h.port?.close();
       }
       hostSubs.clear();
+      for (const r of responders.values()) {
+        for (const job of r.runs) job.ac.abort();
+        r.runs.clear();
+        r.committer?.dispose();
+        r.port?.close();
+      }
+      responders.clear();
       if (watchConn) {
         watchPort?.close();
         watchPort = null;

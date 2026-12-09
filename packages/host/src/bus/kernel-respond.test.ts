@@ -90,7 +90,7 @@ const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms
 describe('kernel.respond: the call', () => {
   it('answers with what the handler returns; the handler gets the value, id, from, via, key and a signal', async () => {
     const kernel = setup();
-    const seen: unknown[] = [];
+    const seen: { value: Page; id: string; signal: AbortSignal }[] = [];
     kernel.respond(page, (value, req) => {
       seen.push({ value, ...req });
       return value.n === 2 ? Promise.resolve({ n: 2, by: 'async' }) : { n: value.n, by: 'host' };
@@ -104,7 +104,7 @@ describe('kernel.respond: the call', () => {
       { value: { n: 1 }, from: 'host', via: 'mcp', key: 'k1' },
       { value: { n: 2 }, from: 'host', via: undefined, key: undefined },
     ]);
-    const [first] = seen as { id: unknown; signal: AbortSignal }[];
+    const [first] = seen;
     expect(typeof first?.id).toBe('string');
     expect(first?.signal).toBeInstanceOf(AbortSignal);
     expect(first?.signal.aborted).toBe(false);
@@ -122,7 +122,7 @@ describe('kernel.respond: the call', () => {
   });
 
   it('checks the topic as kernel.request does, in its order, throwing at once and registering nothing', async () => {
-    const bare = createKernel({ workers: { isolateBootstrap: bootstrap, bus: busWorker } });
+    const bare = createKernel({ workers: { isolateBootstrap: bootstrap } });
     kernels.push(bare);
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the route topic has no reply; respond must refuse it anyway
     const route = routeTopic as unknown as typeof page;
@@ -307,7 +307,9 @@ describe('kernel.respond: a handler that never settles', () => {
     const first = kernel.request(page, { n: 0 }, { timeoutMs: 20_000 });
     await vi.waitUntil(() => calls.has(0));
     const answered = await Promise.all(
-      Array.from({ length: 999 }, (_, i) => kernel.request(page, { n: i + 1 }, { timeoutMs: 10_000 })),
+      Array.from({ length: 999 }, (_, i) =>
+        kernel.request(page, { n: i + 1 }, { timeoutMs: 10_000 }),
+      ),
     );
     expect(answered).toHaveLength(999);
     // The subscription's credit is 1,000 records: the next one waits for the commit.
@@ -325,21 +327,21 @@ describe('kernel.respond: a handler that never settles', () => {
   }, 30_000);
 });
 
-describe('kernel.respond: bus restarts', () => {
-  /** A handler whose first run waits for its signal; later runs answer at once. */
-  function twice() {
-    const runs: { id: string; from: string; signal: AbortSignal }[] = [];
-    const handler = async (v: Page, req: { id: string; from: string; signal: AbortSignal }) => {
-      runs.push(req);
-      if (runs.length === 1) {
-        await new Promise((r) => req.signal.addEventListener('abort', r));
-        return { n: v.n, by: 'first run' };
-      }
-      return { n: v.n, by: 'second run' };
-    };
-    return { runs, handler };
-  }
+/** A handler whose first run waits for its signal; later runs answer at once. */
+function twice() {
+  const runs: { id: string; from: string; signal: AbortSignal }[] = [];
+  const handler = async (v: Page, req: { id: string; from: string; signal: AbortSignal }) => {
+    runs.push(req);
+    if (runs.length === 1) {
+      await new Promise((r) => req.signal.addEventListener('abort', r));
+      return { n: v.n, by: 'first run' };
+    }
+    return { n: v.n, by: 'second run' };
+  };
+  return { runs, handler };
+}
 
+describe('kernel.respond: bus restarts', () => {
   it('a host caller gets its answer from the run on the new bus; the first run is aborted and its reply dropped', async () => {
     const kernel = setup();
     const { runs, handler } = twice();
@@ -374,19 +376,14 @@ describe('kernel.respond: bus restarts', () => {
       kernel.spawn({
         id: 'C',
         src,
-        grants: { publish: [out.name], subscribe: [go.name] },
+        grants: { publish: [out.name, page.name], subscribe: [go.name] },
         config: { mode: 'caller' },
       });
       if (when === 'after') kernel.respond(page, handler);
-      await vi.waitUntil(() => kernel.isolates().some((i) => i.state === 'running'));
-      // The isolate subscribes once it has started: tell it again until it asks.
-      await vi.waitUntil(
-        async () => {
-          if (runs.length === 0) await kernel.publish(go, 5);
-          return runs.length === 1;
-        },
-        { timeout: 5000, interval: 100 },
-      );
+      // The isolate says when its subscription to `go` is in place.
+      await vi.waitUntil(() => got.some((o) => o.n === -1), { timeout: 5000 });
+      await kernel.publish(go, 5);
+      await vi.waitUntil(() => runs.length === 1);
       expect(runs[0]?.from).toBe('C');
       kernel.debug.crashBus();
       await vi.waitUntil(() => got.some((o) => o.n === 5), { timeout: 8000 });

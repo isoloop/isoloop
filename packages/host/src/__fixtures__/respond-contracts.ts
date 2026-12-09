@@ -30,7 +30,9 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 export type Page = { n: number };
 export type Answer = { n: number; by: string };
 /** What the calling isolate publishes for each request it made. */
-export type Outcome = { n: number; ok: true; reply: Answer } | { n: number; ok: false; code: string };
+export type Outcome =
+  | { n: number; ok: true; reply: Answer }
+  | { n: number; ok: false; code: string };
 
 type Topic<T = unknown, R = unknown> = {
   name: string;
