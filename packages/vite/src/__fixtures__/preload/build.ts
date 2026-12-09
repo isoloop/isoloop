@@ -88,7 +88,8 @@ export default async function setup(project: TestProject): Promise<() => Promise
     logLevel: 'warn',
     plugins: [...isoloop({ csp: false }), ...frameworkPlugins('preact', 11)],
     resolve: { conditions: ['@isoloop/source', ...defaultClientConditions] },
-    server: { port: 0, host: '127.0.0.1', cors: true },
+    // No file watcher: the tests only read the source.
+    server: { port: 0, host: '127.0.0.1', cors: true, watch: null },
   });
   await dev.listen();
   const devAddress: string | AddressInfo | null | undefined = dev.httpServer?.address();
