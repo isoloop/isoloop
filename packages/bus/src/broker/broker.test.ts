@@ -678,9 +678,14 @@ describe('re-sent publishes after a bus crash (ADR 0007 step 5, M2b task 20)', (
   const list = contracts(saved, mem, ask);
 
   /** A bus on `disk`, restored from what the last one wrote, as after a crash. */
-  async function boot(disk: FakeDisk) {
+  async function boot(disk: FakeDisk, timers?: { set: (fn: () => void, ms: number) => void }) {
     const engine = new TsEngine({ storage: disk });
-    const broker = new Broker({ contracts: list, engine });
+    // Timers given are request timeouts only: no delivery window among them.
+    const broker = new Broker({
+      contracts: list,
+      engine,
+      ...(timers ? { timers, delivery: { windowMs: 0 } } : {}),
+    });
     await engine.restore(await disk.open());
     return broker;
   }
@@ -778,6 +783,82 @@ describe('re-sent publishes after a bus crash (ADR 0007 step 5, M2b task 20)', (
     expect(responder.records('ask.v1').map((r) => r.offset)).toEqual([0]);
     await responder.call('reply', { topic: 'ask.v1', offset: 0, value: 4 });
     expect(await answer).toEqual({ ok: true, value: 4 });
+  });
+
+  /**
+   * A bus that died after delivering request ask.v1@0 from A to S, before S
+   * answered; S had committed nothing. Returns the new bus with S reattached
+   * and the request delivered to it again, before A has re-sent it.
+   */
+  async function deliveredThenCrashed() {
+    const timers: (() => void)[] = [];
+    const disk = new FakeDisk();
+    const before = await boot(disk);
+    const responder = connect(before, 'S', all);
+    await responder.call('subscribe', { topic: 'ask.v1', from: 'earliest' });
+    connect(before, 'A', all).send({
+      v: 1,
+      t: 'request',
+      id: 'r1',
+      p: { topic: 'ask.v1', value: 2, timeoutMs: 5000, epoch: 1, seq: 1 },
+    });
+    await disk.flush();
+    await flush();
+    expect(responder.records('ask.v1').map((r) => r.offset)).toEqual([0]);
+
+    const after = await boot(disk, { set: (fn) => void timers.push(fn) });
+    const s = fakeIsolate('S');
+    after.attach('S', all, s.port, { reattach: true });
+    await s.call('subscribe', { topic: 'ask.v1', from: 'earliest' });
+    expect(s.records('ask.v1').map((r) => r.offset)).toEqual([0]);
+    const a = fakeIsolate('A');
+    after.attach('A', all, a.port, { reattach: true });
+    const resend = () =>
+      a.call('request', { topic: 'ask.v1', value: 2, timeoutMs: 5000, epoch: 1, seq: 1 });
+    /** Fires every pending timer, as if they all ran out. */
+    const expire = () => {
+      for (const fn of timers.splice(0)) fn();
+    };
+    return { after, s, a, resend, expire };
+  }
+
+  it('a request delivered again before the caller re-sends it can be answered after the re-send', async () => {
+    const { s, resend } = await deliveredThenCrashed();
+    const answer = resend();
+    await flush();
+    expect(await s.call('reply', { topic: 'ask.v1', offset: 0, value: 4 })).toEqual({
+      ok: true,
+      value: { delivered: true },
+    });
+    expect(await answer).toEqual({ ok: true, value: 4 });
+  });
+
+  it('a reply to a request delivered again, sent before the caller re-sends it, reaches the caller', async () => {
+    const { s, resend } = await deliveredThenCrashed();
+    // The broker holds the answer; the caller isn't there to get it yet.
+    expect(await s.call('reply', { topic: 'ask.v1', offset: 0, value: 4 })).toEqual({
+      ok: true,
+      value: { delivered: false },
+    });
+    expect(await resend()).toEqual({ ok: true, value: 4 });
+    expect(await s.call('reply', { topic: 'ask.v1', offset: 0, value: 5 })).toMatchObject({
+      error: { code: 'already_replied' },
+    });
+  });
+
+  it('a request this bus wrote still answers a reply after its timeout with timeout', async () => {
+    const { s, a, expire } = await deliveredThenCrashed();
+    a.send({ v: 1, t: 'request', id: 'r2', p: { topic: 'ask.v1', value: 3, timeoutMs: 5000 } });
+    await flush();
+    expect(s.records('ask.v1').map((r) => r.offset)).toEqual([0, 1]);
+    expire();
+    for (const offset of [0, 1]) {
+      // oxlint-disable-next-line no-await-in-loop -- one reply at a time
+      expect(await s.call('reply', { topic: 'ask.v1', offset, value: 4 })).toMatchObject({
+        error: { code: 'timeout' },
+      });
+    }
+    expect(a.inbox.filter((m) => m.t === 'result')).toEqual([]);
   });
 });
 
