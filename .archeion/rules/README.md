@@ -1112,6 +1112,7 @@ History:
 History:
 
 - 2026-12-09 · decided · [ADR 0007 · 4. Reattach, not restart, after a bus crash](../../docs/adr/0007-bus-worker-supervision.md#4-reattach-not-restart-after-a-bus-crash) · A reply names its request by offset, and a memory topic's offsets start again from 0, so an old reply could answer another request on the new bus (#662).
+- 2026-12-09 · built · [#669](https://github.com/isoloop/isoloop/issues/669) · The bus client drops replies to records from before a bus restart.
 
 ### `bus.partial-delivery`
 
