@@ -2,7 +2,7 @@
 
 **Goal:** isolates can be written in Vue, Svelte and Solid, as they can in Preact and React today, without changing the `isoloop-dom@1` format.
 
-**Done when:** each of Vue `^3`, Svelte `^5` and Solid `^1` and `^2` has an adapter that passes the [M3a](m3a-adapters.md) adapter conformance suite on its major, with a DOM usage log, a smoke test and one small example app. No benchmarks and no dashboard ports: a framework port of markets or the plant would measure the framework, not Isoloop.
+**Done when:** each of Vue `^3`, Svelte `^5`, and Solid `^1` and `^2`, has an adapter that passes the [M3a](m3a-adapters.md) adapter conformance suite on each major, with a DOM usage log, a smoke test and one small example app. No benchmarks and no dashboard ports: a framework port of markets or the plant would measure the framework, not Isoloop.
 
 **Depends on:** 0.1 ([M4](m4-devtools-release.md)). The adapters only add packages and members of the DOM subset, so they don't have to land before the API freeze. Comes after [M17 Sandboxed isolates](m17-sandboxed-isolates.md), so the adapter conformance suite can run each adapter in both tiers; one framework per minor, from `0.6.0` to `0.8.0` (the [releases table](roadmap.md#releases)).
 
