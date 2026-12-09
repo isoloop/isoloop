@@ -1,5 +1,12 @@
 # @isoloop/react
 
+## 0.3.0-next.3
+
+### Patch Changes
+
+- @isoloop/protocol@0.3.0-next.3
+  - @isoloop/runtime@0.3.0-next.3
+
 ## 0.3.0-next.2
 
 ### Patch Changes
