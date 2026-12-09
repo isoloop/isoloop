@@ -144,7 +144,7 @@ Rules: `tool.delivery-exempt-0-3`
 
 ## Settings
 
-The maintainer made three settings changes when this ADR was accepted, before it merged. No milestone branch is cut without all three.
+The maintainer made these settings changes before this ADR merged. No milestone branch is cut without all of them.
 
 1. **`main`'s ruleset:** merge commits allowed, linear history off. Before, it allowed squash only and required linear history.
 2. **The repo setting "Allow merge commits":** on.
