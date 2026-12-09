@@ -46,13 +46,14 @@
   },
   "scripts": {
     "build": "tsdown --platform node --dts --no-fixed-extension",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/__fixtures__/preload"
   },
   "peerDependencies": {
     "vite": "^8"
   },
   "devDependencies": {
     "@isoloop/bus": "workspace:*",
+    "@isoloop/federation": "workspace:*",
     "@isoloop/host": "workspace:*",
     "@isoloop/runtime": "workspace:*",
     "@types/node": "catalog:",

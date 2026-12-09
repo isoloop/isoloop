@@ -13,6 +13,7 @@ import type { Plugin } from 'vite';
 import { buildPlugin, type BuildOptions } from './plugins/build';
 import { devPlugin, type HeaderOptions, type WorkersOptions } from './plugins/dev';
 import { devMcpGuard, type DevMcpGuardOptions } from './plugins/guard';
+import { preloadPlugin } from './plugins/preload';
 
 export {
   devCsp,
@@ -36,6 +37,9 @@ export type IsoloopOptions = HeaderOptions & WorkersOptions & BuildOptions & Dev
  * - `import url from './x.ts?isolate'` gives an isolate module's URL, for
  *   `spawn({ src })`, and a build emits each as its own module with its
  *   exports kept;
+ * - in a build, a lazy `import()` that runs in a worker, such as an
+ *   isolate's, imports its chunk directly: Vite's preloading of the chunk's
+ *   imports and CSS is for the page, so it's skipped there;
  * - dev and preview responses carry the hosting guide's headers;
  * - a production build that contains the dev MCP fails, unless
  *   `allowDevMcp` is set.
@@ -53,5 +57,5 @@ export type IsoloopOptions = HeaderOptions & WorkersOptions & BuildOptions & Dev
  * ```
  */
 export function isoloop(o: IsoloopOptions = {}): Plugin[] {
-  return [buildPlugin(o), devMcpGuard(o), ...(o.library ? [] : [devPlugin(o)])];
+  return [buildPlugin(o), preloadPlugin(), devMcpGuard(o), ...(o.library ? [] : [devPlugin(o)])];
 }
