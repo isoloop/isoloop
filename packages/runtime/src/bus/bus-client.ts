@@ -146,8 +146,8 @@ export interface BusClient {
    * @param record The request, as the subscription delivered it.
    * @param value The answer; the broker checks it against the topic's `reply` schema.
    * @returns Resolves once the broker has the reply. A reply to a record
-   *   delivered before a bus restart is dropped, and resolves at once: the
-   *   request is answered again if the new bus delivers it again.
+   *   delivered before a bus restart is dropped and resolves with no error:
+   *   the request is answered again if the new bus delivers it again.
    * @throws `Error` for a record not delivered to this isolate; rejects with a
    *   `BusError` (`reply_invalid`, …) from the broker.
    * @experimental

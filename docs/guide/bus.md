@@ -408,7 +408,7 @@ Isolates keep running. Each one gets a new port to the new bus as soon as it boo
 1. **Re-sends its subscriptions.** A persistent topic resumes after the subscription's committed offset, whatever its `from`. A subscription that never committed starts at its `from`.
 2. **Re-sends every publish and request the old bus never answered,** in order. While the new bus loads, it buffers what arrives. A persistent topic recognises a publish it already wrote and answers with the original offset, without appending it again. Past 1,000 unanswered calls, new ones reject with `bus_unavailable`.
 3. **Drops the commits it hadn't sent.** A persistent topic redelivers up to one commit interval of records, as after a crash.
-4. **Drops the replies to records the old bus delivered,** both those the old bus never answered and those a handler makes after the restart. A memory topic numbers its records from 0 again, so the old offset could name another request on the new bus. A request delivered again is answered again by its handler.
+4. **Drops the replies to records the old bus delivered,** both those the old bus never answered and those a handler makes after the restart. `reply()` resolves for them, with no error. A memory topic numbers its records from 0 again, so the old offset could name another request on the new bus. A request delivered again is answered again by its handler.
 
 A **memory topic** is gone with the old bus. Each subscription to it gets `onReset`, then records from the new bus. Clear whatever you built from the topic there (`useTopic` in the React and Preact adapters does). An isolate that can't handle that sets `bus: { onReset: 'restart' }` in its manifest, and the kernel restarts it instead.
 
