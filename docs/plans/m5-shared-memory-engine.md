@@ -16,7 +16,7 @@ Depends only on the `LogEngine` interface and the throughput bench, and reuses M
 6. **Publish results** in the docs and a post, including the case where the TS engine wins.
 7. **Evaluate a `SharedArrayBuffer` render channel** against `postMessage` patches (it could win back about one frame per click on Chromium; needs cross-origin isolation, as the engine does). See the [click-to-paint investigation](../investigations/click-to-paint-latency.md). An ADR only if the numbers justify it.
 
-Two milestones in `0.4.0` build on this one: [M8 Watchers](m8-watchers.md) W3 (shared watch slots) uses its cross-origin isolated setup, and [M12 Tauri](m12-tauri.md) reuses its Rust code for the segment format. Neither waits on the engine's verdict: W3 ships whichever engine wins, and M12 writes its own segment code if this engine doesn't ship.
+Two milestones build on this one: [M8 Watchers](m8-watchers.md) W3 (shared watch slots), in the same minor, uses its cross-origin isolated setup, and [M12 Tauri](m12-tauri.md), in `0.5.0`, reuses its Rust code for the segment format. Neither waits on the engine's verdict: W3 ships whichever engine wins, and by `0.5.0` the verdict is known, so M12 reuses this engine's segment code or writes its own.
 
 Two later milestones reuse it too. [M15 Derived topics](m15-derived-topics.md)'s Rust engine uses this milestone's toolchain, binary codec and `SharedArrayBuffer` setup. [M16 Native runtimes](m16-native-runtimes.md) runs this engine in the Tauri core, so it must build natively, not only as WASM: keep the engine's core in a crate with no `wasm-bindgen` dependency, and the bindings in a crate of their own.
 
