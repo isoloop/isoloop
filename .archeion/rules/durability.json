@@ -426,7 +426,7 @@
   },
   {
     "id": "dur.request-redelivered",
-    "statement": "On a persistent topic, a request an earlier bus wrote, delivered again on a reattached connection, may be answered before its requester re-sends it. The bus keeps the first reply for up to 30 s and sends it when the re-send arrives.",
+    "statement": "On a persistent topic, a request an earlier bus wrote may be delivered again on a reattached connection before its requester re-sends it. The bus then opens the request for 30 s from that delivery, once per request, keeps the first reply and sends it when the re-send arrives.",
     "status": "decided",
     "values": ["30 s"],
     "code": ["packages/bus/src/broker/broker.ts"],
