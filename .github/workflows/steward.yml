@@ -24,9 +24,8 @@ name: Steward
 # review. Their run still ends in a `verdict` check, the newest on the head, so
 # it repeats the last verdict on that head commit (main's copy of
 # scripts/ci/last-verdict.ts) rather than passing, and fails when there is none.
-# Until a key is
-# configured (ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN in the repo's
-# Actions secrets) the check passes with a notice.
+# Until a key is configured (ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN in
+# the repo's Actions secrets) the check passes with a notice.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled, edited]
@@ -214,6 +213,7 @@ jobs:
     # A skipped gate here means the event skipped the review (see the gate's
     # condition): the job then repeats the last verdict on the head, so a
     # skipped check never hides an earlier failure.
+    # The last three conditions are the gate's first three: keep the two lists the same.
     if: >-
       always() &&
       (needs.gate.result == 'success' || needs.gate.result == 'skipped') &&
@@ -222,7 +222,7 @@ jobs:
       github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     # Repeating a verdict waits for a review in progress on the same head.
-    timeout-minutes: 30
+    timeout-minutes: ${{ needs.gate.result == 'skipped' && 30 || 3 }}
     permissions:
       actions: read
       contents: read

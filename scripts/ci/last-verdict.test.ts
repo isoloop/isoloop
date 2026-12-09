@@ -122,17 +122,59 @@ describe('lastVerdict', () => {
     expect(v).toEqual({ kind: 'none' });
   });
 
-  it('waits for older runs still going, never for newer ones', async () => {
-    const older = await lastVerdict(
-      api([run(100, 'in_progress'), run(50)], { 50: jobs('success', 'success', 1) }),
+  // Older, and newer: `gh pr create --label` can give the label's run the lower id.
+  it.each([100, 600])('waits for run %i still going, which may review', async (id) => {
+    const done = { 50: jobs('success', 'success', 1) };
+    const reviewing = await lastVerdict(
+      api([run(id, 'in_progress'), run(50)], { ...done, [id]: jobs('success', null) }),
       input,
     );
-    expect(older).toMatchObject({ kind: 'pending', runs: [{ id: 100 }] });
-    const newer = await lastVerdict(
-      api([run(600, 'in_progress'), run(50)], { 50: jobs('success', 'success', 1) }),
+    expect(reviewing).toMatchObject({ kind: 'pending', runs: [{ id }] });
+    // Queued: no jobs yet, so its gate may still run.
+    const queued = await lastVerdict(api([run(id, 'queued'), run(50)], done), input);
+    expect(queued).toMatchObject({ kind: 'pending', runs: [{ id }] });
+  });
+
+  it('never waits for a run whose gate was skipped', async () => {
+    const v = await lastVerdict(
+      api([run(600, 'in_progress'), run(50)], {
+        50: jobs('success', 'success', 1),
+        600: jobs('skipped', null),
+      }),
       input,
     );
-    expect(newer).toMatchObject({ kind: 'pass', run: { id: 50 } });
+    expect(v).toMatchObject({ kind: 'pass', run: { id: 50 } });
+  });
+
+  it('breaks a tie in start time by the higher run id', async () => {
+    const v = await lastVerdict(
+      api([run(200), run(100)], {
+        100: jobs('success', 'success', 4),
+        200: jobs('success', 'failure', 4),
+      }),
+      input,
+    );
+    expect(v).toMatchObject({ kind: 'fail', run: { id: 200 } });
+    const w = await lastVerdict(
+      api([run(100), run(200)], {
+        100: jobs('success', 'failure', 4),
+        200: jobs('success', 'success', 4),
+      }),
+      input,
+    );
+    expect(w).toMatchObject({ kind: 'pass', run: { id: 200 } });
+  });
+
+  it('fails closed on a real verdict without a start time', async () => {
+    const broken = jobs('success', 'failure', 2);
+    const verdict = broken.find((job) => job.name === 'verdict');
+    if (verdict) verdict.started_at = null;
+    await expect(
+      lastVerdict(
+        api([run(100), run(200)], { 100: jobs('success', 'success', 1), 200: broken }),
+        input,
+      ),
+    ).rejects.toThrow('start time');
   });
 });
 
@@ -141,7 +183,7 @@ describe('waitForVerdict', () => {
     let calls = 0;
     const a: Api = {
       runs: async () => [run(100, ++calls < 3 ? 'in_progress' : 'completed')],
-      jobs: async () => jobs('success', 'failure', 1),
+      jobs: async () => (calls < 3 ? jobs('success', null) : jobs('success', 'failure', 1)),
     };
     const c = clock();
     const v = await waitForVerdict(a, input, c, 60_000, 10_000);
@@ -184,9 +226,31 @@ describe('cli', () => {
     const pass = api([run(100)], { 100: jobs('success', 'success', 1) });
     expect(await cli({ ...env, PR: '' }, pass, still)).toBe(1);
     expect(await cli({ ...env, HEAD_SHA: '' }, pass, still)).toBe(1);
+    expect(await cli({ ...env, RUN_ID: 'x' }, pass, still)).toBe(1);
+  });
+
+  it('fails on a WAIT_MINUTES that is not a number of minutes, rather than waiting forever', async () => {
+    quiet();
+    const pass = api([run(100)], { 100: jobs('success', 'success', 1) });
+    expect(await cli({ ...env, WAIT_MINUTES: 'soon' }, pass, still)).toBe(1);
+    expect(await cli({ ...env, WAIT_MINUTES: '-1' }, pass, still)).toBe(1);
+    expect(await cli({ ...env, WAIT_MINUTES: '0' }, pass, still)).toBe(0);
   });
 });
 
+/** A runs endpoint that claims 500 runs but has 100: page 2 is empty, page 3 a mistake. */
+const short = async (url: string): Promise<Response> => {
+  if (url.endsWith('&page=3')) throw new Error('read past an empty page');
+  const workflow_runs = url.endsWith('&page=1')
+    ? Array.from({ length: 100 }, (_, i) => run(i))
+    : [];
+  return new Response(JSON.stringify({ total_count: 500, workflow_runs }));
+};
+/** A runs endpoint without `total_count`: one run on page 1, then empty pages. */
+const noCount = async (url: string): Promise<Response> =>
+  new Response(JSON.stringify({ workflow_runs: url.endsWith('&page=1') ? [run(1)] : [] }));
+const respond = (body: unknown) => async (): Promise<Response> =>
+  new Response(JSON.stringify(body));
 const forbidden = async (): Promise<Response> => new Response('', { status: 403 });
 const odd = async (): Promise<Response> =>
   new Response(JSON.stringify({ total_count: 1, workflow_runs: [{ id: 'x' }], jobs: 'none' }));
@@ -219,5 +283,26 @@ describe('githubApi', () => {
     await expect(githubApi({ REPO: 'o/r' }, forbidden).runs()).rejects.toThrow('403');
     await expect(githubApi({ REPO: 'o/r' }, odd).runs()).rejects.toThrow('workflow_runs');
     await expect(githubApi({ REPO: 'o/r' }, odd).jobs(1)).rejects.toThrow('jobs');
+    await expect(githubApi({ REPO: 'o/r' }, noCount).runs()).rejects.toThrow('total_count');
+  });
+
+  it('stops at an empty page', async () => {
+    expect(await githubApi({ REPO: 'o/r' }, short).runs()).toHaveLength(100);
+  });
+
+  const good = { name: 'verdict', status: 'completed', conclusion: 'failure', started_at: null };
+  it('reads a job whose conclusion and start time are text or null', async () => {
+    expect(await githubApi({ REPO: 'o/r' }, respond({ jobs: [good] })).jobs(1)).toHaveLength(1);
+  });
+
+  it.each([
+    { name: 'verdict', status: 'completed', started_at: null },
+    { ...good, conclusion: 1 },
+    { name: 'verdict', status: 'completed', conclusion: 'failure' },
+    { ...good, started_at: 5 },
+  ])('throws on the job %j', async (bad) => {
+    await expect(githubApi({ REPO: 'o/r' }, respond({ jobs: [bad] })).jobs(1)).rejects.toThrow(
+      'jobs',
+    );
   });
 });
