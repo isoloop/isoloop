@@ -34,6 +34,9 @@ const exposes = { './Hello.isolate': './hello.ts' };
 // The Vite remotes also expose an isolate whose lazy imports have
 // dependencies: a chunk with imports, and CSS.
 const viteExposes = { ...exposes, './Lazy.isolate': './lazy.ts' };
+// The Rsbuild remote also exposes an isolate that imports CSS, statically and
+// in a lazy chunk.
+const rsbuildExposes = { ...exposes, './Styled.isolate': './styled-both.ts' };
 /** What a remote's build shares: the probe, and two of its subpaths. */
 type Sharing = { singleton: boolean; version?: string };
 
@@ -120,6 +123,7 @@ async function rsbuildRemote(
   name: string,
   esm: boolean,
   sharing: Sharing = { singleton: true },
+  exposed: Record<string, string> = exposes,
 ): Promise<void> {
   const rsbuild = await createRsbuild({
     cwd: here,
@@ -142,7 +146,7 @@ async function rsbuildRemote(
         pluginModuleFederation({
           name: `${name}Remote`,
           filename: 'remoteEntry.js',
-          exposes,
+          exposes: exposed,
           shared: shareOf(sharing),
           dts: false,
           ...(esm ? { library: { type: 'module' } } : {}),
@@ -153,9 +157,30 @@ async function rsbuildRemote(
   await rsbuild.build();
 }
 
+/**
+ * Fails the setup if the Rsbuild remote's build no longer has what
+ * `./Styled.isolate` is there to test: CSS files of their own, for the static
+ * import and for the lazy one, that its runtime loads. Without that, the test
+ * would pass whatever the runtime does with CSS in a worker.
+ */
+async function checkStyled(out: string): Promise<void> {
+  const files = await readdir(out, { recursive: true });
+  const read = (ext: string) =>
+    Promise.all(files.filter((f) => f.endsWith(ext)).map((f) => readFile(`${out}${f}`, 'utf8')));
+  const [css, js] = await Promise.all([read('.css'), read('.js')]);
+  const problems = [
+    ...['.static', '.lazy'].map((cls) =>
+      css.some((c) => c.includes(cls)) ? '' : `no CSS file with ${cls}`,
+    ),
+    js.some((c) => c.includes('__webpack_require__.f.miniCss')) ? '' : 'no CSS loading runtime',
+  ].filter(Boolean);
+  if (problems.length > 0) throw new Error(`${out}: ./Styled.isolate has ${problems.join(', ')}`);
+}
+
 const TYPES: Record<string, string> = {
   '.js': 'text/javascript',
   '.mjs': 'text/javascript',
+  '.css': 'text/css',
   '.json': 'application/json',
   '.map': 'application/json',
 };
@@ -195,7 +220,8 @@ export default async function setup(project: TestProject): Promise<() => Promise
   await rm(dist, { recursive: true, force: true });
   // One after another: the builds share the process's environment.
   await viteRemote('vite', sharings.singleton);
-  await rsbuildRemote('rsbuild', true, sharings.singleton);
+  await rsbuildRemote('rsbuild', true, sharings.singleton, rsbuildExposes);
+  await checkStyled(`${dist}rsbuild/`);
   await viteRemote('viteNs', sharings.plain);
   await rsbuildRemote('rsbuildNs', true, sharings.plain);
   await viteRemote('viteVersion', sharings.versioned);

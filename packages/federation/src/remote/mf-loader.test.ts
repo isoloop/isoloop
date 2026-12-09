@@ -302,6 +302,41 @@ describe('isolates from Module Federation remotes', () => {
     }
   });
 
+  // CSS imported by an Rsbuild remote's isolate, statically and by a lazy
+  // chunk: Rsbuild's runtime loads a chunk's CSS itself.
+  it.each([
+    ['in a surface', true],
+    ['headless', false],
+  ])("loads the Rsbuild remote's isolate that imports CSS, %s", async (_, inSurface) => {
+    const k = kernel();
+    const crashes: string[] = [];
+    k.on('isolate:crash', (e) => crashes.push(e.message));
+    const posted: unknown[] = [];
+    const channel = new BroadcastChannel(CHANNEL);
+    channel.addEventListener('message', (e: MessageEvent) => posted.push(e.data));
+    try {
+      const { spawn, shown } = visual(k);
+      if (inSurface) spawn('S', 'mf:rsbuild/Styled.isolate');
+      else k.spawn({ id: 'S', src: 'mf:rsbuild/Styled.isolate' });
+      // The message can come before the surface shows what the isolate rendered.
+      const done = () => posted.length > 0 && (!inSurface || shown('S', 'lazy') !== undefined);
+      await until(() => done() || crashes.length > 0);
+      expect(crashes).toEqual([]);
+      expect(posted).toEqual([{ visual: inSurface, got: 'styled' }]);
+      if (inSurface) {
+        // The CSS isn't applied in an isolate, from either import.
+        for (const cls of ['static', 'lazy']) {
+          const el = document.querySelector('iso-surface')?.shadowRoot?.querySelector(`.${cls}`);
+          expect(el).toBeInstanceOf(Element);
+          // static.css and look.css both set `rebeccapurple`.
+          if (el) expect(getComputedStyle(el).color).not.toBe('rgb(102, 51, 153)');
+        }
+      }
+    } finally {
+      channel.close();
+    }
+  });
+
   it("doesn't claim a copy when an earlier remote already took the loader's", async () => {
     const { spawn, text, warnings } = visual(kernel(`${loader}#probe=1.1.0`));
     spawn('F', 'mf:fake/Hello.isolate', 'p');
