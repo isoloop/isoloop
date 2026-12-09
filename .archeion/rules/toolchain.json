@@ -1122,7 +1122,7 @@
   },
   {
     "id": "tool.no-relative-escape",
-    "statement": "Shipped code never uses a relative path to leave its package; it imports other packages by name. Tests and fixtures may, to start another package's worker.",
+    "statement": "Shipped code never uses a relative path to leave its package; it imports other packages by name. Tests and fixtures may, for example to start another package's worker or to import its source.",
     "status": "active",
     "repo": true,
     "code": ["scripts/layout/layout.ts"],
@@ -1139,6 +1139,13 @@
         "date": "2026-11-21",
         "ref": "#349",
         "why": "The layout checks."
+      },
+      {
+        "type": "clarified",
+        "date": "2026-12-09",
+        "ref": "adr/0021#4-tests-and-fixtures",
+        "why": "A relative import across packages skips the dependency rules and breaks once published, which only shipped code is. Starting a worker was an example of what tests and fixtures may reach for, not a limit: a fixture may also import another package's source, such as a plugin it builds with when a dependency on that package would make a workspace cycle.",
+        "prev": "Shipped code never uses a relative path to leave its package; it imports other packages by name. Tests and fixtures may, to start another package's worker."
       }
     ]
   },
