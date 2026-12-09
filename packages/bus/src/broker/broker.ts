@@ -215,11 +215,19 @@ type Pending = {
 
 /** A request record waiting for its first valid reply (design §6.3). */
 type Request = {
-  caller: Connection;
+  /**
+   * Undefined for a request an earlier bus wrote, delivered again after a
+   * restart before its caller re-sent it (ADR 0007, step 5).
+   */
+  caller: Connection | undefined;
   id: string;
   /** Isolates the record was delivered to: only they may reply. */
   recipients: Set<string>;
   done: boolean;
+  /** The answer for a caller that hasn't re-sent its request yet. */
+  held?: CallResult | undefined;
+  /** The timeout that forgets this request; an earlier one no longer does. */
+  timer: object;
 };
 
 /** One isolate's subscription to one topic, on its own or as a group member. */
@@ -386,6 +394,17 @@ export class Broker {
   readonly #conns = new Map<string, Connection>();
   readonly #groups = new Map<string, Group>();
   readonly #requests = new Map<string, Request>();
+  /**
+   * The first offset this bus appended, per persistent topic: a record
+   * below it was written by an earlier bus, before a restart.
+   */
+  readonly #firstAppended = new Map<string, number>();
+  /**
+   * Requests an earlier bus wrote that this bus has opened, per topic. Each
+   * opens once: one answered or expired here isn't opened again by a later
+   * delivery. Bounded by the request records the earlier bus left in the log.
+   */
+  readonly #openedBefore = new Map<string, Set<number>>();
   /**
    * Open request offsets per topic that may not be delivered yet, and the
    * tail last seen there: when retention moves the tail past one nobody was
@@ -1210,6 +1229,8 @@ export class Broker {
       };
     }
     const offset = this.#engine.append(name, rec, p.id);
+    if (!this.#firstAppended.has(name) && this.#engine.durable(name))
+      this.#firstAppended.set(name, offset);
     topic.records++;
     topic.bytes += p.bytes;
     if (p.req) this.#openRequest(name, offset, p.req);
@@ -1327,20 +1348,82 @@ export class Broker {
 
   #openRequest(topic: string, offset: number, req: NonNullable<Pending['req']>): void {
     const key = reqKey(topic, offset);
-    // Kept after the first reply until the timeout, so later replies get already_replied.
-    this.#timers.set(() => this.#requests.delete(key), req.timeoutMs);
-    this.#requests.set(key, {
+    const early = this.#requests.get(key);
+    if (early && early.caller === undefined) {
+      // Delivered again after a bus restart before this re-send: its
+      // recipients may answer, and an answer already given goes out now.
+      early.caller = req.from;
+      early.id = req.id;
+      this.#expire(key, early, req.timeoutMs);
+      if (early.held) this.#post(req.from, req.id, early.held);
+      early.held = undefined;
+      return;
+    }
+    if (this.#writtenBefore(topic, offset)) this.#firstOpen(topic, offset);
+    const entry: Request = {
       caller: req.from,
       id: req.id,
       recipients: new Set(),
       done: false,
-    });
+      timer: {},
+    };
+    this.#requests.set(key, entry);
+    this.#expire(key, entry, req.timeoutMs);
     let u = this.#undelivered.get(topic);
     if (!u) {
       u = { offsets: [], tail: this.#engine.tail(topic) };
       this.#undelivered.set(topic, u);
     }
     u.offsets.push(offset);
+  }
+
+  /** Forgets a request after `ms`. Kept after the first reply until then, so later replies get already_replied. */
+  #expire(key: string, req: Request, ms: number): void {
+    const timer = {};
+    req.timer = timer;
+    this.#timers.set(() => {
+      if (this.#requests.get(key)?.timer === timer) this.#requests.delete(key);
+    }, ms);
+  }
+
+  /**
+   * Notes that a request record went to `sub`'s isolate, so it may reply.
+   * A request an earlier bus wrote, delivered again on a connection
+   * reattached after the restart, opens before its caller re-sends it
+   * (ADR 0007, step 5): the reply is held for the re-send, up to the
+   * default request timeout.
+   */
+  #delivered(sub: Subscription, offset: number): void {
+    const key = reqKey(sub.topic, offset);
+    let req = this.#requests.get(key);
+    if (
+      !req &&
+      sub.conn.reset &&
+      this.#writtenBefore(sub.topic, offset) &&
+      this.#firstOpen(sub.topic, offset)
+    ) {
+      req = { caller: undefined, id: '', recipients: new Set(), done: false, timer: {} };
+      this.#requests.set(key, req);
+      this.#expire(key, req, DEFAULT_REQUEST_TIMEOUT_MS);
+    }
+    req?.recipients.add(sub.conn.isolateId);
+  }
+
+  /** Marks a request an earlier bus wrote as opened here; false if it already was. */
+  #firstOpen(topic: string, offset: number): boolean {
+    let opened = this.#openedBefore.get(topic);
+    if (!opened) {
+      opened = new Set();
+      this.#openedBefore.set(topic, opened);
+    }
+    if (opened.has(offset)) return false;
+    opened.add(offset);
+    return true;
+  }
+
+  /** True for a record of a persistent topic that an earlier bus wrote. */
+  #writtenBefore(topic: string, offset: number): boolean {
+    return this.#engine.durable(topic) && offset < (this.#firstAppended.get(topic) ?? Infinity);
   }
 
   /**
@@ -1362,10 +1445,9 @@ export class Broker {
         continue;
       }
       const req = this.#requests.get(reqKey(topic, offset));
-      if (!req || req.done || req.recipients.size > 0) continue;
+      if (!req?.caller || req.done || req.recipients.size > 0) continue;
       req.done = true;
-      const callerAlive =
-        req.caller.host === true || this.#conns.get(req.caller.isolateId) === req.caller;
+      const callerAlive = this.#alive(req.caller);
       if (callerAlive) {
         this.#post(
           req.caller,
@@ -1414,27 +1496,28 @@ export class Broker {
         return settle(fail('already_replied', `request ${name}@${offset} has an answer`));
       req.done = true;
       const checked = this.#check(name, r);
-      const callerAlive =
-        req.caller.host === true || this.#conns.get(req.caller.isolateId) === req.caller;
+      let forCaller: CallResult = checked;
       if (!checked.ok) {
         settle(checked);
-        if (callerAlive) {
-          const issues = checked.error.issues;
-          this.#post(
-            req.caller,
-            req.id,
-            fail('reply_invalid', `invalid reply on ${name}`, issues ? { issues } : {}),
-          );
-        }
-        return;
+        const issues = checked.error.issues;
+        forCaller = fail('reply_invalid', `invalid reply on ${name}`, issues ? { issues } : {});
       }
+      const { caller } = req;
+      // Held for a caller that hasn't re-sent its request since a bus restart.
+      if (caller === undefined) req.held = forCaller;
       // A caller that died meanwhile gets nothing; the reply is dropped.
-      if (callerAlive) this.#post(req.caller, req.id, checked);
-      settle({ ok: true, value: { delivered: callerAlive } });
+      const callerAlive = caller !== undefined && this.#alive(caller);
+      if (callerAlive) this.#post(caller, req.id, forCaller);
+      if (checked.ok) settle({ ok: true, value: { delivered: callerAlive } });
     };
     const result = validate(schema, value);
     if (result instanceof Promise) void result.then(answer);
     else answer(result);
+  }
+
+  /** True for the host, or an isolate still on the connection it made the request on. */
+  #alive(caller: Connection): boolean {
+    return caller.host === true || this.#conns.get(caller.isolateId) === caller;
   }
 
   #post(conn: Connection, re: string, r: CallResult): void {
@@ -1888,8 +1971,7 @@ export class Broker {
     const seq = ++sub.seq;
     for (const [i, r] of records.entries()) {
       sub.unacked.push({ offset: r.offset, seq, i });
-      if (r.req)
-        this.#requests.get(reqKey(sub.topic, r.offset))?.recipients.add(sub.conn.isolateId);
+      if (r.req) this.#delivered(sub, r.offset);
     }
     sub.credit -= records.length;
     const tally = (sub.group ?? sub).tally;
