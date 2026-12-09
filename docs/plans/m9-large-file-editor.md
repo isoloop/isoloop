@@ -20,7 +20,7 @@
 - [ADR 0024](../adr/0024-derived-topics.md), *Proposed*, for the shape of the query plan (decision 13).
 - `kernel.respond` (ADR 0030, written in its own PR; row L6), for `?engine=main` (decision 70).
 
-**Touches:** `packages/host` (additive), `packages/protocol` (additive, a doc comment)
+**Touches:** `packages/host` (additive), `packages/protocol` (additive, a doc comment), `bench/bundle-size/` (additive), `e2e/webmcp.spec.ts` (additive), `docs/diagrams/` (additive)
 
 **Ships:** as `editor-v0.1.0` in `isoloop/web`, built on `0.3.0` with `mf:` from the start, and announced with it if it's ready (the [releases table](roadmap.md#releases); moved from `0.2.0` on 2026-12-02). `0.3.0` doesn't wait for it. Later stages land as new `editor-v*` tags after the milestones in [Later](#later).
 
