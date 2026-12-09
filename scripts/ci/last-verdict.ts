@@ -9,11 +9,14 @@
 //
 // The last verdict comes from the newest run of the steward workflow on the
 // same head commit and the same PR whose `gate` job succeeded (it reviewed or
-// decided) and whose `verdict` job passed or failed. Runs that started before
-// this one and haven't finished are waited for, so a label added during a
-// review repeats that review's verdict. Newest means the `verdict` job that
-// started last, as GitHub shows the newest check of a name. No verdict, a
-// failed lookup, or a wait past the deadline fails.
+// decided) and whose `verdict` job passed or failed. Every other run on that
+// head and PR still going is waited for unless its `gate` was skipped (it can't
+// review), whatever its run id: ids don't follow the order of the events, so a
+// label added with `gh pr create --label` can get a lower id than the review
+// it comes with. A label added during a review thus repeats that review's
+// verdict. Newest means the `verdict` job that started last, as GitHub shows
+// the newest check of a name. No verdict, a failed lookup, data the lookup
+// doesn't expect, or a wait past the deadline fails.
 //
 // Workflows run this file as it is on `main`. It imports nothing from the
 // repo. Reads GITHUB_TOKEN, GITHUB_API_URL (default https://api.github.com),
@@ -47,7 +50,7 @@ export interface Api {
 export interface Input {
   /** The PR's number. */
   pr: number;
-  /** This run's id: it never counts, and only runs older than it are waited for. */
+  /** This run's id: it never counts, and is never waited for. */
   runId: number;
 }
 
@@ -56,28 +59,32 @@ export type Verdict =
   | { kind: 'none' }
   | { kind: 'pending'; runs: Run[] };
 
-/** The last real verdict on the head, or the older runs still going. */
+/** The last real verdict on the head, or the runs that may still give one. */
 export async function lastVerdict(api: Api, input: Input): Promise<Verdict> {
   const runs = (await api.runs()).filter(
     (run) => run.id !== input.runId && run.pull_requests.some((p) => p.number === input.pr),
   );
-  const pending = runs.filter((run) => run.id < input.runId && run.status !== 'completed');
-  if (pending.length > 0) return { kind: 'pending', runs: pending };
-  const done = runs.filter((run) => run.status === 'completed');
-  const jobsOf = await Promise.all(done.map(async (run) => api.jobs(run.id)));
+  const jobsOf = await Promise.all(runs.map(async (run) => api.jobs(run.id)));
+  const pending: Run[] = [];
   let best: { run: Run; started: number; pass: boolean } | undefined;
-  for (const [i, run] of done.entries()) {
+  for (const [i, run] of runs.entries()) {
     const jobs = jobsOf[i] ?? [];
     const gate = jobs.find((job) => job.name === 'gate');
+    if (run.status !== 'completed') {
+      // A gate not yet run, or running, may still lead to a review.
+      if (gate?.conclusion !== 'skipped') pending.push(run);
+      continue;
+    }
     const verdict = jobs.find((job) => job.name === 'verdict');
     if (gate?.conclusion !== 'success') continue;
     if (verdict?.conclusion !== 'success' && verdict?.conclusion !== 'failure') continue;
     const started = Date.parse(verdict.started_at ?? '');
-    if (Number.isNaN(started)) continue;
+    if (Number.isNaN(started)) throw new Error(`run ${run.id}'s verdict has no start time`);
     if (!best || started > best.started || (started === best.started && run.id > best.run.id)) {
       best = { run, started, pass: verdict.conclusion === 'success' };
     }
   }
+  if (pending.length > 0) return { kind: 'pending', runs: pending };
   if (!best) return { kind: 'none' };
   return { kind: best.pass ? 'pass' : 'fail', run: best.run };
 }
@@ -87,7 +94,7 @@ export interface Clock {
   sleep(ms: number): Promise<void>;
 }
 
-/** {@link lastVerdict}, polled every `everyMs` while older runs are going, until `deadline`. */
+/** {@link lastVerdict}, polled every `everyMs` while runs that may review are going, until `deadline`. */
 export async function waitForVerdict(
   api: Api,
   input: Input,
@@ -112,8 +119,12 @@ const isRun = (value: unknown): value is Run =>
   typeof field(value, 'status') === 'string' &&
   typeof field(value, 'html_url') === 'string' &&
   Array.isArray(field(value, 'pull_requests'));
+const stringOrNull = (value: unknown): boolean => typeof value === 'string' || value === null;
 const isJob = (value: unknown): value is Job =>
-  typeof field(value, 'name') === 'string' && typeof field(value, 'status') === 'string';
+  typeof field(value, 'name') === 'string' &&
+  typeof field(value, 'status') === 'string' &&
+  stringOrNull(field(value, 'conclusion')) &&
+  stringOrNull(field(value, 'started_at'));
 /** `body[key]` as a list of `T`; throws on anything else, so a lookup fails closed. */
 const list = <T>(body: unknown, key: string, is: (value: unknown) => value is T): T[] => {
   const items = field(body, key);
@@ -179,7 +190,15 @@ export async function cli(env: NodeJS.ProcessEnv, api: Api, clock: Clock): Promi
     note('Steward: PR, RUN_ID or HEAD_SHA is missing, so the last verdict is unknown.', 'error');
     return 1;
   }
-  const wait = Number(env['WAIT_MINUTES'] || 25) * 60_000;
+  const minutes = Number(env['WAIT_MINUTES'] || 25);
+  if (!Number.isFinite(minutes) || minutes < 0) {
+    note(
+      `Steward: WAIT_MINUTES isn't a number of minutes, so the last verdict is unknown.`,
+      'error',
+    );
+    return 1;
+  }
+  const wait = minutes * 60_000;
   let verdict: Verdict;
   try {
     verdict = await waitForVerdict(api, { pr, runId }, clock, clock.now() + wait);
