@@ -25,7 +25,9 @@
  *   pending (the new broker would reject them before the subscriptions, so a
  *   persistent topic redelivers up to one interval, as after a crash; ADR
  *   0016, decision point 3), sends every subscription again and re-sends
- *   every publish the old bus never answered, in order.
+ *   every publish the old bus never answered, in order. Replies to records
+ *   from the old bus are dropped, those still waiting and those made later:
+ *   on a memory topic their offset can name another request on the new bus.
  *   Each publish and request carries `(epoch, seq)`, so a persistent topic
  *   doesn't append a re-send the old bus already wrote (ADR 0007, step 5).
  * - `watch` reads the current value per key instead of the stream; its
@@ -143,7 +145,9 @@ export interface BusClient {
    * Answers a request record delivered to this isolate.
    * @param record The request, as the subscription delivered it.
    * @param value The answer; the broker checks it against the topic's `reply` schema.
-   * @returns Resolves once the broker has the reply.
+   * @returns Resolves once the broker has the reply. A reply to a record
+   *   delivered before a bus restart is dropped, and resolves at once: the
+   *   request is answered again if the new bus delivers it again.
    * @throws `Error` for a record not delivered to this isolate; rejects with a
    *   `BusError` (`reply_invalid`, …) from the broker.
    * @experimental
@@ -543,10 +547,11 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
     },
 
     async reply(record, value) {
-      const topic = delivered.get(record)?.topic;
-      if (topic === undefined)
-        throw new Error('reply: this record was not delivered to this isolate');
-      check(await call({ v: 1, t: 'reply', p: { topic, offset: record.offset, value } }));
+      const d = delivered.get(record);
+      if (d === undefined) throw new Error('reply: this record was not delivered to this isolate');
+      // From before a bus restart: dropped, as in `reattach`.
+      if (d.port !== ports) return;
+      check(await call({ v: 1, t: 'reply', p: { topic: d.topic, offset: record.offset, value } }));
     },
 
     commit(record) {
@@ -571,21 +576,26 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
       listen(next);
       // Held publishes are pending too: re-sent below, one by one, in order.
       held = [];
-      const unanswered = [...pending.values()];
-      for (const p of unanswered) {
-        if (p.msg.t !== 'subscribe' && p.msg.t !== 'watch') continue;
-        // Superseded by the subscribe or watch sent below.
+      for (const p of pending.values()) {
+        if (p.msg.t !== 'subscribe' && p.msg.t !== 'watch' && p.msg.t !== 'reply') continue;
+        // A subscribe or watch is superseded by the one sent below. A reply
+        // names its request by offset, and a memory topic numbers from 0
+        // again on the new bus, where that offset can be another request
+        // delivered to this isolate (#662). Dropped instead, as a reply to a
+        // caller that died is: the request is answered again if it's
+        // delivered again.
         pending.delete(p.msg.id);
         p.settle({ ok: true, value: null });
       }
+      const unanswered = [...pending.values()];
       // Pending commits are dropped, not sent: the new broker accepts a
       // commit only for a topic this connection subscribes to, and these
       // would arrive first. A persistent topic redelivers up to one interval
       // instead, the same window as after a crash (ADR 0016, decision point
-      // 3). Then subscriptions, then everything the old bus never answered,
-      // in the order it was sent. Its memory log is gone, so nothing
-      // duplicates there; a persistent topic answers what it already holds
-      // by its id.
+      // 3). Then subscriptions, then the publishes and requests the old bus
+      // never answered, in the order they were sent. Its memory log is gone,
+      // so nothing duplicates there; a persistent topic answers what it
+      // already holds by its id.
       committer.take();
       clearSeenTimer();
       for (const sub of subs.values()) {
@@ -596,7 +606,7 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
       }
       // Watches again with `have`: the new bus sends only what differs (ADR 0023, point 23).
       watches.reattach();
-      for (const p of unanswered) if (p.msg.t !== 'subscribe' && p.msg.t !== 'watch') send(p.msg);
+      for (const p of unanswered) send(p.msg);
     },
     async close() {
       const offsets = committer.take();
