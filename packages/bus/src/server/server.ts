@@ -282,7 +282,11 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
 
   /**
    * Stops taking messages and beating, posts the fatal error and drops what
-   * was held before boot.
+   * was held before boot. The `isoloop-bus` lock and the storage's open files
+   * stay held: the host terminates this worker when the error arrives, with
+   * or without a `code`, and that releases both. Releasing the lock here with
+   * the files still open would let the next bus take it and then fail to
+   * open them.
    */
   const fatal = (f: Failure): void => {
     failed = true;
