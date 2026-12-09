@@ -412,6 +412,22 @@ describe('syncCheck: conflicts without markers, and names git would quote', () =
     expectKind(result, 'refused', 'f.ts');
   });
 
+  it('merges with the first parent’s attributes, not a merge driver the head adds', () => {
+    const result = scenario('p12', {
+      base: () => put('f.ts', 'a\n'),
+      milestone: () => put('f.ts', 'b\n'),
+      main: () => put('f.ts', 'c\n'),
+      resolve: () => {
+        put('f.ts', 'b\nc\n');
+        put('.gitattributes', 'f.ts merge=union\n');
+        git('add', '-A');
+      },
+    });
+    expectKind(result, 'resolved');
+    expect(result.resolution).toEqual(expect.arrayContaining(['f.ts']));
+    expect(result.conflicts).toEqual([expect.stringContaining('f.ts')]);
+  });
+
   it('refuses markers moved to a path git didn’t report as conflicted', () => {
     const result = scenario('p8', {
       base: () => put('f.ts', 'one\ntwo\nthree\nfour\nfive\nsix\n'),

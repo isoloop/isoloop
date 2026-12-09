@@ -160,7 +160,8 @@ jobs:
           This PR is a sync of \`main\` with a resolution: it merges \`main\` into $BASE, and
           its files differ from what git's merge writes by itself (a conflict resolved, or an edit).
           Review only the resolution: everything in it that differs from what git's merge writes
-          by itself, read with \`git show --remerge-diff HEAD\`. The rest is \`main\`'s changes,
+          by itself, read with \`git --attr-source=HEAD^1 show --remerge-diff HEAD\` (the first
+          parent's attributes, as the sync check merges with). The rest is \`main\`'s changes,
           each reviewed on its own PR into \`main\`: report nothing on them. "Needs the maintainer"
           applies to the resolution as to any change.
           Git's conflicts, from \`git merge-tree\`. Those without markers (modify/delete, rename,
