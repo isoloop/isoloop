@@ -2,6 +2,10 @@
 
 What was decided and shipped, by date, newest first. The order ahead is in the [roadmap](roadmap.md), and each milestone's status in the [plans index](README.md#milestones). Until 2026-11-25 this was one paragraph in the plans index; it was split into dates with its wording kept.
 
+## 2026-12-09
+
+- [M9 Large-file editor](m9-large-file-editor.md) was grilled again after its skeleton (2026-12-09, yes to all): `kernel.respond` comes into `0.3.0` as row L6 with ADR 0030; the `parse.stats` cap; a same-id respawn fault ([#648](https://github.com/isoloop/isoloop/issues/648)) with rows L7 and A1b; and the plan no longer records who builds a row (decisions 70 to 76).
+
 ## 2026-12-08
 
 - [M9 Large-file editor](m9-large-file-editor.md) was grilled after the app's skeleton (A1, isoloop/web#397; Q51, Q53, Q54, Q56 in the plan, yes to all). Vite's preload helper throws in an isolate, because the worker's `document.querySelector` takes only type selectors; [#634](https://github.com/isoloop/isoloop/issues/634) and a new library row L5 cover it (decision 66). Web apps pin `isoloop` through one catalog, and the plan's stale "on a branch" wording is fixed (decision 67). `?editor=main` and `?engine=main` are switches inside the Isoloop build, with the kernel as the bus, while the native builds call the `Engine` contract directly (decision 68, A7). Decision 10's topics get keys and retention: `query` and `parse.checkpoint` compacted under `'current'`, `parse.progress` and `parse.stats` keyless with `last-n: 1` (decision 69). Decisions 66 to 69.
