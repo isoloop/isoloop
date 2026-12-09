@@ -18,8 +18,9 @@ name: Steward
 #   with git's conflict messages in the prompt;
 # - a resolved sync committed with conflict markers, or whose binary file is
 #   neither parent's version, fails.
-# A retarget doesn't rerun it, so a sync's pass stays if its base changes; the
-# milestone's final PR into main runs the full review.
+# A retarget doesn't rerun it, so a sync's pass stays on the PR if its base
+# changes. A PR whose base was changed needs a new steward run before it
+# merges: close and reopen it, or push.
 # Until a key is
 # configured (ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN in the repo's
 # Actions secrets) the check passes with a notice.
