@@ -147,6 +147,8 @@ The same change then reaches the new branch as a cherry-pick, so its copy of the
 3. add the new branch to the `npm` environment's branch policy;
 4. remove the old branch's ruleset, then delete the old branch.
 
+Between steps 1 and 3 only `main` can stage: the old branch has left the `npm` environment and the new one hasn't joined it. A patch that has to ship waits for step 3.
+
 **Adding a package.** npm's trusted publishing can't create a package, so a new `@isoloop/*` package is on npm before its first release. During a release, a 404 from npm always means one of these steps was missed: the release check and the stage refuse it by name.
 
 1. **The one exception to releasing through *Release*:** the placeholder below ([ADR 0019](docs/adr/0019-versioning-and-releases.md#6-tags-and-github-releases), decision 6, *A new package*).
