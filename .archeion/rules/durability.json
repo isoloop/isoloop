@@ -389,7 +389,7 @@
   },
   {
     "id": "dur.dedupe",
-    "statement": "On a persistent topic, every publish and request carries `(producer, epoch, seq)`. A re-send whose `seq` the bus already has, among the producer's last 1,000 on that topic, is answered with the original offset and not appended again. Memory topics skip the check.",
+    "statement": "On a persistent topic, every publish and request carries `(producer, epoch, seq)`. A re-send whose `seq` the bus already has, among the producer's last 1,000 on that topic, isn't appended again. A re-sent publish is answered with the original offset. A re-sent request is answered by the reply to the original record, which the bus delivers again to a responder that hadn't committed it. Memory topics skip the check.",
     "status": "active",
     "values": ["last 1 000 seqs"],
     "code": ["packages/bus/src/broker/broker.ts"],
@@ -414,12 +414,37 @@
         "date": "2026-11-23",
         "ref": "v0.1.0",
         "why": "First released in 0.1.0."
+      },
+      {
+        "type": "clarified",
+        "date": "2026-12-09",
+        "ref": "adr/0007#4-reattach-not-restart-after-a-bus-crash",
+        "why": "The old bus may have flushed a record before it crashed, so a re-send isn't written twice. The rule said a re-sent request is answered with the original offset; it's answered with the reply to the original record, as the ADR says.",
+        "prev": "On a persistent topic, every publish and request carries `(producer, epoch, seq)`. A re-send whose `seq` the bus already has, among the producer's last 1,000 on that topic, is answered with the original offset and not appended again. Memory topics skip the check."
+      }
+    ]
+  },
+  {
+    "id": "dur.request-redelivered",
+    "statement": "On a persistent topic, a request an earlier bus wrote, delivered again on a reattached connection, may be answered before its requester re-sends it. The bus keeps the first reply for up to 30 s and sends it when the re-send arrives.",
+    "status": "decided",
+    "values": ["30 s"],
+    "code": ["packages/bus/src/broker/broker.ts"],
+    "target": "0.3.0",
+    "related": ["bus.old-connection-replies", "dur.dedupe"],
+    "keywords": ["bus-restart", "requests", "delivery"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-09",
+        "ref": "adr/0007#4-reattach-not-restart-after-a-bus-crash",
+        "why": "A responder that reattached first got the request again, but its answer was refused until the requester re-sent it, so the requester waited out its timeout (#663)."
       }
     ]
   },
   {
     "id": "dur.host-resend",
-    "statement": "`kernel.publish` calls the old bus never answered are sent again on the new bus, with the host as the producer. Calls made while no bus is running wait for the new one, up to 1,000.",
+    "statement": "`kernel.publish` and `kernel.request` calls the old bus never answered are sent again on the new bus, with the host as the producer. Calls made while no bus is running wait for the new one, up to 1,000.",
     "status": "active",
     "values": ["1 000 calls"],
     "code": ["packages/host/src/bus/controller.ts"],
@@ -451,6 +476,13 @@
         "date": "2026-11-23",
         "ref": "v0.1.0",
         "why": "First released in 0.1.0."
+      },
+      {
+        "type": "clarified",
+        "date": "2026-12-09",
+        "ref": "adr/0007#4-reattach-not-restart-after-a-bus-crash",
+        "why": "Deduplication makes the re-send safe for both calls. The rule named only `kernel.publish`, but `kernel.request` calls have been re-sent the same way since it was built (#242).",
+        "prev": "`kernel.publish` calls the old bus never answered are sent again on the new bus, with the host as the producer. Calls made while no bus is running wait for the new one, up to 1,000."
       }
     ]
   },
