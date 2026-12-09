@@ -78,8 +78,8 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1121,
-          "end_line": 1146,
+          "line": 1127,
+          "end_line": 1152,
           "label": "forbidden, unknown_topic, too_large",
           "anchor": "const system = isSystemTopic(name);"
         }
@@ -96,8 +96,8 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1163,
-          "end_line": 1194,
+          "line": 1169,
+          "end_line": 1200,
           "label": "validate, then drain in order",
           "anchor": "this.#enqueue(name, topic, pending, validate(topic.def.schema, value));"
         }
@@ -114,15 +114,15 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1117,
-          "end_line": 1120,
+          "line": 1123,
+          "end_line": 1126,
           "label": "counted by error code",
           "anchor": "const settle = (r: CallResult): void => {"
         },
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1302,
-          "end_line": 1326,
+          "line": 1308,
+          "end_line": 1332,
           "label": "invalid, not_encodable",
           "anchor": "#check(name: string, r: Validated | undefined, persistent = false): CallResult {"
         }
@@ -139,8 +139,8 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1196,
-          "end_line": 1206,
+          "line": 1202,
+          "end_line": 1212,
           "label": "a re-send gets its old offset",
           "anchor": "#finish(name: string, topic: Topic, p: Pending): void {"
         }
@@ -163,8 +163,8 @@
         },
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 701,
-          "end_line": 704,
+          "line": 707,
+          "end_line": 710,
           "label": "released when the seed ends",
           "anchor": "/** A seed ended: the topic takes its waiting publishes, then its waiting subscribes. */"
         }
@@ -181,15 +181,15 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1207,
-          "end_line": 1235,
+          "line": 1213,
+          "end_line": 1241,
           "label": "check, quota, append, fan out",
           "anchor": "const checked = this.#check(name, p.result, topic.def.durability === 'persistent');"
         },
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1330,
-          "end_line": 1341,
+          "line": 1336,
+          "end_line": 1347,
           "label": "persistent: ack after flush",
           "anchor": "/** Acknowledged once its batch is on disk (ADR 0007, decision 2). */"
         }
@@ -214,8 +214,8 @@
         },
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1971,
-          "end_line": 1981,
+          "line": 1995,
+          "end_line": 2005,
           "label": "evicted records paged in",
           "anchor": "#pump(sub: Subscription): void {"
         }
@@ -232,8 +232,8 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1946,
-          "end_line": 1990,
+          "line": 1970,
+          "end_line": 2014,
           "label": "deliver under credit",
           "anchor": "#deliver(sub: Subscription, records: BusRecord[], gap?: { from: number; to: number }): number {"
         },
@@ -256,8 +256,8 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1995,
-          "end_line": 2013,
+          "line": 2019,
+          "end_line": 2037,
           "label": "by key hash or round-robin",
           "anchor": "/** The member a record goes to: by key hash, or round-robin when keyless. */"
         }
@@ -282,8 +282,8 @@
         },
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1817,
-          "end_line": 1833,
+          "line": 1841,
+          "end_line": 1857,
           "label": "commit per subscription",
           "anchor": "#commit("
         }

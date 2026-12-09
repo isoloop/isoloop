@@ -400,6 +400,12 @@ export class Broker {
    */
   readonly #firstAppended = new Map<string, number>();
   /**
+   * Requests an earlier bus wrote that this bus has opened, per topic. Each
+   * opens once: one answered or expired here isn't opened again by a later
+   * delivery. Bounded by the request records the earlier bus left in the log.
+   */
+  readonly #openedBefore = new Map<string, Set<number>>();
+  /**
    * Open request offsets per topic that may not be delivered yet, and the
    * tail last seen there: when retention moves the tail past one nobody was
    * handed, its caller gets `dropped` (ADR 0018, decision 5).
@@ -1353,6 +1359,7 @@ export class Broker {
       early.held = undefined;
       return;
     }
+    if (this.#writtenBefore(topic, offset)) this.#firstOpen(topic, offset);
     const entry: Request = {
       caller: req.from,
       id: req.id,
@@ -1389,12 +1396,29 @@ export class Broker {
   #delivered(sub: Subscription, offset: number): void {
     const key = reqKey(sub.topic, offset);
     let req = this.#requests.get(key);
-    if (!req && sub.conn.reset && this.#writtenBefore(sub.topic, offset)) {
+    if (
+      !req &&
+      sub.conn.reset &&
+      this.#writtenBefore(sub.topic, offset) &&
+      this.#firstOpen(sub.topic, offset)
+    ) {
       req = { caller: undefined, id: '', recipients: new Set(), done: false, timer: {} };
       this.#requests.set(key, req);
       this.#expire(key, req, DEFAULT_REQUEST_TIMEOUT_MS);
     }
     req?.recipients.add(sub.conn.isolateId);
+  }
+
+  /** Marks a request an earlier bus wrote as opened here; false if it already was. */
+  #firstOpen(topic: string, offset: number): boolean {
+    let opened = this.#openedBefore.get(topic);
+    if (!opened) {
+      opened = new Set();
+      this.#openedBefore.set(topic, opened);
+    }
+    if (opened.has(offset)) return false;
+    opened.add(offset);
+    return true;
   }
 
   /** True for a record of a persistent topic that an earlier bus wrote. */
