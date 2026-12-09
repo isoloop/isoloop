@@ -453,6 +453,8 @@ describe('syncCheck: conflicts without markers, and names git would quote', () =
     ['a tab', '\tmoved.ts'],
     ['a newline', '\nmoved.ts'],
     ['a trailing space', 'moved.ts '],
+    ['pathspec magic', ':!moved.ts'],
+    ['a glob', '*.ts'],
   ])('refuses markers moved to a path that starts or ends with %s', (_, name) => {
     const id = `ws${name.charCodeAt(0)}${name.length}${name.endsWith(' ') ? 'e' : ''}`;
     const result = scenario(id, {
@@ -488,6 +490,40 @@ describe('syncCheck: conflicts without markers, and names git would quote', () =
       expectKind(result, 'refused', 'logo.bin');
     },
   );
+
+  it.each([
+    ['a blob', 'fc1', (args: string[]) => args[0] === 'cat-file'],
+    [
+      'the head’s entry',
+      'fc2',
+      (args: string[], sha: string) => args.includes('ls-tree') && args.includes(sha),
+    ],
+    [
+      'a parent’s entry',
+      'fc3',
+      (args: string[], sha: string) => args.includes('ls-tree') && !args.includes(sha),
+    ],
+    ['the attributes', 'fc4', (args: string[]) => args.includes('check-attr')],
+  ])('fails closed when git can’t read %s', (_, id, fails) => {
+    expectKind(
+      scenario(id, {
+        base: () => put('f.ts', 'a\n'),
+        milestone: () => put('f.ts', 'b\n'),
+        main: () => put('f.ts', 'c\n'),
+        resolve: () => put('f.ts', 'd\n'),
+      }),
+      'resolved',
+    );
+    const real = gitIn(dir);
+    const sha = head();
+    const result = syncCheck((args) => (fails(args, sha) ? undefined : real(args)), {
+      baseRef: `milestone/${id}`,
+      baseSha: git('rev-parse', `milestone/${id}`),
+      headSha: sha,
+      mainRef: `${id}-main`,
+    });
+    expectKind(result, 'none', 'f.ts');
+  });
 
   it('takes binary from the first parent’s attributes, not from a head that drops them', () => {
     const result = scenario('gab', {
