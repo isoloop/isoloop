@@ -1047,13 +1047,21 @@
         "date": "2026-12-07",
         "ref": "#628",
         "why": "The host side: the loader opens the pool's hub when its worker starts and sends the port in a `hub` message before the first `init`; own workers get none."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#629",
+        "why": "The runtime side: a pool member's watches go through its worker's hub, one bus watch per topic for the worker."
       }
     ],
     "code": [
       "packages/bus/src/broker/pools.ts",
       "packages/bus/src/broker/broker.ts",
       "packages/host/src/kernel/loader.ts",
-      "packages/host/src/bus/controller.ts"
+      "packages/host/src/bus/controller.ts",
+      "packages/runtime/src/bus/hub.ts",
+      "packages/runtime/src/bootstrap.ts"
     ]
   },
   {
@@ -1088,13 +1096,20 @@
         "date": "2026-12-07",
         "ref": "#628",
         "why": "The host side: each start of a pool member gets a new token, sent in its `attach` with the pool's name and in its `init`, and kept across a bus restart's reattach."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#629",
+        "why": "The runtime side: the hub's `join` and `leave` name the member instance by its isolate id and token, and its watches are keyed by the instance."
       }
     ],
     "code": [
       "packages/bus/src/broker/pools.ts",
       "packages/bus/src/broker/broker.ts",
       "packages/host/src/kernel/kernel.ts",
-      "packages/host/src/bus/controller.ts"
+      "packages/host/src/bus/controller.ts",
+      "packages/runtime/src/bus/hub.ts"
     ]
   },
   {
@@ -1142,9 +1157,20 @@
         "date": "2026-12-07",
         "ref": "#626",
         "why": "The bus side: the hub's watch of a topic ends when its last member leaves or is detached."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#629",
+        "why": "The runtime side: a member's watch is served once its `join` is accepted, and a stopped member's `leave` goes out once its handlers settle."
       }
     ],
-    "code": ["packages/bus/src/broker/pools.ts", "packages/bus/src/broker/broker.ts"]
+    "code": [
+      "packages/bus/src/broker/pools.ts",
+      "packages/bus/src/broker/broker.ts",
+      "packages/runtime/src/bus/hub.ts",
+      "packages/runtime/src/bootstrap.ts"
+    ]
   },
   {
     "id": "watch.pool-deadline",
@@ -1152,7 +1178,7 @@
     "status": "decided",
     "experimental": true,
     "values": ["100 ms"],
-    "code": ["packages/protocol/src/topics/watches.ts"],
+    "code": ["packages/protocol/src/topics/watches.ts", "packages/runtime/src/bus/hub.ts"],
     "related": ["watch.settled", "watch.pool-hub"],
     "target": "0.3.0",
     "keywords": ["pools", "timeouts", "tabs"],
@@ -1168,6 +1194,12 @@
         "date": "2026-12-07",
         "ref": "#622",
         "why": "The deadline and the merged view in the shared watch code, which a pool's hub runs for its members."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#629",
+        "why": "The runtime side: a pool member's views go through the hub's shared watch code, so a member still busy at the deadline is skipped while the others read on."
       }
     ]
   },
@@ -1185,8 +1217,15 @@
         "date": "2026-12-07",
         "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
         "why": "Members share one realm, so a value one member changed would show in another member's view."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#629",
+        "why": "Every value the hub applies is deep-frozen, with or without dev."
       }
-    ]
+    ],
+    "code": ["packages/runtime/src/bus/hub.ts"]
   },
   {
     "id": "watch.dev-values-frozen",
@@ -1226,8 +1265,15 @@
         "date": "2026-12-07",
         "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
         "why": "Busy time and idleness stay per member, so the balancer and suspension see each member as in its own worker."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#629",
+        "why": "Applying a view is split among the members whose keys it changed, each member's `onView` runs in its frame, and a view counts as a delivery only for the members it called."
       }
-    ]
+    ],
+    "code": ["packages/runtime/src/bus/hub.ts", "packages/runtime/src/bootstrap.ts"]
   },
   {
     "id": "watch.pool-member-suspend",
@@ -1255,12 +1301,19 @@
         "date": "2026-12-07",
         "ref": "#628",
         "why": "The host side: the hub is detached plainly when the pool's worker ends; members' detaches keep `wake` and `suspended`."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#629",
+        "why": "The runtime side: a member suspending sends no `leave`; its watches end in the worker."
       }
     ],
     "code": [
       "packages/bus/src/broker/pools.ts",
       "packages/bus/src/broker/broker.ts",
-      "packages/host/src/kernel/loader.ts"
+      "packages/host/src/kernel/loader.ts",
+      "packages/runtime/src/bootstrap.ts"
     ]
   },
   {
@@ -1277,8 +1330,15 @@
         "date": "2026-12-07",
         "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
         "why": "A member shouldn't see another member's errors."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#629",
+        "why": "A refused `join` or an `onView` that throws reaches only its member, as a non-fatal error; the hub's own errors reach every member."
       }
-    ]
+    ],
+    "code": ["packages/runtime/src/bus/hub.ts"]
   },
   {
     "id": "watch.pool-reattach",
@@ -1306,12 +1366,20 @@
         "date": "2026-12-07",
         "ref": "#628",
         "why": "The host side: after a bus restart the controller reattaches the hub itself and the pool's worker gets the new port in a `hub` message with `reattach`."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#629",
+        "why": "The runtime side: the hub binds the new port and sends its members' joins again before each `watch` with `have`."
       }
     ],
     "code": [
       "packages/bus/src/broker/pools.ts",
       "packages/bus/src/broker/broker.ts",
-      "packages/host/src/bus/controller.ts"
+      "packages/host/src/bus/controller.ts",
+      "packages/runtime/src/bus/hub.ts",
+      "packages/runtime/src/bootstrap.ts"
     ]
   },
   {

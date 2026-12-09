@@ -75,7 +75,7 @@ export default defineIsolate(() => (
 - **About one view per frame.** The bus sends the next view only after the frame that follows the render showing this one. In a burst, a component gets about one view per frame, however fast the records come.
 - **A render that never commits** never confirms its view, so the bus sends no more to it until it does.
 - **StrictMode's** extra mount leaves one watch.
-- **Treat the map and its values as read-only.** They aren't frozen, to save the time freezing would cost, except with `dev: true` on the kernel: then each value is deep-frozen before `onView` or the component sees it, so a change throws in strict code. Typed arrays, `ArrayBuffer`, `Map`, `Set` and `Date` inside a value are not frozen and can still change, so treat them as read-only too.
+- **Treat the map and its values as read-only.** In an isolate with a worker of its own, they aren't frozen, to save the time freezing would cost, except with `dev: true` on the kernel: then each value is deep-frozen before `onView` or the component sees it, so a change throws in strict code. In a pool they're always frozen ([in a pool](#in-a-pool)). Typed arrays, `DataView`, `ArrayBuffer`, `Map`, `Set`, `Date`, `Blob` and `File` inside a value are not frozen and can still change, so treat them as read-only too.
 
 ## Watching from code
 
@@ -101,6 +101,15 @@ export default defineIsolate({
 - **The return value** ends the watch.
 - **A refused watch,** without the subscribe grant, is reported to the host as a non-fatal error, as a refused `subscribe` is.
 
+## In a pool
+
+Isolates in one pool share a worker, and their watches share it too:
+
+- **One view per worker.** The bus sends each view once to the pool's worker, whatever the number of members watching the topic. Each member's `onView` gets only the keys it watches.
+- **Values are always frozen,** with or without `dev`, since the members share one realm: a change one member made would show in the others. A change throws in strict code. Typed arrays, `DataView`, `ArrayBuffer`, `Map`, `Set`, `Date`, `Blob` and `File` inside a value are still left unfrozen.
+- **A slow member is skipped.** A view waits at most 100 ms for each member's `onView` to settle. A member still busy then is skipped, and once it settles it gets one view with every key that changed meanwhile, so the other members keep going.
+- **A refused watch** is reported for that member alone.
+
 ## Keys that go away
 
 A key leaves the view when retention removes its newest record: on a `last-n` topic once enough newer records push it out, on a `time` topic once it's older than the limit, with or without new records. A compacted topic keeps each key's newest record, so its keys stay.
@@ -121,7 +130,7 @@ A woken isolate starts in a new worker, so its watches start again from a snapsh
 - **An unfiltered watch holds every retained key,** in the bus worker and in the isolate. With the kernel's `dev: true`, the bus warns once in the console when one holds more than 1,000. Pass `keys` to watch only the ones you show.
 - **It needs a 0.2 host.** An isolate built with 0.2 doesn't start on a 0.1 host: it fails with `runtime_too_old`, naming both versions.
 - **The host page is bigger.** The watch code is in the page's bundle whether or not it calls `kernel.watch` ([bundle size](bundle-size.md)).
-- **A hidden page's watched components wait.** Their next view waits for a frame, and a hidden page has none. When the page is shown again, they show the newest values.
+- **A hidden page's watched components wait.** Their next view waits for a frame, and a hidden page has none. When the page is shown again, they show the newest values. In a pool, the other members don't wait for them.
 - **Watchers are `@experimental`** and may change before 1.0.
 
 ## See also

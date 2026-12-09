@@ -13,6 +13,7 @@
  * closes itself: the host's loader terminates it after its last member.
  */
 import {
+  DEFAULT_COMMIT_INTERVAL_MS,
   MAX_BLOCK_MS,
   PROTOCOL,
   isHostToIsolate,
@@ -23,6 +24,7 @@ import {
   type IsolateToHost,
   type ShutdownReason,
 } from '@isoloop/protocol';
+import { createPoolHub, type HubMember, type PoolHub } from './bus/hub';
 import { applyStamp } from './bus/stamped';
 import { busy, installBusy, type Life } from './pools/busy';
 import { freezeBuiltins } from './pools/freeze';
@@ -59,6 +61,8 @@ type Member = {
   onInspect: ((port: MessagePort) => void) | null;
   /** A pool member's instance token from `init`, which its hub repeats in `join` and `leave` (ADR 0023, point 36). */
   token: string | undefined;
+  /** This instance as its pool's hub knows it, once it has watched through it. */
+  hubRef: HubMember | null;
 };
 
 const members = new Map<string | undefined, Member>();
@@ -69,12 +73,37 @@ const members = new Map<string | undefined, Member>();
  * restart. Its members' watches go through it.
  */
 let hub: { pool: string; port: MessagePort; reattach: boolean } | null = null;
+/** The hub's watches, made when the first member watches through it. */
+let poolHub: PoolHub | null = null;
 
-/** Keeps the pool's hub port, closing the one it replaces. */
+/**
+ * Keeps the pool's hub port, closing the one it replaces. Listened to here,
+ * outside any member's frame: a view's time is split among the members it
+ * concerns (ADR 0023, point 41), not billed to whoever watched first.
+ */
 function onHub(p: { pool: string; port: MessagePort; reattach?: true }): void {
-  if (!(p.port instanceof MessagePort)) return;
+  const port: unknown = p.port;
+  if (!(port instanceof MessagePort)) return;
   hub?.port.close();
-  hub = { pool: p.pool, port: p.port, reattach: p.reattach === true };
+  hub = { pool: p.pool, port, reattach: p.reattach === true };
+  port.addEventListener('message', (e: MessageEvent<unknown>) => {
+    if (hub?.port === port) poolHub?.receive(e.data);
+  });
+  port.start();
+  // After a bus restart the members' joins go again, then each watch (point 44).
+  poolHub?.attach(port, p.reattach === true);
+}
+
+/** The pool's hub, made on first use with the kernel's commit interval. */
+function hubFor(init: InitPayload): PoolHub {
+  if (!poolHub) {
+    poolHub = createPoolHub({
+      busy,
+      intervalMs: init.commitIntervalMs ?? DEFAULT_COMMIT_INTERVAL_MS,
+    });
+    if (hub) poolHub.attach(hub.port, false);
+  }
+  return poolHub;
 }
 
 const postWorker = (msg: IsolateToHost): void => {
@@ -138,8 +167,12 @@ function shutdownMember(m: Member, graceMs: number, reason: ShutdownReason): voi
     Promise.resolve();
   const grace = new Promise((r) => setTimeout(r, Math.max(0, graceMs - 50)));
   void Promise.race([done, grace]).finally(() => {
-    // Its handlers settled: what it registered no longer runs, so a stopped
-    // member doesn't keep working in the pool it left.
+    // Its handlers settled: its watches through the hub end, with a `leave`
+    // unless it was suspended, whose sleep the bus keeps (ADR 0023, point 42).
+    if (m.hubRef) poolHub?.end(m.hubRef, reason !== 'suspend');
+    m.hubRef = null;
+    // What it registered no longer runs, so a stopped member doesn't keep
+    // working in the pool it left.
     busy.end(m.life);
     m.post({ v: 1, t: 'bye', p: {} });
     // An own worker closes after its isolate. A pool stays open for the host
@@ -225,12 +258,34 @@ async function boot(m: Member, init: InitPayload): Promise<void> {
   const { createVanillaIsolate } = await import('./isolate/vanilla');
   // In the member's frame: what it registers while being built (its bus
   // port's listener, among others) is billed to it (ADR 0017).
+  // A pool member's watches go through the worker's hub (ADR 0023, point 35).
+  const token = m.token;
+  const viaHub =
+    mode === 'pool' && token !== undefined && hub !== null
+      ? (sink: { delivered(): void; onError(err: unknown): void }) => {
+          const ref: HubMember = {
+            isolateId: init.isolateId,
+            token,
+            key: m.name,
+            life: m.life,
+            delivered: () => {
+              sink.delivered();
+            },
+            onError: (err) => {
+              sink.onError(err);
+            },
+          };
+          m.hubRef = ref;
+          return hubFor(init).member(ref);
+        }
+      : undefined;
   const runtime = busy.run(busy.of(m.name, m.life), createVanillaIsolate, undefined, [
     init,
     m.post,
     self,
     mode === 'pool',
     m.name,
+    viaHub,
   ]);
   m.onInspect = (port) => {
     runtime.attachInspect(port);
@@ -350,6 +405,7 @@ function onMessage(e: MessageEvent<unknown>): void {
     inspectPort: null,
     onInspect: null,
     token: msg.p.token,
+    hubRef: null,
   };
   members.set(name, m);
   boot(m, msg.p).catch((err: unknown) => {

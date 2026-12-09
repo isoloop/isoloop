@@ -68,7 +68,14 @@ export const small: Topic<number> = {
   retention: { kind: 'last-n', n: 3 },
 };
 
-const topics = [count, notes, report, small, saved];
+/** Object values per key, for the pool hub's freeze (ADR 0023, point 40). */
+export const items: Topic<{ n: number }> = {
+  name: 'items.v1',
+  schema: schema((v): v is { n: number } => typeof v === 'object' && v !== null && 'n' in v),
+  retention: { kind: 'compacted' },
+};
+
+const topics = [count, notes, report, small, saved, items];
 
 const list: {
   '~isoloop': 'contracts';

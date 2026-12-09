@@ -89,15 +89,15 @@
         },
         {
           "path": "packages/runtime/src/bus/bus-client.ts",
-          "line": 601,
-          "end_line": 605,
+          "line": 610,
+          "end_line": 614,
           "label": "close awaits the last commits",
           "anchor": "async close() {"
         },
         {
           "path": "packages/runtime/src/isolate/vanilla.ts",
-          "line": 290,
-          "end_line": 298,
+          "line": 310,
+          "end_line": 318,
           "label": "commits before bye",
           "anchor": "async shutdown(reason) {"
         }

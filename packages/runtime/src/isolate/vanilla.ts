@@ -11,9 +11,12 @@ import {
   type IdleReport,
   type InitPayload,
   type IsolateToHost,
+  type OnView,
   type ShutdownReason,
+  type WatchOptions,
 } from '@isoloop/protocol';
 import { createBusClient, type BusClient } from '../bus/bus-client';
+import type { HubWatch } from '../bus/hub';
 import { BUSY, busy, type BusyHook, type MemberKey } from '../pools/busy';
 import { createHostCalls, type HostApi } from './host-calls';
 import { createKeepAwake } from './keep-awake';
@@ -174,6 +177,12 @@ export function createVanillaIsolate(
   pooled = false,
   /** The member it is, for busy time (ADR 0017); `null` outside the bootstrap. */
   member: MemberKey | null = null,
+  /**
+   * A pool member's watches go through its worker's hub (ADR 0023, point 35):
+   * given where the hub reports this member's deliveries and errors, it
+   * returns the member's watch function. Default: watches use the bus port.
+   */
+  hub?: (sink: { delivered(): void; onError(err: unknown): void }) => HubWatch,
 ): VanillaRuntime {
   const render = init.renderFmt === 'none' ? null : createRender(post, scope, pooled, member);
   const calls = createHostCalls({
@@ -184,18 +193,29 @@ export function createVanillaIsolate(
     navigate: init.grants.navigate === true,
   });
   const awake = createKeepAwake();
+  const nonFatal = (err: unknown): void => {
+    const p =
+      err instanceof Error && err.stack !== undefined
+        ? { message: err.message, stack: err.stack, fatal: false }
+        : { message: String(err), fatal: false };
+    post({ v: 1, t: 'error', p });
+  };
+  let viaHub: HubWatch | undefined;
   const bus = createBusClient(init.busPort, {
     ...(init.wake ? { wake: true } : {}),
     ...(init.dev === true ? { dev: true } : {}),
     ...(init.commitIntervalMs === undefined ? {} : { commitIntervalMs: init.commitIntervalMs }),
-    onError: (err) => {
-      const p =
-        err instanceof Error && err.stack !== undefined
-          ? { message: err.message, stack: err.stack, fatal: false }
-          : { message: String(err), fatal: false };
-      post({ v: 1, t: 'error', p });
-    },
+    onError: nonFatal,
+    ...(hub
+      ? {
+          watchVia: (topic: string, onView: OnView<unknown>, opts?: WatchOptions) => {
+            if (!viaHub) throw new Error('watch: the pool hub is not ready');
+            return viaHub(topic, onView, opts);
+          },
+        }
+      : {}),
   });
+  viaHub = hub?.({ delivered: () => bus.delivered(), onError: nonFatal });
   const onShutdown: ((reason: ShutdownReason) => void | Promise<void>)[] = [];
   let portal: unknown;
   const inspect = init.grants.inspect === true ? createInspectorClient() : undefined;

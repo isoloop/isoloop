@@ -4637,7 +4637,7 @@ History:
 
 ### `watch.pool-hub`
 
-- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`, `packages/host/src/kernel/loader.ts`, `packages/host/src/bus/controller.ts`
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`, `packages/host/src/kernel/loader.ts`, `packages/host/src/bus/controller.ts`, `packages/runtime/src/bus/hub.ts`, `packages/runtime/src/bootstrap.ts`
 - **Related:** `watch.many-watches`, `watch.pool-join-token`, `watch.no-carrier-port`
 - **Why:** N members watching one topic cost N bus watches, N views and N decodes, and views on one member's port would break the ordering the client relies on.
 
@@ -4646,10 +4646,11 @@ History:
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · N members watching one topic cost N bus watches, N views and N decodes, and views on one member's port would break the ordering the client relies on.
 - 2026-12-07 · built · [#626](https://github.com/isoloop/isoloop/issues/626) · The bus side: a hub's `attach` with its pool, and its `watch` accepted only for a topic a member joined.
 - 2026-12-07 · built · [#628](https://github.com/isoloop/isoloop/issues/628) · The host side: the loader opens the pool's hub when its worker starts and sends the port in a `hub` message before the first `init`; own workers get none.
+- 2026-12-07 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · The runtime side: a pool member's watches go through its worker's hub, one bus watch per topic for the worker.
 
 ### `watch.pool-join-token`
 
-- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/bus/controller.ts`
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/bus/controller.ts`, `packages/runtime/src/bus/hub.ts`
 - **Related:** `watch.pool-hub`, `watch.pool-member-grant`
 - **Why:** A pool hub adds `join` and `leave` to the bus port, and a member's `attach` gains its pool and a token.
 
@@ -4659,6 +4660,7 @@ History:
 - 2026-12-07 · decided · [ADR 0023 · On the bus port](../../docs/adr/0023-watchers.md#on-the-bus-port) · A pool hub adds `join` and `leave` to the bus port, and a member's `attach` gains its pool and a token.
 - 2026-12-07 · built · [#626](https://github.com/isoloop/isoloop/issues/626) · The bus side: `join` and `leave` name the member instance by token; a join before its `attach` is held, one from a detached instance refused.
 - 2026-12-07 · built · [#628](https://github.com/isoloop/isoloop/issues/628) · The host side: each start of a pool member gets a new token, sent in its `attach` with the pool's name and in its `init`, and kept across a bus restart's reattach.
+- 2026-12-07 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · The runtime side: the hub's `join` and `leave` name the member instance by its isolate id and token, and its watches are keyed by the instance.
 
 ### `watch.pool-member-grant`
 
@@ -4673,7 +4675,7 @@ History:
 
 ### `watch.pool-join-leave`
 
-- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`, `packages/runtime/src/bus/hub.ts`, `packages/runtime/src/bootstrap.ts`
 - **Related:** `watch.pool-hub`, `watch.reattach-have`
 - **Why:** Balancer moves and quick restarts shouldn't make the hub drop and watch the same keys again, and no views should flow to a hub with no member granted.
 
@@ -4681,10 +4683,11 @@ History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · Balancer moves and quick restarts shouldn't make the hub drop and watch the same keys again, and no views should flow to a hub with no member granted.
 - 2026-12-07 · built · [#626](https://github.com/isoloop/isoloop/issues/626) · The bus side: the hub's watch of a topic ends when its last member leaves or is detached.
+- 2026-12-07 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · The runtime side: a member's watch is served once its `join` is accepted, and a stopped member's `leave` goes out once its handlers settle.
 
 ### `watch.pool-deadline`
 
-- **Code:** `packages/protocol/src/topics/watches.ts`
+- **Code:** `packages/protocol/src/topics/watches.ts`, `packages/runtime/src/bus/hub.ts`
 - **Related:** `watch.settled`, `watch.pool-hub`
 - **Why:** A visual member on a hidden page gets no frames, so without a deadline it would stall the headless members on the same topic.
 
@@ -4692,15 +4695,18 @@ History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · A visual member on a hidden page gets no frames, so without a deadline it would stall the headless members on the same topic.
 - 2026-12-07 · built · [#622](https://github.com/isoloop/isoloop/issues/622) · The deadline and the merged view in the shared watch code, which a pool's hub runs for its members.
+- 2026-12-07 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · The runtime side: a pool member's views go through the hub's shared watch code, so a member still busy at the deadline is skipped while the others read on.
 
 ### `watch.pool-values-frozen`
 
+- **Code:** `packages/runtime/src/bus/hub.ts`
 - **Related:** `watch.values-not-frozen`, `watch.dev-values-frozen`, `watch.no-clone-per-member`
 - **Why:** Members share one realm, so a value one member changed would show in another member's view.
 
 History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · Members share one realm, so a value one member changed would show in another member's view.
+- 2026-12-07 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · Every value the hub applies is deep-frozen, with or without dev.
 
 ### `watch.dev-values-frozen`
 
@@ -4715,16 +4721,18 @@ History:
 
 ### `watch.pool-busy-idle`
 
+- **Code:** `packages/runtime/src/bus/hub.ts`, `packages/runtime/src/bootstrap.ts`
 - **Related:** `watch.pool-hub`
 - **Why:** Busy time and idleness stay per member, so the balancer and suspension see each member as in its own worker.
 
 History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · Busy time and idleness stay per member, so the balancer and suspension see each member as in its own worker.
+- 2026-12-07 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · Applying a view is split among the members whose keys it changed, each member's `onView` runs in its frame, and a view counts as a delivery only for the members it called.
 
 ### `watch.pool-member-suspend`
 
-- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`, `packages/host/src/kernel/loader.ts`
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`, `packages/host/src/kernel/loader.ts`, `packages/runtime/src/bootstrap.ts`
 - **Related:** `watch.wake-from-scratch`, `watch.keyed-wake`
 - **Why:** On suspend each member is detached before the pool's worker ends, so the hub can't carry what its members watched.
 
@@ -4733,19 +4741,22 @@ History:
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · On suspend each member is detached before the pool's worker ends, so the hub can't carry what its members watched.
 - 2026-12-07 · built · [#626](https://github.com/isoloop/isoloop/issues/626) · The bus side: a suspending member's joins become sleeper entries under its own id; a hub's detach is plain.
 - 2026-12-07 · built · [#628](https://github.com/isoloop/isoloop/issues/628) · The host side: the hub is detached plainly when the pool's worker ends; members' detaches keep `wake` and `suspended`.
+- 2026-12-07 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · The runtime side: a member suspending sends no `leave`; its watches end in the worker.
 
 ### `watch.pool-member-errors`
 
+- **Code:** `packages/runtime/src/bus/hub.ts`
 - **Related:** `watch.pool-member-grant`
 - **Why:** A member shouldn't see another member's errors.
 
 History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · A member shouldn't see another member's errors.
+- 2026-12-07 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · A refused `join` or an `onView` that throws reaches only its member, as a non-fatal error; the hub's own errors reach every member.
 
 ### `watch.pool-reattach`
 
-- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`, `packages/host/src/bus/controller.ts`
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`, `packages/host/src/bus/controller.ts`, `packages/runtime/src/bus/hub.ts`, `packages/runtime/src/bootstrap.ts`
 - **Related:** `watch.reattach-have`, `watch.pool-join-token`
 - **Why:** The new bus has lost the hub's members.
 
@@ -4754,6 +4765,7 @@ History:
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · The new bus has lost the hub's members.
 - 2026-12-07 · built · [#626](https://github.com/isoloop/isoloop/issues/626) · The bus side: a reattached hub's joins are taken before its `watch` with `have`.
 - 2026-12-07 · built · [#628](https://github.com/isoloop/isoloop/issues/628) · The host side: after a bus restart the controller reattaches the hub itself and the pool's worker gets the new port in a `hub` message with `reattach`.
+- 2026-12-07 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · The runtime side: the hub binds the new port and sends its members' joins again before each `watch` with `have`.
 
 ### `watch.snapshot-map-kept`
 

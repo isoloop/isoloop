@@ -22,15 +22,15 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 129,
-          "end_line": 152,
+          "line": 158,
+          "end_line": 181,
           "label": "a member leaves, the worker stays",
           "anchor": "/** `shutdown` for a member: `bye` once its handlers settle or the grace runs out. */"
         },
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 107,
-          "end_line": 127,
+          "line": 136,
+          "end_line": 156,
           "label": "one beat per worker",
           "anchor": "function startHeartbeat(everyMs: number): void {"
         }
@@ -89,8 +89,8 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 332,
-          "end_line": 356,
+          "line": 387,
+          "end_line": 411,
           "label": "built-ins frozen before the first member",
           "anchor": "const name = msg.isolate;"
         }

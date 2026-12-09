@@ -201,6 +201,11 @@ export type BusClientOptions = {
   credit?: number;
   /** `KernelConfig.dev`: deep-freeze the values a watch hands to `onView` (ADR 0023, point 40). Default `false`. */
   dev?: boolean;
+  /**
+   * A pool member's watch through its worker's hub (ADR 0023, point 35):
+   * `watch` goes there instead of this client's port. Default: this port.
+   */
+  watchVia?: (topic: string, onView: OnView<unknown>, opts?: WatchOptions) => () => void;
 };
 
 /** A random epoch: a new isolate instance, so a new one per client. */
@@ -252,6 +257,8 @@ export type BusClientHandle = {
    * reaches the bus on another channel, can't overtake them.
    */
   close(): Promise<void>;
+  /** A view reached this isolate through its pool's hub: a delivery for the idle report. */
+  delivered(): void;
 };
 
 export function createBusClient(first: MessagePort, o: BusClientOptions = {}): BusClientHandle {
@@ -556,6 +563,8 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
     },
 
     watch(topic, onView, opts) {
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the hub hands over what the broker validated, as the client's own watches do
+      if (o.watchVia) return o.watchVia(topic.name, onView as OnView<unknown>, opts);
       return watches.watch(topic.name, onView, opts);
     },
   };
@@ -603,6 +612,9 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
       committer.dispose();
       clearSeenTimer();
       if (offsets) await call({ v: 1, t: 'commits', p: { offsets } });
+    },
+    delivered() {
+      lastDelivery = now();
     },
   };
 }
