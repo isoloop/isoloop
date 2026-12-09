@@ -121,7 +121,7 @@ Isolate modules on another origin load in CORS mode under either value, so the [
 - **A contracts module that fails to load isn't retried:** the bus fails and every isolate with it ([above](#the-bus-worker-and-the-contracts-module)).
 - **COEP `credentialless` doesn't isolate the page in Safari or Firefox for Android** ([above](#cross-origin-isolation)).
 - **The worker budget only warns.** It never blocks a spawn, and the right number depends on the device.
-- **CSS that an isolate's code imports isn't loaded.** A worker has no page to add a stylesheet to, so `import './panel.css'` in an isolate, or in a chunk it imports lazily, gives no styles. Pass the CSS to `ctx.styles` instead, as a string from `import css from './panel.css?inline'`. Under `vite dev`, a headless isolate that imports CSS fails to load, with `document is not defined`.
+- **CSS that an isolate's code imports isn't loaded.** A worker has no page to add a stylesheet to, so `import './panel.css'` in an isolate, or in a chunk it imports lazily, gives no styles. Pass the CSS to `ctx.styles` instead, as a string. With Vite, `import css from './panel.css?inline'` gives that string. Under `vite dev`, Vite adds imported CSS through `document`, so a headless isolate that imports CSS fails to load.
 
 ## See also
 
