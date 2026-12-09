@@ -7,6 +7,7 @@ import { requirements } from './api-check.ts';
 import {
   cli,
   gitIn,
+  hasMarkers,
   syncCheck,
   waivers,
   type SyncInput,
@@ -299,6 +300,91 @@ describe('syncCheck: binary files and markerless conflicts', () => {
         expect.stringContaining('logo.bin'),
       ]),
     );
+  });
+});
+
+/**
+ * A milestone branch and a `main` that both change what `base` set up, then a
+ * sync branch that merges that `main`, resolved by `resolve` and committed.
+ */
+const scenario = (
+  name: string,
+  steps: { base: () => void; milestone: () => void; main: () => void; resolve: () => void },
+): SyncResult => {
+  branch(`${name}-base`, 'main');
+  steps.base();
+  git('commit', '-q', '-m', 'base');
+  branch(`milestone/${name}`, `${name}-base`);
+  steps.milestone();
+  git('commit', '-q', '-m', 'milestone');
+  const tip = head();
+  branch(`${name}-main`, `${name}-base`);
+  steps.main();
+  git('commit', '-q', '-m', 'main');
+  branch(`sync/${name}`, `milestone/${name}`);
+  expect(() => git('merge', '-q', '--no-edit', `${name}-main`)).toThrow();
+  steps.resolve();
+  git('commit', '-q', '--no-edit');
+  return check(head(), { baseRef: `milestone/${name}`, baseSha: tip, mainRef: `${name}-main` });
+};
+const put = (file: string, text: string | Uint8Array): void => {
+  write(file, text);
+  git('add', file);
+};
+
+describe('syncCheck: conflicts without markers, and names git would quote', () => {
+  it('takes a modify/delete conflict kept as git wrote it as a resolution, not a refusal', () => {
+    const result = scenario('p2', {
+      base: () => put('f.txt', 'one\n'),
+      milestone: () => git('rm', '-q', 'f.txt'),
+      main: () => put('f.txt', 'two\n'),
+      resolve: () => git('add', 'f.txt'),
+    });
+    expectKind(result, 'resolved');
+    expect(result.resolution).toEqual([]);
+    expect(result.conflicts).toEqual([expect.stringContaining('CONFLICT (modify/delete)')]);
+  });
+
+  it('takes a binary conflict resolved to the milestone’s version as a resolution', () => {
+    const result = scenario('p3', {
+      base: () => put('logo.bin', bin(10)),
+      milestone: () => put('logo.bin', bin(11)),
+      main: () => put('logo.bin', bin(12)),
+      resolve: () => {
+        git('checkout', '--ours', 'logo.bin');
+        git('add', 'logo.bin');
+      },
+    });
+    expectKind(result, 'resolved');
+    expect(result.conflicts).toEqual([expect.stringContaining('logo.bin')]);
+  });
+
+  it('takes a rename/rename conflict kept as git wrote it as a resolution', () => {
+    const result = scenario('p5', {
+      base: () => put('a.ts', 'export const a = 1;\n'),
+      milestone: () => git('mv', 'a.ts', 'b.ts'),
+      main: () => git('mv', 'a.ts', 'c.ts'),
+      resolve: () => git('add', '-A'),
+    });
+    expectKind(result, 'resolved');
+    expect(result.conflicts).toEqual([expect.stringContaining('rename/rename')]);
+  });
+
+  it('refuses markers committed in a file whose name git would quote', () => {
+    const result = scenario('p1', {
+      base: () => put('tést.ts', 'a\n'),
+      milestone: () => put('tést.ts', 'b\n'),
+      main: () => put('tést.ts', 'c\n'),
+      resolve: () => git('add', '-A'),
+    });
+    expectKind(result, 'refused', 'tést.ts');
+  });
+
+  it('reads markers of the size .gitattributes sets', () => {
+    expect(hasMarkers('<<<<<<< ours\na\n=======\nb\n>>>>>>> theirs\n')).toBe(true);
+    expect(hasMarkers('<<<<<<<<<< ours\na\n>>>>>>>>>> theirs\n', 10)).toBe(true);
+    expect(hasMarkers('<<<<<<< ours\na\n>>>>>>> theirs\n', 10)).toBe(false);
+    expect(hasMarkers('a line with <<<<<<< in it\n')).toBe(false);
   });
 });
 

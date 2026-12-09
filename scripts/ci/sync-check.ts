@@ -38,6 +38,7 @@
 // - `conflicts`: for a resolved PR, git's conflict messages, one per line;
 // - `reason`: why, in one line.
 import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
 
 /** Runs git with `args`: its exit status and output, `undefined` when git can't start. */
@@ -95,6 +96,39 @@ const entry = (git: Git, commit: string, path: string): string => {
   return m ? `${m[1]} ${m[2]}` : 'missing';
 };
 
+/** `git merge-tree --write-tree -z --name-only` output: the tree, the conflicted paths, and the CONFLICT messages. */
+export function parseMergeTree(out: string): {
+  tree: string;
+  conflicted: string[];
+  messages: string[];
+} {
+  const fields = out.split('\0');
+  const tree = fields[0]?.trim() ?? '';
+  let i = 1;
+  const conflicted: string[] = [];
+  for (; i < fields.length && fields[i] !== ''; i++) conflicted.push(fields[i] ?? '');
+  const messages: string[] = [];
+  for (i++; i < fields.length;) {
+    const count = Number(fields[i]);
+    if (!Number.isInteger(count) || count < 0) break;
+    const text = (fields[i + count + 2] ?? '').trim();
+    if (/^CONFLICT\b/.test(text)) messages.push(text);
+    i += count + 3;
+  }
+  return { tree, conflicted, messages };
+}
+
+/** The conflict marker size for `path` in `commit` (`conflict-marker-size` in .gitattributes), 7 by default. */
+const markerSize = (git: Git, commit: string, path: string): number => {
+  const out = ok(git, ['check-attr', '--source', commit, 'conflict-marker-size', '--', path]);
+  const n = Number(/: conflict-marker-size: (\d+)$/.exec(out ?? '')?.[1]);
+  return Number.isInteger(n) && n > 0 ? n : 7;
+};
+
+/** True when `text` holds an opening and a closing conflict marker of at least `size` characters. */
+export const hasMarkers = (text: string, size = 7): boolean =>
+  new RegExp(`^<{${size},} `, 'm').test(text) && new RegExp(`^>{${size},} `, 'm').test(text);
+
 /** What the PR is: a clean sync, a resolved one, a refused one or none (see the file's comment). */
 export function syncCheck(git: Git, input: SyncInput): SyncResult {
   const { baseRef, baseSha, headSha, mainRef } = input;
@@ -116,21 +150,31 @@ export function syncCheck(git: Git, input: SyncInput): SyncResult {
   if (!ancestor(git, theirs, main))
     return none(`the merge's second parent, ${theirs}, isn't on main`);
 
-  // Exits 0 for a clean merge and 1 with conflicts; both write a tree (with
-  // conflict markers in it on 1). The paths with conflicts come next, then a
-  // blank line, then git's messages.
-  const merge = git(['merge-tree', '--write-tree', '--name-only', ours, theirs]);
+  // Exits 0 for a clean merge and 1 with conflicts; both write a tree, with
+  // markers in it for content conflicts. With -z, paths aren't quoted: the
+  // tree, the conflicted paths and an empty field, then each message as a
+  // count of paths, the paths, a type and the text.
+  const merge = git(['merge-tree', '--write-tree', '-z', '--name-only', ours, theirs]);
   if (!merge || merge.status > 1) return none("git couldn't merge the two parents");
-  const [tree = '', ...rest] = merge.stdout.split('\n');
+  const { tree, conflicted, messages } = parseMergeTree(merge.stdout);
   const head = ok(git, ['rev-parse', `${headSha}^{tree}`]);
-  if (!head) return none("the head's tree can't be read");
+  if (!tree || !head) return none("the merged or the head tree can't be read");
   if (merge.status === 0 && tree === head)
     return {
       kind: 'clean',
       reason: `the head merges main at ${theirs} into ${baseRef}, untouched`,
     };
-  if (tree === head)
-    return { kind: 'refused', reason: 'the merge was committed with its conflict markers' };
+
+  // A conflicted file committed with git's markers in it, whatever names the
+  // markers carry (`git merge` writes branch names, merge-tree commit ids). A
+  // conflict without markers (modify/delete, rename, binary) left as git wrote
+  // it is a resolution like any other.
+  for (const path of conflicted) {
+    const text = ok(git, ['cat-file', '-p', `${headSha}:${path}`]);
+    if (text === undefined || text.includes('\0')) continue;
+    if (hasMarkers(text, markerSize(git, headSha, path)))
+      return { kind: 'refused', reason: `${path} was committed with its conflict markers` };
+  }
 
   // The resolution: every path whose entry (mode and object id) differs from
   // git's own merge, over the union of both trees' paths.
@@ -147,20 +191,9 @@ export function syncCheck(git: Git, input: SyncInput): SyncResult {
         reason: `the resolution of the binary file ${path} is neither parent's version`,
       };
   }
-  // A conflicted file committed with git's markers in it, whatever names the
-  // markers carry (`git merge` writes branch names, merge-tree commit ids).
-  const blank = rest.indexOf('');
-  const conflicted = new Set(blank < 0 ? rest : rest.slice(0, blank));
-  for (const path of resolution) {
-    if (!conflicted.has(path) || binary.includes(path)) continue;
-    const text = ok(git, ['cat-file', '-p', `${headSha}:${path}`]) ?? '';
-    if (/^<{7} /m.test(text) && /^>{7} /m.test(text))
-      return { kind: 'refused', reason: `${path} was committed with its conflict markers` };
-  }
-  const messages = rest.slice(blank + 1).filter((l) => /^CONFLICT\b/.test(l));
   return {
     kind: 'resolved',
-    reason: `the head merges main at ${theirs} into ${baseRef}, and ${resolution.length} path(s) differ from git's own merge`,
+    reason: `the head merges main at ${theirs} into ${baseRef}, with ${conflicted.length} conflicted path(s), and ${resolution.length} path(s) differ from git's own merge`,
     resolution,
     conflicts: messages,
   };
@@ -220,7 +253,7 @@ export function cli(
   const output = env['GITHUB_OUTPUT'];
   if (output) {
     const lines = (result.conflicts ?? []).join('\n');
-    const end = `CONFLICTS_${Date.now()}`;
+    const end = `CONFLICTS_${randomUUID()}`;
     appendFileSync(
       output,
       `kind=${result.kind}\nsync=${sync}\nrules=${rules}\nconflicts<<${end}\n${lines}\n${end}\nreason=${result.reason.replaceAll(/[\r\n]+/g, ' ')}\n`,

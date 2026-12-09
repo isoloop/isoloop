@@ -238,7 +238,11 @@ jobs:
               echo "::notice::Steward skipped by the steward-override label."
               exit 0 ;;
             refused)
-              post "**Steward:** refused. This PR merges \`main\` into its milestone branch, but $REASON. A binary file can't be reviewed as a diff: resolve it to one side's version, or change it in its own PR."
+              case "$REASON" in
+                *"conflict markers"*) fix="Resolve the conflict in that file and commit it without the markers." ;;
+                *) fix="A binary file can't be reviewed as a diff: resolve it to one side's version, or change it in its own PR." ;;
+              esac
+              post "**Steward:** refused. This PR merges \`main\` into its milestone branch, but $REASON. $fix"
               echo "::error::Steward: $REASON."
               exit 1 ;;
             sync)
