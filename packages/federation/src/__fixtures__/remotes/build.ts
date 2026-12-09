@@ -34,10 +34,11 @@ const exposes = { './Hello.isolate': './hello.ts' };
 // The Vite remotes also expose an isolate whose lazy imports have
 // dependencies: a chunk with imports, and CSS.
 const viteExposes = { ...exposes, './Lazy.isolate': './lazy.ts' };
-// The Rsbuild remote also exposes an isolate that imports CSS, statically and
-// in a lazy chunk, and one that passes CSS to `ctx.styles` as a string.
+// The Rsbuild remote exposes `./Lazy.isolate` too, whose only CSS is in a
+// lazy chunk, an isolate that imports CSS statically and in a lazy chunk, and
+// one that passes CSS to `ctx.styles` as a string.
 const rsbuildExposes = {
-  ...exposes,
+  ...viteExposes,
   './Styled.isolate': './styled-both.ts',
   './Inline.isolate': './inline.ts',
 };

@@ -324,6 +324,17 @@ describe('isolates from Module Federation remotes', () => {
     expect(crashes[0]).toContain('document.getElementsByTagName is not a function');
   });
 
+  // The same, for CSS that only a lazy chunk imports: the `import()` fails.
+  it("crashes the Rsbuild remote's isolate that lazy-imports CSS, in a surface", async () => {
+    const k = kernel();
+    const crashes: string[] = [];
+    k.on('isolate:crash', (e) => crashes.push(e.message));
+    visual(k).spawn('L', 'mf:rsbuild/Lazy.isolate');
+    await until(() => crashes.length > 0);
+    expect(crashes).toEqual([expect.stringContaining('start() threw')]);
+    expect(crashes[0]).toContain('document.getElementsByTagName is not a function');
+  });
+
   // With no `document` in the worker, Rsbuild's CSS runtime does nothing.
   it('loads that isolate headless, in a worker of its own', async () => {
     const k = kernel();
