@@ -97,11 +97,14 @@ describe('lazy imports in isolates built by @isoloop/vite', () => {
     await expect.poll(() => shown(root)).toBe('sum=42');
   });
 
-  it('a visual isolate imports a chunk that has CSS', async () => {
+  it('a visual isolate imports a chunk that has CSS, and styles itself with ctx.styles', async () => {
     const root = surface();
     const report = await run('styled', { src: src('styled'), surface: root });
     expect(report).toEqual({ id: 'styled', ok: true, text: 'styled', document: 'object' });
     await expect.poll(() => shown(root)).toBe('styled');
+    // The stylesheet the isolate passed to ctx.styles, from a `?inline` import.
+    const out = root.querySelector('iso-surface')?.shadowRoot?.querySelector('.out');
+    expect(out && getComputedStyle(out).color).toBe('rgb(1, 2, 3)');
   });
 
   it('a headless isolate imports the same chunks', async () => {

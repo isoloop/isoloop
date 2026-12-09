@@ -18,10 +18,10 @@ export async function report(id: string, run: () => Promise<string>): Promise<vo
 }
 
 /** Shows `text` in the isolate's surface, when it has one. */
-export function show(root: Element | undefined, text: string): void {
+export function show(root: Element | undefined, text: string, cls = ''): void {
   if (!root) return;
   const out = document.createElement('span');
-  out.setAttribute('class', 'out');
+  out.setAttribute('class', `out ${cls}`.trim());
   out.textContent = text;
   root.append(out);
 }
