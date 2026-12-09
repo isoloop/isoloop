@@ -51,6 +51,9 @@ worker's URLs, for `createKernel({ workers })`;
 - `import url from './x.ts?isolate'` gives an isolate module's URL, for
 `spawn({ src })`, and a build emits each as its own module with its
 exports kept;
+- in a build, a lazy `import()` that runs in a worker, such as an
+isolate's, imports its chunk directly: Vite's preloading of the chunk's
+imports and CSS is for the page, so it's skipped there;
 - dev and preview responses carry the hosting guide's headers;
 - a production build that contains the dev MCP fails, unless
 `allowDevMcp` is set.

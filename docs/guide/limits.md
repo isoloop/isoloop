@@ -64,6 +64,7 @@ In an isolate with a surface, `document` is the render bridge's DOM subset and `
 - **`document.body`** is a detached element. A widget that appends a portal, a tooltip or a modal to it renders nothing on screen. Render it inside your own root instead.
 - **`localStorage` and `sessionStorage`** don't exist in workers. `IndexedDB` does. To keep state across a restart, publish it to a topic ([persistent topics](hosting.md#persistent-topics-and-a-discarded-tab) survive a reload).
 - **The page's `window`** isn't there: no `innerWidth`, `matchMedia` or `history`, and `location` is the worker script's URL. Navigation goes through `host.navigate`, with the `navigate` grant ([contracts and grants](contracts.md)).
+- **Stylesheets that code imports.** CSS that an isolate's code imports isn't loaded: a worker has no page to add it to. A widget that imports its own stylesheet renders unstyled, and under `vite dev` it can fail to load. Pass the CSS to `ctx.styles` instead, as a string ([hosting](hosting.md#limits)).
 - **Tags the page won't create.** The page builds only allow-listed HTML and SVG tags: an unknown tag becomes a `div` (`g` inside SVG), and `script`, `iframe`, `style` and `on*` attributes are never created. URLs are limited to `http(s):`, `mailto:` and relative ones. A widget that injects a `<script>` or an embed doesn't work in an isolate.
 
 ## Input arrives a moment later

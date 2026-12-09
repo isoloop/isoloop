@@ -32,6 +32,9 @@ catalog:
   tsrs: 7.1.0-beta.tsrs3
   typescript: 7.0.2
   valibot: 1.5.0
+  # @isoloop/vite patches Vite's preload helper in built chunks. The `vite` and
+  # `vite-browser` Vitest projects are the gate on Vite bumps: they fail when
+  # the helper's shape changes.
   vite: 8.3.8
   vitest: 5.0.5
   zod: 4.6.7
