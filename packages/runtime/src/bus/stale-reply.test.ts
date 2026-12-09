@@ -67,6 +67,8 @@ async function restartWhileAnswering(answered: 'before' | 'after') {
   const c = createBusClient(old.attach('C'));
 
   const asked: string[] = [];
+  /** B's `reply` calls, in order: to A on the old bus, then to C and A on the new one. */
+  const replies: Promise<void>[] = [];
   let release: (() => void) | undefined;
   const working = new Promise<void>((r) => {
     release = r;
@@ -79,7 +81,10 @@ async function restartWhileAnswering(answered: 'before' | 'after') {
         old.crash();
         if (answered === 'after') await working;
       }
-      await b.client.reply(r, `answer to ${r.value}`).catch(() => {});
+      const reply = b.client.reply(r, `answer to ${r.value}`);
+      replies.push(reply);
+      // The test checks how each settled; the handler goes on either way.
+      await Promise.allSettled([reply]);
     },
     { from: 'committed' },
   );
@@ -95,22 +100,27 @@ async function restartWhileAnswering(answered: 'before' | 'after') {
   release?.();
   await vi.waitUntil(() => asked.length === 2);
   a.reattach(fresh.attach('A', true));
-  return { fromA, fromC, asked };
+  return { fromA, fromC, asked, replies };
 }
+
+const fulfilled = { status: 'fulfilled', value: undefined };
 
 describe('a reply to a request from before a bus restart (#662)', () => {
   it('sent before the crash, never answers another request at its offset on the new bus', async () => {
-    const { fromA, fromC, asked } = await restartWhileAnswering('before');
+    const { fromA, fromC, asked, replies } = await restartWhileAnswering('before');
     await expect(fromC).resolves.toBe('answer to C');
     // A's request, re-sent, is delivered again and answered.
     await expect(fromA).resolves.toBe('answer to A');
     expect(asked).toEqual(['A', 'C', 'A']);
+    // The dropped reply resolves with no error, as do the two the new bus took.
+    expect(await Promise.allSettled(replies)).toEqual([fulfilled, fulfilled, fulfilled]);
   });
 
   it('made after the reattach, never answers another request at its offset on the new bus', async () => {
-    const { fromA, fromC, asked } = await restartWhileAnswering('after');
+    const { fromA, fromC, asked, replies } = await restartWhileAnswering('after');
     await expect(fromC).resolves.toBe('answer to C');
     await expect(fromA).resolves.toBe('answer to A');
     expect(asked).toEqual(['A', 'C', 'A']);
+    expect(await Promise.allSettled(replies)).toEqual([fulfilled, fulfilled, fulfilled]);
   });
 });
