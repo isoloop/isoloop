@@ -76,7 +76,42 @@ describe('bus shell', () => {
     await vi.waitUntil(() => bus.got.some((m) => m.t === 'ready'));
     await new Promise((r) => setTimeout(r, 10));
     expect(a.result('p1')).toBeUndefined();
+    // Its publish never reached the log: the next record is the first.
+    const b = isolate();
+    bus.send({
+      v: 1,
+      t: 'attach',
+      p: { isolateId: 'B', grants: { publish: ['*'], subscribe: [] }, port: b.port2 },
+    });
+    b.port1.postMessage({ v: 1, t: 'publish', id: 'p2', p: { topic: 'counts.v1', value: 2 } });
+    await vi.waitUntil(() => b.result('p2'));
+    expect(b.result('p2')).toEqual({ ok: true, value: { offset: 0 } });
     a.port1.close();
+    b.port1.close();
+  });
+
+  it('an attach, a detach and an attach for one id before contracts load: the second port stays open (#648)', async () => {
+    const bus = shell(10);
+    const grants = { publish: ['*'], subscribe: ['*'] };
+    const first = isolate();
+    const second = isolate();
+    bus.send({ v: 1, t: 'attach', p: { isolateId: 'A', grants, port: first.port2 } });
+    // The stopped instance's publish is dropped with its port: it never reaches the log.
+    first.port1.postMessage({ v: 1, t: 'publish', id: 'p0', p: { topic: 'counts.v1', value: 0 } });
+    await new Promise((r) => setTimeout(r, 10));
+    bus.send({ v: 1, t: 'detach', p: { isolateId: 'A', keepOffsets: true } });
+    bus.send({ v: 1, t: 'attach', p: { isolateId: 'A', grants, port: second.port2 } });
+    second.port1.postMessage({ v: 1, t: 'publish', id: 'p1', p: { topic: 'counts.v1', value: 1 } });
+    bus.release();
+    await vi.waitUntil(() => bus.got.some((m) => m.t === 'ready'));
+    // Sent after boot: it reaches the broker only if the second port is still open.
+    second.port1.postMessage({ v: 1, t: 'publish', id: 'p2', p: { topic: 'counts.v1', value: 2 } });
+    await vi.waitUntil(() => second.result('p2'), { timeout: 500 }).catch(noop);
+    expect(second.result('p1')).toEqual({ ok: true, value: { offset: 0 } });
+    expect(second.result('p2')).toEqual({ ok: true, value: { offset: 1 } });
+    expect(first.result('p0')).toBeUndefined();
+    first.port1.close();
+    second.port1.close();
   });
 });
 
