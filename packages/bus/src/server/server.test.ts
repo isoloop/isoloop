@@ -2,7 +2,9 @@ import type { BusToHost, BusToIsolate, CallResult, HostToBus } from '@isoloop/pr
 import { describe, expect, it, vi } from 'vitest';
 import list, { counts, notes } from '../__fixtures__/contracts';
 import { loadContracts, mismatchedTopics, serve } from './server';
-import { contracts, topicConfig } from '../contracts/topic';
+import { contracts, topic, topicConfig, unchecked } from '../contracts/topic';
+import type { StoredState } from '../engine/types';
+import { FakeDisk } from '../../test/fake-disk';
 
 const TOPICS = list.topics.map(topicConfig);
 const noop = (): void => {};
@@ -182,6 +184,68 @@ describe('bus shell', () => {
     expect(first.result('p0')).toBeUndefined();
     first.port1.close();
     second.port1.close();
+  });
+
+  it('a stored record that breaks the restore: a fatal error without a code, and what was held before boot is dropped (#673)', async () => {
+    const saved = topic('saved.v1', {
+      schema: unchecked<number>(),
+      retention: { kind: 'last-n', n: 10 },
+      durability: 'persistent',
+    });
+    const mod = contracts(saved);
+    /** One record on disk for `saved.v1`, which can't be read back. */
+    class Broken extends FakeDisk {
+      override open(): Promise<StoredState> {
+        return Promise.resolve({ topics: [{ topic: 'saved.v1', tail: 0, head: 1 }], offsets: {} });
+      }
+      override readSegment(): Promise<Uint8Array[]> {
+        return Promise.reject(new Error('bad record'));
+      }
+    }
+    let release: () => void = noop;
+    const loaded = new Promise<void>((r) => (release = r));
+    const got: BusToHost[] = [];
+    let onMessage: (e: MessageEvent<unknown>) => void = noop;
+    serve(
+      { postMessage: (m) => got.push(m), addEventListener: (_t, fn) => (onMessage = fn) },
+      {
+        inboxLimit: 1,
+        importModule: () => loaded.then(() => ({ default: mod })),
+        storage: () => new Broken(),
+      },
+    );
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the shell only reads `data`
+    const send = (msg: HostToBus): void => onMessage({ data: msg } as MessageEvent<unknown>);
+    send({
+      v: 1,
+      t: 'boot',
+      p: { contractsUrl: 'x', topics: mod.topics.map(topicConfig), heartbeatMs: 1e6 },
+    });
+    const a = isolate();
+    send({
+      v: 1,
+      t: 'attach',
+      p: { isolateId: 'A', grants: { publish: ['*'], subscribe: [] }, port: a.port2 },
+    });
+    release();
+    await vi.waitUntil(() => got.some((m) => m.t === 'error'));
+    const error = got.find((m) => m.t === 'error');
+    expect(error?.p).toEqual({
+      fatal: true,
+      message: 'Restoring persistent topics failed: bad record',
+    });
+    // No code: the host restarts the bus rather than giving up on it.
+    expect(error?.p).not.toHaveProperty('code');
+    // The port held before boot is closed: past the limit, nothing answers.
+    for (const id of ['p1', 'p2'])
+      a.port1.postMessage({ v: 1, t: 'publish', id, p: { topic: 'saved.v1', value: 1 } });
+    // The server takes no more control messages: past the limit, nothing answers.
+    for (const id of ['h1', 'h2'])
+      send({ v: 1, t: 'publish', id, p: { topic: 'saved.v1', value: 1 } });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(a.inbox).toEqual([]);
+    expect(got.filter((m) => m.t === 'result')).toEqual([]);
+    a.port1.close();
   });
 });
 
