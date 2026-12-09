@@ -654,6 +654,7 @@ Topics, publishing, subscribing, requests and how records reach a reader. Prefix
 | `bus.group-resume` | A consumer group that has committed resumes from its committed offset, whatever `from` says. `from` applies only before the group's first commit; a member joining a group that has members starts where the group is. |  | active | since `0.1.0` |
 | `bus.manual-commit` | With `autoCommit: false`, `commit(record)` settles that record and every record delivered before it on the subscription. |  | active | since `0.1.0` |
 | `bus.old-connection-commits` | A record delivered on an earlier connection, before a bus restart or a new `subscribe`, commits nothing when its handler settles it. It comes back through redelivery. |  | active | since `0.1.0` |
+| `bus.old-connection-replies` | A reply to a request delivered on an earlier bus connection, before a bus restart, is dropped by the bus client and resolves with no error. The request is answered again if it's delivered again. |  | decided | target `0.3.0` |
 | `bus.partial-delivery` | A group member that settles the first records of a delivery and then stops keeps those records committed: its commit carries how many records of the next delivery are settled. |  | active | since `0.1.0` |
 | `bus.no-attempt-limit` | A record that crashes every member before it's settled comes back to each of them until the kernel gives up on all of them. There is no limit on delivery attempts. |  | active | since `0.1.0` |
 | `bus.no-port-batching` | Messages sent on one port in one task aren't batched into one message. |  | rejected |  |
@@ -1102,6 +1103,17 @@ History:
 - 2026-11-17 · built · [#224](https://github.com/isoloop/isoloop/issues/224) · Decided while building the delivery seq fix.
 - 2026-11-23 · shipped · [v0.1.0](https://github.com/isoloop/isoloop/releases/tag/v0.1.0) · First released in 0.1.0.
 
+### `bus.old-connection-replies`
+
+- **Code:** `packages/runtime/src/bus/bus-client.ts`
+- **Related:** `bus.old-connection-commits`, `con.who-replies`, `bus.respond-old-replies-dropped`
+- **Why:** A reply names its request by offset, and a memory topic's offsets start again from 0, so an old reply could answer another request on the new bus (#662).
+
+History:
+
+- 2026-12-09 · decided · [ADR 0007 · 4. Reattach, not restart, after a bus crash](../../docs/adr/0007-bus-worker-supervision.md#4-reattach-not-restart-after-a-bus-crash) · A reply names its request by offset, and a memory topic's offsets start again from 0, so an old reply could answer another request on the new bus (#662).
+- 2026-12-09 · built · [#669](https://github.com/isoloop/isoloop/issues/669) · The bus client drops replies to records from before a bus restart.
+
 ### `bus.partial-delivery`
 
 - **Code:** `packages/bus/src/broker/broker.ts`, `packages/protocol/src/topics/commits.ts`
@@ -1226,8 +1238,9 @@ What survives a bus crash or a reload, and where it's stored. Prefix `dur`.
 | `dur.memory-reset` | After a bus restart, a memory topic answers each subscription with `reset { topic, reason: 'bus_restart' }`. Adapters clear their topic state and replay from `earliest`; a plain `subscribe` gets its `onReset` callback. |  | active | since `0.1.0` |
 | `dur.on-reset-restart` | An isolate whose manifest sets `bus: { onReset: 'restart' }` is restarted by the supervisor on a reset, instead of handling it. | `default: 'reset'` | active | since `0.1.0` |
 | `dur.publish-buffer` | While the bus restarts, an isolate's `BusClient` buffers its publishes, up to 1,000 unanswered calls, then sends them after its subscriptions. Past the limit a publish rejects with `bus_unavailable`. | `1 000 calls` | active | since `0.1.0` |
-| `dur.dedupe` | On a persistent topic, every publish and request carries `(producer, epoch, seq)`. A re-send whose `seq` the bus already has, among the producer's last 1,000 on that topic, is answered with the original offset and not appended again. Memory topics skip the check. | `last 1 000 seqs` | active | since `0.1.0` |
-| `dur.host-resend` | `kernel.publish` calls the old bus never answered are sent again on the new bus, with the host as the producer. Calls made while no bus is running wait for the new one, up to 1,000. | `1 000 calls` | active | since `0.1.0` |
+| `dur.dedupe` | On a persistent topic, every publish and request carries `(producer, epoch, seq)`. A re-send whose `seq` the bus already has, among the producer's last 1,000 on that topic, isn't appended again. A re-sent publish is answered with the original offset. A re-sent request is answered by the reply to the original record, which the bus delivers again to a responder that hadn't committed it. Memory topics skip the check. | `last 1 000 seqs` | active | since `0.1.0` |
+| `dur.request-redelivered` | On a persistent topic, a request an earlier bus wrote may be delivered again on a reattached connection before its requester re-sends it. The bus then opens the request for 30 s from that delivery, once per request, keeps the first reply and sends it when the re-send arrives. | `30 s` | decided | target `0.3.0` |
+| `dur.host-resend` | `kernel.publish` and `kernel.request` calls the old bus never answered are sent again on the new bus, with the host as the producer. Calls made while no bus is running wait for the new one, up to 1,000. | `1 000 calls` | active | since `0.1.0` |
 | `dur.safe-mode` | If the bus crashes a second time during or right after loading from OPFS, the new bus worker sets the newest segment of each persistent topic aside, renamed and not deleted, and starts from the one before. The kernel emits `bus:recovered { quarantined }`. |  | active | since `0.1.0` |
 | `dur.one-tab` | The first tab takes the `isoloop-bus` Web Lock and uses OPFS. Other tabs on the same origin run every topic in memory, and the kernel emits `bus:durability_degraded` with `reason: 'another_tab'`. |  | active | since `0.1.0` |
 | `dur.no-sync-access` | Where sync access handles are missing or the files can't be opened (as in Firefox's and Safari's private windows), persistent topics behave as memory topics. The bus reports `ready.storage: 'memory'`, and `bus:durability_degraded` carries `no_sync_access` or `open_failed`. |  | active | since `0.1.0` |
@@ -1400,19 +1413,31 @@ History:
 
 - **Code:** `packages/bus/src/broker/broker.ts`
 - **Related:** `dur.publish-buffer`
-- **Why:** The old bus may have flushed a record before it crashed. Rejecting the re-send wouldn't stop the duplicate, since an app that retries writes it again.
+- **Why:** The old bus may have flushed a record before it crashed, so a re-send isn't written twice. The rule said a re-sent request is answered with the original offset; it's answered with the reply to the original record, as the ADR says.
 
 History:
 
 - 2026-11-07 · decided · [ADR 0007 · 4. Reattach, not restart, after a bus crash](../../docs/adr/0007-bus-worker-supervision.md#4-reattach-not-restart-after-a-bus-crash) · The old bus may have flushed a record before it crashed. Rejecting the re-send wouldn't stop the duplicate, since an app that retries writes it again.
 - 2026-11-07 · built · [#116](https://github.com/isoloop/isoloop/issues/116) · Re-sent publishes are deduplicated on persistent topics, built in M2b.
 - 2026-11-23 · shipped · [v0.1.0](https://github.com/isoloop/isoloop/releases/tag/v0.1.0) · First released in 0.1.0.
+- 2026-12-09 · clarified · [ADR 0007 · 4. Reattach, not restart, after a bus crash](../../docs/adr/0007-bus-worker-supervision.md#4-reattach-not-restart-after-a-bus-crash) · The old bus may have flushed a record before it crashed, so a re-send isn't written twice. The rule said a re-sent request is answered with the original offset; it's answered with the reply to the original record, as the ADR says. Before: On a persistent topic, every publish and request carries `(producer, epoch, seq)`. A re-send whose `seq` the bus already has, among the producer's last 1,000 on that topic, is answered with the original offset and not appended again. Memory topics skip the check.
+
+### `dur.request-redelivered`
+
+- **Code:** `packages/bus/src/broker/broker.ts`
+- **Related:** `bus.old-connection-replies`, `dur.dedupe`
+- **Why:** A responder that reattached first got the request again, but its answer was refused until the requester re-sent it, so the requester waited out its timeout (#663).
+
+History:
+
+- 2026-12-09 · decided · [ADR 0007 · 4. Reattach, not restart, after a bus crash](../../docs/adr/0007-bus-worker-supervision.md#4-reattach-not-restart-after-a-bus-crash) · A responder that reattached first got the request again, but its answer was refused until the requester re-sent it, so the requester waited out its timeout (#663).
+- 2026-12-09 · built · [#668](https://github.com/isoloop/isoloop/issues/668) · The broker opens a request delivered again before its re-send and keeps the first reply.
 
 ### `dur.host-resend`
 
 - **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `dur.dedupe`
-- **Why:** Deduplication makes the re-send safe, so the host stops rejecting.
+- **Why:** Deduplication makes the re-send safe for both calls. The rule named only `kernel.publish`, but `kernel.request` calls have been re-sent the same way since it was built (#242).
 
 History:
 
@@ -1420,6 +1445,7 @@ History:
 - 2026-11-07 · amended · [ADR 0007 · 4. Reattach, not restart, after a bus crash](../../docs/adr/0007-bus-worker-supervision.md#4-reattach-not-restart-after-a-bus-crash) · Deduplication makes the re-send safe, so the host stops rejecting. Before: `kernel.publish` calls the old bus never answered reject with `bus_unavailable`, since the host can't tell whether they were appended.
 - 2026-11-07 · built · [#116](https://github.com/isoloop/isoloop/issues/116) · Re-sent publishes are deduplicated on persistent topics, built in M2b.
 - 2026-11-23 · shipped · [v0.1.0](https://github.com/isoloop/isoloop/releases/tag/v0.1.0) · First released in 0.1.0.
+- 2026-12-09 · clarified · [ADR 0007 · 4. Reattach, not restart, after a bus crash](../../docs/adr/0007-bus-worker-supervision.md#4-reattach-not-restart-after-a-bus-crash) · Deduplication makes the re-send safe for both calls. The rule named only `kernel.publish`, but `kernel.request` calls have been re-sent the same way since it was built (#242). Before: `kernel.publish` calls the old bus never answered are sent again on the new bus, with the host as the producer. Calls made while no bus is running wait for the new one, up to 1,000.
 
 ### `dur.safe-mode`
 
