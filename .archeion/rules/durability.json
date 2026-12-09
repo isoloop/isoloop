@@ -439,6 +439,12 @@
         "date": "2026-12-09",
         "ref": "adr/0007#4-reattach-not-restart-after-a-bus-crash",
         "why": "A responder that reattached first got the request again, but its answer was refused until the requester re-sent it, so the requester waited out its timeout (#663)."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#668",
+        "why": "The broker opens a request delivered again before its re-send and keeps the first reply."
       }
     ]
   },

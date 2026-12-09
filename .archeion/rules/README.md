@@ -1430,6 +1430,7 @@ History:
 History:
 
 - 2026-12-09 · decided · [ADR 0007 · 4. Reattach, not restart, after a bus crash](../../docs/adr/0007-bus-worker-supervision.md#4-reattach-not-restart-after-a-bus-crash) · A responder that reattached first got the request again, but its answer was refused until the requester re-sent it, so the requester waited out its timeout (#663).
+- 2026-12-09 · built · [#668](https://github.com/isoloop/isoloop/issues/668) · The broker opens a request delivered again before its re-send and keeps the first reply.
 
 ### `dur.host-resend`
 
