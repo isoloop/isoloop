@@ -16,7 +16,8 @@ name: Steward
 # - a resolved sync (a merge of main that differs from what git's merge writes
 #   by itself) is reviewed on the resolution only, `git show --remerge-diff`,
 #   with git's conflict messages in the prompt;
-# - a resolved sync whose binary file is neither parent's version fails.
+# - a resolved sync committed with conflict markers, or whose binary file is
+#   neither parent's version, fails.
 # A retarget doesn't rerun it, so a sync's pass stays if its base changes; the
 # milestone's final PR into main runs the full review.
 # Until a key is
