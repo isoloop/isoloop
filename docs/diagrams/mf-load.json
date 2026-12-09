@@ -1,0 +1,358 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "An mf: source loads: the first load in a worker, then a second pool member",
+    "output": ".archify/sequence-mf-load/mf-load.html",
+    "quality_profile": "showcase",
+    "locale": "en",
+    "repository": {
+      "url": "https://github.com/isoloop/isoloop",
+      "provider": "github",
+      "link_mode": "web",
+      "revision": "452715e58e0df9c15a515f44c571e82ee923e72a"
+    }
+  },
+  "participants": [
+    {
+      "id": "page",
+      "type": "frontend",
+      "label": "Page",
+      "sublabel": "mfSource, createKernel",
+      "sources": [
+        {
+          "path": "packages/federation/src/index.ts",
+          "line": 81,
+          "end_line": 105,
+          "label": "mfSource: entries resolved, remotes in data",
+          "anchor": "export function mfSource(o: MfSourceOptions): SourceScheme {"
+        }
+      ]
+    },
+    {
+      "id": "kernel",
+      "type": "backend",
+      "label": "Kernel",
+      "sublabel": "sources, spawn, loader",
+      "sources": [
+        {
+          "path": "packages/host/src/kernel/kernel.ts",
+          "line": 890,
+          "end_line": 909,
+          "label": "sources checked; a scheme src's source",
+          "anchor": "if (config.sources !== undefined) {"
+        },
+        {
+          "path": "packages/host/src/kernel/kernel.ts",
+          "line": 809,
+          "end_line": 814,
+          "label": "unknown scheme: invalid_manifest",
+          "anchor": "const kind = srcKind(m.src, sources);"
+        },
+        {
+          "path": "packages/host/src/kernel/loader.ts",
+          "line": 74,
+          "end_line": 96,
+          "label": "init: src as written, plus source",
+          "anchor": "const sourceOf = (s: NonNullable<LoadOptions['source']>): InitSource => ({"
+        }
+      ]
+    },
+    {
+      "id": "worker",
+      "type": "frontend",
+      "label": "Isolate's worker",
+      "sublabel": "the bootstrap",
+      "sources": [
+        {
+          "path": "packages/runtime/src/bootstrap.ts",
+          "line": 177,
+          "end_line": 189,
+          "label": "each loader module imported once",
+          "anchor": "const loaders = new Map<string, Promise<unknown>>();"
+        },
+        {
+          "path": "packages/runtime/src/bootstrap.ts",
+          "line": 192,
+          "end_line": 209,
+          "label": "load(rest, data) from its default export",
+          "anchor": "async function loadThrough(source: InitSource): Promise<unknown> {"
+        },
+        {
+          "path": "packages/runtime/src/bootstrap.ts",
+          "line": 244,
+          "end_line": 252,
+          "label": "a loader that throws fails the load",
+          "anchor": "if (init.source) {"
+        }
+      ]
+    },
+    {
+      "id": "loader",
+      "type": "backend",
+      "label": "Loader entry",
+      "sublabel": "defineMfLoader",
+      "sources": [
+        {
+          "path": "packages/federation/src/remote/mf-loader.ts",
+          "line": 73,
+          "end_line": 85,
+          "label": "one loader per worker; add on later loads",
+          "anchor": "export function defineMfLoader(o: MfLoaderOptions = {}): MfLoader {"
+        },
+        {
+          "path": "packages/federation/src/remote/remote-loader.ts",
+          "line": 210,
+          "end_line": 246,
+          "label": "load: errors name remote, expose, entry",
+          "anchor": "async load(id) {"
+        },
+        {
+          "path": "packages/federation/src/remote/remote-loader.ts",
+          "line": 168,
+          "end_line": 206,
+          "label": "what it prints, once per module",
+          "anchor": "const tell = ("
+        }
+      ]
+    },
+    {
+      "id": "federation",
+      "type": "cloud",
+      "label": "Federation runtime",
+      "sublabel": "one instance per worker",
+      "sources": [
+        {
+          "path": "packages/federation/src/remote/federation.ts",
+          "line": 79,
+          "end_line": 88,
+          "label": "the instance, shared modules loaded-first",
+          "anchor": "shareStrategy: 'loaded-first',",
+          "anchor_offset": 9
+        },
+        {
+          "path": "packages/federation/src/remote/federation.ts",
+          "line": 95,
+          "end_line": 98,
+          "label": "imports the entry, checks init and get",
+          "anchor": "async loadEntry({ remoteInfo }) {"
+        },
+        {
+          "path": "packages/federation/src/remote/federation.ts",
+          "line": 113,
+          "end_line": 116,
+          "label": "loadRemote: init, then get",
+          "anchor": "const mod = await mf.loadRemote<unknown>(`${remote}/${expose}`);"
+        }
+      ]
+    },
+    {
+      "id": "remote",
+      "type": "external",
+      "label": "Remote",
+      "sublabel": "editor: remoteEntry.js"
+    }
+  ],
+  "segments": [
+    { "from": 150, "to": 382, "label": "On the page" },
+    { "from": 398, "to": 785, "label": "First load in a worker" },
+    { "from": 801, "to": 1079, "label": "A second member of the same pool" }
+  ],
+  "messages": [
+    {
+      "id": "m-kernel",
+      "from": "page",
+      "to": "kernel",
+      "y": 172,
+      "label": "createKernel({ sources: { mf: mfSource(…) } })",
+      "note": "mfSource resolves each entry against the document and puts { remotes } in data; bad sources throw invalid_config"
+    },
+    {
+      "id": "m-spawn",
+      "from": "page",
+      "to": "kernel",
+      "y": 260,
+      "label": "spawn({ src: 'mf:editor/Editor.isolate' })",
+      "note": "a scheme that isn't registered, such as mff:x, throws invalid_manifest here"
+    },
+    {
+      "id": "m-init",
+      "from": "kernel",
+      "to": "worker",
+      "y": 326,
+      "label": "init { src as written, source: { scheme, loader, rest, data } }",
+      "note": "the loader entry's URL resolved against the document"
+    },
+    {
+      "id": "m-import",
+      "from": "worker",
+      "to": "loader",
+      "y": 420,
+      "label": "import the loader entry, once per worker"
+    },
+    {
+      "id": "m-load",
+      "from": "worker",
+      "to": "loader",
+      "y": 450,
+      "label": "load('editor/Editor.isolate', { remotes })",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m-instance",
+      "from": "loader",
+      "to": "federation",
+      "y": 480,
+      "label": "make the instance, shared modules loaded-first",
+      "note": "made on the worker's first mf: load"
+    },
+    {
+      "id": "m-entry",
+      "from": "federation",
+      "to": "remote",
+      "y": 535,
+      "label": "import the entry, check init and get",
+      "variant": "security",
+      "note": "an entry that isn't an ES module is refused here"
+    },
+    {
+      "id": "m-share",
+      "from": "federation",
+      "to": "remote",
+      "y": 590,
+      "label": "the federation runtime: init with the share scope"
+    },
+    {
+      "id": "m-get",
+      "from": "federation",
+      "to": "remote",
+      "y": 620,
+      "label": "the federation runtime: get('./Editor.isolate')",
+      "variant": "emphasis"
+    },
+    {
+      "id": "m-module",
+      "from": "remote",
+      "to": "federation",
+      "y": 650,
+      "label": "the exposed module",
+      "variant": "return"
+    },
+    {
+      "id": "m-back",
+      "from": "federation",
+      "to": "loader",
+      "y": 680,
+      "label": "the exposed module",
+      "variant": "return"
+    },
+    {
+      "id": "m-isolate",
+      "from": "loader",
+      "to": "worker",
+      "y": 710,
+      "label": "{ default: defineIsolate(…) }",
+      "variant": "return",
+      "note": "the loader prints what the load added to the share scope"
+    },
+    {
+      "id": "m-ready",
+      "from": "worker",
+      "to": "kernel",
+      "y": 765,
+      "label": "ready",
+      "variant": "return"
+    },
+    {
+      "id": "m-init-2",
+      "from": "kernel",
+      "to": "worker",
+      "y": 823,
+      "label": "init for a second member from editor"
+    },
+    {
+      "id": "m-load-2",
+      "from": "worker",
+      "to": "loader",
+      "y": 853,
+      "label": "load(rest, data)",
+      "note": "the loader entry is already imported"
+    },
+    {
+      "id": "m-add",
+      "from": "loader",
+      "to": "federation",
+      "y": 908,
+      "label": "add(remotes), then load on the same instance",
+      "note": "editor is already known, so its entry stays"
+    },
+    {
+      "id": "m-get-2",
+      "from": "federation",
+      "to": "remote",
+      "y": 963,
+      "label": "the federation runtime: no new entry import or init",
+      "variant": "dashed",
+      "note": "two members from one remote share one start-up of that remote"
+    },
+    {
+      "id": "m-isolate-2",
+      "from": "loader",
+      "to": "worker",
+      "y": 1029,
+      "label": "the second member's module",
+      "variant": "return"
+    },
+    {
+      "id": "m-ready-2",
+      "from": "worker",
+      "to": "kernel",
+      "y": 1059,
+      "label": "ready",
+      "variant": "return"
+    }
+  ],
+  "activations": [
+    { "participant": "page", "from": 166, "to": 268, "type": "frontend" },
+    { "participant": "kernel", "from": 166, "to": 1067, "type": "backend" },
+    { "participant": "worker", "from": 320, "to": 1067, "type": "frontend" },
+    { "participant": "loader", "from": 414, "to": 1037, "type": "backend" },
+    { "participant": "federation", "from": 474, "to": 971, "type": "cloud" },
+    { "participant": "remote", "from": 529, "to": 971, "type": "external" }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "A remote that isn't an ES module",
+      "items": [
+        "The loader imports the entry first and refuses one without init and get, naming the remote and how to build it."
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "A load that fails",
+      "items": [
+        "The error names the remote, the expose and the entry. The isolate fails as a failed import does, with the same supervision."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "What the loader prints",
+      "items": [
+        "Once per module in each worker, in every build: a shared module the loader doesn't provide, or another version of one it does. Pass warn to send it elsewhere."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "After a restart",
+      "items": [
+        "A pool member that restarts alone reuses the worker's instance. A new worker makes a new one, and the entry loads again, from the HTTP cache when the remote's headers allow it."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Experimental",
+      "items": ["KernelConfig.sources and @isoloop/federation may change before 1.0."]
+    }
+  ]
+}
