@@ -18,41 +18,49 @@ name: Steward
 #   with git's conflict messages in the prompt;
 # - a resolved sync committed with conflict markers, or whose binary file is
 #   neither parent's version, fails.
-# A retarget doesn't rerun it, so a sync's pass stays on the PR if its base
-# changes. A PR whose base was changed needs a new steward run before it
-# merges: close and reopen it, or push.
+# A change of base reruns the steward, so the PR is reviewed against its new
+# base.
+# Other label changes and edits that leave the base alone don't rerun the
+# review. Their run still ends in a `verdict` check, the newest on the head, so
+# it repeats the last verdict on that head commit (main's copy of
+# scripts/ci/last-verdict.ts) rather than passing, and fails when there is none.
 # Until a key is
 # configured (ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN in the repo's
 # Actions secrets) the check passes with a notice.
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled, edited]
 
 permissions: {}
 
-# A push cancels the stale review. Adding or removing either label above
-# re-runs it; other label changes get a group of their own, so they never
-# cancel a review in progress (`gh pr create --label` sends `opened` and
-# `labeled` a second apart).
+# A push or a change of base cancels the stale review. Adding or removing
+# either label above re-runs it; other label changes and edits that leave the
+# base alone get a group of their own, so they never cancel a review in
+# progress (`gh pr create --label` sends `opened` and `labeled` a second
+# apart). An absent `changes.base` compares equal to ''.
 concurrency:
   group: >-
     steward-${{ github.event.pull_request.number }}-${{
-    (github.event.action == 'labeled' || github.event.action == 'unlabeled') &&
-    github.event.label.name != 'steward-override' &&
-    github.event.label.name != 'maintainer-approved' && github.run_id || 'review' }}
+    ((((github.event.action == 'labeled' || github.event.action == 'unlabeled') &&
+       github.event.label.name != 'steward-override' &&
+       github.event.label.name != 'maintainer-approved') ||
+      (github.event.action == 'edited' && github.event.changes.base.ref.from == '')) &&
+     github.run_id) || 'review' }}
   cancel-in-progress: true
 
 jobs:
   gate:
-    # Drafts, Dependabot, PRs from forks (no secrets) and label changes
-    # other than the two above don't run the steward.
+    # Drafts, Dependabot and PRs from forks (no secrets) don't run the
+    # steward. Label changes other than the two above and edits that leave the
+    # base alone skip the review: the verdict job repeats the last verdict.
     if: >-
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login != 'dependabot[bot]' &&
       ((github.event.action != 'labeled' && github.event.action != 'unlabeled') ||
        github.event.label.name == 'steward-override' ||
-       github.event.label.name == 'maintainer-approved')
+       github.event.label.name == 'maintainer-approved') &&
+      (github.event.action != 'edited' || github.event.changes.base.ref.from != '')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -203,13 +211,53 @@ jobs:
 
   verdict:
     needs: [gate, review]
-    if: always() && needs.gate.result == 'success'
+    # A skipped gate here means the event skipped the review (see the gate's
+    # condition): the job then repeats the last verdict on the head, so a
+    # skipped check never hides an earlier failure.
+    if: >-
+      always() &&
+      (needs.gate.result == 'success' || needs.gate.result == 'skipped') &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    # Repeating a verdict waits for a review in progress on the same head.
+    timeout-minutes: 30
     permissions:
+      actions: read
+      contents: read
       pull-requests: write
     steps:
+      # main's copy, so a PR can't change the script it's judged by (this YAML
+      # still comes from the PR). Without it the check fails.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.gate.result == 'skipped'
+        with:
+          ref: main
+          sparse-checkout: scripts/ci
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: needs.gate.result == 'skipped'
+        with:
+          node-version-file: .nvmrc
+      - name: Repeat the last verdict on this head
+        if: needs.gate.result == 'skipped'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          WORKFLOW: steward.yml
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_ID: ${{ github.run_id }}
+          WAIT_MINUTES: 25
+        run: |
+          if [ ! -f scripts/ci/last-verdict.ts ]; then
+            echo "::error::Steward: main has no scripts/ci/last-verdict.ts, so the last verdict is unknown. Push, or close and reopen the PR."
+            exit 1
+          fi
+          node scripts/ci/last-verdict.ts
       - name: Post the review and give the verdict
+        if: needs.gate.result == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -242,7 +290,7 @@ jobs:
             refused)
               case "$REASON" in
                 "the resolution of the binary file "*) fix="A binary file can't be reviewed as a diff: resolve it to one side's version, or change it in its own PR." ;;
-                *) fix="Resolve the conflict in that file and commit it without the markers." ;;
+                *) fix="Resolve the conflict in that file and commit it without the markers. If the marker lines belong in the file, take one side's version here and make the rest of the change in its own PR." ;;
               esac
               post "**Steward:** refused. This PR merges \`main\` into its milestone branch, but $REASON. $fix"
               echo "::error::Steward: $REASON."
