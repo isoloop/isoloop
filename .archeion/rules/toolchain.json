@@ -1865,8 +1865,14 @@
   {
     "id": "tool.milestone-sync",
     "statement": "`main` is merged into each milestone branch daily, and on any day another milestone lands, through a PR with a merge commit, the `no-changeset` label and \"Site impact: none\", merged on green with no verification of its own. The API check, the rules pairing and the steward recognise a sync from git and don't judge `main`'s changes a second time. A sync with conflicts isn't merged as a sync: `main` is synced up to the last commit that merges cleanly, and the conflict is resolved in a `chore/` PR whose head is the merge of `main` with the resolution, merged with a merge commit. That PR is judged on what differs from git's own merge: the steward reviews it and it needs independent verification. With the maintainer's `sync-resolved` label, the API check asks the PR for nothing, the resolution's own API changes included, so the maintainer reads the resolution for them first. The rules pairing is waived too, unless the resolution touches `docs/adr/` or `.archeion/`.",
-    "status": "decided",
+    "status": "active",
     "repo": true,
+    "code": [
+      "scripts/ci/sync-check.ts",
+      ".github/workflows/api-check.yml",
+      ".github/workflows/rules.yml",
+      ".github/workflows/steward.yml"
+    ],
     "related": ["tool.milestone-fixes-via-main"],
     "keywords": ["ci"],
     "events": [
@@ -1881,6 +1887,12 @@
         "date": "2026-12-08",
         "ref": "adr/0029#8-syncing-with-main",
         "why": "The maintainer accepted ADR 0029 the day it was proposed."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#639",
+        "why": "`scripts/ci/sync-check.ts` tells a clean sync and one with a resolution from git, and the API check, the rules pairing and the steward act on it."
       }
     ]
   },
