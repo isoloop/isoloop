@@ -8,7 +8,7 @@
 import { createKernel, type Kernel, type KernelEvents } from '@isoloop/host';
 import { mfSource } from '@isoloop/federation';
 import { afterEach, beforeAll, describe, expect, inject, it } from 'vitest';
-import { CHANNEL, type Report } from '../__fixtures__/preload/app/report';
+import { CHANNEL, type Report, type SameServerResult } from '../__fixtures__/preload/app/report';
 
 const bootstrap = `${new URL('../../../runtime/src/bootstrap.ts', import.meta.url).href}?worker_file&type=module`;
 const app = inject('preloadApp');
@@ -90,6 +90,24 @@ function surface(): HTMLElement {
 /** What the isolate rendered into its surface. */
 const shown = (el: HTMLElement): string | undefined =>
   el.querySelector('iso-surface')?.shadowRoot?.querySelector('.out')?.textContent ?? undefined;
+
+/** Opens the dev server's page for `query` and resolves with what it posts. */
+async function onDevPage(query: string): Promise<SameServerResult> {
+  const frame = document.createElement('iframe');
+  frame.src = new URL(`same-server.html?${query}`, dev).href;
+  try {
+    return await new Promise<SameServerResult>((resolve) => {
+      window.addEventListener('message', function listen(e: MessageEvent<SameServerResult>) {
+        if (e.source !== frame.contentWindow) return;
+        window.removeEventListener('message', listen);
+        resolve(e.data);
+      });
+      document.body.append(frame);
+    });
+  } finally {
+    frame.remove();
+  }
+}
 
 describe('lazy imports in isolates built by @isoloop/vite', () => {
   it('a visual isolate imports a chunk that has imports of its own', async () => {
@@ -187,4 +205,31 @@ describe('CSS imports in isolates from another Vite dev server', () => {
     const out = root.querySelector('iso-surface')?.shadowRoot?.querySelector('.out');
     expect(out && getComputedStyle(out).color).toBe('rgb(4, 5, 6)');
   });
+});
+
+// The same isolates with the page on the dev server that serves them (#656),
+// in an iframe, since Vitest's page is on Vitest's server. The page takes the
+// isolate bootstrap from `virtual:isoloop/workers`, so that server serves it
+// too, and Vite rewrites the bootstrap's `import(url)` with a helper from its
+// dev client. The client therefore runs in the worker before the DOM subset
+// is in place, and a stylesheet import later reaches that same client, which
+// adds a `<style>` to the subset's document, where it styles nothing.
+describe("CSS imports in isolates from the page's own Vite dev server", () => {
+  it('a visual isolate that imports CSS loads, and the CSS gives no styles', async () => {
+    const result = await onDevPage('iso=static-css&surface');
+    expect(result).toMatchObject({ id: 'static-css', ok: true, text: 'static-css' });
+    expect(result.color).not.toBeNull();
+    expect(result.color).not.toBe('rgb(4, 5, 6)');
+  }, 20_000);
+
+  it("a headless isolate's lazy import of a chunk with CSS fails", async () => {
+    const result = await onDevPage('iso=headless');
+    expect(result.ok).toBe(false);
+    expect(result.text).toMatch(/document/);
+  }, 20_000);
+
+  it('a visual isolate styles itself with ctx.styles from a ?inline import', async () => {
+    const result = await onDevPage('iso=inline-css&surface');
+    expect(result).toMatchObject({ id: 'inline-css', ok: true, color: 'rgb(4, 5, 6)' });
+  }, 20_000);
 });
