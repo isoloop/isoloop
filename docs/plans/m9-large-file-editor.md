@@ -62,7 +62,7 @@ The shop's decisions of 2026-11-26 are replaced by these, except those carried o
     | `parse.progress` (bytes, lines, ms; keyless, `last-n: 1`) | the engine | the shell's status bar, the editor | `kernel.watch`, `useWatch` |
     | `parse.stats` (counts keyed by level, service, field; keyless, `last-n: 1`) | the engine | the editor's summary panel | `useWatch` |
     | `parse.errors` (line, reason) | the engine | the editor's error list | `subscribe` |
-    | `parse.checkpoint` (the last byte offset done, compacted under the key `'current'`) | the engine | the engine, after a restart | `subscribe` from `earliest` |
+    | `parse.checkpoint` (the last byte offset done, compacted under the key `'current'`) | the engine | the engine, after a restart | `subscribe` from `earliest`; `watch` once before the first open (decision 83) |
     | `results.page` (requestable) | the editor's viewer asks, the engine replies | the viewer | `request`, `reply` |
 
     `parse.stats` changes thousands of times a second during a parse, so watchers skip most of it.
@@ -268,6 +268,7 @@ From the review of the TypeScript engine (isoloop/web#411, A3).
 80. **Output on the main thread stays in memory until A7 decides.** The main thread has no sync access handle, so output is kept in memory there, under decision 28's cap, even where OPFS exists. A7 settles whether the builds write output the same way.
 81. **`parse.errors` is at-least-once.** A restarted engine can report some errors again (decision 27). The error list keeps one entry per line, so a repeat doesn't show twice.
 82. **The E2E hook goes in A7.** A3's test builds put the kernel and topics on `globalThis.editorE2E`. A7 removes it once the page can open files and crash parts, and the specs use the page's controls.
+83. **The engine reads `parse.checkpoint` with a watch before it opens a file.** On the main thread each subscription has its own connection, so the checkpoint can arrive after the file. The engine waits for the watch's first view, under the subscribe grant it already has, so it never publishes a checkpoint below the one on the bus (decision 45).
 
 ## Later
 
