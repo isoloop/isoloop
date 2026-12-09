@@ -4635,10 +4635,15 @@ Version numbers, what a release may change, and how a version ships. Prefix `ver
 | `ver.no-tag-first` | A release isn't started by pushing its tag. |  | rejected |  |
 | `ver.github-releases` | Each release from 0.1.0 on gets a GitHub Release, made by `finish`; previews get none. Its text is `.github/releases/<version>.md` where that file exists, and the changelog sections otherwise. |  | active, repo | in force since [#373](https://github.com/isoloop/isoloop/issues/373) |
 | `ver.release-workflow` | Every version, preview or release, is published by one workflow, `release.yml`. It's started by hand, it's a dry run unless told otherwise, and the npm dist-tag comes from the version. | `dry run by default` | active, repo | in force since [#373](https://github.com/isoloop/isoloop/issues/373) |
-| `ver.stage-approve-finish` | A version is staged by `release.yml`, then the maintainer approves each of the 13 packages on npmjs.com with 2FA, then a `finish` run checks every package's version, dist-tag and provenance before it tags. | `13 packages`, `2FA approval` | active, repo | in force since [#373](https://github.com/isoloop/isoloop/issues/373) |
-| `ver.approval-order` | The maintainer approves the staged packages in dependency order: protocol, codec, dom and vite; then bus and runtime; then host, react and preact; then balancer, devtools, webmcp and the `isoloop` CLI. None is approved until all 13 are staged. |  | active, repo | in force since [#373](https://github.com/isoloop/isoloop/issues/373) |
+| `ver.stage-approve-finish` | A version is staged by `release.yml`, then the maintainer approves every package on npmjs.com with 2FA, then a `finish` run checks every package's version, dist-tag and provenance before it tags. | `2FA approval` | active, repo | in force since [#373](https://github.com/isoloop/isoloop/issues/373) |
+| `ver.approval-order` | The maintainer approves the staged packages in dependency order: protocol, codec, dom and vite; then bus and runtime; then host, react and preact; then balancer, devtools, webmcp, federation and the `isoloop` CLI. None is approved until all of them are staged. |  | active, repo | in force since [#373](https://github.com/isoloop/isoloop/issues/373) |
 | `ver.stage-only-trust` | Each package trusts only `release.yml` in the `npm` environment, allowed to stage and not to publish or change dist-tags. Tokens are disallowed, and there's no fallback publish, apart from a new package's placeholder (`ver.new-package-placeholder`). |  | active, repo | in force since [#373](https://github.com/isoloop/isoloop/issues/373) |
-| `ver.new-package-placeholder` | A new `@isoloop/*` package starts with an empty `0.0.0` placeholder that the maintainer stage-publishes by hand from a throwaway login, with a README holding only an `@next` install line and a link to the repo. Both `0.0.0-stage` and `0.0.0` are deprecated at once. Its trust entry (`release.yml`, environment `npm`, stage only) is added only once the version PR is merged and the dry run is green, and approval must follow within 48 hours or a new entry is added; entries are never edited or revoked. Every real version still comes from `release.yml` with provenance, and `latest` stays on the placeholder until the package's first minor. |  | decided, repo |  |
+| `ver.new-package-placeholder` | A new `@isoloop/*` package starts with an empty `0.0.0` placeholder that the maintainer stage-publishes by hand from a throwaway login, with a README holding only an `@next` install line and a link to the repo. Both `0.0.0-stage` and `0.0.0` are deprecated at once. Its trust entry (`release.yml`, environment `npm`, stage only) is added only once the version PR is merged and the dry run is green. Every real version still comes from `release.yml` with provenance, and `latest` stays on the placeholder until the package's first minor. |  | active, repo | in force since [#630](https://github.com/isoloop/isoloop/issues/630) |
+| `ver.one-trust-entry` | Each package has exactly one trust entry: `release.yml` in `isoloop/isoloop`, environment `npm`, stage only. |  | active, repo | in force since [#653](https://github.com/isoloop/isoloop/issues/653) |
+| `ver.trust-entry-check` | The maintainer checks each package's trust entry in the browser after any trust change and before each minor. A mismatch stops the stage until it's fixed. |  | active, repo | in force since [#653](https://github.com/isoloop/isoloop/issues/653) |
+| `ver.trust-entry-changes` | Only the maintainer adds or deletes a trust entry, and only in the browser. An entry is deleted only when it has expired or is wrong, and always before its replacement is added. |  | active, repo | in force since [#653](https://github.com/isoloop/isoloop/issues/653) |
+| `ver.trust-entry-deadline` | The stage that first uses a new or re-added trust entry is approved within 48 hours of the time the entry was added. If that can't be met, the entry is left to expire and is replaced; there's no direct publish and no token. |  | active, repo | in force since [#653](https://github.com/isoloop/isoloop/issues/653) |
+| `ver.trust-entry-identity` | Before the repository is renamed, transferred or recreated, `release.yml` or the `npm` environment is renamed, or a package's `repository.url` changes, the maintainer checks the trust entries. A stage refused at sign-in stops everything: nothing is added or deleted until the maintainer decides. |  | active, repo | in force since [#653](https://github.com/isoloop/isoloop/issues/653) |
 | `ver.no-direct-publish` | Packages aren't published directly from a GitHub environment, for releases or previews. |  | rejected |  |
 | `ver.no-cli-approval` | Staged packages are approved in the browser, not with the npm CLI. |  | rejected |  |
 | `ver.pages-by-hand` | GitHub Pages isn't part of a release. It serves a redirect to isoloop.dev, and `pages.yml` is run by hand when that changes. |  | active, repo | in force since [#373](https://github.com/isoloop/isoloop/issues/373) |
@@ -4922,27 +4927,30 @@ History:
 
 - **Code:** `.github/workflows/release.yml`, `scripts/release/finish.ts`
 - **Related:** `ver.approval-order`, `ver.stage-only-trust`
-- **Why:** A publish then needs the maintainer's 2FA, which an agent or a job holding GitHub credentials doesn't have.
+- **Why:** A publish then needs the maintainer's 2FA, which no tool or job holding GitHub credentials has.
 
 History:
 
 - 2026-11-22 · decided · [ADR 0019 · 6. Tags and GitHub Releases](../../docs/adr/0019-versioning-and-releases.md#6-tags-and-github-releases) · A publish then needs the maintainer's 2FA, which an agent or a job holding GitHub credentials doesn't have.
 - 2026-11-22 · built · [#373](https://github.com/isoloop/isoloop/issues/373) · Staged releases from `release.yml`.
+- 2026-12-09 · clarified · [ADR 0019 · 6. Tags and GitHub Releases](../../docs/adr/0019-versioning-and-releases.md#6-tags-and-github-releases) · A publish then needs the maintainer's 2FA, which no tool or job holding GitHub credentials has. Before: A version is staged by `release.yml`, then the maintainer approves each of the 13 packages on npmjs.com with 2FA, then a `finish` run checks every package's version, dist-tag and provenance before it tags.
 
 ### `ver.approval-order`
 
 - **Code:** `scripts/release/rules.ts`
 - **Related:** `ver.stage-approve-finish`
-- **Why:** Each approval moves a dist-tag at once, so this order keeps what's on npm installable at every step.
+- **Why:** Each approval moves a dist-tag at once, so this order keeps what's on npm installable at every step; `@isoloop/federation` depends only on packages in the earlier groups.
 
 History:
 
 - 2026-11-22 · decided · [ADR 0019 · 6. Tags and GitHub Releases](../../docs/adr/0019-versioning-and-releases.md#6-tags-and-github-releases) · Each approval moves a dist-tag at once, so this order keeps what's on npm installable at every step.
 - 2026-11-22 · built · [#373](https://github.com/isoloop/isoloop/issues/373) · `APPROVAL_ORDER` holds the order, and the stage summary follows it.
+- 2026-12-07 · built · [#608](https://github.com/isoloop/isoloop/issues/608) · `APPROVAL_ORDER` gained `@isoloop/federation` with the package, in the last group.
+- 2026-12-09 · amended · [ADR 0019 · 6. Tags and GitHub Releases](../../docs/adr/0019-versioning-and-releases.md#6-tags-and-github-releases) · Each approval moves a dist-tag at once, so this order keeps what's on npm installable at every step; `@isoloop/federation` depends only on packages in the earlier groups. Before: The maintainer approves the staged packages in dependency order: protocol, codec, dom and vite; then bus and runtime; then host, react and preact; then balancer, devtools, webmcp and the `isoloop` CLI. None is approved until all 13 are staged.
 
 ### `ver.stage-only-trust`
 
-- **Related:** `ver.stage-approve-finish`, `ver.no-direct-publish`, `ver.no-cli-approval`
+- **Related:** `ver.stage-approve-finish`, `ver.no-direct-publish`, `ver.no-cli-approval`, `ver.one-trust-entry`, `ver.trust-entry-check`, `ver.trust-entry-changes`, `ver.trust-entry-deadline`, `ver.trust-entry-identity`
 - **Why:** npm can't create a package through trusted publishing, so a new package's empty placeholder is published by hand once, before its trust entry exists.
 
 History:
@@ -4953,12 +4961,64 @@ History:
 
 ### `ver.new-package-placeholder`
 
-- **Related:** `ver.stage-only-trust`, `ver.no-direct-publish`
-- **Why:** npm's trusted publishing can't create a package, and `npm trust` needs one to exist; the first case is `@isoloop/federation`.
+- **Related:** `ver.stage-only-trust`, `ver.no-direct-publish`, `ver.trust-entry-deadline`, `ver.trust-entry-changes`
+- **Why:** npm's trusted publishing can't create a package, and `npm trust` needs one to exist; the 48 hours and what happens to an expired entry are in the `ver.trust-entry-*` rules.
 
 History:
 
 - 2026-12-07 · decided · [ADR 0019 · 6. Tags and GitHub Releases](../../docs/adr/0019-versioning-and-releases.md#6-tags-and-github-releases) · npm's trusted publishing can't create a package, and `npm trust` needs one to exist; the first case is `@isoloop/federation`.
+- 2026-12-07 · built · [#630](https://github.com/isoloop/isoloop/issues/630) · `@isoloop/federation` went through it for `0.3.0-next.2`.
+- 2026-12-09 · amended · [ADR 0019 · 6. Tags and GitHub Releases](../../docs/adr/0019-versioning-and-releases.md#6-tags-and-github-releases) · npm's trusted publishing can't create a package, and `npm trust` needs one to exist; the 48 hours and what happens to an expired entry are in the `ver.trust-entry-*` rules. Before: A new `@isoloop/*` package starts with an empty `0.0.0` placeholder that the maintainer stage-publishes by hand from a throwaway login, with a README holding only an `@next` install line and a link to the repo. Both `0.0.0-stage` and `0.0.0` are deprecated at once. Its trust entry (`release.yml`, environment `npm`, stage only) is added only once the version PR is merged and the dry run is green, and approval must follow within 48 hours or a new entry is added; entries are never edited or revoked. Every real version still comes from `release.yml` with provenance, and `latest` stays on the placeholder until the package's first minor.
+
+### `ver.one-trust-entry`
+
+- **Related:** `ver.stage-only-trust`, `ver.trust-entry-check`, `ver.trust-entry-changes`
+- **Why:** npm accepts a publish that matches any one of a package's entries, so a second entry would be a second way in.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0019 · 6. Tags and GitHub Releases](../../docs/adr/0019-versioning-and-releases.md#6-tags-and-github-releases) · npm accepts a publish that matches any one of a package's entries, so a second entry would be a second way in.
+- 2026-12-09 · built · [#653](https://github.com/isoloop/isoloop/issues/653) · In force from this PR: ADR 0019's *Trust entries* and CONTRIBUTING's steps.
+
+### `ver.trust-entry-check`
+
+- **Related:** `ver.one-trust-entry`, `ver.trust-entry-changes`
+- **Why:** `finish` checks provenance on every publish, but no check looks at the entries themselves, so only this one would catch an entry that has drifted.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0019 · 6. Tags and GitHub Releases](../../docs/adr/0019-versioning-and-releases.md#6-tags-and-github-releases) · `finish` checks provenance on every publish, but no check looks at the entries themselves, so only this one would catch an entry that has drifted.
+- 2026-12-09 · built · [#653](https://github.com/isoloop/isoloop/issues/653) · In force from this PR: ADR 0019's *Trust entries* and CONTRIBUTING's steps.
+
+### `ver.trust-entry-changes`
+
+- **Related:** `ver.one-trust-entry`, `ver.trust-entry-deadline`, `ver.trust-entry-check`, `ver.no-cli-approval`
+- **Why:** An expired entry can't be used or edited, so deleting it is the only way to clear it; keeping changes to the maintainer in the browser keeps a working entry safe from a mistake or a tool.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0019 · 6. Tags and GitHub Releases](../../docs/adr/0019-versioning-and-releases.md#6-tags-and-github-releases) · An expired entry can't be used or edited, so deleting it is the only way to clear it; keeping changes to the maintainer in the browser keeps a working entry safe from a mistake or a tool.
+- 2026-12-09 · built · [#653](https://github.com/isoloop/isoloop/issues/653) · In force from this PR: ADR 0019's *Trust entries* and CONTRIBUTING's steps.
+
+### `ver.trust-entry-deadline`
+
+- **Related:** `ver.trust-entry-changes`, `ver.new-package-placeholder`, `ver.no-direct-publish`
+- **Why:** A new entry expires unless its first successful publish happens within 2 days, and a stage can't be told apart from its approval as that publish.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0019 · 6. Tags and GitHub Releases](../../docs/adr/0019-versioning-and-releases.md#6-tags-and-github-releases) · A new entry expires unless its first successful publish happens within 2 days, and a stage can't be told apart from its approval as that publish.
+- 2026-12-09 · built · [#653](https://github.com/isoloop/isoloop/issues/653) · In force from this PR: ADR 0019's *Trust entries* and CONTRIBUTING's steps.
+
+### `ver.trust-entry-identity`
+
+- **Related:** `ver.one-trust-entry`, `ver.trust-entry-changes`
+- **Why:** npm's docs say an entry's first successful publish binds it to the repository's immutable identity, but not what a rename, transfer or recreation does, so we take it that such a change can stop the entries matching while each still looks correct.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0019 · 6. Tags and GitHub Releases](../../docs/adr/0019-versioning-and-releases.md#6-tags-and-github-releases) · npm's docs say an entry's first successful publish binds it to the repository's immutable identity, but not what a rename, transfer or recreation does, so we take it that such a change can stop the entries matching while each still looks correct.
+- 2026-12-09 · built · [#653](https://github.com/isoloop/isoloop/issues/653) · In force from this PR: ADR 0019's *Trust entries* and CONTRIBUTING's steps.
 
 ### `ver.no-direct-publish`
 
