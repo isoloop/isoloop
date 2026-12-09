@@ -44,22 +44,22 @@
       "sources": [
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 488,
-          "end_line": 530,
+          "line": 484,
+          "end_line": 526,
           "label": "new bus, safe mode, reattach",
           "anchor": "worker = w;"
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1702,
-          "end_line": 1710,
+          "line": 1704,
+          "end_line": 1712,
           "label": "ready again: wake headless",
           "anchor": "ready: (first) => {"
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1752,
-          "end_line": 1763,
+          "line": 1754,
+          "end_line": 1765,
           "label": "a new port per isolate",
           "anchor": "reattach: (id) => {"
         }

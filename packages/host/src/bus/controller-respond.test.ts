@@ -10,6 +10,9 @@ import { createBusController, type BusController } from './controller';
 const LOG = 'isoloop-test-respond';
 const CMD = 'isoloop-test-respond:cmd';
 const TOPIC = 'respond.page.v1';
+/** The stand-in bus confirms a subscribe to these topics only when a test releases them. */
+const HELD = 'respond.saved.v1';
+const HELD_TOO = 'respond.tool.v1';
 
 const scriptedBus = URL.createObjectURL(
   new Blob(
@@ -27,14 +30,21 @@ const scriptedBus = URL.createObjectURL(
           port.onmessage = (ev) => {
             const d = ev.data;
             log.postMessage({ on: isolateId, t: d.t, p: d.p });
-            if (d.id !== undefined) port.postMessage({ v: 1, t: 'result', re: d.id, p: { ok: true, value: null } });
+            const answer = () => port.postMessage({ v: 1, t: 'result', re: d.id, p: { ok: true, value: null } });
+            if (d.id === undefined) return;
+            if (d.t === 'subscribe' && ${JSON.stringify([HELD, HELD_TOO])}.includes(d.p.topic)) held.push(answer);
+            else answer();
           };
           return;
         }
         log.postMessage({ t: m.t, p: m.t === 'detach' ? m.p : m.t === 'request' ? { topic: m.p.topic } : undefined });
         if (m.t === 'boot') self.postMessage({ v: 1, t: 'ready', p: {} });
       });
-      cmd.onmessage = (e) => ports.get(e.data.to)?.postMessage(e.data.msg);`,
+      const held = [];
+      cmd.onmessage = (e) => {
+        if (e.data.release) for (const answer of held.splice(0)) answer();
+        else ports.get(e.data.to)?.postMessage(e.data.msg);
+      };`,
     ],
     { type: 'text/javascript' },
   ),
@@ -56,7 +66,7 @@ afterEach(() => {
   for (const ch of channels.splice(0)) ch.close();
 });
 
-async function setup() {
+async function setup(o: { commitIntervalMs?: number } = {}) {
   let ready = 0;
   const log: Logged[] = [];
   const ch = new BroadcastChannel(LOG);
@@ -73,7 +83,7 @@ async function setup() {
     },
     hostLagMs: () => 0,
     dev: false,
-    commitIntervalMs: 0,
+    commitIntervalMs: o.commitIntervalMs ?? 0,
     events: {
       ready: () => {
         ready++;
@@ -102,7 +112,11 @@ async function setup() {
     if (id === undefined) throw new Error('no respond connection');
     return id;
   };
-  return { c, log, deliver, connId, ready: () => ready };
+  /** Confirms every subscribe to `HELD` the bus is holding. */
+  const release = (): void => {
+    cmd.postMessage({ release: true });
+  };
+  return { c, log, deliver, connId, release, ready: () => ready };
 }
 
 const req = (offset: number, n = offset): BusRecord => ({
@@ -287,5 +301,60 @@ describe('BusController.respond', () => {
     await vi.waitUntil(() => signal !== undefined);
     c.destroy();
     expect(signal?.aborted).toBe(true);
+  });
+
+  it("a host request on the topic is sent only after the subscribe is confirmed; a request on another topic isn't held; an aborted held request is never sent; a held request is re-sent after a bus crash", async () => {
+    const { c, log, release, ready } = await setup();
+    c.respond(HELD, () => ({ n: 0, by: 'host' }));
+    await vi.waitUntil(() => log.some((l) => l.t === 'subscribe' && l.p?.topic === HELD));
+    const requests = (topic: string, from = 0): number =>
+      log.slice(from).filter((l) => l.t === 'request' && l.p?.topic === topic).length;
+    void c.request(HELD, undefined, { n: 1 }, { timeoutMs: 5000 }).result;
+    const aborted = c.request(HELD, undefined, { n: 2 }, { timeoutMs: 5000 });
+    void c.request(TOPIC, undefined, { n: 3 }, { timeoutMs: 5000 }).result;
+    aborted.cancel();
+    await vi.waitUntil(() => requests(TOPIC) === 1);
+    await tick();
+    expect(requests(HELD)).toBe(0);
+    release();
+    await vi.waitUntil(() => requests(HELD) === 1);
+    await tick();
+    expect(requests(HELD)).toBe(1);
+
+    // A request held when the bus crashes is re-sent to the next one, after the respond connection.
+    c.respond(HELD_TOO, () => ({ n: 0, by: 'host' }));
+    await vi.waitUntil(() => log.some((l) => l.t === 'subscribe' && l.p?.topic === HELD_TOO));
+    const pending = c.request(HELD_TOO, undefined, { n: 4 }, { timeoutMs: 5000 });
+    await tick();
+    expect(requests(HELD_TOO)).toBe(0);
+    const before = log.length;
+    c.crash();
+    await vi.waitUntil(() => ready() === 2);
+    await vi.waitUntil(() => requests(HELD_TOO, before) === 1);
+    const order = log
+      .slice(before)
+      .filter((l) => l.t === 'attach' || (l.t === 'request' && l.p?.topic === HELD_TOO))
+      .map((l) => l.t);
+    expect(order.slice(0, 3)).toEqual(['attach', 'attach', 'request']);
+    // The first request, never answered by the stand-in bus, is re-sent; the aborted one never is.
+    await vi.waitUntil(() => requests(HELD, before) === 1);
+    await tick();
+    expect(requests(HELD)).toBe(2);
+    pending.cancel();
+  });
+
+  it('after a bus crash, sends none of the commits the old bus never got', async () => {
+    const { c, log, deliver, connId, ready } = await setup({ commitIntervalMs: 1000 });
+    c.respond(TOPIC, (r) => ({ n: r.offset, by: 'host' }));
+    const id = await connId();
+    deliver(id, 1, [req(0)]);
+    await vi.waitUntil(() => log.some((l) => l.on === id && l.t === 'reply'));
+    // Settled, and its commit waits for the interval.
+    const before = log.length;
+    c.crash();
+    await vi.waitUntil(() => ready() === 2);
+    await vi.waitUntil(() => log.slice(before).some((l) => l.on === id && l.t === 'subscribe'));
+    await tick(200);
+    expect(log.slice(before).filter((l) => l.on === id && l.t === 'commits')).toEqual([]);
   });
 });

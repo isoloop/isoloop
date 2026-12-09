@@ -350,8 +350,8 @@ export default defineIsolate({
 The rules:
 
 - **The requester needs a publish grant, the responder a subscribe grant.** A topic without `reply` rejects the request with `not_requestable`.
-- **The first valid reply wins.** The bus checks it against the `reply` schema. A later reply rejects with `already_replied`. A reply that fails the schema rejects for the responder with `invalid`, and the requester gets `reply_invalid` at once.
-- **Only an isolate that was delivered the request may reply.** Others get `forbidden`. Several subscribers all see the request; use a group when only one should.
+- **The first reply settles the request.** The bus checks it against the `reply` schema. A valid one is the answer. One that fails the schema rejects for the responder with `invalid`, and the requester gets `reply_invalid` at once. A later reply rejects with `already_replied`.
+- **Only a responder that was delivered the request may reply:** an isolate, or the host through `kernel.respond`. Others get `forbidden`. Several subscribers all see the request; use a group when only one should.
 - **`timeout`:** a request waits `timeoutMs`, 30 s by default (`DEFAULT_REQUEST_TIMEOUT_MS`). The bus then forgets it, and a late reply gets `timeout`. A reply to a requester that has gone is dropped.
 - **`dropped`:** a request is a record, so retention can remove it. When a burst of requests pushes older ones out of the log before the bus handed them to any subscriber, their requesters get `dropped` at once, rather than waiting for the timeout. A request already delivered is its responder's to answer. Size a requestable topic's `retention` for its largest burst.
 - **A responder that restarts within the timeout** gets the request again when it subscribes with `from: 'committed'` or `earliest`, and can answer it.
@@ -388,16 +388,16 @@ const off = kernel.respond(clipboardText, async () => {
 ```
 
 - **Call it right after `createKernel`,** before spawning the isolates that request the topic. The responder reads from `latest`, so a request appended before it subscribed isn't delivered to it, and its caller waits out its timeout. A `kernel.request` made right after `respond` waits until the responder has subscribed.
-- **The handler** gets the request's value, checked against the topic's schema, and `{ id, from, via, key, signal }`: the caller's request id, the caller's isolate id or `'host'`, the agent transport when one made the call, and the record's key. What it returns, or what its promise resolves with, is the reply. The bus checks it against the `reply` schema, and one that fails it answers the caller with `reply_invalid`.
+- **The handler** gets the request's value, checked against the topic's schema, and `{ id, from, via, key, signal }`: the caller's request id, the caller's isolate id or `'host'`, the agent transport when one made the call, and the record's key. What it returns, or what its promise resolves with, is the reply. The bus checks it against the `reply` schema, and one that fails it answers the caller with `reply_invalid`. The host logs a reply the bus refuses as `invalid` or `too_large` with `console.error`. A reply over the topic's size limit doesn't settle the request, so its caller waits out its timeout. A record published to the topic without a request doesn't reach the handler.
 - **It checks the topic at the call.** `respond` throws a `BusError` at once and registers nothing: `forbidden` for `isoloop.*` topics, `bus_unavailable` without contracts, `unknown_topic`, `not_requestable` for a topic with no `reply` schema, and `invalid` when the topic already has a host responder or is exposed to agents. A topic has one host responder at a time: call `off()` before registering another. A tool is answered from an isolate.
 - **Requests take the bus's usual path,** the host's own included: they're in the log and the inspection feed sees them, and timeouts and `via` work as for any request. A `kernel.request` to the host's own responder costs two trips to the bus worker.
-- **`no_responder` counts it.** While the topic has a host responder, from `respond` until `off()`, `kernel.request` doesn't fail with `no_responder`, during a bus restart included.
-- **Handlers run at once.** Each one starts when its request arrives, so a slow request holds up none behind it, and replies go out in any order.
+- **It counts for `no_responder`.** From `respond` until `off()`, a `kernel.request` on the topic doesn't fail with `no_responder`, even while the bus restarts.
+- **Handlers run at once.** Each one starts when its request arrives, so a slow request doesn't hold up the ones behind it, and replies go out in any order.
 - **Every handler must settle.** The responder commits every request before the oldest one still running. A handler that never settles holds that commit: about 1,000 later requests are still answered, then the responder gets nothing more until it settles.
 - **A handler that throws or rejects** is logged with `console.error` and sends nothing, so its caller waits out its timeout (30 s by default for `kernel.request`). Return a failure as a value the `reply` schema allows, as above.
 - **With isolates answering the topic too,** every responder's handler runs on every request, and the first reply the bus receives settles it, valid or not. The later ones get `already_replied`, which `kernel.respond` doesn't log.
 - **Records cross the main thread** for the topics the host responds to, and only those.
-- **`off()`** stops new requests at once, and the topic is free for a new `respond`. Handlers already running still send their replies, and the responder's bus connection closes after the last one.
+- **`off()`** stops new requests at once, and the topic is free for a new `respond`. Handlers already running still send their replies, and the responder's bus connection closes after the last one. A request already on its way to the responder when you call `off()` isn't answered by it, and its caller waits out its timeout.
 - **`signal`** aborts when the reply can no longer be delivered: on `kernel.destroy()`, or when the bus worker that delivered the request dies. It doesn't abort on `off()`, nor when the caller times out or aborts. Pass it to the work the handler starts.
 
 ## Handlers must be idempotent
@@ -406,7 +406,7 @@ Delivery is at least once. A record can reach a handler more than once, so a han
 
 - **An isolate crashes or restarts.** Up to one commit interval of records it had already handled come again with `from: 'committed'`, because the last commit hadn't gone out.
 - **A group member leaves.** Its unsettled records go to the others, some of which it may have handled.
-- **The bus restarts.** A persistent topic redelivers up to one interval of records ([below](#when-the-bus-worker-crashes)). A request whose answer the old bus never passed on is sent again by its caller, so its responder answers it again, `kernel.respond` handlers included.
+- **The bus restarts.** A persistent topic redelivers up to one interval of records ([below](#when-the-bus-worker-crashes)). A request whose answer the old bus never passed on is sent again by its caller, so its responder answers it again. That holds for a `kernel.respond` handler too.
 - **A handler throws.** The record and those after it aren't committed, so they come again at the next start.
 
 Make the effect idempotent: write to a place named by something in the record (an id in the value) instead of appending, and have the other side ignore an id it has seen. Don't rely on `offset` for that on a memory topic, because a bus restart starts it again from 0.

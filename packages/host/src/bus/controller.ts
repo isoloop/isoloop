@@ -279,11 +279,7 @@ type Responder = {
 };
 
 /** Refusals of a respond reply that aren't the handler's fault: another reply won, or the request is gone. */
-const QUIET_REPLY_ERRORS: ReadonlySet<ErrorCode> = new Set([
-  'already_replied',
-  'timeout',
-  'forbidden',
-]);
+const QUIET_REPLY_ERRORS: ReadonlySet<ErrorCode> = new Set(['already_replied', 'timeout']);
 
 /** A crash this soon after `ready` still counts as one while loading (ADR 0007, decision 5). */
 export const SAFE_MODE_WINDOW_MS = 2000;
@@ -687,14 +683,14 @@ export function createBusController(o: BusControllerOptions): BusController {
 
   /**
    * (Re)connects one respond connection and subscribes it from `latest`
-   * (ADR 0030, decisions 3, 6 and 8). Offsets settled on the old port go
-   * after the subscribe on the new one.
+   * (ADR 0030, decisions 3, 6 and 8). Offsets settled on the old port and
+   * not yet sent are dropped: those requests may be delivered again, and
+   * their handlers run again.
    */
   const bindRespond = (id: string, reattach: boolean): void => {
     const r = responders.get(id);
     if (!r) return;
     r.port?.close();
-    const carried = r.committer?.pending();
     r.committer?.dispose();
     const port = connect(id, { publish: [], subscribe: [r.topic] }, { reattach });
     const committer = createCommitter({
@@ -748,9 +744,6 @@ export function createBusController(o: BusControllerOptions): BusController {
       id: r.subscribing,
       p: { topic: r.topic, from: 'latest' },
     });
-    if (carried)
-      for (const [topic, { offset }] of carried) committer.settle(topic, { offset, seq: 0 }, 0);
-    committer.flush();
   };
 
   /**

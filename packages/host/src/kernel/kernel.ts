@@ -601,8 +601,10 @@ export interface Kernel {
    *
    * Call it right after `createKernel`, before spawning isolates that
    * request the topic: the responder reads from `latest`, so a request
-   * appended before it subscribes isn't delivered to it. It's answered
-   * through a bus restart with no extra code.
+   * appended before it subscribes isn't delivered to it. A
+   * `kernel.request` made right after it waits until the responder has
+   * subscribed. The responder carries on through a bus restart with no
+   * extra code.
    *
    * Handlers start as their requests arrive, several at once, and replies
    * go out in any order. Every handler must settle: one that never does
