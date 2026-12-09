@@ -127,9 +127,32 @@ Previews (`x.y.z-next.N`, dist-tag `next`) and releases (`x.y.z`, dist-tag `late
 5. **Finish.** Run it on the stage's branch with mode `finish` and the stage run's id. It checks every package on npm (version, dist-tag, that run's shasums, and provenance naming the workflow, ref, commit and run). Then it creates the annotated tag `v<version>` on that commit and, for a release, the GitHub Release. It's safe to re-run. No workflow change merges between a stage and its finish, since the tag can't be created after one.
 6. **Back to previews, after a release.** Once a release's finish is green, open a PR (`chore: enter pre mode next`) with `pnpm changeset pre enter next`, so step 1 makes previews (`x.y.z-next.N`) again until the next `pre exit`.
 
-Don't push `v*` tags, and don't use `changeset publish` or `changeset tag`. A tag starts no workflow. A patch of an older line isn't supported: the stage refuses it. A patch to the current latest, while `main` is on the next minor, comes from that minor's `release/<major>.<minor>` branch ([ADR 0019](docs/adr/0019-versioning-and-releases.md), decision 5). The branch always exists: it's cut at `v<major>.<minor>.0` when the minor ships (`release/0.1` now). A fix merges on `main` first, then reaches the branch as a cherry-pick, or redone by hand where the pick doesn't apply, in a PR that links the `main` PR. Fixes collect there; a patch ships only when the maintainer stages it from the branch. The workflow and `scripts/release/rules.ts` (`RELEASE_BRANCHES`) admit `main` and that one branch by exact name, never a pattern; the GitHub environment `npm` lists the same names, and the branch gets a ruleset like `main`'s. Such a branch stages `x.y.z` of its own line only. Its copy of `.github/workflows` must match `main`'s when it finishes, so a workflow change on `main` is backported before that. Pages isn't part of a release: `pages.yml` is run by hand.
+Don't push `v*` tags, and don't use `changeset publish` or `changeset tag`. A tag starts no workflow. A patch of an older line isn't supported: the stage refuses it. A patch to the current latest, while `main` is on the next minor, comes from that minor's `release/<major>.<minor>` branch ([ADR 0019](docs/adr/0019-versioning-and-releases.md), decision 5). The branch always exists: it's cut at `v<major>.<minor>.0` when the minor ships (`release/0.2` now). A fix merges on `main` first, then reaches the branch as a cherry-pick, or redone by hand where the pick doesn't apply, in a PR that links the `main` PR. Fixes collect there; a patch ships only when the maintainer stages it from the branch. The workflow and `scripts/release/rules.ts` (`RELEASE_BRANCHES`) admit `main` and that one branch by exact name, never a pattern; the GitHub environment `npm` lists the same names, and the branch gets a ruleset like `main`'s. Such a branch stages `x.y.z` of its own line only. Its copy of `.github/workflows` must match `main`'s when it finishes, so a workflow change on `main` is backported before that. Pages isn't part of a release: `pages.yml` is run by hand.
 
 `pnpm release:status` shows what the next version step would do.
+
+**Cutting a release branch.** When a minor ships and `release/0.N` is cut from its `v0.N.0` tag, the old name must move everywhere it is the current branch. In one PR on `main`, replace it in:
+
+- `RELEASE_BRANCHES` in `scripts/release/rules.ts`, and its tests (`rules.test.ts`, `finish.test.ts`, `workflow.test.ts`);
+- the stage and finish `if:` conditions, the header comment and the `mode` input description in `.github/workflows/release.yml`;
+- the push filter and the header comment in `.github/workflows/ci.yml`;
+- the "`release/0.N` now" mentions in `AGENTS.md` (§ Branches) and in this section;
+- `values` of `ver.release-branch-admitted` in `.archeion/rules/versioning.json`, then `pnpm rules:build`.
+
+The same change then reaches the new branch as a cherry-pick, so its copy of the workflows and `RELEASE_BRANCHES` agree with `main`'s. The repository settings are the maintainer's. The stage refuses when the `npm` environment lists a branch the code doesn't know, so a name leaves the environment before the code drops it and joins after the code adds it:
+
+1. add a ruleset for the new branch, like `main`'s, and remove the old branch from the `npm` environment's branch policy, before the PR merges;
+2. merge the PR and cherry-pick it onto the new branch;
+3. add the new branch to the `npm` environment's branch policy;
+4. remove the old branch's ruleset, then delete the old branch.
+
+**Adding a package.** npm's trusted publishing can't create a package, so a new `@isoloop/*` package is on npm before its first release. During a release, a 404 from npm always means one of these steps was missed: the release check and the stage refuse it by name.
+
+1. **The one exception to releasing through *Release*:** the placeholder below ([ADR 0019](docs/adr/0019-versioning-and-releases.md#6-tags-and-github-releases), decision 6, *A new package*).
+2. **The placeholder:** an empty `0.0.0` (a `package.json` and a README, no code), staged by hand by the maintainer and approved with 2FA on npmjs.com, under account settings > Staged Packages. Then `0.0.0` and `0.0.0-stage` are deprecated.
+3. **The lists:** the package goes in `APPROVAL_ORDER` in `scripts/release/rules.ts`, in the group after everything it depends on. Its trust entry comes later (step 4).
+4. **The trust entry** (`release.yml`, environment `npm`, stage publish only) is added only after the version PR is merged and the dry run is green. npm's rule is that a new entry must complete its first successful publish within 2 days, or it expires and can't be used or edited ([npm docs](https://docs.npmjs.com/trusted-publishers#trusted-publisher-configuration-expiry)), so the stage is approved within 48 hours of adding it.
+5. **If the entry expires,** add a new one. Never edit or revoke an entry.
 
 **A breaking change ships with a codemod** ([ADR 0019](docs/adr/0019-versioning-and-releases.md), decision 10). A breaking change to a stable API (what the API check compares, minus `@internal`) starts its changeset summary with `breaking:`, and the changelog entry links the codemod. The same PR adds the codemod, which users run as `npx isoloop migrate`:
 
