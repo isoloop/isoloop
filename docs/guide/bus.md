@@ -406,7 +406,7 @@ The kernel watches the bus worker with heartbeats, like an isolate. A worker err
 Isolates keep running. Each one gets a new port to the new bus as soon as it boots, and its bus client:
 
 1. **Re-sends its subscriptions.** A persistent topic resumes after the subscription's committed offset, whatever its `from`. A subscription that never committed starts at its `from`.
-2. **Re-sends every publish and request the old bus never answered,** in order. While the new bus loads, it buffers what arrives. A persistent topic recognises a publish it already wrote and answers with the original offset, without appending it again. Past 1,000 unanswered calls, new ones reject with `bus_unavailable`.
+2. **Re-sends every publish and request the old bus never answered,** in order. While the new bus loads, it buffers what arrives. A persistent topic recognises a publish it already wrote and answers with the original offset, without appending it again. A request it already wrote isn't appended again: the new bus delivers the record again to a responder that hadn't committed it, and that answer reaches the requester, whether it comes before or after the re-send. The bus keeps an answer that comes first for up to 30 s. Past 1,000 unanswered calls, new ones reject with `bus_unavailable`.
 3. **Drops the commits it hadn't sent.** A persistent topic redelivers up to one commit interval of records, as after a crash.
 
 A **memory topic** is gone with the old bus. Each subscription to it gets `onReset`, then records from the new bus. Clear whatever you built from the topic there (`useTopic` in the React and Preact adapters does). An isolate that can't handle that sets `bus: { onReset: 'restart' }` in its manifest, and the kernel restarts it instead.
