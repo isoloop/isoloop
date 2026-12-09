@@ -1092,6 +1092,29 @@
     ]
   },
   {
+    "id": "bus.old-connection-replies",
+    "statement": "A reply to a request delivered on an earlier bus connection, before a bus restart, is dropped by the bus client and resolves with no error. The request is answered again if it's delivered again.",
+    "status": "decided",
+    "code": ["packages/runtime/src/bus/bus-client.ts"],
+    "target": "0.3.0",
+    "related": ["bus.old-connection-commits", "con.who-replies", "bus.respond-old-replies-dropped"],
+    "keywords": ["bus-restart", "requests", "delivery"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-09",
+        "ref": "adr/0007#4-reattach-not-restart-after-a-bus-crash",
+        "why": "A reply names its request by offset, and a memory topic's offsets start again from 0, so an old reply could answer another request on the new bus (#662)."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#669",
+        "why": "The bus client drops replies to records from before a bus restart."
+      }
+    ]
+  },
+  {
     "id": "bus.partial-delivery",
     "statement": "A group member that settles the first records of a delivery and then stops keeps those records committed: its commit carries how many records of the next delivery are settled.",
     "status": "active",
