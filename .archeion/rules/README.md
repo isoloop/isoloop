@@ -5268,7 +5268,7 @@ Tools, source layout, checks and the repo's own process. Prefix `tool`.
 | `tool.areas` | Everything else in `src/` lives in an area: one level of kebab-case folders named for a concept from the system design, never for a kind (`utils`, `helpers`, `lib`, `common`, `misc`, `types`). |  | active, repo | in force since [#360](https://github.com/isoloop/isoloop/issues/360) |
 | `tool.no-barrels` | `index.ts` is only ever an entry, a module imports the file that defines what it needs, and entries list what they export instead of `export *`. |  | active, repo | in force since [#352](https://github.com/isoloop/isoloop/issues/352) |
 | `tool.tests-next-to-code` | A test sits next to the code it tests. Files tests load by URL live in `src/__fixtures__/`, and helpers tests import live in `test/` at the package root, which holds no test files. |  | active, repo | in force since [#360](https://github.com/isoloop/isoloop/issues/360) |
-| `tool.no-relative-escape` | Shipped code never uses a relative path to leave its package; it imports other packages by name. Tests and fixtures may, to start another package's worker. |  | active, repo | in force since [#349](https://github.com/isoloop/isoloop/issues/349) |
+| `tool.no-relative-escape` | Shipped code never uses a relative path to leave its package; it imports other packages by name. Tests and fixtures may, for example to start another package's worker or to import its source. |  | active, repo | in force since [#349](https://github.com/isoloop/isoloop/issues/349) |
 | `tool.moves-keep-names` | A file that moves keeps its name, and a move changes nothing in `dist` except tsdown's source-path comments. |  | active, repo | in force since [#347](https://github.com/isoloop/isoloop/issues/347) |
 | `tool.docs-paths` | History docs (ADRs, plans, posts, investigations) keep the paths of their day, living docs follow the code, and no living doc carries a folder map. |  | active, repo | in force since [#347](https://github.com/isoloop/isoloop/issues/347) |
 | `tool.esm-only` | Packages ship ESM only, one bundled file per entry plus tsdown's shared chunks. |  | active | since `0.1.0` |
@@ -5808,12 +5808,13 @@ History:
 
 - **Code:** `scripts/layout/layout.ts`
 - **Related:** `tool.dependency-rules`
-- **Why:** A relative import across packages skips the dependency rules and breaks once published.
+- **Why:** A relative import across packages skips the dependency rules and breaks once published, which only shipped code is. Starting a worker was an example of what tests and fixtures may reach for, not a limit: a fixture may also import another package's source, such as a plugin it builds with when a dependency on that package would make a workspace cycle.
 
 History:
 
 - 2026-11-21 · decided · [ADR 0021 · 4. Tests and fixtures](../../docs/adr/0021-source-layout-and-entry-points.md#4-tests-and-fixtures) · A relative import across packages skips the dependency rules and breaks once published.
 - 2026-11-21 · built · [#349](https://github.com/isoloop/isoloop/issues/349) · The layout checks.
+- 2026-12-09 · clarified · [ADR 0021 · 4. Tests and fixtures](../../docs/adr/0021-source-layout-and-entry-points.md#4-tests-and-fixtures) · A relative import across packages skips the dependency rules and breaks once published, which only shipped code is. Starting a worker was an example of what tests and fixtures may reach for, not a limit: a fixture may also import another package's source, such as a plugin it builds with when a dependency on that package would make a workspace cycle. Before: Shipped code never uses a relative path to leave its package; it imports other packages by name. Tests and fixtures may, to start another package's worker.
 
 ### `tool.moves-keep-names`
 
