@@ -312,7 +312,7 @@ describe('isolates from Module Federation remotes', () => {
   // format: for a chunk with CSS it adds a `<link>` to the page when there is
   // a `document`, which the worker's DOM can't do, so the guide says to keep
   // CSS imports out of an Rsbuild remote's isolates. A bump of the bundler or
-  // the federation runtime that changes it fails here (ADR 0027, point 8).
+  // the federation runtime that changes it fails here (ADR 0027, point 9).
   it("crashes the Rsbuild remote's isolate that imports CSS, in a surface", async () => {
     const k = kernel();
     const crashes: string[] = [];
