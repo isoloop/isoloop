@@ -187,6 +187,8 @@ function holdPort(
       for (const msg of held.held.splice(0)) h(msg);
     },
     close() {
+      // What a closed port buffered is dropped: its isolate was stopped before the broker took it.
+      held.held.length = 0;
       port.close();
     },
   };
@@ -261,14 +263,22 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
   let currentStorage: LogStorage | undefined;
   /** Control messages that arrived before the broker, replayed in order. */
   const early: HostToBus[] = [];
-  /** Ports attached before the broker: they buffer what their isolate sends. */
+  /**
+   * Ports attached before the broker, by the port each `attach` brought: they
+   * buffer what their isolate sends. Keyed by port, not id, so a replayed
+   * `attach` takes its own port even when the id was detached and attached
+   * again before boot (#648).
+   */
+  const heldPorts = new Map<MessagePort, HeldPort>();
+  /** Each id's latest port attached before the broker, closed by a `detach` or a later `attach`. */
   const ports = new Map<string, HeldPort>();
   let earlyPublishes = 0;
 
   const fatal = (f: Failure): void => {
     failed = true;
     post({ v: 1, t: 'error', p: { message: f.message, fatal: true, code: f.code } });
-    for (const p of ports.values()) p.close();
+    for (const p of heldPorts.values()) p.close();
+    heldPorts.clear();
     ports.clear();
     early.length = 0;
   };
@@ -278,8 +288,9 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
       case 'boot':
         return;
       case 'attach': {
-        const port = ports.get(msg.p.isolateId) ?? held(msg.p.port);
-        ports.delete(msg.p.isolateId);
+        const port = heldPorts.get(msg.p.port) ?? held(msg.p.port);
+        heldPorts.delete(msg.p.port);
+        if (ports.get(msg.p.isolateId) === port) ports.delete(msg.p.isolateId);
         b.attach(msg.p.isolateId, msg.p.grants, port, {
           reattach: msg.p.reattach ?? false,
           ...(msg.p.pool === undefined ? {} : { pool: msg.p.pool }),
@@ -429,10 +440,13 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
   /** Before the broker: keep what can wait, hold ports, reject publishes past the limit. */
   const wait = (msg: HostToBus): void => {
     switch (msg.t) {
-      case 'attach':
+      case 'attach': {
         ports.get(msg.p.isolateId)?.close();
-        ports.set(msg.p.isolateId, held(msg.p.port));
+        const port = held(msg.p.port);
+        heldPorts.set(msg.p.port, port);
+        ports.set(msg.p.isolateId, port);
         break;
+      }
       case 'detach':
         ports.get(msg.p.isolateId)?.close();
         ports.delete(msg.p.isolateId);
