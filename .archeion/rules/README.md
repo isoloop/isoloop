@@ -714,6 +714,7 @@ History:
 ### `bus.kernel-respond`
 
 - **Change it:** `kernel.respond`
+- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/bus/controller.ts`
 - **Related:** `bus.respond-handler`, `bus.respond-crosses-main-thread`, `agent.kernel-request`, `tauri.expose-commands`
 - **Old ids:** `tauri.kernel-respond`
 - **Why:** M9 Large-file editor's main-thread engine has to answer `results.page` in `0.3.0`, ahead of M12 Tauri, and the API is generic.
@@ -722,58 +723,70 @@ History:
 
 - 2026-11-18 · proposed · [ADR 0022 · 2. kernel.respond: the host answers requestable topics](../../docs/adr/0022-tauri.md#2-kernelrespond-the-host-answers-requestable-topics) · Tauri's `invoke` needs `window`, and today nothing on the host can answer a request; it also serves other main-thread-only APIs.
 - 2026-12-09 · decided · [ADR 0030 · 1. The call and its handler](../../docs/adr/0030-kernel-respond.md#1-the-call-and-its-handler) · M9 Large-file editor's main-thread engine has to answer `results.page` in `0.3.0`, ahead of M12 Tauri, and the API is generic. Before: `kernel.respond(topic, handler)` lets the host answer a requestable topic, with the topic's schemas, grants, timeouts and `no_responder`. It adds no grant and doesn't change the isolate seam.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-handler`
 
 - **Change it:** `kernel.respond`
+- **Code:** `packages/host/src/kernel/kernel.ts`
 - **Related:** `bus.kernel-respond`, `bus.respond-signal`
 - **Why:** The handler needs `id` to stay idempotent and `via` to refuse or log agent calls, and the usual handler stays one line.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 1. The call and its handler](../../docs/adr/0030-kernel-respond.md#1-the-call-and-its-handler) · The handler needs `id` to stay idempotent and `via` to refuse or log agent calls, and the usual handler stays one line.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-topic-checks`
 
 - **Errors and events:** `forbidden`, `bus_unavailable`, `unknown_topic`, `not_requestable`
+- **Code:** `packages/host/src/kernel/kernel.ts`
 - **Related:** `bus.respond-one-per-topic`, `bus.respond-refuses-agent-tools`, `agent.request-errors`
 - **Why:** Respond is the other half of `request`, so both sides get the same codes, and a mistake shows at the call instead of as callers timing out.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 2. Checks at the call](../../docs/adr/0030-kernel-respond.md#2-checks-at-the-call) · Respond is the other half of `request`, so both sides get the same codes, and a mistake shows at the call instead of as callers timing out.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-one-per-topic`
 
 - **Errors and events:** `invalid`
+- **Code:** `packages/host/src/kernel/kernel.ts`
 - **Related:** `bus.respond-off-frees-topic`
 - **Why:** Two host handlers would both run on every request, and a silent replace would let a library and the app take each other's topic.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 2. Checks at the call](../../docs/adr/0030-kernel-respond.md#2-checks-at-the-call) · Two host handlers would both run on every request, and a silent replace would let a library and the app take each other's topic.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-refuses-agent-tools`
 
 - **Errors and events:** `invalid`
+- **Code:** `packages/host/src/kernel/kernel.ts`
 - **Related:** `agent.no-register-tool-api`, `agent.kernel-tools`
 - **Why:** ADR 0018 rejected a host-side tool handler, because it would run agent calls on the main thread.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 2. Checks at the call](../../docs/adr/0030-kernel-respond.md#2-checks-at-the-call) · ADR 0018 rejected a host-side tool handler, because it would run agent calls on the main thread.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-own-connection`
 
+- **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `bus.host-subscriptions`, `bus.respond-crosses-main-thread`
 - **Why:** The broker already takes a reply from any connection it delivered the request to, so neither the protocol nor the broker changes.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 3. The reply goes out on the responder's own connection](../../docs/adr/0030-kernel-respond.md#3-the-reply-goes-out-on-the-responders-own-connection) · The broker already takes a reply from any connection it delivered the request to, so neither the protocol nor the broker changes.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-crosses-main-thread`
 
+- **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `bus.no-main-thread-routing`, `bus.respond-own-connection`
 - **Old ids:** `tauri.respond-crosses-main-thread`
 - **Why:** It's a host consumer the app asked for, like `kernel.subscribe`, so ADR 0005 holds.
@@ -782,161 +795,196 @@ History:
 
 - 2026-11-18 · proposed · [ADR 0022 · 2. kernel.respond: the host answers requestable topics](../../docs/adr/0022-tauri.md#2-kernelrespond-the-host-answers-requestable-topics) · It's a host consumer the app chose, like `kernel.subscribe`.
 - 2026-12-09 · decided · [ADR 0030 · 3. The reply goes out on the responder's own connection](../../docs/adr/0030-kernel-respond.md#3-the-reply-goes-out-on-the-responders-own-connection) · It's a host consumer the app asked for, like `kernel.subscribe`, so ADR 0005 holds.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-host-request-through-bus`
 
+- **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `agent.kernel-request`
 - **Why:** One path keeps the schema checks, the record in the log for inspection and taps, and timeouts and `via`; a shortcut in the kernel would skip them all.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 4. Requests take the bus's usual path](../../docs/adr/0030-kernel-respond.md#4-requests-take-the-buss-usual-path) · One path keeps the schema checks, the record in the log for inspection and taps, and timeouts and `via`; a shortcut in the kernel would skip them all.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-every-handler-runs`
 
+- **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `bus.respond-one-per-topic`
 - **Why:** No special rule: the host's connection is one more recipient, so the broker doesn't change, and one responder per topic stays the usual case.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 4. Requests take the bus's usual path](../../docs/adr/0030-kernel-respond.md#4-requests-take-the-buss-usual-path) · No special rule: the host's connection is one more recipient, so the broker doesn't change, and one responder per topic stays the usual case.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-handler-throws`
 
+- **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `bus.respond-handler`, `bus.respond-signal`
 - **Why:** After the abort the reply is dropped whatever the handler does, so the log reported nothing the app can act on.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 4. Requests take the bus's usual path](../../docs/adr/0030-kernel-respond.md#4-requests-take-the-buss-usual-path) · The protocol has no error reply and an isolate's failing handler behaves the same; an app returns a failure as a value its `reply` schema allows.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 - 2026-12-10 · amended · [ADR 0030 · Amended: a failure after the signal aborted isn't logged (2026-12-10)](../../docs/adr/0030-kernel-respond.md#amended-a-failure-after-the-signal-aborted-isnt-logged-2026-12-10) · After the abort the reply is dropped whatever the handler does, so the log reported nothing the app can act on. Before: A `kernel.respond` handler that throws or rejects is logged with `console.error` and sends no reply, so its caller times out.
 
 ### `bus.host-responder-counts`
 
 - **Errors and events:** `no_responder`
+- **Code:** `packages/host/src/kernel/kernel.ts`
 - **Related:** `agent.no-responder`, `bus.host-subscriptions`, `bus.respond-bound-first`
 - **Why:** While the bus restarts, the host's requests are queued and the responder is bound again first, so a request made then is answered.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 5. A host responder counts for no_responder](../../docs/adr/0030-kernel-respond.md#5-a-host-responder-counts-for-no_responder) · While the bus restarts, the host's requests are queued and the responder is bound again first, so a request made then is answered.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-concurrent`
 
+- **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `bus.respond-commit-before-running`
 - **Why:** A slow request shouldn't hold up the ones behind it; unlike an isolate's subscription, which runs one record at a time.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 6. Handlers run at once](../../docs/adr/0030-kernel-respond.md#6-handlers-run-at-once) · A slow request shouldn't hold up the ones behind it; unlike an isolate's subscription, which runs one record at a time.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-commit-before-running`
 
+- **Code:** `packages/host/src/bus/controller.ts`, `packages/host/src/bus/respond.ts`
 - **Related:** `bus.respond-hung-handler`, `bus.combined-commits`
 - **Why:** A commit is a prefix and gives back credit, so committing past a running handler would remove the bound on how many run at once.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 6. Handlers run at once](../../docs/adr/0030-kernel-respond.md#6-handlers-run-at-once) · A commit is a prefix and gives back credit, so committing past a running handler would remove the bound on how many run at once.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-hung-handler`
 
+- **Code:** `packages/host/src/bus/controller.ts`, `packages/host/src/bus/respond.ts`
 - **Related:** `bus.respond-commit-before-running`, `bus.respond-off-no-timer`
 - **Why:** It's the cost of bounding the handlers that run at once; handlers must settle and watch `signal`.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 6. Handlers run at once](../../docs/adr/0030-kernel-respond.md#6-handlers-run-at-once) · It's the cost of bounding the handlers that run at once; handlers must settle and watch `signal`.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-off`
 
+- **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `bus.respond-off-frees-topic`, `bus.respond-off-drops-offsets`, `bus.respond-off-no-timer`
 - **Why:** Callers in flight get the answer they were already owed instead of waiting out their timeout.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 7. Stopping a responder](../../docs/adr/0030-kernel-respond.md#7-stopping-a-responder) · Callers in flight get the answer they were already owed instead of waiting out their timeout.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-off-frees-topic`
 
+- **Code:** `packages/host/src/kernel/kernel.ts`
 - **Related:** `bus.respond-one-per-topic`
 - **Why:** Replacing a responder is `off()` then `respond`, with no wait.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 7. Stopping a responder](../../docs/adr/0030-kernel-respond.md#7-stopping-a-responder) · Replacing a responder is `off()` then `respond`, with no wait.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-off-drops-offsets`
 
+- **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `bus.host-subscriptions`
 - **Why:** The broker refuses a commit after the unsubscribe, and the offsets are dropped at detach as a `kernel.subscribe` connection's are.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 7. Stopping a responder](../../docs/adr/0030-kernel-respond.md#7-stopping-a-responder) · The broker refuses a commit after the unsubscribe, and the offsets are dropped at detach as a `kernel.subscribe` connection's are.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-off-no-timer`
 
+- **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `bus.respond-hung-handler`, `bus.respond-signal`
 - **Why:** A fixed drain time could drop a reply promised to a caller with a longer timeout, and the delivery doesn't carry each request's deadline.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 7. Stopping a responder](../../docs/adr/0030-kernel-respond.md#7-stopping-a-responder) · A fixed drain time could drop a reply promised to a caller with a longer timeout, and the delivery doesn't carry each request's deadline.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-bound-first`
 
+- **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `bus.respond-from-latest`, `bus.respond-old-replies-dropped`
 - **Why:** A request re-sent by the host or an isolate then reaches a responder that reads from `latest`.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 8. Bus restarts](../../docs/adr/0030-kernel-respond.md#8-bus-restarts) · A request re-sent by the host or an isolate then reaches a responder that reads from `latest`.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-old-replies-dropped`
 
+- **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `bus.respond-signal`, `bus.respond-idempotent`
 - **Why:** The broker matches a reply by topic, offset and recipient only, and a memory topic's offsets start again from 0 on a new bus.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 8. Bus restarts](../../docs/adr/0030-kernel-respond.md#8-bus-restarts) · The broker matches a reply by topic, offset and recipient only, and a memory topic's offsets start again from 0 on a new bus.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-idempotent`
 
+- **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `agent.idempotent-handlers`
 - **Why:** The old bus's delivery and the re-sent request both reach the handler; delivery is at least once.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 8. Bus restarts](../../docs/adr/0030-kernel-respond.md#8-bus-restarts) · The old bus's delivery and the re-sent request both reach the handler; delivery is at least once.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-signal`
 
+- **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `bus.respond-handler`, `bus.respond-off-no-timer`
 - **Why:** It aborts exactly when the reply can no longer be delivered; the broker doesn't tell recipients when a caller gives up.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 9. The handler's signal](../../docs/adr/0030-kernel-respond.md#9-the-handlers-signal) · It aborts exactly when the reply can no longer be delivered; the broker doesn't tell recipients when a caller gives up.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-from-latest`
 
+- **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `bus.respond-bound-first`, `bus.respond-first-commit-gap`
 - **Why:** Reading from `earliest` would hand answered and expired requests to the handler again; calling `respond` before spawning isolates that request avoids the gap.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 10. Reading from latest, and the gap before the first commit](../../docs/adr/0030-kernel-respond.md#10-reading-from-latest-and-the-gap-before-the-first-commit) · Reading from `earliest` would hand answered and expired requests to the handler again; calling `respond` before spawning isolates that request avoids the gap.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-first-commit-gap`
 
+- **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `bus.respond-from-latest`
 - **Why:** An accepted limit: a reattached subscription with no commit starts again at `latest`, and closing the window belongs in the broker.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 10. Reading from latest, and the gap before the first commit](../../docs/adr/0030-kernel-respond.md#10-reading-from-latest-and-the-gap-before-the-first-commit) · An accepted limit: a reattached subscription with no commit starts again at `latest`, and closing the window belongs in the broker.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.reserved-ids`
 
@@ -3531,7 +3579,7 @@ Tools on topics and the transports that expose them to agents. Prefix `agent`.
 | `agent.request-via` | A host request record carries `req: { from: 'host', id, via? }`. `via` is one of `'mcp'`, `'webmcp'` or `'builder'`, and any other value rejects with `invalid`. It's a self-declared label for logging and policy, never for authorisation. |  | active, experimental | since `0.1.0` |
 | `agent.restart-wait` | A request waits in its topic's log, so an isolate that restarts within the timeout gets the call when it resubscribes, and replies. |  | active, experimental | since `0.1.0` |
 | `agent.dropped` | When retention removes a request record before the bus delivered it to any subscriber, the bus answers that caller at once with `BusError('dropped')`. It applies to an isolate's `bus.request` too. |  | active | since `0.1.0` |
-| `agent.no-responder` | Before sending a `kernel.request`, the host checks that at least one isolate could answer: its grants allow subscribing and it isn't `stopped` or `failed`. With none, the call fails at once with `no_responder`. An isolate's own `bus.request` gets no such check. |  | active, experimental | since `0.1.0` |
+| `agent.no-responder` | Before sending a `kernel.request`, the host checks that something could answer: a host responder on the topic, from its `kernel.respond` call until its `off()`, or an isolate whose grants allow subscribing and that isn't `stopped` or `failed`. With none, the call fails at once with `no_responder`. An isolate's own `bus.request` gets no such check. |  | active, experimental | since `0.1.0` |
 | `agent.idempotent-handlers` | A tool handler must check `req.id` before doing its work, because a crash between its side effect and its reply delivers the record again. |  | active, experimental | since `0.1.0` |
 | `agent.dev-mcp-entry` | `connectDevMCP(kernel, { url, token })` from `@isoloop/host/dev-mcp` dials the `isoloop mcp` CLI's WebSocket and sends requests with `via: 'mcp'`. | `ws://127.0.0.1:4317` | active, experimental | since `0.1.0` |
 | `agent.dev-mcp-pairing` | The `isoloop mcp` CLI accepts a page only with its token, printed on stderr each run or fixed through `ISOLOOP_MCP_TOKEN`, and only from an `Origin` matching `--origin`. | `--origin http://localhost:*` | active, experimental | since `0.1.0` |
@@ -3757,13 +3805,15 @@ History:
 - **Errors and events:** `no_responder`
 - **Code:** `packages/host/src/kernel/kernel.ts`
 - **Related:** `bus.host-responder-counts`
-- **Why:** Ten seconds of silence when every responder has given up looks like a hang, and the host already knows.
+- **Why:** The host can answer requests itself with `kernel.respond`, so a request it would answer isn't refused.
 
 History:
 
 - 2026-11-17 · decided · [ADR 0018 · 6. no_responder at once](../../docs/adr/0018-tools-for-agents.md#6-no_responder-at-once) · Ten seconds of silence when every responder has given up looks like a hang, and the host already knows.
 - 2026-11-18 · built · [#242](https://github.com/isoloop/isoloop/issues/242) · M4a task 4.
 - 2026-11-23 · shipped · [v0.1.0](https://github.com/isoloop/isoloop/releases/tag/v0.1.0) · First released in 0.1.0.
+- 2026-12-09 · amended · [ADR 0030 · 5. A host responder counts for no_responder](../../docs/adr/0030-kernel-respond.md#5-a-host-responder-counts-for-no_responder) · The host can answer requests itself with `kernel.respond`, so a request it would answer isn't refused. Before: Before sending a `kernel.request`, the host checks that at least one isolate could answer: its grants allow subscribing and it isn't `stopped` or `failed`. With none, the call fails at once with `no_responder`. An isolate's own `bus.request` gets no such check.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.request` counts host responders.
 
 ### `agent.idempotent-handlers`
 
