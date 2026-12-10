@@ -177,8 +177,8 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 255,
-          "end_line": 261,
+          "line": 256,
+          "end_line": 262,
           "label": "imports the isolate module",
           "anchor": "mod = await import(/* @vite-ignore */ init.src);"
         }
@@ -243,8 +243,8 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 332,
-          "end_line": 356,
+          "line": 334,
+          "end_line": 358,
           "label": "pool init, built-ins frozen first",
           "anchor": "const name = msg.isolate;"
         },
@@ -293,8 +293,8 @@
         },
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1287,
-          "end_line": 1311,
+          "line": 1308,
+          "end_line": 1332,
           "label": "persistent values must encode",
           "anchor": "#check(name: string, r: Validated | undefined, persistent = false): CallResult {"
         }
@@ -310,22 +310,22 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1095,
-          "end_line": 1151,
+          "line": 1114,
+          "end_line": 1170,
           "label": "publish gates",
           "anchor": "#publish("
         },
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1183,
-          "end_line": 1222,
+          "line": 1202,
+          "end_line": 1241,
           "label": "dedup, check, append, fan out",
           "anchor": "#finish(name: string, topic: Topic, p: Pending): void {"
         },
         {
           "path": "packages/bus/src/server/server.ts",
-          "line": 465,
-          "end_line": 472,
+          "line": 498,
+          "end_line": 505,
           "label": "the bus worker's beat",
           "anchor": "const startBeat = (everyMs: number): void => {"
         }
@@ -341,8 +341,8 @@
       "sources": [
         {
           "path": "packages/bus/src/server/server.ts",
-          "line": 554,
-          "end_line": 568,
+          "line": 587,
+          "end_line": 601,
           "label": "OPFS or the memory fallback",
           "anchor": "const persistent = p.topics.some((t) => t.durability === 'persistent');"
         },

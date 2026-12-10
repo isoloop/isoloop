@@ -4,6 +4,7 @@
 // all three engines.
 import { createKernel, type Kernel, type KernelEvents } from '@isoloop/host';
 import { afterEach, describe, expect, inject, it, vi } from 'vitest';
+import { CHANNEL } from '../__fixtures__/remotes/lazy/channel';
 import { mfSource } from '../index';
 
 const bootstrap = `${new URL('../../../runtime/src/bootstrap.ts', import.meta.url).href}?worker_file&type=module`;
@@ -68,7 +69,13 @@ function visual(k: Kernel) {
   const subWarnings = (id: string) => shown(id, 'sub-warnings');
   const nover = (id: string) => shown(id, 'nover');
   const noverWarnings = (id: string) => shown(id, 'nover-warnings');
-  return { spawn, text, warnings, sub, subWarnings, nover, noverWarnings };
+  return { spawn, shown, text, warnings, sub, subWarnings, nover, noverWarnings };
+}
+
+/** The computed colour of what the first surface shows with class `cls`. */
+function colorOf(cls: string): string | undefined {
+  const el = document.querySelector('iso-surface')?.shadowRoot?.querySelector(`.${cls}`);
+  return el ? getComputedStyle(el).color : undefined;
 }
 
 async function crashOf(src: string): Promise<string> {
@@ -261,6 +268,102 @@ describe('isolates from Module Federation remotes', () => {
           ? ''
           : `mf: remote "${remote}" brought "iso-fixture-probe" 1.0.0, and the loader provides ${mine}; ${uses}`,
     });
+  });
+
+  // A lazy import in the remote's isolate whose chunk has dependencies (a
+  // chunk with imports, and CSS): Vite's preload helper looks for the page's
+  // document for those, which an isolate's worker doesn't have. The remote is
+  // built with `isoloop()`, as the guide's config is, so the import goes
+  // straight to the chunk, in a surface and headless.
+  it.each([
+    ['in a surface', true],
+    ['headless', false],
+  ])("loads the Vite remote's lazy chunks with dependencies, %s", async (_, inSurface) => {
+    const k = kernel();
+    const crashes: string[] = [];
+    k.on('isolate:crash', (e) => crashes.push(e.message));
+    const posted: unknown[] = [];
+    const channel = new BroadcastChannel(CHANNEL);
+    channel.addEventListener('message', (e: MessageEvent) => posted.push(e.data));
+    try {
+      const { spawn, shown } = visual(k);
+      if (inSurface) spawn('L', 'mf:vite/Lazy.isolate');
+      else k.spawn({ id: 'L', src: 'mf:vite/Lazy.isolate' });
+      // The message can come before the surface shows what the isolate rendered.
+      const done = () => posted.length > 0 && (!inSurface || shown('L', 'lazy') !== undefined);
+      await until(() => done() || crashes.length > 0);
+      expect(crashes).toEqual([]);
+      const got = 'a:shared+b:shared+styled';
+      expect(posted).toEqual([{ visual: inSurface, got }]);
+      if (inSurface) {
+        expect(shown('L', 'lazy')).toBe(got);
+        // The chunk loaded, but the CSS it imports isn't applied in an isolate.
+        const el = document.querySelector('iso-surface')?.shadowRoot?.querySelector('.lazy');
+        expect(el).toBeInstanceOf(Element);
+        // look.css sets `rebeccapurple`.
+        if (el) expect(getComputedStyle(el).color).not.toBe('rgb(102, 51, 153)');
+      }
+    } finally {
+      channel.close();
+    }
+  });
+
+  // Pins Rsbuild's CSS runtime, as the `var` entry's refusal pins its entry
+  // format: for a chunk with CSS it adds a `<link>` to the page when there is
+  // a `document`, which the worker's DOM can't do, so the guide says to keep
+  // CSS imports out of an Rsbuild remote's isolates. A bump of the bundler or
+  // the federation runtime that changes it fails here (ADR 0027, point 8).
+  it("crashes the Rsbuild remote's isolate that imports CSS, in a surface", async () => {
+    const k = kernel();
+    const crashes: string[] = [];
+    k.on('isolate:crash', (e) => crashes.push(e.message));
+    visual(k).spawn('S', 'mf:rsbuild/Styled.isolate');
+    await until(() => crashes.length > 0);
+    // On load, from the CSS the exposed module imports statically.
+    expect(crashes).toEqual([expect.stringContaining('could not load ./Styled.isolate')]);
+    expect(crashes[0]).toContain('document.getElementsByTagName is not a function');
+  });
+
+  // The same, for CSS that only a lazy chunk imports: the `import()` fails.
+  it("crashes the Rsbuild remote's isolate that lazy-imports CSS, in a surface", async () => {
+    const k = kernel();
+    const crashes: string[] = [];
+    k.on('isolate:crash', (e) => crashes.push(e.message));
+    visual(k).spawn('L', 'mf:rsbuild/Lazy.isolate');
+    await until(() => crashes.length > 0);
+    expect(crashes).toEqual([expect.stringContaining('start() threw')]);
+    expect(crashes[0]).toContain('document.getElementsByTagName is not a function');
+  });
+
+  // With no `document` in the worker, Rsbuild's CSS runtime does nothing.
+  it('loads that isolate headless, in a worker of its own', async () => {
+    const k = kernel();
+    const crashes: string[] = [];
+    k.on('isolate:crash', (e) => crashes.push(e.message));
+    const posted: unknown[] = [];
+    const channel = new BroadcastChannel(CHANNEL);
+    channel.addEventListener('message', (e: MessageEvent) => posted.push(e.data));
+    try {
+      k.spawn({ id: 'S', src: 'mf:rsbuild/Styled.isolate' });
+      await until(() => posted.length > 0 || crashes.length > 0);
+      expect(crashes).toEqual([]);
+      expect(posted).toEqual([{ visual: false, got: 'styled' }]);
+    } finally {
+      channel.close();
+    }
+  });
+
+  it('applies CSS the Rsbuild remote imports as a string and passes to ctx.styles', async () => {
+    const k = kernel();
+    const crashes: string[] = [];
+    k.on('isolate:crash', (e) => crashes.push(e.message));
+    const { spawn, shown } = visual(k);
+    spawn('I', 'mf:rsbuild/Inline.isolate');
+    // static.css sets `rebeccapurple`.
+    await until(() => colorOf('static') === 'rgb(102, 51, 153)' || crashes.length > 0);
+    expect(crashes).toEqual([]);
+    expect(shown('I', 'static')).toBe('inline');
+    expect(colorOf('static')).toBe('rgb(102, 51, 153)');
   });
 
   it("doesn't claim a copy when an earlier remote already took the loader's", async () => {

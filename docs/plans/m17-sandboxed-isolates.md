@@ -16,7 +16,7 @@ An app can run an isolate whose code it doesn't trust in an opaque-origin sandbo
 
 **Depends on:**
 
-- **`kernel.respond`,** planned for `0.3.0` with [M9 Large-file editor](m9-large-file-editor.md) (row L6 and ADR 0030, in their own PR): requestable topics the host answers are how a sandboxed isolate reaches anything outside the bus.
+- **`kernel.respond`,** in `0.3.0` with [M9 Large-file editor](m9-large-file-editor.md), row L6 ([ADR 0030](../adr/0030-kernel-respond.md)): requestable topics the host answers are how a sandboxed isolate reaches anything outside the bus.
 - **[M11 Pure kernel core](m11-pure-kernel-core.md) and [M14 Big-file split](m14-big-file-split.md),** which run alongside `0.3.0` and change the same areas (next item).
 
 **Touches:** provisional, set at gate 2. Likely `packages/host` (the loader, worker start-up, pools) and `packages/balancer`, the same areas M11 and M14 restructure: the planning check for overlaps has to look at worker start-up, the loader, pools and the balancer.
@@ -27,7 +27,7 @@ ADR 0031 is still to be written. It goes to review as *Proposed* in its own PR. 
 
 - **Opt-in per isolate,** for example a manifest field `trust: 'first-party' | 'sandboxed'`. First-party stays the default.
 - **An opaque origin:** the loader creates a hidden frame with `sandbox="allow-scripts"` (no `allow-same-origin`), which starts the isolate's worker from a `blob:` URL. The worker can't read the host's cookies, storage or OPFS, and has no storage of its own.
-- **Input and output through the bus only:** requestable topics answered by the host with `kernel.respond` (planned for `0.3.0`, ADR 0030 in its own PR), checked by grants.
+- **Input and output through the bus only:** requestable topics answered by the host with `kernel.respond` (`0.3.0`, [ADR 0030](../adr/0030-kernel-respond.md)), checked by grants.
 - **Pools and the balancer stay within one tier.** For pooled isolates, sandboxing is per pool.
 - **Relay or hand over.** Design §11 says the frame "forwards the same protocol"; the starting point here is a frame that hands the worker's ports over after set-up, so no message passes through it afterwards. The ADR settles which one, and updates §11 to match.
 

@@ -16,46 +16,12 @@
     ]
   },
   {
-    "id": "tauri.kernel-respond",
-    "statement": "`kernel.respond(topic, handler)` lets the host answer a requestable topic, with the topic's schemas, grants, timeouts and `no_responder`. It adds no grant and doesn't change the isolate seam.",
-    "status": "proposed",
-    "experimental": true,
-    "knob": "`kernel.respond`",
-    "related": ["tauri.respond-crosses-main-thread", "tauri.expose-commands"],
-    "target": "0.4.0",
-    "keywords": ["compatibility", "grants", "requests", "schemas"],
-    "events": [
-      {
-        "type": "proposed",
-        "date": "2026-11-18",
-        "ref": "adr/0022#2-kernelrespond-the-host-answers-requestable-topics",
-        "why": "Tauri's `invoke` needs `window`, and today nothing on the host can answer a request; it also serves other main-thread-only APIs."
-      }
-    ]
-  },
-  {
-    "id": "tauri.respond-crosses-main-thread",
-    "statement": "Records of the topics the host responds to cross the main thread, and only those.",
-    "status": "proposed",
-    "experimental": true,
-    "target": "0.4.0",
-    "keywords": ["main-thread"],
-    "events": [
-      {
-        "type": "proposed",
-        "date": "2026-11-18",
-        "ref": "adr/0022#2-kernelrespond-the-host-answers-requestable-topics",
-        "why": "It's a host consumer the app chose, like `kernel.subscribe`."
-      }
-    ]
-  },
-  {
     "id": "tauri.expose-commands",
     "statement": "`exposeCommands(kernel, { topic: command })` answers each topic by `invoke`-ing its command. Isoloop's grant on the topic and Tauri's capability on the command both guard each call, and a command not listed can't be reached through the bus.",
     "status": "proposed",
     "experimental": true,
     "knob": "`exposeCommands`",
-    "related": ["tauri.kernel-respond"],
+    "related": ["bus.kernel-respond"],
     "target": "0.5.0",
     "keywords": ["grants"],
     "events": [

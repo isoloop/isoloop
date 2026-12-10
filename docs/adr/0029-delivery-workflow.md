@@ -140,6 +140,8 @@ All `0.3` work already started finishes the old way, PR by PR on `main`: M8 Watc
 
 M14 Big-file split is the first milestone on this workflow, taken into `0.3` at the end, after the M9 editor and the M8 W2 bus tasks. A review of how it went follows it, and any amendment it leads to is decided before the next milestone branch is cut.
 
+Clarified 2026-12-09: "the M9 editor" means the library rows of [M9 Large-file editor](../plans/m9-large-file-editor.md#tasks) (the rows numbered L in its task table), not its app rows. The app rows build the example in `isoloop/web`, which is tagged after `0.3.0`, so M14 Big-file split's branch doesn't wait for them. A library row that is a fix doesn't hold the branch either (decision 5).
+
 Rules: `tool.delivery-exempt-0-3`
 
 ## Settings

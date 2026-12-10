@@ -615,6 +615,30 @@ Topics, publishing, subscribing, requests and how records reach a reader. Prefix
 | `bus.grants-enforced` | The kernel hands an isolate's grants from its manifest to the bus worker when it attaches the isolate, and the bus worker enforces them. An isolate can't widen its own grants. |  | active | since `0.1.0` |
 | `bus.offsets-kept` | An isolate keeps its committed offsets when it stops, restarts or is suspended. |  | active | since `0.1.0` |
 | `bus.host-subscriptions` | Each `kernel.subscribe` is its own bus connection, named `isoloop:host:<n>`, that may subscribe to every topic and publish to none. Unsubscribing detaches it and drops its offsets. |  | active | since `0.1.0` |
+| `bus.kernel-respond` | `kernel.respond(topic, handler)` lets the host answer a requestable topic, with the topic's schemas, grants and timeouts, and returns `off()`. It adds no grant and doesn't change the isolate seam. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-handler` | A `kernel.respond` handler gets the request's value and `{ id, from, via, key, signal }`. What it returns, or what its promise resolves with, is the reply, checked against the topic's `reply` schema. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-topic-checks` | `kernel.respond` throws a `BusError` at once and registers nothing for a topic it can't answer, with `kernel.request`'s codes and order: `forbidden` for an `isoloop.*` topic, `bus_unavailable` without contracts, `unknown_topic`, then `not_requestable` for a topic with no `reply` schema. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-one-per-topic` | A topic has at most one host responder per kernel: a second `kernel.respond` on it throws `BusError('invalid')`. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-refuses-agent-tools` | `kernel.respond` throws `BusError('invalid')` for a topic exposed to agents, one listed in `kernel.tools()`. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-own-connection` | Each `kernel.respond` is its own bus connection, which subscribes to its topic and answers on the same port with the existing `reply` message. A reply appends no record. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-crosses-main-thread` | Records of the topics the host responds to cross the main thread, and only those. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-host-request-through-bus` | A `kernel.request` to a topic the host itself responds to takes the bus's usual path: the record is appended, delivered to the responder's connection and answered there. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-every-handler-runs` | With a host responder and isolate responders on one topic, every responder's handler runs on every request, and the first reply the bus receives settles it, valid or not. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-handler-throws` | A `kernel.respond` handler that throws or rejects is logged with `console.error` and sends no reply, so its caller times out. |  | decided, experimental | target `0.3.0` |
+| `bus.host-responder-counts` | `kernel.request`'s `no_responder` check counts a host responder on the topic, from its `kernel.respond` call until its `off()`, through bus restarts. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-concurrent` | A `kernel.respond` handler starts when its request arrives, so several run at once and their replies go out in any order. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-commit-before-running` | A respond connection commits every request before the oldest one still running, and never that one, so at most 1,000 requests from one bus are delivered to it and not yet settled. | `credit 1,000` | decided, experimental | target `0.3.0` |
+| `bus.respond-hung-handler` | A `kernel.respond` handler that never settles holds its connection's commit: about 1,000 later requests are still answered, then the responder gets nothing more until it settles. | `about 1,000 requests` | decided, experimental | target `0.3.0` |
+| `bus.respond-off` | `off()` from `kernel.respond` unsubscribes its topic at once, lets handlers already running send their replies, and detaches the connection when the last one settles. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-off-frees-topic` | A topic is free for a new `kernel.respond` as soon as `off()` returns, while the old connection's handlers finish. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-off-drops-offsets` | After `off()`, a respond connection sends no commits, and it detaches with its offsets dropped. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-off-no-timer` | After `off()`, a handler that never settles keeps its connection until it settles, until `kernel.destroy()`, or until the bus that delivered its request dies. There's no drain timer. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-bound-first` | After a bus restart, respond connections are bound to the new bus first: before the host's queued calls are sent, and before any other connection is bound again. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-old-replies-dropped` | The host drops a respond handler's reply to a request delivered by a bus that has since died, and never sends it to the new bus. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-idempotent` | A `kernel.respond` handler may run twice for one request after a bus restart, so it must be idempotent by `id` and treat a run still in progress as taken. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-signal` | A `kernel.respond` handler's `signal` aborts on `kernel.destroy()` and when the bus that delivered the request dies, and on nothing else. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-from-latest` | A respond connection subscribes from `latest`, so a request appended before its subscription is in place isn't delivered to it. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-first-commit-gap` | On a persistent requestable topic, if the bus dies before a respond connection's first commit reaches it, the requests already in the log aren't delivered to it again on the new bus. |  | decided, experimental | target `0.3.0` |
 | `bus.reserved-ids` | Isolate ids that start with `isoloop:` belong to the kernel, and `spawn` rejects them. |  | active | since `0.1.0` |
 | `bus.no-main-thread-routing` | We don't route records through a bus bridge on the main thread. |  | rejected |  |
 | `bus.no-broadcast-channel` | We don't carry bus traffic on a `BroadcastChannel`. |  | rejected |  |
@@ -630,6 +654,7 @@ Topics, publishing, subscribing, requests and how records reach a reader. Prefix
 | `bus.group-resume` | A consumer group that has committed resumes from its committed offset, whatever `from` says. `from` applies only before the group's first commit; a member joining a group that has members starts where the group is. |  | active | since `0.1.0` |
 | `bus.manual-commit` | With `autoCommit: false`, `commit(record)` settles that record and every record delivered before it on the subscription. |  | active | since `0.1.0` |
 | `bus.old-connection-commits` | A record delivered on an earlier connection, before a bus restart or a new `subscribe`, commits nothing when its handler settles it. It comes back through redelivery. |  | active | since `0.1.0` |
+| `bus.old-connection-replies` | A reply to a request delivered on an earlier bus connection, before a bus restart, is dropped by the bus client and resolves with no error. The request is answered again if it's delivered again. |  | decided | target `0.3.0` |
 | `bus.partial-delivery` | A group member that settles the first records of a delivery and then stops keeps those records committed: its commit carries how many records of the next delivery are settled. |  | active | since `0.1.0` |
 | `bus.no-attempt-limit` | A record that crashes every member before it's settled comes back to each of them until the kernel gives up on all of them. There is no limit on delivery attempts. |  | active | since `0.1.0` |
 | `bus.no-port-batching` | Messages sent on one port in one task aren't batched into one message. |  | rejected |  |
@@ -678,13 +703,239 @@ History:
 ### `bus.host-subscriptions`
 
 - **Code:** `packages/host/src/bus/controller.ts`
-- **Related:** `bus.reserved-ids`, `bus.direct-ports`
+- **Related:** `bus.reserved-ids`, `bus.direct-ports`, `bus.respond-own-connection`, `bus.host-responder-counts`
 - **Why:** The host reads records it asked for over its own port, without a bridge on the main thread for everyone else.
 
 History:
 
 - 2026-11-03 · decided · [ADR 0005 · Decision](../../docs/adr/0005-bus-topology-message-channels.md#decision) · The host reads records it asked for over its own port, without a bridge on the main thread for everyone else.
 - 2026-11-23 · shipped · [v0.1.0](https://github.com/isoloop/isoloop/releases/tag/v0.1.0) · First released in 0.1.0.
+
+### `bus.kernel-respond`
+
+- **Change it:** `kernel.respond`
+- **Related:** `bus.respond-handler`, `bus.respond-crosses-main-thread`, `agent.kernel-request`, `tauri.expose-commands`
+- **Old ids:** `tauri.kernel-respond`
+- **Why:** M9 Large-file editor's main-thread engine has to answer `results.page` in `0.3.0`, ahead of M12 Tauri, and the API is generic.
+
+History:
+
+- 2026-11-18 · proposed · [ADR 0022 · 2. kernel.respond: the host answers requestable topics](../../docs/adr/0022-tauri.md#2-kernelrespond-the-host-answers-requestable-topics) · Tauri's `invoke` needs `window`, and today nothing on the host can answer a request; it also serves other main-thread-only APIs.
+- 2026-12-09 · decided · [ADR 0030 · 1. The call and its handler](../../docs/adr/0030-kernel-respond.md#1-the-call-and-its-handler) · M9 Large-file editor's main-thread engine has to answer `results.page` in `0.3.0`, ahead of M12 Tauri, and the API is generic. Before: `kernel.respond(topic, handler)` lets the host answer a requestable topic, with the topic's schemas, grants, timeouts and `no_responder`. It adds no grant and doesn't change the isolate seam.
+
+### `bus.respond-handler`
+
+- **Change it:** `kernel.respond`
+- **Related:** `bus.kernel-respond`, `bus.respond-signal`
+- **Why:** The handler needs `id` to stay idempotent and `via` to refuse or log agent calls, and the usual handler stays one line.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 1. The call and its handler](../../docs/adr/0030-kernel-respond.md#1-the-call-and-its-handler) · The handler needs `id` to stay idempotent and `via` to refuse or log agent calls, and the usual handler stays one line.
+
+### `bus.respond-topic-checks`
+
+- **Errors and events:** `forbidden`, `bus_unavailable`, `unknown_topic`, `not_requestable`
+- **Related:** `bus.respond-one-per-topic`, `bus.respond-refuses-agent-tools`, `agent.request-errors`
+- **Why:** Respond is the other half of `request`, so both sides get the same codes, and a mistake shows at the call instead of as callers timing out.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 2. Checks at the call](../../docs/adr/0030-kernel-respond.md#2-checks-at-the-call) · Respond is the other half of `request`, so both sides get the same codes, and a mistake shows at the call instead of as callers timing out.
+
+### `bus.respond-one-per-topic`
+
+- **Errors and events:** `invalid`
+- **Related:** `bus.respond-off-frees-topic`
+- **Why:** Two host handlers would both run on every request, and a silent replace would let a library and the app take each other's topic.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 2. Checks at the call](../../docs/adr/0030-kernel-respond.md#2-checks-at-the-call) · Two host handlers would both run on every request, and a silent replace would let a library and the app take each other's topic.
+
+### `bus.respond-refuses-agent-tools`
+
+- **Errors and events:** `invalid`
+- **Related:** `agent.no-register-tool-api`, `agent.kernel-tools`
+- **Why:** ADR 0018 rejected a host-side tool handler, because it would run agent calls on the main thread.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 2. Checks at the call](../../docs/adr/0030-kernel-respond.md#2-checks-at-the-call) · ADR 0018 rejected a host-side tool handler, because it would run agent calls on the main thread.
+
+### `bus.respond-own-connection`
+
+- **Related:** `bus.host-subscriptions`, `bus.respond-crosses-main-thread`
+- **Why:** The broker already takes a reply from any connection it delivered the request to, so neither the protocol nor the broker changes.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 3. The reply goes out on the responder's own connection](../../docs/adr/0030-kernel-respond.md#3-the-reply-goes-out-on-the-responders-own-connection) · The broker already takes a reply from any connection it delivered the request to, so neither the protocol nor the broker changes.
+
+### `bus.respond-crosses-main-thread`
+
+- **Related:** `bus.no-main-thread-routing`, `bus.respond-own-connection`
+- **Old ids:** `tauri.respond-crosses-main-thread`
+- **Why:** It's a host consumer the app asked for, like `kernel.subscribe`, so ADR 0005 holds.
+
+History:
+
+- 2026-11-18 · proposed · [ADR 0022 · 2. kernel.respond: the host answers requestable topics](../../docs/adr/0022-tauri.md#2-kernelrespond-the-host-answers-requestable-topics) · It's a host consumer the app chose, like `kernel.subscribe`.
+- 2026-12-09 · decided · [ADR 0030 · 3. The reply goes out on the responder's own connection](../../docs/adr/0030-kernel-respond.md#3-the-reply-goes-out-on-the-responders-own-connection) · It's a host consumer the app asked for, like `kernel.subscribe`, so ADR 0005 holds.
+
+### `bus.respond-host-request-through-bus`
+
+- **Related:** `agent.kernel-request`
+- **Why:** One path keeps the schema checks, the record in the log for inspection and taps, and timeouts and `via`; a shortcut in the kernel would skip them all.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 4. Requests take the bus's usual path](../../docs/adr/0030-kernel-respond.md#4-requests-take-the-buss-usual-path) · One path keeps the schema checks, the record in the log for inspection and taps, and timeouts and `via`; a shortcut in the kernel would skip them all.
+
+### `bus.respond-every-handler-runs`
+
+- **Related:** `bus.respond-one-per-topic`
+- **Why:** No special rule: the host's connection is one more recipient, so the broker doesn't change, and one responder per topic stays the usual case.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 4. Requests take the bus's usual path](../../docs/adr/0030-kernel-respond.md#4-requests-take-the-buss-usual-path) · No special rule: the host's connection is one more recipient, so the broker doesn't change, and one responder per topic stays the usual case.
+
+### `bus.respond-handler-throws`
+
+- **Related:** `bus.respond-handler`
+- **Why:** The protocol has no error reply and an isolate's failing handler behaves the same; an app returns a failure as a value its `reply` schema allows.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 4. Requests take the bus's usual path](../../docs/adr/0030-kernel-respond.md#4-requests-take-the-buss-usual-path) · The protocol has no error reply and an isolate's failing handler behaves the same; an app returns a failure as a value its `reply` schema allows.
+
+### `bus.host-responder-counts`
+
+- **Errors and events:** `no_responder`
+- **Related:** `agent.no-responder`, `bus.host-subscriptions`, `bus.respond-bound-first`
+- **Why:** While the bus restarts, the host's requests are queued and the responder is bound again first, so a request made then is answered.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 5. A host responder counts for no_responder](../../docs/adr/0030-kernel-respond.md#5-a-host-responder-counts-for-no_responder) · While the bus restarts, the host's requests are queued and the responder is bound again first, so a request made then is answered.
+
+### `bus.respond-concurrent`
+
+- **Related:** `bus.respond-commit-before-running`
+- **Why:** A slow request shouldn't hold up the ones behind it; unlike an isolate's subscription, which runs one record at a time.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 6. Handlers run at once](../../docs/adr/0030-kernel-respond.md#6-handlers-run-at-once) · A slow request shouldn't hold up the ones behind it; unlike an isolate's subscription, which runs one record at a time.
+
+### `bus.respond-commit-before-running`
+
+- **Related:** `bus.respond-hung-handler`, `bus.combined-commits`
+- **Why:** A commit is a prefix and gives back credit, so committing past a running handler would remove the bound on how many run at once.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 6. Handlers run at once](../../docs/adr/0030-kernel-respond.md#6-handlers-run-at-once) · A commit is a prefix and gives back credit, so committing past a running handler would remove the bound on how many run at once.
+
+### `bus.respond-hung-handler`
+
+- **Related:** `bus.respond-commit-before-running`, `bus.respond-off-no-timer`
+- **Why:** It's the cost of bounding the handlers that run at once; handlers must settle and watch `signal`.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 6. Handlers run at once](../../docs/adr/0030-kernel-respond.md#6-handlers-run-at-once) · It's the cost of bounding the handlers that run at once; handlers must settle and watch `signal`.
+
+### `bus.respond-off`
+
+- **Related:** `bus.respond-off-frees-topic`, `bus.respond-off-drops-offsets`, `bus.respond-off-no-timer`
+- **Why:** Callers in flight get the answer they were already owed instead of waiting out their timeout.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 7. Stopping a responder](../../docs/adr/0030-kernel-respond.md#7-stopping-a-responder) · Callers in flight get the answer they were already owed instead of waiting out their timeout.
+
+### `bus.respond-off-frees-topic`
+
+- **Related:** `bus.respond-one-per-topic`
+- **Why:** Replacing a responder is `off()` then `respond`, with no wait.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 7. Stopping a responder](../../docs/adr/0030-kernel-respond.md#7-stopping-a-responder) · Replacing a responder is `off()` then `respond`, with no wait.
+
+### `bus.respond-off-drops-offsets`
+
+- **Related:** `bus.host-subscriptions`
+- **Why:** The broker refuses a commit after the unsubscribe, and the offsets are dropped at detach as a `kernel.subscribe` connection's are.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 7. Stopping a responder](../../docs/adr/0030-kernel-respond.md#7-stopping-a-responder) · The broker refuses a commit after the unsubscribe, and the offsets are dropped at detach as a `kernel.subscribe` connection's are.
+
+### `bus.respond-off-no-timer`
+
+- **Related:** `bus.respond-hung-handler`, `bus.respond-signal`
+- **Why:** A fixed drain time could drop a reply promised to a caller with a longer timeout, and the delivery doesn't carry each request's deadline.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 7. Stopping a responder](../../docs/adr/0030-kernel-respond.md#7-stopping-a-responder) · A fixed drain time could drop a reply promised to a caller with a longer timeout, and the delivery doesn't carry each request's deadline.
+
+### `bus.respond-bound-first`
+
+- **Related:** `bus.respond-from-latest`, `bus.respond-old-replies-dropped`
+- **Why:** A request re-sent by the host or an isolate then reaches a responder that reads from `latest`.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 8. Bus restarts](../../docs/adr/0030-kernel-respond.md#8-bus-restarts) · A request re-sent by the host or an isolate then reaches a responder that reads from `latest`.
+
+### `bus.respond-old-replies-dropped`
+
+- **Related:** `bus.respond-signal`, `bus.respond-idempotent`
+- **Why:** The broker matches a reply by topic, offset and recipient only, and a memory topic's offsets start again from 0 on a new bus.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 8. Bus restarts](../../docs/adr/0030-kernel-respond.md#8-bus-restarts) · The broker matches a reply by topic, offset and recipient only, and a memory topic's offsets start again from 0 on a new bus.
+
+### `bus.respond-idempotent`
+
+- **Related:** `agent.idempotent-handlers`
+- **Why:** The old bus's delivery and the re-sent request both reach the handler; delivery is at least once.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 8. Bus restarts](../../docs/adr/0030-kernel-respond.md#8-bus-restarts) · The old bus's delivery and the re-sent request both reach the handler; delivery is at least once.
+
+### `bus.respond-signal`
+
+- **Related:** `bus.respond-handler`, `bus.respond-off-no-timer`
+- **Why:** It aborts exactly when the reply can no longer be delivered; the broker doesn't tell recipients when a caller gives up.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 9. The handler's signal](../../docs/adr/0030-kernel-respond.md#9-the-handlers-signal) · It aborts exactly when the reply can no longer be delivered; the broker doesn't tell recipients when a caller gives up.
+
+### `bus.respond-from-latest`
+
+- **Related:** `bus.respond-bound-first`, `bus.respond-first-commit-gap`
+- **Why:** Reading from `earliest` would hand answered and expired requests to the handler again; calling `respond` before spawning isolates that request avoids the gap.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 10. Reading from latest, and the gap before the first commit](../../docs/adr/0030-kernel-respond.md#10-reading-from-latest-and-the-gap-before-the-first-commit) · Reading from `earliest` would hand answered and expired requests to the handler again; calling `respond` before spawning isolates that request avoids the gap.
+
+### `bus.respond-first-commit-gap`
+
+- **Related:** `bus.respond-from-latest`
+- **Why:** An accepted limit: a reattached subscription with no commit starts again at `latest`, and closing the window belongs in the broker.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0030 · 10. Reading from latest, and the gap before the first commit](../../docs/adr/0030-kernel-respond.md#10-reading-from-latest-and-the-gap-before-the-first-commit) · An accepted limit: a reattached subscription with no commit starts again at `latest`, and closing the window belongs in the broker.
 
 ### `bus.reserved-ids`
 
@@ -852,6 +1103,17 @@ History:
 - 2026-11-17 · built · [#224](https://github.com/isoloop/isoloop/issues/224) · Decided while building the delivery seq fix.
 - 2026-11-23 · shipped · [v0.1.0](https://github.com/isoloop/isoloop/releases/tag/v0.1.0) · First released in 0.1.0.
 
+### `bus.old-connection-replies`
+
+- **Code:** `packages/runtime/src/bus/bus-client.ts`
+- **Related:** `bus.old-connection-commits`, `con.who-replies`, `bus.respond-old-replies-dropped`
+- **Why:** A reply names its request by offset, and a memory topic's offsets start again from 0, so an old reply could answer another request on the new bus (#662).
+
+History:
+
+- 2026-12-09 · decided · [ADR 0007 · 4. Reattach, not restart, after a bus crash](../../docs/adr/0007-bus-worker-supervision.md#4-reattach-not-restart-after-a-bus-crash) · A reply names its request by offset, and a memory topic's offsets start again from 0, so an old reply could answer another request on the new bus (#662).
+- 2026-12-09 · built · [#669](https://github.com/isoloop/isoloop/issues/669) · The bus client drops replies to records from before a bus restart.
+
 ### `bus.partial-delivery`
 
 - **Code:** `packages/bus/src/broker/broker.ts`, `packages/protocol/src/topics/commits.ts`
@@ -976,8 +1238,9 @@ What survives a bus crash or a reload, and where it's stored. Prefix `dur`.
 | `dur.memory-reset` | After a bus restart, a memory topic answers each subscription with `reset { topic, reason: 'bus_restart' }`. Adapters clear their topic state and replay from `earliest`; a plain `subscribe` gets its `onReset` callback. |  | active | since `0.1.0` |
 | `dur.on-reset-restart` | An isolate whose manifest sets `bus: { onReset: 'restart' }` is restarted by the supervisor on a reset, instead of handling it. | `default: 'reset'` | active | since `0.1.0` |
 | `dur.publish-buffer` | While the bus restarts, an isolate's `BusClient` buffers its publishes, up to 1,000 unanswered calls, then sends them after its subscriptions. Past the limit a publish rejects with `bus_unavailable`. | `1 000 calls` | active | since `0.1.0` |
-| `dur.dedupe` | On a persistent topic, every publish and request carries `(producer, epoch, seq)`. A re-send whose `seq` the bus already has, among the producer's last 1,000 on that topic, is answered with the original offset and not appended again. Memory topics skip the check. | `last 1 000 seqs` | active | since `0.1.0` |
-| `dur.host-resend` | `kernel.publish` calls the old bus never answered are sent again on the new bus, with the host as the producer. Calls made while no bus is running wait for the new one, up to 1,000. | `1 000 calls` | active | since `0.1.0` |
+| `dur.dedupe` | On a persistent topic, every publish and request carries `(producer, epoch, seq)`. A re-send whose `seq` the bus already has, among the producer's last 1,000 on that topic, isn't appended again. A re-sent publish is answered with the original offset. A re-sent request is answered by the reply to the original record, which the bus delivers again to a responder that hadn't committed it. Memory topics skip the check. | `last 1 000 seqs` | active | since `0.1.0` |
+| `dur.request-redelivered` | On a persistent topic, a request an earlier bus wrote may be delivered again on a reattached connection before its requester re-sends it. The bus then opens the request for 30 s from that delivery, once per request, keeps the first reply and sends it when the re-send arrives. | `30 s` | decided | target `0.3.0` |
+| `dur.host-resend` | `kernel.publish` and `kernel.request` calls the old bus never answered are sent again on the new bus, with the host as the producer. Calls made while no bus is running wait for the new one, up to 1,000. | `1 000 calls` | active | since `0.1.0` |
 | `dur.safe-mode` | If the bus crashes a second time during or right after loading from OPFS, the new bus worker sets the newest segment of each persistent topic aside, renamed and not deleted, and starts from the one before. The kernel emits `bus:recovered { quarantined }`. |  | active | since `0.1.0` |
 | `dur.one-tab` | The first tab takes the `isoloop-bus` Web Lock and uses OPFS. Other tabs on the same origin run every topic in memory, and the kernel emits `bus:durability_degraded` with `reason: 'another_tab'`. |  | active | since `0.1.0` |
 | `dur.no-sync-access` | Where sync access handles are missing or the files can't be opened (as in Firefox's and Safari's private windows), persistent topics behave as memory topics. The bus reports `ready.storage: 'memory'`, and `bus:durability_degraded` carries `no_sync_access` or `open_failed`. |  | active | since `0.1.0` |
@@ -1150,19 +1413,31 @@ History:
 
 - **Code:** `packages/bus/src/broker/broker.ts`
 - **Related:** `dur.publish-buffer`
-- **Why:** The old bus may have flushed a record before it crashed. Rejecting the re-send wouldn't stop the duplicate, since an app that retries writes it again.
+- **Why:** The old bus may have flushed a record before it crashed, so a re-send isn't written twice. The rule said a re-sent request is answered with the original offset; it's answered with the reply to the original record, as the ADR says.
 
 History:
 
 - 2026-11-07 · decided · [ADR 0007 · 4. Reattach, not restart, after a bus crash](../../docs/adr/0007-bus-worker-supervision.md#4-reattach-not-restart-after-a-bus-crash) · The old bus may have flushed a record before it crashed. Rejecting the re-send wouldn't stop the duplicate, since an app that retries writes it again.
 - 2026-11-07 · built · [#116](https://github.com/isoloop/isoloop/issues/116) · Re-sent publishes are deduplicated on persistent topics, built in M2b.
 - 2026-11-23 · shipped · [v0.1.0](https://github.com/isoloop/isoloop/releases/tag/v0.1.0) · First released in 0.1.0.
+- 2026-12-09 · clarified · [ADR 0007 · 4. Reattach, not restart, after a bus crash](../../docs/adr/0007-bus-worker-supervision.md#4-reattach-not-restart-after-a-bus-crash) · The old bus may have flushed a record before it crashed, so a re-send isn't written twice. The rule said a re-sent request is answered with the original offset; it's answered with the reply to the original record, as the ADR says. Before: On a persistent topic, every publish and request carries `(producer, epoch, seq)`. A re-send whose `seq` the bus already has, among the producer's last 1,000 on that topic, is answered with the original offset and not appended again. Memory topics skip the check.
+
+### `dur.request-redelivered`
+
+- **Code:** `packages/bus/src/broker/broker.ts`
+- **Related:** `bus.old-connection-replies`, `dur.dedupe`
+- **Why:** A responder that reattached first got the request again, but its answer was refused until the requester re-sent it, so the requester waited out its timeout (#663).
+
+History:
+
+- 2026-12-09 · decided · [ADR 0007 · 4. Reattach, not restart, after a bus crash](../../docs/adr/0007-bus-worker-supervision.md#4-reattach-not-restart-after-a-bus-crash) · A responder that reattached first got the request again, but its answer was refused until the requester re-sent it, so the requester waited out its timeout (#663).
+- 2026-12-09 · built · [#668](https://github.com/isoloop/isoloop/issues/668) · The broker opens a request delivered again before its re-send and keeps the first reply.
 
 ### `dur.host-resend`
 
 - **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `dur.dedupe`
-- **Why:** Deduplication makes the re-send safe, so the host stops rejecting.
+- **Why:** Deduplication makes the re-send safe for both calls. The rule named only `kernel.publish`, but `kernel.request` calls have been re-sent the same way since it was built (#242).
 
 History:
 
@@ -1170,6 +1445,7 @@ History:
 - 2026-11-07 · amended · [ADR 0007 · 4. Reattach, not restart, after a bus crash](../../docs/adr/0007-bus-worker-supervision.md#4-reattach-not-restart-after-a-bus-crash) · Deduplication makes the re-send safe, so the host stops rejecting. Before: `kernel.publish` calls the old bus never answered reject with `bus_unavailable`, since the host can't tell whether they were appended.
 - 2026-11-07 · built · [#116](https://github.com/isoloop/isoloop/issues/116) · Re-sent publishes are deduplicated on persistent topics, built in M2b.
 - 2026-11-23 · shipped · [v0.1.0](https://github.com/isoloop/isoloop/releases/tag/v0.1.0) · First released in 0.1.0.
+- 2026-12-09 · clarified · [ADR 0007 · 4. Reattach, not restart, after a bus crash](../../docs/adr/0007-bus-worker-supervision.md#4-reattach-not-restart-after-a-bus-crash) · Deduplication makes the re-send safe for both calls. The rule named only `kernel.publish`, but `kernel.request` calls have been re-sent the same way since it was built (#242). Before: `kernel.publish` calls the old bus never answered are sent again on the new bus, with the host as the producer. Calls made while no bus is running wait for the new one, up to 1,000.
 
 ### `dur.safe-mode`
 
@@ -3480,6 +3756,7 @@ History:
 
 - **Errors and events:** `no_responder`
 - **Code:** `packages/host/src/kernel/kernel.ts`
+- **Related:** `bus.host-responder-counts`
 - **Why:** Ten seconds of silence when every responder has given up looks like a hang, and the host already knows.
 
 History:
@@ -4636,10 +4913,15 @@ Version numbers, what a release may change, and how a version ships. Prefix `ver
 | `ver.no-tag-first` | A release isn't started by pushing its tag. |  | rejected |  |
 | `ver.github-releases` | Each release from 0.1.0 on gets a GitHub Release, made by `finish`; previews get none. Its text is `.github/releases/<version>.md` where that file exists, and the changelog sections otherwise. |  | active, repo | in force since [#373](https://github.com/isoloop/isoloop/issues/373) |
 | `ver.release-workflow` | Every version, preview or release, is published by one workflow, `release.yml`. It's started by hand, it's a dry run unless told otherwise, and the npm dist-tag comes from the version. | `dry run by default` | active, repo | in force since [#373](https://github.com/isoloop/isoloop/issues/373) |
-| `ver.stage-approve-finish` | A version is staged by `release.yml`, then the maintainer approves each of the 13 packages on npmjs.com with 2FA, then a `finish` run checks every package's version, dist-tag and provenance before it tags. | `13 packages`, `2FA approval` | active, repo | in force since [#373](https://github.com/isoloop/isoloop/issues/373) |
-| `ver.approval-order` | The maintainer approves the staged packages in dependency order: protocol, codec, dom and vite; then bus and runtime; then host, react and preact; then balancer, devtools, webmcp and the `isoloop` CLI. None is approved until all 13 are staged. |  | active, repo | in force since [#373](https://github.com/isoloop/isoloop/issues/373) |
+| `ver.stage-approve-finish` | A version is staged by `release.yml`, then the maintainer approves every package on npmjs.com with 2FA, then a `finish` run checks every package's version, dist-tag and provenance before it tags. | `2FA approval` | active, repo | in force since [#373](https://github.com/isoloop/isoloop/issues/373) |
+| `ver.approval-order` | The maintainer approves the staged packages in dependency order: protocol, codec, dom and vite; then bus and runtime; then host, react and preact; then balancer, devtools, webmcp, federation and the `isoloop` CLI. None is approved until all of them are staged. |  | active, repo | in force since [#373](https://github.com/isoloop/isoloop/issues/373) |
 | `ver.stage-only-trust` | Each package trusts only `release.yml` in the `npm` environment, allowed to stage and not to publish or change dist-tags. Tokens are disallowed, and there's no fallback publish, apart from a new package's placeholder (`ver.new-package-placeholder`). |  | active, repo | in force since [#373](https://github.com/isoloop/isoloop/issues/373) |
-| `ver.new-package-placeholder` | A new `@isoloop/*` package starts with an empty `0.0.0` placeholder that the maintainer stage-publishes by hand from a throwaway login, with a README holding only an `@next` install line and a link to the repo. Both `0.0.0-stage` and `0.0.0` are deprecated at once. Its trust entry (`release.yml`, environment `npm`, stage only) is added only once the version PR is merged and the dry run is green, and approval must follow within 48 hours or a new entry is added; entries are never edited or revoked. Every real version still comes from `release.yml` with provenance, and `latest` stays on the placeholder until the package's first minor. |  | decided, repo |  |
+| `ver.new-package-placeholder` | A new `@isoloop/*` package starts with an empty `0.0.0` placeholder that the maintainer stage-publishes by hand from a throwaway login, with a README holding only an `@next` install line and a link to the repo. Both `0.0.0-stage` and `0.0.0` are deprecated at once. Its trust entry (`release.yml`, environment `npm`, stage only) is added only once the version PR is merged and the dry run is green. Every real version still comes from `release.yml` with provenance, and `latest` stays on the placeholder until the package's first minor. |  | active, repo | in force since [#630](https://github.com/isoloop/isoloop/issues/630) |
+| `ver.one-trust-entry` | Each package has exactly one trust entry: `release.yml` in `isoloop/isoloop`, environment `npm`, stage only. |  | active, repo | in force since [#653](https://github.com/isoloop/isoloop/issues/653) |
+| `ver.trust-entry-check` | The maintainer checks each package's trust entry in the browser after any trust change and before each minor. A mismatch stops the stage until it's fixed. |  | active, repo | in force since [#653](https://github.com/isoloop/isoloop/issues/653) |
+| `ver.trust-entry-changes` | Only the maintainer adds or deletes a trust entry, and only in the browser. An entry is deleted only when it has expired or is wrong, and always before its replacement is added. |  | active, repo | in force since [#653](https://github.com/isoloop/isoloop/issues/653) |
+| `ver.trust-entry-deadline` | The stage that first uses a new or re-added trust entry is approved within 48 hours of the time the entry was added. If that can't be met, the entry is left to expire and is replaced; there's no direct publish and no token. |  | active, repo | in force since [#653](https://github.com/isoloop/isoloop/issues/653) |
+| `ver.trust-entry-identity` | Before the repository is renamed, transferred or recreated, `release.yml` or the `npm` environment is renamed, or a package's `repository.url` changes, the maintainer checks the trust entries. A stage refused at sign-in stops everything: nothing is added or deleted until the maintainer decides. |  | active, repo | in force since [#653](https://github.com/isoloop/isoloop/issues/653) |
 | `ver.no-direct-publish` | Packages aren't published directly from a GitHub environment, for releases or previews. |  | rejected |  |
 | `ver.no-cli-approval` | Staged packages are approved in the browser, not with the npm CLI. |  | rejected |  |
 | `ver.pages-by-hand` | GitHub Pages isn't part of a release. It serves a redirect to isoloop.dev, and `pages.yml` is run by hand when that changes. |  | active, repo | in force since [#373](https://github.com/isoloop/isoloop/issues/373) |
@@ -4923,27 +5205,30 @@ History:
 
 - **Code:** `.github/workflows/release.yml`, `scripts/release/finish.ts`
 - **Related:** `ver.approval-order`, `ver.stage-only-trust`
-- **Why:** A publish then needs the maintainer's 2FA, which an agent or a job holding GitHub credentials doesn't have.
+- **Why:** A publish then needs the maintainer's 2FA, which no tool or job holding GitHub credentials has.
 
 History:
 
 - 2026-11-22 · decided · [ADR 0019 · 6. Tags and GitHub Releases](../../docs/adr/0019-versioning-and-releases.md#6-tags-and-github-releases) · A publish then needs the maintainer's 2FA, which an agent or a job holding GitHub credentials doesn't have.
 - 2026-11-22 · built · [#373](https://github.com/isoloop/isoloop/issues/373) · Staged releases from `release.yml`.
+- 2026-12-09 · clarified · [ADR 0019 · 6. Tags and GitHub Releases](../../docs/adr/0019-versioning-and-releases.md#6-tags-and-github-releases) · A publish then needs the maintainer's 2FA, which no tool or job holding GitHub credentials has. Before: A version is staged by `release.yml`, then the maintainer approves each of the 13 packages on npmjs.com with 2FA, then a `finish` run checks every package's version, dist-tag and provenance before it tags.
 
 ### `ver.approval-order`
 
 - **Code:** `scripts/release/rules.ts`
 - **Related:** `ver.stage-approve-finish`
-- **Why:** Each approval moves a dist-tag at once, so this order keeps what's on npm installable at every step.
+- **Why:** Each approval moves a dist-tag at once, so this order keeps what's on npm installable at every step; `@isoloop/federation` depends only on packages in the earlier groups.
 
 History:
 
 - 2026-11-22 · decided · [ADR 0019 · 6. Tags and GitHub Releases](../../docs/adr/0019-versioning-and-releases.md#6-tags-and-github-releases) · Each approval moves a dist-tag at once, so this order keeps what's on npm installable at every step.
 - 2026-11-22 · built · [#373](https://github.com/isoloop/isoloop/issues/373) · `APPROVAL_ORDER` holds the order, and the stage summary follows it.
+- 2026-12-07 · built · [#608](https://github.com/isoloop/isoloop/issues/608) · `APPROVAL_ORDER` gained `@isoloop/federation` with the package, in the last group.
+- 2026-12-09 · amended · [ADR 0019 · 6. Tags and GitHub Releases](../../docs/adr/0019-versioning-and-releases.md#6-tags-and-github-releases) · Each approval moves a dist-tag at once, so this order keeps what's on npm installable at every step; `@isoloop/federation` depends only on packages in the earlier groups. Before: The maintainer approves the staged packages in dependency order: protocol, codec, dom and vite; then bus and runtime; then host, react and preact; then balancer, devtools, webmcp and the `isoloop` CLI. None is approved until all 13 are staged.
 
 ### `ver.stage-only-trust`
 
-- **Related:** `ver.stage-approve-finish`, `ver.no-direct-publish`, `ver.no-cli-approval`
+- **Related:** `ver.stage-approve-finish`, `ver.no-direct-publish`, `ver.no-cli-approval`, `ver.one-trust-entry`, `ver.trust-entry-check`, `ver.trust-entry-changes`, `ver.trust-entry-deadline`, `ver.trust-entry-identity`
 - **Why:** npm can't create a package through trusted publishing, so a new package's empty placeholder is published by hand once, before its trust entry exists.
 
 History:
@@ -4954,12 +5239,64 @@ History:
 
 ### `ver.new-package-placeholder`
 
-- **Related:** `ver.stage-only-trust`, `ver.no-direct-publish`
-- **Why:** npm's trusted publishing can't create a package, and `npm trust` needs one to exist; the first case is `@isoloop/federation`.
+- **Related:** `ver.stage-only-trust`, `ver.no-direct-publish`, `ver.trust-entry-deadline`, `ver.trust-entry-changes`
+- **Why:** npm's trusted publishing can't create a package, and `npm trust` needs one to exist; the 48 hours and what happens to an expired entry are in the `ver.trust-entry-*` rules.
 
 History:
 
 - 2026-12-07 · decided · [ADR 0019 · 6. Tags and GitHub Releases](../../docs/adr/0019-versioning-and-releases.md#6-tags-and-github-releases) · npm's trusted publishing can't create a package, and `npm trust` needs one to exist; the first case is `@isoloop/federation`.
+- 2026-12-07 · built · [#630](https://github.com/isoloop/isoloop/issues/630) · `@isoloop/federation` went through it for `0.3.0-next.2`.
+- 2026-12-09 · amended · [ADR 0019 · 6. Tags and GitHub Releases](../../docs/adr/0019-versioning-and-releases.md#6-tags-and-github-releases) · npm's trusted publishing can't create a package, and `npm trust` needs one to exist; the 48 hours and what happens to an expired entry are in the `ver.trust-entry-*` rules. Before: A new `@isoloop/*` package starts with an empty `0.0.0` placeholder that the maintainer stage-publishes by hand from a throwaway login, with a README holding only an `@next` install line and a link to the repo. Both `0.0.0-stage` and `0.0.0` are deprecated at once. Its trust entry (`release.yml`, environment `npm`, stage only) is added only once the version PR is merged and the dry run is green, and approval must follow within 48 hours or a new entry is added; entries are never edited or revoked. Every real version still comes from `release.yml` with provenance, and `latest` stays on the placeholder until the package's first minor.
+
+### `ver.one-trust-entry`
+
+- **Related:** `ver.stage-only-trust`, `ver.trust-entry-check`, `ver.trust-entry-changes`
+- **Why:** npm accepts a publish that matches any one of a package's entries, so a second entry would be a second way in.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0019 · 6. Tags and GitHub Releases](../../docs/adr/0019-versioning-and-releases.md#6-tags-and-github-releases) · npm accepts a publish that matches any one of a package's entries, so a second entry would be a second way in.
+- 2026-12-09 · built · [#653](https://github.com/isoloop/isoloop/issues/653) · In force from this PR: ADR 0019's *Trust entries* and CONTRIBUTING's steps.
+
+### `ver.trust-entry-check`
+
+- **Related:** `ver.one-trust-entry`, `ver.trust-entry-changes`
+- **Why:** `finish` checks provenance on every publish, but no check looks at the entries themselves, so only this one would catch an entry that has drifted.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0019 · 6. Tags and GitHub Releases](../../docs/adr/0019-versioning-and-releases.md#6-tags-and-github-releases) · `finish` checks provenance on every publish, but no check looks at the entries themselves, so only this one would catch an entry that has drifted.
+- 2026-12-09 · built · [#653](https://github.com/isoloop/isoloop/issues/653) · In force from this PR: ADR 0019's *Trust entries* and CONTRIBUTING's steps.
+
+### `ver.trust-entry-changes`
+
+- **Related:** `ver.one-trust-entry`, `ver.trust-entry-deadline`, `ver.trust-entry-check`, `ver.no-cli-approval`
+- **Why:** An expired entry can't be used or edited, so deleting it is the only way to clear it; keeping changes to the maintainer in the browser keeps a working entry safe from a mistake or a tool.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0019 · 6. Tags and GitHub Releases](../../docs/adr/0019-versioning-and-releases.md#6-tags-and-github-releases) · An expired entry can't be used or edited, so deleting it is the only way to clear it; keeping changes to the maintainer in the browser keeps a working entry safe from a mistake or a tool.
+- 2026-12-09 · built · [#653](https://github.com/isoloop/isoloop/issues/653) · In force from this PR: ADR 0019's *Trust entries* and CONTRIBUTING's steps.
+
+### `ver.trust-entry-deadline`
+
+- **Related:** `ver.trust-entry-changes`, `ver.new-package-placeholder`, `ver.no-direct-publish`
+- **Why:** A new entry expires unless its first successful publish happens within 2 days, and a stage can't be told apart from its approval as that publish.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0019 · 6. Tags and GitHub Releases](../../docs/adr/0019-versioning-and-releases.md#6-tags-and-github-releases) · A new entry expires unless its first successful publish happens within 2 days, and a stage can't be told apart from its approval as that publish.
+- 2026-12-09 · built · [#653](https://github.com/isoloop/isoloop/issues/653) · In force from this PR: ADR 0019's *Trust entries* and CONTRIBUTING's steps.
+
+### `ver.trust-entry-identity`
+
+- **Related:** `ver.one-trust-entry`, `ver.trust-entry-changes`
+- **Why:** npm's docs say an entry's first successful publish binds it to the repository's immutable identity, but not what a rename, transfer or recreation does, so we take it that such a change can stop the entries matching while each still looks correct.
+
+History:
+
+- 2026-12-09 · decided · [ADR 0019 · 6. Tags and GitHub Releases](../../docs/adr/0019-versioning-and-releases.md#6-tags-and-github-releases) · npm's docs say an entry's first successful publish binds it to the repository's immutable identity, but not what a rename, transfer or recreation does, so we take it that such a change can stop the entries matching while each still looks correct.
+- 2026-12-09 · built · [#653](https://github.com/isoloop/isoloop/issues/653) · In force from this PR: ADR 0019's *Trust entries* and CONTRIBUTING's steps.
 
 ### `ver.no-direct-publish`
 
@@ -5209,7 +5546,7 @@ Tools, source layout, checks and the repo's own process. Prefix `tool`.
 | `tool.areas` | Everything else in `src/` lives in an area: one level of kebab-case folders named for a concept from the system design, never for a kind (`utils`, `helpers`, `lib`, `common`, `misc`, `types`). |  | active, repo | in force since [#360](https://github.com/isoloop/isoloop/issues/360) |
 | `tool.no-barrels` | `index.ts` is only ever an entry, a module imports the file that defines what it needs, and entries list what they export instead of `export *`. |  | active, repo | in force since [#352](https://github.com/isoloop/isoloop/issues/352) |
 | `tool.tests-next-to-code` | A test sits next to the code it tests. Files tests load by URL live in `src/__fixtures__/`, and helpers tests import live in `test/` at the package root, which holds no test files. |  | active, repo | in force since [#360](https://github.com/isoloop/isoloop/issues/360) |
-| `tool.no-relative-escape` | Shipped code never uses a relative path to leave its package; it imports other packages by name. Tests and fixtures may, to start another package's worker. |  | active, repo | in force since [#349](https://github.com/isoloop/isoloop/issues/349) |
+| `tool.no-relative-escape` | Shipped code never uses a relative path to leave its package; it imports other packages by name. Tests and fixtures may, for example to start another package's worker or to import its source. |  | active, repo | in force since [#349](https://github.com/isoloop/isoloop/issues/349) |
 | `tool.moves-keep-names` | A file that moves keeps its name, and a move changes nothing in `dist` except tsdown's source-path comments. |  | active, repo | in force since [#347](https://github.com/isoloop/isoloop/issues/347) |
 | `tool.docs-paths` | History docs (ADRs, plans, posts, investigations) keep the paths of their day, living docs follow the code, and no living doc carries a folder map. |  | active, repo | in force since [#347](https://github.com/isoloop/isoloop/issues/347) |
 | `tool.esm-only` | Packages ship ESM only, one bundled file per entry plus tsdown's shared chunks. |  | active | since `0.1.0` |
@@ -5749,12 +6086,13 @@ History:
 
 - **Code:** `scripts/layout/layout.ts`
 - **Related:** `tool.dependency-rules`
-- **Why:** A relative import across packages skips the dependency rules and breaks once published.
+- **Why:** A relative import across packages skips the dependency rules and breaks once published, which only shipped code is. Starting a worker was an example of what tests and fixtures may reach for, not a limit: a fixture may also import another package's source, such as a plugin it builds with when a dependency on that package would make a workspace cycle.
 
 History:
 
 - 2026-11-21 · decided · [ADR 0021 · 4. Tests and fixtures](../../docs/adr/0021-source-layout-and-entry-points.md#4-tests-and-fixtures) · A relative import across packages skips the dependency rules and breaks once published.
 - 2026-11-21 · built · [#349](https://github.com/isoloop/isoloop/issues/349) · The layout checks.
+- 2026-12-09 · clarified · [ADR 0021 · 4. Tests and fixtures](../../docs/adr/0021-source-layout-and-entry-points.md#4-tests-and-fixtures) · A relative import across packages skips the dependency rules and breaks once published, which only shipped code is. Starting a worker was an example of what tests and fixtures may reach for, not a limit: a fixture may also import another package's source, such as a plugin it builds with when a dependency on that package would make a workspace cycle. Before: Shipped code never uses a relative path to leave its package; it imports other packages by name. Tests and fixtures may, to start another package's worker.
 
 ### `tool.moves-keep-names`
 
@@ -6282,8 +6620,6 @@ Isoloop inside a Tauri app. Prefix `tauri`.
 | Rule | Statement | Values | Status | Version |
 | --- | --- | --- | --- | --- |
 | `tauri.package` | `@isoloop/tauri` is an `@experimental` npm package, with a Rust crate, `isoloop-tauri`, as its Tauri plugin. Both are versioned with the other packages. |  | proposed, experimental | target `0.5.0` |
-| `tauri.kernel-respond` | `kernel.respond(topic, handler)` lets the host answer a requestable topic, with the topic's schemas, grants, timeouts and `no_responder`. It adds no grant and doesn't change the isolate seam. |  | proposed, experimental | target `0.4.0` |
-| `tauri.respond-crosses-main-thread` | Records of the topics the host responds to cross the main thread, and only those. |  | proposed, experimental | target `0.4.0` |
 | `tauri.expose-commands` | `exposeCommands(kernel, { topic: command })` answers each topic by `invoke`-ing its command. Isoloop's grant on the topic and Tauri's capability on the command both guard each call, and a command not listed can't be reached through the bus. |  | proposed, experimental | target `0.5.0` |
 | `tauri.native-storage` | `TauriStorage` is a third `LogStorage`, `kind: 'native'`, that writes the same `isoloop-codec@1` segment bytes as `OpfsStorage` and passes the same storage conformance suite. |  | proposed, experimental | target `0.5.0` |
 | `tauri.native-group-commit` | The Rust side writes `TauriStorage` segments under the app's data folder with the same group commit as OPFS, so a persistent publish is acked only once it's on disk. | `5 ms`, `256 records` | proposed, experimental | target `0.5.0` |
@@ -6298,25 +6634,10 @@ History:
 
 - 2026-11-18 · proposed · [ADR 0022 · 1. @isoloop/tauri, an @experimental package, built in M12](../../docs/adr/0022-tauri.md#1-isolooptauri-an-experimental-package-built-in-m12) · A Tauri app is a web page in the system webview; the package adds what a tab can't have: native storage and commands.
 
-### `tauri.kernel-respond`
-
-- **Change it:** `kernel.respond`
-- **Related:** `tauri.respond-crosses-main-thread`, `tauri.expose-commands`
-
-History:
-
-- 2026-11-18 · proposed · [ADR 0022 · 2. kernel.respond: the host answers requestable topics](../../docs/adr/0022-tauri.md#2-kernelrespond-the-host-answers-requestable-topics) · Tauri's `invoke` needs `window`, and today nothing on the host can answer a request; it also serves other main-thread-only APIs.
-
-### `tauri.respond-crosses-main-thread`
-
-History:
-
-- 2026-11-18 · proposed · [ADR 0022 · 2. kernel.respond: the host answers requestable topics](../../docs/adr/0022-tauri.md#2-kernelrespond-the-host-answers-requestable-topics) · It's a host consumer the app chose, like `kernel.subscribe`.
-
 ### `tauri.expose-commands`
 
 - **Change it:** `exposeCommands`
-- **Related:** `tauri.kernel-respond`
+- **Related:** `bus.kernel-respond`
 
 History:
 
