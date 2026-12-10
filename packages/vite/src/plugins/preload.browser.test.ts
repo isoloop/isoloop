@@ -212,14 +212,23 @@ describe('CSS imports in isolates from another Vite dev server', () => {
 // isolate bootstrap from `virtual:isoloop/workers`, so that server serves it
 // too, and Vite rewrites the bootstrap's `import(url)` with a helper from its
 // dev client. The client therefore runs in the worker before the DOM subset
-// is in place, and a stylesheet import later reaches that same client, which
-// adds a `<style>` to the subset's document, where it styles nothing.
+// is in place. A stylesheet import later reaches that same client, which adds
+// a `<style>` to the subset's document, where it styles nothing. A second
+// stylesheet in the same turn goes after the first with
+// `insertAdjacentElement`, which the subset doesn't have.
 describe("CSS imports in isolates from the page's own Vite dev server", () => {
   it('a visual isolate that imports CSS loads, and the CSS gives no styles', async () => {
     const result = await onDevPage('iso=static-css&surface');
     expect(result).toMatchObject({ id: 'static-css', ok: true, text: 'static-css' });
     expect(result.color).not.toBeNull();
     expect(result.color).not.toBe('rgb(4, 5, 6)');
+  }, 20_000);
+
+  it('a visual isolate that imports two stylesheets fails to load', async () => {
+    const result = await onDevPage('iso=two-css&surface');
+    expect(result.ok).toBe(false);
+    expect(result.text).toContain('crash: Could not import');
+    expect(result.text).toContain('insertAdjacentElement');
   }, 20_000);
 
   it("a headless isolate's lazy import of a chunk with CSS fails", async () => {
