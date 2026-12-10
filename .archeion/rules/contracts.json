@@ -444,7 +444,7 @@
   },
   {
     "id": "con.reply-validated",
-    "statement": "The broker validates every `reply()` against the topic's `reply` schema and stores nothing. An invalid reply rejects the responder's call, and the caller gets an error at once instead of waiting for its timeout.",
+    "statement": "The broker validates the reply that settles a request against the topic's `reply` schema and stores nothing. An invalid one rejects the responder's call, and the caller gets `reply_invalid` at once instead of waiting for its timeout.",
     "status": "active",
     "errors": ["invalid", "reply_invalid"],
     "code": ["packages/bus/src/broker/broker.ts"],
@@ -469,17 +469,24 @@
         "date": "2026-11-23",
         "ref": "v0.1.0",
         "why": "First released in 0.1.0."
+      },
+      {
+        "type": "clarified",
+        "date": "2026-12-10",
+        "ref": "adr/0003#requestreply",
+        "why": "Replies need a contract as much as requests. Only the reply that settles the request is checked: later and refused ones are rejected first.",
+        "prev": "The broker validates every `reply()` against the topic's `reply` schema and stores nothing. An invalid reply rejects the responder's call, and the caller gets an error at once instead of waiting for its timeout."
       }
     ]
   },
   {
     "id": "con.who-replies",
-    "statement": "Only an isolate the broker delivered the request to may reply. The first valid reply wins, and later ones reject.",
+    "statement": "Only a connection the broker delivered the request to may reply: an isolate, or the host's responder. The first reply the broker receives and doesn't refuse settles the request, whether or not it passes the `reply` schema, and later ones reject. A refused reply settles nothing: one from a connection the request wasn't delivered to, or one over the topic's `maxRecordBytes`.",
     "status": "active",
     "errors": ["already_replied"],
     "code": ["packages/bus/src/broker/broker.ts"],
     "since": "0.1.0",
-    "related": ["con.reply-validated"],
+    "related": ["con.reply-validated", "bus.respond-every-handler-runs"],
     "keywords": ["requests"],
     "events": [
       {
@@ -499,6 +506,13 @@
         "date": "2026-11-23",
         "ref": "v0.1.0",
         "why": "First released in 0.1.0."
+      },
+      {
+        "type": "clarified",
+        "date": "2026-12-10",
+        "ref": "adr/0003#requestreply",
+        "why": "Responders can't be impersonated, and a request settles once: an invalid first reply settles it too, so the caller gets `reply_invalid` at once (#676).",
+        "prev": "Only an isolate the broker delivered the request to may reply. The first valid reply wins, and later ones reject."
       }
     ]
   },
