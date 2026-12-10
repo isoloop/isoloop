@@ -89,9 +89,9 @@ const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms
 
 /**
  * Resolves once the bus worker has loaded its contracts and answers: a
- * publish on a topic no test reads. Tests whose first request has a short
- * timeout wait for it, so a slow worker start (a cold module cache) doesn't
- * use up that timeout before the handler runs.
+ * publish on a topic no test reads. A test waits for it before its first
+ * short timeout or `waitUntil` window, so a slow bus start (a cold module
+ * cache) doesn't use that window up before the handler or isolate runs.
  */
 const busUp = (kernel: Kernel): Promise<void> => kernel.publish(told, -1);
 
@@ -238,6 +238,7 @@ describe('kernel.respond: the call', () => {
       grants: { publish: [], subscribe: [page.name] },
       config: { mode: 'responder' },
     });
+    await busUp(kernel);
     // The isolate subscribes once it has started: ask until it answers first.
     let n = 0;
     let got: Answer | undefined;
@@ -397,6 +398,7 @@ describe('kernel.respond: a handler that never settles', () => {
       if (v.n === 0) await hung.promise;
       return { n: v.n, by: 'host' };
     });
+    await busUp(kernel);
     const first = kernel.request(page, { n: 0 }, { timeoutMs: 20_000 });
     await vi.waitUntil(() => calls.has(0));
     const answered = await Promise.all(
@@ -476,6 +478,7 @@ describe('kernel.respond: bus restarts', () => {
     const kernel = setup();
     const { runs, handler } = twice();
     kernel.respond(page, handler);
+    await busUp(kernel);
     const call = kernel.request(page, { n: 7 }, { timeoutMs: 8000 });
     await vi.waitUntil(() => runs.length === 1);
     kernel.debug.crashBus();
@@ -510,6 +513,7 @@ describe('kernel.respond: bus restarts', () => {
         config: { mode: 'caller' },
       });
       if (when === 'after') kernel.respond(page, handler);
+      await busUp(kernel);
       // The isolate says when its subscription to `go` is in place.
       await vi.waitUntil(() => got.some((o) => o.n === -1), { timeout: 5000 });
       await kernel.publish(go, 5);
@@ -560,6 +564,7 @@ describe('kernel.respond: bus restarts', () => {
       grants: { publish: [out.name, saved.name], subscribe: [go.name] },
       config: { mode: 'caller', topic: 'saved' },
     });
+    await busUp(kernel);
     await vi.waitUntil(() => got.some((o) => o.n === -1), { timeout: 5000 });
     // One settled request first, so the connection's first commit reaches the old bus.
     await kernel.publish(go, 1);
