@@ -122,7 +122,7 @@ import type { KernelConfig } from '@isoloop/host';
 const bus: KernelConfig['bus'] = { delivery: { windowMs: 0 } };
 ```
 
-From the host, `kernel.subscribe(topic, fn, { from })` reads a topic on the main thread and `kernel.publish(topic, value, { key? })` writes to it. They take no consumer group and no commit options. A callback that unsubscribes, calls `kernel.destroy()` or crashes the bus gets none of the records after it in the same delivery. Every call that sends takes the value itself, then its options: `ctx.bus.publish(topic, n, { key })`, `ctx.bus.request(topic, n, { key, timeoutMs })`, `ctx.bus.reply(record, n)`, and `usePublish`'s function in React and Preact.
+From the host, `kernel.subscribe(topic, fn, { from })` reads a topic on the main thread and `kernel.publish(topic, value, { key? })` writes to it. They take no consumer group and no commit options. A callback that unsubscribes, calls `kernel.destroy()` or crashes the bus gets none of the records after it in the same delivery. `kernel.destroy()` keeps the bus running until the isolates have stopped, so records delivered in that time still reach the callback. Every call that sends takes the value itself, then its options: `ctx.bus.publish(topic, n, { key })`, `ctx.bus.request(topic, n, { key, timeoutMs })`, `ctx.bus.reply(record, n)`, and `usePublish`'s function in React and Preact.
 
 **Upgrading from 0.1:** `publish` took a record, `{ value, key? }`, before 0.2. `npx isoloop@latest migrate 0.2 --write` rewrites the calls and your own types for the bus ([From 0.1 to 0.2](getting-started.md#from-01-to-02)).
 
@@ -398,8 +398,8 @@ const off = kernel.respond(clipboardText, async () => {
 - **With isolates answering the topic too,** every responder's handler runs on every request, and the first reply the bus receives settles it, valid or not. The later ones get `already_replied`, which `kernel.respond` doesn't log.
 - **Records cross the main thread** for the topics the host responds to, and only those.
 - **`off()`** stops new requests at once, and the topic is free for a new `respond`. Handlers already running still send their replies, and the responder's bus connection closes after the last one. A request already on its way to the responder when you call `off()` isn't answered by it, and its caller waits out its timeout.
-- **A handler that calls `off()` or `kernel.destroy()`,** or crashes the bus, starts none of the requests that arrived with it in the same delivery.
-- **`signal`** aborts when the reply can no longer be delivered: on `kernel.destroy()`, or when the bus worker that delivered the request dies. It doesn't abort on `off()`, nor when the caller times out or aborts. Pass it to the work the handler starts.
+- **A handler that calls `off()` or `kernel.destroy()` before its first `await`,** or crashes the bus, starts none of the requests that arrived with it in the same delivery. After an `await`, the handlers of that delivery have already started. Requests that arrive while `kernel.destroy()` waits for the isolates to stop are still answered.
+- **`signal`** aborts when the reply can no longer be delivered: when `kernel.destroy()` ends the bus, after the isolates have stopped, or when the bus worker that delivered the request dies. It doesn't abort on `off()`, nor when the caller times out or aborts. Pass it to the work the handler starts.
 
 ## Handlers must be idempotent
 

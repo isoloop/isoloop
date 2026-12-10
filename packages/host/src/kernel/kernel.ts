@@ -620,9 +620,9 @@ export interface Kernel {
    *   topic's schema, and the request: `id` (the caller's request id),
    *   `from` (the caller's isolate id, or `'host'`), `via` (the agent
    *   transport, when one made the call), the record's `key`, and `signal`,
-   *   which aborts when the reply can no longer be delivered: on
-   *   `kernel.destroy()`, or when the bus worker that delivered the request
-   *   dies. It doesn't abort when the caller times out or aborts, nor on
+   *   which aborts when the reply can no longer be delivered: when
+   *   `kernel.destroy()` ends the bus, after the isolates have stopped, or when
+   *   the bus worker that delivered the request dies. It doesn't abort when the caller times out or aborts, nor on
    *   `off()`.
    * @returns `off()`: the responder takes no new requests from then on, and
    *   the topic is free for a new `respond` at once. Handlers already
@@ -659,9 +659,10 @@ export interface Kernel {
    * Subscribes from the host. Records cross the main thread only here and in
    * {@link Kernel.respond}, for the topics it answers.
    * @param topic The topic, from the contracts.
-   * @param fn Called with each record, in order. One that unsubscribes,
-   *   calls `kernel.destroy()` or crashes the bus gets none of the records
-   *   after it in the same delivery.
+   * @param fn Called with each record, in order. One that unsubscribes, calls
+   *   `kernel.destroy()` or crashes the bus gets none of the records after it
+   *   in the same delivery. After `kernel.destroy()`, records delivered later
+   *   still reach it until `destroy()` resolves.
    * @param opts `from`: where to start. Default `latest`.
    * @returns The function that unsubscribes.
    * @throws `Error` without contracts.
@@ -739,10 +740,13 @@ export interface Kernel {
   syncRoute(): void;
   /**
    * Stops every isolate and the bus, and removes the kernel's listeners.
-   * Called from a {@link Kernel.subscribe} callback or a
-   * {@link Kernel.respond} handler, it hands out none of the records after
-   * it in the same delivery. Once it has resolved, no topic counts as
-   * answered by the host for `no_responder`.
+   * Called from a {@link Kernel.subscribe} callback, or from a
+   * {@link Kernel.respond} handler before its first `await`, it hands out none
+   * of the records after it in the same delivery. The bus runs until the
+   * isolates have stopped: records that arrive meanwhile, such as what their
+   * `onShutdown` handlers publish or request, still reach `subscribe` callbacks
+   * and `respond` handlers, the one that called `destroy()` included. Once it
+   * has resolved, no topic counts as answered by the host for `no_responder`.
    * @returns Resolves once every isolate's worker is gone.
    */
   destroy(): Promise<void>;
