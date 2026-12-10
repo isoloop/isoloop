@@ -10,7 +10,7 @@
       "url": "https://github.com/isoloop/isoloop",
       "provider": "github",
       "link_mode": "web",
-      "revision": "1b721eeb3c8f379e966018ebfdc02a5f900c58e0"
+      "revision": "8ad7ec50eeb0266a543bfebf6378a81c292a8b39"
     }
   },
   "stages": [
@@ -385,7 +385,7 @@
         "Every publish gets a result: its offset, or the error.",
         "Publishes an isolate makes together, such as a loop of publish calls, go to the bus as one message, and their results come back together; each still succeeds or fails on its own.",
         "Memory topics answer at append; persistent topics after the batch is on disk.",
-        "Requests append like publishes, with req on the record; the first valid reply comes back as the request's result."
+        "Requests append like publishes, with req on the record; the first reply settles the request and comes back as its result, or as reply_invalid."
       ]
     },
     {

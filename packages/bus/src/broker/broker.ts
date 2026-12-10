@@ -213,7 +213,7 @@ type Pending = {
   settle: (r: CallResult) => void;
 };
 
-/** A request record waiting for its first valid reply (design §6.3). */
+/** A request record waiting for its first reply (design §6.3). */
 type Request = {
   /**
    * Undefined for a request an earlier bus wrote, delivered again after a
