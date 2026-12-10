@@ -610,8 +610,9 @@ export interface Kernel {
    * go out in any order. Every handler must settle: one that never does
    * holds the responder's commit, and after about 1,000 later requests the
    * responder gets nothing more until it settles. A handler that throws or
-   * rejects is logged with `console.error` and sends nothing, so its caller
-   * times out; return a failure as a value the `reply` schema allows instead.
+   * rejects, or whose reply can't be copied to the bus worker (a function,
+   * a `Symbol`, a DOM node), is logged with `console.error` and sends
+   * nothing, so its caller times out; return a failure as a value the `reply` schema allows instead.
    * After a bus restart a handler may run twice for one request, so make
    * it idempotent by `id`, counting a run still in progress as taken.
    * @param topic A topic with a `reply` schema, not exposed to agents.

@@ -44,8 +44,8 @@
       "sources": [
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1306,
-          "end_line": 1327,
+          "line": 1307,
+          "end_line": 1328,
           "label": "pool fate",
           "anchor": "* A pool's members share fate (M2c, ADR 0001). When one crashes for a",
           "anchor_offset": 1
@@ -74,8 +74,8 @@
         },
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 927,
-          "end_line": 935,
+          "line": 933,
+          "end_line": 941,
           "label": "detach keeps offsets",
           "anchor": "detach(isolateId, opts = {}) {"
         }

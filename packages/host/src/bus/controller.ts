@@ -784,13 +784,19 @@ export function createBusController(o: BusControllerOptions): BusController {
     const reply = (value: unknown): void => {
       if (r.runs.has(job)) {
         const id = `respond${++replyIds}`;
-        r.replies.add(id);
-        port.postMessage({
-          v: 1,
-          t: 'reply',
-          id,
-          p: { topic: r.topic, offset: rec.offset, value },
-        });
+        try {
+          port.postMessage({
+            v: 1,
+            t: 'reply',
+            id,
+            p: { topic: r.topic, offset: rec.offset, value },
+          });
+          r.replies.add(id);
+        } catch (err) {
+          // A value structured clone can't copy (a function, a Symbol...):
+          // nothing is sent, as for a handler that throws (decision 4).
+          console.error(`[isoloop] kernel.respond could not send the reply on ${r.topic}`, err);
+        }
       }
       settled();
     };

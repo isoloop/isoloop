@@ -51,8 +51,8 @@
       "sources": [
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 929,
-          "end_line": 935,
+          "line": 930,
+          "end_line": 936,
           "label": "unsupported_browser",
           "anchor": "export function createKernel(config: KernelConfig): Kernel {"
         },
@@ -82,8 +82,8 @@
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1306,
-          "end_line": 1327,
+          "line": 1307,
+          "end_line": 1328,
           "label": "pool fate",
           "anchor": "* A pool's members share fate (M2c, ADR 0001). When one crashes for a",
           "anchor_offset": 1
@@ -160,8 +160,8 @@
       "sources": [
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 1025,
-          "end_line": 1027,
+          "line": 1031,
+          "end_line": 1033,
           "label": "kernel.subscribe's own port",
           "anchor": "subscribe(sub) {"
         }

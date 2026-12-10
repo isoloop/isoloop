@@ -307,10 +307,48 @@ describe('BusController.respond', () => {
     deliver(id, 1, [req(0)]);
     await vi.waitUntil(() => log.some((l) => l.on === id && l.t === 'reply'));
     off();
+    await tick();
+    expect(log.some((l) => l.t === 'detach')).toBe(false);
     c.crash();
     await vi.waitUntil(() => ready() === 2);
     await tick();
     expect(log.filter((l) => l.t === 'attach' && l.id === id).length).toBe(1);
+  });
+
+  it("a reply that can't be cloned is logged, sends nothing, still lets the commit pass, and off() detaches", async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const unhandled: unknown[] = [];
+    const onUnhandled = (e: PromiseRejectionEvent): void => {
+      unhandled.push(e.reason);
+      e.preventDefault();
+    };
+    window.addEventListener('unhandledrejection', onUnhandled);
+    try {
+      const { c, log, deliver, connId } = await setup();
+      const off = c.respond(TOPIC, (r) =>
+        r.offset % 2 === 0 ? () => {} : { n: r.offset, by: 'host' },
+      );
+      const id = await connId();
+      deliver(id, 1, [req(0), req(1)]);
+      await vi.waitUntil(() => log.some((l) => l.on === id && l.t === 'commits'));
+      expect(log.find((l) => l.on === id && l.t === 'commits')?.p).toEqual({
+        offsets: [{ topic: TOPIC, offset: 1, seq: 1 }],
+      });
+      expect(log.filter((l) => l.on === id && l.t === 'reply').map((l) => l.p?.offset)).toEqual([
+        1,
+      ]);
+      deliver(id, 2, [req(2)]);
+      await vi.waitUntil(() => error.mock.calls.length === 2);
+      off();
+      await vi.waitUntil(() => log.some((l) => l.t === 'detach'));
+      expect(log.find((l) => l.t === 'detach')?.p).toEqual({ isolateId: id, keepOffsets: false });
+      expect(String(error.mock.calls[0]?.[0])).toMatch(
+        /kernel\.respond could not send the reply on respond\.page\.v1/,
+      );
+      expect(unhandled).toEqual([]);
+    } finally {
+      window.removeEventListener('unhandledrejection', onUnhandled);
+    }
   });
 
   it('off() with nothing running detaches at once', async () => {

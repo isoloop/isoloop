@@ -382,6 +382,42 @@ describe('kernel.respond: a handler that never settles', () => {
     expect(await waiting).toEqual({ n: 1000, by: 'host' });
     expect(await first).toEqual({ n: 0, by: 'host' });
   }, 30_000);
+
+  it("a reply that can't be cloned is logged, sends nothing, and holds no commit", async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const unhandled: unknown[] = [];
+    const onUnhandled = (e: PromiseRejectionEvent): void => {
+      unhandled.push(e.reason);
+      e.preventDefault();
+    };
+    window.addEventListener('unhandledrejection', onUnhandled);
+    try {
+      const kernel = setup();
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a reply structured clone can't copy, on purpose
+      const uncloneable = (() => {}) as unknown as Answer;
+      kernel.respond(page, (v) => (v.n === 0 ? uncloneable : answer('host')(v)));
+      expect((await rejection(kernel.request(page, { n: 0 }, { timeoutMs: 200 }))).code).toBe(
+        'timeout',
+      );
+      const answered = await Promise.all(
+        Array.from({ length: 999 }, (_, i) =>
+          kernel.request(page, { n: i + 1 }, { timeoutMs: 10_000 }),
+        ),
+      );
+      expect(answered).toHaveLength(999);
+      // Past the subscription's 1,000-record credit: answered only if request 0 was committed.
+      expect(await kernel.request(page, { n: 1000 }, { timeoutMs: 2000 })).toEqual({
+        n: 1000,
+        by: 'host',
+      });
+      expect(unhandled).toEqual([]);
+      expect(error.mock.calls.map((c) => String(c[0]))).toEqual([
+        '[isoloop] kernel.respond could not send the reply on respond.page.v1',
+      ]);
+    } finally {
+      window.removeEventListener('unhandledrejection', onUnhandled);
+    }
+  }, 30_000);
 });
 
 /** A handler whose first run waits for its signal; later runs answer at once. */
