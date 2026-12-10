@@ -1,4 +1,5 @@
 import type { BusRecord, Grants } from '@isoloop/protocol';
+import type { StandardSchemaV1 } from '../contracts/standard-schema';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { connect, flush, type FakeIsolate } from '../../test/memory-port';
@@ -13,6 +14,44 @@ const price = topic('price.lookup.v1', {
   reply: z.object({ cents: z.coerce.number().int() }),
   retention: { kind: 'last-n', n: 100 },
 });
+/**
+ * A `reply` schema whose checks finish only when the test says: a number
+ * passes, anything else fails. `pending` lists the checks still running, in
+ * the order they started.
+ */
+function heldCheck() {
+  const pending: { value: unknown; finish: () => void }[] = [];
+  const schema: StandardSchemaV1<number, number> = {
+    '~standard': {
+      version: 1,
+      vendor: 'test',
+      validate: (value) =>
+        new Promise((resolve) => {
+          pending.push({
+            value,
+            finish: () =>
+              resolve(
+                typeof value === 'number'
+                  ? { value }
+                  : { issues: [{ message: 'not a number', path: [] }] },
+              ),
+          });
+        }),
+    },
+  };
+  return { schema, pending };
+}
+const held = heldCheck();
+/** Finishes the running checks, the last one started first. */
+function finishNewestFirst() {
+  for (let i = held.pending.length - 1; i >= 0; i--) held.pending[i]?.finish();
+}
+const slow = topic('slow.lookup.v1', {
+  schema: unchecked<string>(),
+  reply: held.schema,
+  retention: { kind: 'last-n', n: 100 },
+  maxRecordBytes: 64,
+});
 const plain = topic('plain.v1', {
   schema: unchecked<string>(),
   retention: { kind: 'last-n', n: 10 },
@@ -21,7 +60,7 @@ const plain = topic('plain.v1', {
 function setup() {
   const timers: { fn: () => void; ms: number }[] = [];
   const broker = new Broker({
-    contracts: contracts(price, plain),
+    contracts: contracts(price, slow, plain),
     engine: new TsEngine(),
     timers: { set: (fn, ms) => void timers.push({ fn, ms }) },
     // These timers are request timeouts; no delivery window among them.
@@ -190,6 +229,117 @@ describe('request/response', () => {
         error: { code: 'not_requestable' },
       },
     );
+  });
+});
+
+/** A caller and two responders subscribed to `slow`, whose reply checks the test finishes. */
+async function racing() {
+  held.pending.length = 0;
+  const s = setup();
+  const caller = connect(s.broker, 'C', all);
+  const first = connect(s.broker, 'R1', all);
+  const second = connect(s.broker, 'R2', all);
+  await Promise.all(
+    [first, second].map((r) => r.call('subscribe', { topic: slow.name, from: 'latest' })),
+  );
+  caller.send({
+    v: 1,
+    t: 'request',
+    id: 'r1',
+    p: { topic: slow.name, value: 'q', timeoutMs: 5_000 },
+  });
+  await flush();
+  const answer = () =>
+    caller.inbox.flatMap((m) => (m.t === 'result' && m.re === 'r1' ? [m.p] : []));
+  const replyFrom = (iso: FakeIsolate, value: unknown) =>
+    iso.call('reply', {
+      topic: slow.name,
+      offset: iso.records(slow.name)[0]?.offset ?? -1,
+      value,
+    });
+  return { ...s, caller, first, second, answer, replyFrom };
+}
+
+describe('the first reply received settles the request', () => {
+  it("with async checks, the first reply wins even when a later reply's check would finish first", async () => {
+    const { first, second, answer, replyFrom } = await racing();
+    const fromFirst = replyFrom(first, 1);
+    const fromSecond = replyFrom(second, 2);
+    await flush();
+    // Finish the checks newest first: the second reply's check, if it ran, finishes before the first's.
+    finishNewestFirst();
+    expect(await fromSecond).toMatchObject({ ok: false, error: { code: 'already_replied' } });
+    expect(await fromFirst).toEqual({ ok: true, value: { delivered: true } });
+    expect(answer()).toEqual([{ ok: true, value: 1 }]);
+    // Only the first reply was checked.
+    expect(held.pending.map((c) => c.value)).toEqual([1]);
+  });
+
+  it('a later reply gets already_replied while the first reply is still being checked', async () => {
+    const { first, second, answer, replyFrom } = await racing();
+    const fromFirst = replyFrom(first, 1);
+    await flush();
+    expect(await replyFrom(second, 2)).toMatchObject({ error: { code: 'already_replied' } });
+    expect(answer()).toEqual([]);
+    held.pending[0]?.finish();
+    expect(await fromFirst).toMatchObject({ ok: true });
+    expect(answer()).toEqual([{ ok: true, value: 1 }]);
+  });
+
+  it('when the first reply fails its async check, the caller gets reply_invalid and a valid later reply is refused', async () => {
+    const { first, second, answer, replyFrom } = await racing();
+    const fromFirst = replyFrom(first, 'one');
+    const fromSecond = replyFrom(second, 2);
+    await flush();
+    finishNewestFirst();
+    expect(await fromSecond).toMatchObject({ error: { code: 'already_replied' } });
+    expect(await fromFirst).toMatchObject({ ok: false, error: { code: 'invalid' } });
+    expect(answer()).toMatchObject([{ ok: false, error: { code: 'reply_invalid' } }]);
+  });
+
+  it('with a sync check, a failing first reply settles the request and a valid later one is refused', async () => {
+    const { broker, caller, responder } = await wired();
+    const second = connect(broker, 'R2', all);
+    await second.call('subscribe', { topic: price.name, from: 'latest' });
+    const answer = request(caller, { value: { sku: 's' } });
+    await flush();
+    expect(
+      await reply(responder, responder.records(price.name)[0], { cents: 'lots' }),
+    ).toMatchObject({ error: { code: 'invalid' } });
+    expect(await reply(second, second.records(price.name)[0], { cents: 2 })).toMatchObject({
+      error: { code: 'already_replied' },
+    });
+    expect(answer()).toMatchObject([{ ok: false, error: { code: 'reply_invalid' } }]);
+  });
+
+  it('a refused reply (too_large, forbidden) settles nothing, and a valid reply after it is the answer', async () => {
+    const { broker, first, answer, replyFrom } = await racing();
+    const bystander = connect(broker, 'B', all); // has the grant, never got the record
+    const offset = first.records(slow.name)[0]?.offset;
+    expect(await bystander.call('reply', { topic: slow.name, offset, value: 1 })).toMatchObject({
+      error: { code: 'forbidden' },
+    });
+    expect(await replyFrom(first, 'x'.repeat(100))).toMatchObject({
+      error: { code: 'too_large' },
+    });
+    expect(held.pending).toEqual([]);
+    const fromFirst = replyFrom(first, 1);
+    await flush();
+    held.pending[0]?.finish();
+    expect(await fromFirst).toEqual({ ok: true, value: { delivered: true } });
+    expect(answer()).toEqual([{ ok: true, value: 1 }]);
+  });
+
+  it('a first reply whose check never finishes holds the request until it expires (#691)', async () => {
+    const { first, second, answer, replyFrom, expire } = await racing();
+    void replyFrom(first, 1); // its check is never finished
+    await flush();
+    expect(await replyFrom(second, 2)).toMatchObject({ error: { code: 'already_replied' } });
+    // The caller hears nothing from the bus, so its own timer rejects it with timeout.
+    expect(answer()).toEqual([]);
+    expire();
+    expect(await replyFrom(second, 3)).toMatchObject({ error: { code: 'timeout' } });
+    expect(answer()).toEqual([]);
   });
 });
 
