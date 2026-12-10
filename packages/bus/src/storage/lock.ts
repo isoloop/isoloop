@@ -18,7 +18,9 @@ export function takeBusLock(waitMs: number): Promise<boolean> {
         return undefined;
       }
       resolve(true);
-      // Held for the worker's life: terminating it releases the lock.
+      // Held for the worker's life, a failed boot included: the host
+      // terminates the worker on any fatal error before it starts the next
+      // bus, and that releases the lock together with the storage's files.
       return new Promise<void>(() => {});
     };
     const request =
