@@ -280,10 +280,10 @@
   },
   {
     "id": "bus.respond-handler-throws",
-    "statement": "A `kernel.respond` handler that throws or rejects is logged with `console.error` and sends no reply, so its caller times out.",
+    "statement": "A `kernel.respond` handler that throws or rejects is logged with `console.error` and sends no reply, so its caller times out. One that fails after its `signal` aborted isn't logged.",
     "status": "decided",
     "experimental": true,
-    "related": ["bus.respond-handler"],
+    "related": ["bus.respond-handler", "bus.respond-signal"],
     "target": "0.3.0",
     "keywords": ["errors", "timeouts", "requests"],
     "events": [
@@ -292,6 +292,13 @@
         "date": "2026-12-09",
         "ref": "adr/0030#4-requests-take-the-buss-usual-path",
         "why": "The protocol has no error reply and an isolate's failing handler behaves the same; an app returns a failure as a value its `reply` schema allows."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-10",
+        "ref": "adr/0030#amended-a-failure-after-the-signal-aborted-isnt-logged-2026-12-10",
+        "why": "After the abort the reply is dropped whatever the handler does, so the log reported nothing the app can act on.",
+        "prev": "A `kernel.respond` handler that throws or rejects is logged with `console.error` and sends no reply, so its caller times out."
       }
     ]
   },
