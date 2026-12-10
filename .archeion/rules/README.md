@@ -624,7 +624,7 @@ Topics, publishing, subscribing, requests and how records reach a reader. Prefix
 | `bus.respond-crosses-main-thread` | Records of the topics the host responds to cross the main thread, and only those. |  | decided, experimental | target `0.3.0` |
 | `bus.respond-host-request-through-bus` | A `kernel.request` to a topic the host itself responds to takes the bus's usual path: the record is appended, delivered to the responder's connection and answered there. |  | decided, experimental | target `0.3.0` |
 | `bus.respond-every-handler-runs` | With a host responder and isolate responders on one topic, every responder's handler runs on every request, and the first reply the bus receives settles it, valid or not. |  | decided, experimental | target `0.3.0` |
-| `bus.respond-handler-throws` | A `kernel.respond` handler that throws or rejects is logged with `console.error` and sends no reply, so its caller times out. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-handler-throws` | A `kernel.respond` handler that throws or rejects is logged with `console.error` and sends no reply, so its caller times out. One that fails after its `signal` aborted isn't logged. |  | decided, experimental | target `0.3.0` |
 | `bus.host-responder-counts` | `kernel.request`'s `no_responder` check counts a host responder on the topic, from its `kernel.respond` call until its `off()`, through bus restarts. |  | decided, experimental | target `0.3.0` |
 | `bus.respond-concurrent` | A `kernel.respond` handler starts when its request arrives, so several run at once and their replies go out in any order. |  | decided, experimental | target `0.3.0` |
 | `bus.respond-commit-before-running` | A respond connection commits every request before the oldest one still running, and never that one, so at most 1,000 requests from one bus are delivered to it and not yet settled. | `credit 1,000` | decided, experimental | target `0.3.0` |
@@ -804,12 +804,13 @@ History:
 
 ### `bus.respond-handler-throws`
 
-- **Related:** `bus.respond-handler`
-- **Why:** The protocol has no error reply and an isolate's failing handler behaves the same; an app returns a failure as a value its `reply` schema allows.
+- **Related:** `bus.respond-handler`, `bus.respond-signal`
+- **Why:** After the abort the reply is dropped whatever the handler does, so the log reported nothing the app can act on.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 4. Requests take the bus's usual path](../../docs/adr/0030-kernel-respond.md#4-requests-take-the-buss-usual-path) · The protocol has no error reply and an isolate's failing handler behaves the same; an app returns a failure as a value its `reply` schema allows.
+- 2026-12-10 · amended · [ADR 0030 · Amended: a failure after the signal aborted isn't logged (2026-12-10)](../../docs/adr/0030-kernel-respond.md#amended-a-failure-after-the-signal-aborted-isnt-logged-2026-12-10) · After the abort the reply is dropped whatever the handler does, so the log reported nothing the app can act on. Before: A `kernel.respond` handler that throws or rejects is logged with `console.error` and sends no reply, so its caller times out.
 
 ### `bus.host-responder-counts`
 

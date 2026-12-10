@@ -153,6 +153,8 @@ export default defineConfig({
 });
 ```
 
+Keep CSS imports out of the code an Rsbuild remote exposes as an isolate. Rsbuild loads a chunk's CSS by adding a `<link>` tag to the page. A worker gets a `document` when its first isolate with a surface starts. If the worker had one when the remote's `remoteEntry.js` ran, that step crashes the isolate ([Limits](#limits)). Import the CSS as a string and pass it to `ctx.styles`: `import css from './panel.css?inline'`. CSS that other code in the remote imports doesn't affect an isolate whose own chunks have none.
+
 List in `shared` each module the loader provides that the remote imports, so the remote asks the share scope for it instead of bundling a copy.
 
 ## Shared modules
@@ -253,7 +255,11 @@ It keeps one federation instance, prints the same messages, and `add(remotes)` r
 - **One federation instance per worker.** A pool's members share it. An isolate in a worker of its own makes its own. A member of a pool that restarts alone, while the pool's worker keeps running, reuses the worker's instance. When the worker itself restarts, as when the isolate has a worker of its own or a pool crashes, the new worker makes a new instance, and the entry loads again, from the HTTP cache when the remote's headers allow it.
 - **Shared modules are held once per worker, not across workers.** A shared module is downloaded once per page, but each worker that runs a remote holds a copy. Pools put several isolates in one worker, so they share it ([pools](pools.md)).
 - **The loader entry is yours to keep current.** It lists the shared modules and their versions by hand, and a drift from the remotes' versions shows only as the message above.
-- **CSS that a remote's code imports isn't applied** in an isolate. This is tested for remotes built with Vite. Under `vite dev`, an isolate whose code imports CSS fails to load from the remote's dev server. Pass the CSS to `ctx.styles` as a string instead: with Vite, `import css from './panel.css?inline'` gives it ([hosting](hosting.md#limits)).
+- **CSS that a remote's code imports isn't applied** in an isolate. This is tested for remotes built with Vite and with Rsbuild.
+  - **Vite, with `isoloop()`:** the chunk loads without its CSS. Under `vite dev`, an isolate whose code imports CSS fails to load from the remote's dev server.
+  - **Rsbuild:** the remote's `remoteEntry.js` checks for a `document` once, when it runs in a worker. A worker gets a `document` when its first isolate with a surface starts. If the worker had one by then, a chunk that has CSS of its own crashes the isolate that loads it. The message is `document.getElementsByTagName is not a function`. An isolate with a surface in a worker of its own crashes this way. If the worker had none, the chunk loads without its CSS, as in a headless isolate in a worker of its own. In a pool, the order decides for every member that loads the remote: when a visual member started first, headless members crash too, and when a headless member loaded the remote first, visual members load without the CSS.
+
+  Pass the CSS to `ctx.styles` as a string instead. With either bundler, `import css from './panel.css?inline'` gives it ([hosting](hosting.md#limits)).
 - **The CSP needs the remotes' origins** in `worker-src` and `script-src`, and in `connect-src` when the remote's code makes requests of its own. It's sent as a header, not a `<meta>` tag.
 - **Experimental.** `KernelConfig.sources` and `@isoloop/federation` may change before 1.0.
 

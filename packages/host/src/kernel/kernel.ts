@@ -549,10 +549,10 @@ export interface Kernel {
   dropTopic(name: string, opts?: { force?: boolean }): Promise<void>;
   /**
    * Requests from the host, the mirror of `bus.request`: appends a request
-   * record with `req: { from: 'host', id, via }` and resolves with the first
-   * valid reply. Works on any requestable topic, exposed to agents or not. An
-   * isolate that restarts within the timeout still gets the request and can
-   * answer it.
+   * record with `req: { from: 'host', id, via }` and resolves with its reply.
+   * The first reply the bus receives settles the request. Works on any
+   * requestable topic, exposed to agents or not. An isolate that restarts
+   * within the timeout still gets the request and can answer it.
    * @param topic A topic with a `reply` schema.
    * @param value The request's value, checked against the topic's schema.
    * @param opts The key, the timeout, an abort signal and the `via` label.

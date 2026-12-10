@@ -69,7 +69,18 @@ function visual(k: Kernel) {
   const subWarnings = (id: string) => shown(id, 'sub-warnings');
   const nover = (id: string) => shown(id, 'nover');
   const noverWarnings = (id: string) => shown(id, 'nover-warnings');
-  return { spawn, shown, text, warnings, sub, subWarnings, nover, noverWarnings };
+  /** The computed colour of what `id`'s surface shows with class `cls`. */
+  const color = (id: string, cls: string) => {
+    const el = surfaces.get(id)?.querySelector('iso-surface')?.shadowRoot?.querySelector(`.${cls}`);
+    return el ? getComputedStyle(el).color : undefined;
+  };
+  return { spawn, shown, color, text, warnings, sub, subWarnings, nover, noverWarnings };
+}
+
+/** The computed colour of what the first surface shows with class `cls`. */
+function colorOf(cls: string): string | undefined {
+  const el = document.querySelector('iso-surface')?.shadowRoot?.querySelector(`.${cls}`);
+  return el ? getComputedStyle(el).color : undefined;
 }
 
 async function crashOf(src: string): Promise<string> {
@@ -300,6 +311,114 @@ describe('isolates from Module Federation remotes', () => {
     } finally {
       channel.close();
     }
+  });
+
+  // Pins Rsbuild's CSS runtime, as the `var` entry's refusal pins its entry
+  // format: for a chunk with CSS it adds a `<link>` to the page when there is
+  // a `document`, which the worker's DOM can't do, so the guide says to keep
+  // CSS imports out of an Rsbuild remote's isolates. A bump of the bundler or
+  // the federation runtime that changes it fails here (ADR 0027, point 9).
+  it("crashes the Rsbuild remote's isolate that imports CSS, in a surface", async () => {
+    const k = kernel();
+    const crashes: string[] = [];
+    k.on('isolate:crash', (e) => crashes.push(e.message));
+    visual(k).spawn('S', 'mf:rsbuild/Styled.isolate');
+    await until(() => crashes.length > 0);
+    // On load, from the CSS the exposed module imports statically.
+    expect(crashes).toEqual([expect.stringContaining('could not load ./Styled.isolate')]);
+    expect(crashes[0]).toContain('document.getElementsByTagName is not a function');
+  });
+
+  // The same, for CSS that only a lazy chunk imports: the `import()` fails.
+  it("crashes the Rsbuild remote's isolate that lazy-imports CSS, in a surface", async () => {
+    const k = kernel();
+    const crashes: string[] = [];
+    k.on('isolate:crash', (e) => crashes.push(e.message));
+    visual(k).spawn('L', 'mf:rsbuild/Lazy.isolate');
+    await until(() => crashes.length > 0);
+    expect(crashes).toEqual([expect.stringContaining('start() threw')]);
+    expect(crashes[0]).toContain('document.getElementsByTagName is not a function');
+  });
+
+  // With no `document` in the worker, Rsbuild's CSS runtime does nothing.
+  it('loads that isolate headless, in a worker of its own', async () => {
+    const k = kernel();
+    const crashes: string[] = [];
+    k.on('isolate:crash', (e) => crashes.push(e.message));
+    const posted: unknown[] = [];
+    const channel = new BroadcastChannel(CHANNEL);
+    channel.addEventListener('message', (e: MessageEvent) => posted.push(e.data));
+    try {
+      k.spawn({ id: 'S', src: 'mf:rsbuild/Styled.isolate' });
+      await until(() => posted.length > 0 || crashes.length > 0);
+      expect(crashes).toEqual([]);
+      expect(posted).toEqual([{ visual: false, got: 'styled' }]);
+    } finally {
+      channel.close();
+    }
+  });
+
+  // In a pool, Rsbuild's CSS runtime looks for a `document` once, when the
+  // remote's entry runs in the shared worker, and the worker has one from its
+  // first member with a surface. So the member that loads the remote first
+  // decides for the others.
+  it('loads CSS-importing members in surfaces without the CSS, after a headless member loaded the Rsbuild remote', async () => {
+    const k = kernel();
+    const crashes: string[] = [];
+    k.on('isolate:crash', (e) => crashes.push(`${e.id}: ${e.message}`));
+    const ready: string[] = [];
+    k.on('isolate:ready', (e) => ready.push(e.id));
+    const { spawn, shown, color } = visual(k);
+    // No CSS of its own, so only the entry has run when the surfaces come.
+    k.spawn({ id: 'H', src: 'mf:rsbuild/Hello.isolate', pool: 'p' });
+    await until(() => ready.includes('H') || crashes.length > 0);
+    spawn('S', 'mf:rsbuild/Styled.isolate', 'p');
+    spawn('L', 'mf:rsbuild/Lazy.isolate', 'p');
+    const drawn = [
+      ['S', 'static'],
+      ['S', 'lazy'],
+      ['L', 'lazy'],
+    ] as const;
+    await until(
+      () => drawn.every(([id, cls]) => shown(id, cls) !== undefined) || crashes.length > 0,
+    );
+    expect(crashes).toEqual([]);
+    expect(k.debug.workers()).toEqual({ live: 1, pools: { p: ['H', 'S', 'L'] } });
+    // static.css and look.css set `rebeccapurple`.
+    for (const [id, cls] of drawn) {
+      expect(color(id, cls)).toBeDefined();
+      expect(color(id, cls)).not.toBe('rgb(102, 51, 153)');
+    }
+  });
+
+  it('crashes a headless member that imports CSS, after a member in a surface loaded the Rsbuild remote', async () => {
+    const k = kernel();
+    const crashes: KernelEvents['isolate:crash'][] = [];
+    k.on('isolate:crash', (e) => crashes.push(e));
+    const ready: string[] = [];
+    k.on('isolate:ready', (e) => ready.push(e.id));
+    const { spawn, text } = visual(k);
+    spawn('V', 'mf:rsbuild/Hello.isolate', 'p');
+    await until(() => text('V') !== undefined || crashes.length > 0);
+    k.spawn({ id: 'H', src: 'mf:rsbuild/Styled.isolate', pool: 'p' });
+    await until(() => crashes.length > 0 || ready.includes('H'));
+    // The headless member alone: the member in a surface keeps running.
+    expect(crashes.map((e) => [e.id, e.pool])).toEqual([['H', 'p']]);
+    expect(crashes[0]?.message).toContain('could not load ./Styled.isolate');
+    expect(crashes[0]?.message).toContain('document.getElementsByTagName is not a function');
+  });
+
+  it('applies CSS the Rsbuild remote imports as a string and passes to ctx.styles', async () => {
+    const k = kernel();
+    const crashes: string[] = [];
+    k.on('isolate:crash', (e) => crashes.push(e.message));
+    const { spawn, shown } = visual(k);
+    spawn('I', 'mf:rsbuild/Inline.isolate');
+    // static.css sets `rebeccapurple`.
+    await until(() => colorOf('static') === 'rgb(102, 51, 153)' || crashes.length > 0);
+    expect(crashes).toEqual([]);
+    expect(shown('I', 'static')).toBe('inline');
+    expect(colorOf('static')).toBe('rgb(102, 51, 153)');
   });
 
   it("doesn't claim a copy when an earlier remote already took the loader's", async () => {
