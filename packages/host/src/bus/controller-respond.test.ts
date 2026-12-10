@@ -623,18 +623,12 @@ describe('BusController.interrupt', () => {
 });
 
 /** Every `commits` the host posts from now on, on any port. */
-function commitsPosted(): unknown[] {
-  const sent: unknown[] = [];
-  const post = MessagePort.prototype.postMessage;
-  vi.spyOn(MessagePort.prototype, 'postMessage').mockImplementation(function (
-    this: MessagePort,
-    ...args: Parameters<MessagePort['postMessage']>
-  ) {
-    const [m] = args;
-    if (typeof m === 'object' && m !== null && 't' in m && m.t === 'commits') sent.push(m);
-    post.apply(this, args);
-  });
-  return sent;
+function commitsPosted(): () => unknown[] {
+  const spy = vi.spyOn(MessagePort.prototype, 'postMessage');
+  return () =>
+    spy.mock.calls
+      .map((call: unknown[]) => call[0])
+      .filter((m) => typeof m === 'object' && m !== null && 't' in m && m.t === 'commits');
 }
 
 describe('BusController.subscribe', () => {
@@ -709,7 +703,7 @@ describe('BusController.subscribe', () => {
     await vi.waitUntil(() => log.some((l) => l.t === 'detach'));
     await tick();
     expect(seen).toEqual([0, 1, 2]);
-    expect(sent).toEqual([]);
+    expect(sent()).toEqual([]);
   });
 
   it('a bus crash on the last record of a delivery settles none of it on the dead connection', async () => {
@@ -729,7 +723,7 @@ describe('BusController.subscribe', () => {
     await vi.waitUntil(() => ready() === 2);
     await tick();
     expect(seen).toEqual([0, 1, 2]);
-    expect(sent).toEqual([]);
+    expect(sent()).toEqual([]);
   });
 
   it('a delivery that runs to the end is settled at its last offset', async () => {
@@ -738,8 +732,8 @@ describe('BusController.subscribe', () => {
     c.subscribe({ topic: TOPIC, from: 'latest', fn: () => {} });
     const id = await connId();
     deliver(id, 1, [req(0), req(1), req(2)]);
-    await vi.waitUntil(() => sent.length > 0);
-    expect(sent).toEqual([
+    await vi.waitUntil(() => sent().length > 0);
+    expect(sent()).toEqual([
       { v: 1, t: 'commits', p: { offsets: [{ topic: TOPIC, offset: 2, seq: 1 }] } },
     ]);
   });

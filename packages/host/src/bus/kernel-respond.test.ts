@@ -563,13 +563,22 @@ describe('kernel.respond: bus restarts', () => {
   });
 });
 
-describe('a stop inside a callback stops the rest of a batched delivery', () => {
-  /** Requests n=0, then n=1..10 at once, which adaptive delivery batches. */
-  const burst = (kernel: Kernel): void => {
-    for (let n = 1; n <= 10; n++)
-      void kernel.request(page, { n }, { timeoutMs: 1000 }).catch(() => {});
-  };
+/** Requests n=1..10 at once, which adaptive delivery batches. */
+const burst = (kernel: Kernel): void => {
+  for (let n = 1; n <= 10; n++)
+    void kernel.request(page, { n }, { timeoutMs: 1000 }).catch(() => {});
+};
 
+/** Publishes 0 and waits for it, then 1..10 at once, which adaptive delivery batches. */
+const publishBurst = async (kernel: Kernel, seen: number[]): Promise<void> => {
+  await kernel.publish(told, 0);
+  await vi.waitUntil(() => seen.includes(0));
+  await Promise.all(
+    Array.from({ length: 10 }, (_, i) => kernel.publish(told, i + 1).catch(() => {})),
+  );
+};
+
+describe('a stop inside a callback stops the rest of a batched delivery', () => {
   it('kernel.respond: kernel.destroy() from a handler starts none of the requests after it', async () => {
     const kernel = setup();
     const seen: number[] = [];
@@ -591,19 +600,8 @@ describe('a stop inside a callback stops the rest of a batched delivery', () => 
     await kernel.destroy();
     expect(
       codeOf(await kernel.request(page, { n: 1 }, { timeoutMs: 500 }).catch((e: unknown) => e)),
-    ).toBe(
-      'no_responder',
-    );
+    ).toBe('no_responder');
   });
-
-  /** Publishes 0 and waits for it, then 1..10 at once, which adaptive delivery batches. */
-  const publishBurst = async (kernel: Kernel, seen: number[]): Promise<void> => {
-    await kernel.publish(told, 0);
-    await vi.waitUntil(() => seen.includes(0));
-    await Promise.all(
-      Array.from({ length: 10 }, (_, i) => kernel.publish(told, i + 1).catch(() => {})),
-    );
-  };
 
   it('kernel.subscribe: a bus crash from a callback delivers none of the records after it', async () => {
     const kernel = setup();
