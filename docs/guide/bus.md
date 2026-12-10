@@ -350,7 +350,7 @@ export default defineIsolate({
 The rules:
 
 - **The requester needs a publish grant, the responder a subscribe grant.** A topic without `reply` rejects the request with `not_requestable`.
-- **The first valid reply wins.** The bus checks it against the `reply` schema. A later reply rejects with `already_replied`. A reply that fails the schema rejects for the responder with `invalid`, and the requester gets `reply_invalid` at once.
+- **The first reply wins, valid or not.** The first reply the bus receives settles the request, and the bus checks it against the `reply` schema. A later reply rejects with `already_replied`, even while that check is still running. A reply that fails the schema rejects for the responder with `invalid`, and the requester gets `reply_invalid` at once.
 - **Only an isolate that was delivered the request may reply.** Others get `forbidden`. Several subscribers all see the request; use a group when only one should.
 - **`timeout`:** a request waits `timeoutMs`, 30 s by default (`DEFAULT_REQUEST_TIMEOUT_MS`). The bus then forgets it, and a late reply gets `timeout`. A reply to a requester that has gone is dropped.
 - **`dropped`:** a request is a record, so retention can remove it. When a burst of requests pushes older ones out of the log before the bus handed them to any subscriber, their requesters get `dropped` at once, rather than waiting for the timeout. A request already delivered is its responder's to answer. Size a requestable topic's `retention` for its largest burst.
@@ -428,6 +428,7 @@ If the new bus crashes while it loads, or within 2 s of becoming ready, twice in
 - **Records on a busy stream wait up to a window.** About 4 ms in browsers, set by `bus.delivery`; see [how records are grouped into deliveries](#how-records-are-grouped-into-deliveries).
 - **1,000 calls waiting.** Past it, `publish` and `request` reject with `bus_unavailable`; see [publishing many records at once](#publishing-many-records-at-once).
 - **A restart limit.** Past the bus's [restart limit](#when-the-bus-worker-crashes) (by default, a 4th crash unless it ran 60 s or more before one of them), the bus is down for good until the page reloads.
+- **A `reply` schema check that never finishes holds its request.** The first reply the bus receives settles the request, so a later reply rejects with `already_replied`, and the requester waits for its timeout. Make an async `reply` schema finish, or keep it synchronous.
 - **An isolate's own request doesn't check for a responder.** With nobody answering, it waits for its timeout. Only `kernel.request` fails at once with `no_responder`.
 
 ## See also
