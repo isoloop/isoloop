@@ -5,6 +5,7 @@ import { loadContracts, mismatchedTopics, serve } from './server';
 import { contracts, topic, topicConfig, unchecked } from '../contracts/topic';
 import type { StoredState } from '../engine/types';
 import { FakeDisk } from '../../test/fake-disk';
+import { MemoryStorage } from '../engine/memory-storage';
 
 const TOPICS = list.topics.map(topicConfig);
 const noop = (): void => {};
@@ -246,6 +247,78 @@ describe('bus shell', () => {
     expect(a.inbox).toEqual([]);
     expect(got.filter((m) => m.t === 'result')).toEqual([]);
     a.port1.close();
+  });
+
+  it('a failed boot stops the heartbeat, so the bus no longer looks alive (#685)', async () => {
+    let fail: () => void = noop;
+    const failing = new Promise<never>((_r, reject) => (fail = () => reject(new Error('nope'))));
+    const got: BusToHost[] = [];
+    let onMessage: (e: MessageEvent<unknown>) => void = noop;
+    serve(
+      { postMessage: (m) => got.push(m), addEventListener: (_t, fn) => (onMessage = fn) },
+      { importModule: () => failing },
+    );
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the shell only reads `data`
+    onMessage({
+      data: { v: 1, t: 'boot', p: { contractsUrl: 'x', topics: TOPICS, heartbeatMs: 5 } },
+    } as MessageEvent<unknown>);
+    // It beats while the contracts load.
+    await vi.waitUntil(() => got.some((m) => m.t === 'beat'));
+    fail();
+    await vi.waitUntil(() => got.some((m) => m.t === 'error'));
+    const after = got.length;
+    await new Promise((r) => setTimeout(r, 40));
+    expect(got.slice(after).filter((m) => m.t === 'beat')).toEqual([]);
+  });
+
+  it('the memory fallback failing after a DOMException: a fatal error without a code, and no ready (#685)', async () => {
+    const saved = topic('saved.v1', {
+      schema: unchecked<number>(),
+      retention: { kind: 'last-n', n: 10 },
+      durability: 'persistent',
+    });
+    const mod = contracts(saved);
+    /** One record on disk for `saved.v1`; reading it back fails as the files do. */
+    class Unreadable extends FakeDisk {
+      override open(): Promise<StoredState> {
+        return Promise.resolve({ topics: [{ topic: 'saved.v1', tail: 0, head: 1 }], offsets: {} });
+      }
+      override readSegment(): Promise<Uint8Array[]> {
+        return Promise.reject(new DOMException('gone', 'NotFoundError'));
+      }
+    }
+    const warn = vi.spyOn(console, 'warn').mockImplementation(noop);
+    const memoryOpen = vi
+      .spyOn(MemoryStorage.prototype, 'open')
+      .mockRejectedValue(new Error('no memory'));
+    try {
+      const got: BusToHost[] = [];
+      let onMessage: (e: MessageEvent<unknown>) => void = noop;
+      serve(
+        { postMessage: (m) => got.push(m), addEventListener: (_t, fn) => (onMessage = fn) },
+        { importModule: () => Promise.resolve({ default: mod }), storage: () => new Unreadable() },
+      );
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the shell only reads `data`
+      onMessage({
+        data: {
+          v: 1,
+          t: 'boot',
+          p: { contractsUrl: 'x', topics: mod.topics.map(topicConfig), heartbeatMs: 1e6 },
+        },
+      } as MessageEvent<unknown>);
+      await vi.waitUntil(() => got.some((m) => m.t === 'error'), { timeout: 500 });
+      const error = got.find((m) => m.t === 'error');
+      expect(error?.p).toEqual({
+        fatal: true,
+        message: 'Running persistent topics in memory failed: no memory',
+      });
+      // No code: the host restarts the bus rather than giving up on it.
+      expect(error?.p).not.toHaveProperty('code');
+      expect(got.some((m) => m.t === 'ready')).toBe(false);
+    } finally {
+      memoryOpen.mockRestore();
+      warn.mockRestore();
+    }
   });
 });
 
