@@ -474,7 +474,7 @@
   },
   {
     "id": "con.who-replies",
-    "statement": "Only a connection the broker delivered the request to may reply: an isolate, or the host's responder. The first reply within the topic's `maxBytes` settles the request, whether or not it passes the `reply` schema, and later ones reject. A reply over `maxBytes` is refused and settles nothing.",
+    "statement": "Only a connection the broker delivered the request to may reply: an isolate, or the host's responder. The first reply the broker receives and doesn't refuse settles the request, whether or not it passes the `reply` schema, and later ones reject. A refused reply settles nothing: one from a connection the request wasn't delivered to, or one over the topic's `maxRecordBytes`.",
     "status": "active",
     "errors": ["already_replied"],
     "code": ["packages/bus/src/broker/broker.ts"],
@@ -504,7 +504,7 @@
         "type": "clarified",
         "date": "2026-12-09",
         "ref": "adr/0003#requestreply",
-        "why": "Responders can't be impersonated, and a request settles once. The wording now names the host's responder, and says that an invalid first reply settles the request while one over `maxBytes` doesn't (#676).",
+        "why": "Responders can't be impersonated, and a request settles once. The wording now names the host's responder, and says that the first reply received settles the request even when it's invalid, and a refused one doesn't (#676).",
         "prev": "Only an isolate the broker delivered the request to may reply. The first valid reply wins, and later ones reject."
       }
     ]

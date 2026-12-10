@@ -87,7 +87,7 @@ Schemas can transform values (defaults, coercion, `.transform()`), and Standard 
 
 16. Only an isolate the broker delivered that request record to may reply. That means it holds the subscribe grant, or it's the group member that got the record. The first valid reply wins; later ones reject with `already_replied`.
 
-    *Clarified (after #678):* the host's `kernel.respond` connection may reply too ([ADR 0030](0030-kernel-respond.md#3-the-reply-goes-out-on-the-responders-own-connection)). The first reply within the topic's `maxBytes` settles the request, whether or not it passes the `reply` schema: an invalid one answers the caller with `reply_invalid` (decision 15), and later ones reject with `already_replied`. A reply over `maxBytes` is refused with `too_large` and settles nothing (#676).
+    *Clarified (after #678):* the host's `kernel.respond` connection may reply too ([ADR 0030](0030-kernel-respond.md#3-the-reply-goes-out-on-the-responders-own-connection)). The first reply the broker receives and doesn't refuse settles the request, whether or not it passes the `reply` schema: an invalid one answers the caller with `reply_invalid` (decision 15), and later ones reject with `already_replied`. A refused reply settles nothing: one from a connection the request wasn't delivered to gets `forbidden`, and one over the topic's `maxRecordBytes` gets `too_large` (#676).
 
     Rules: `con.who-replies`
 
