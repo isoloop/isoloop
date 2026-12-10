@@ -688,7 +688,7 @@ interface Kernel {
 | `pools()` | The named pools that have members. |
 | `inspect()` | **Experimental.** A reader of the inspection feed: a snapshot of isolates, pools, the bus and the last 200 events, then events as they happen, with beats and bus metrics coalesced to about one a second. Costs nothing until a reader listens, apart from the ring buffer of recent events the kernel always keeps. |
 | `syncRoute()` | Tells the kernel the host's router changed the URL: it republishes `isoloop.route.v1` if `href` or `state` differ. Wire it once, for example `router.subscribe(() => kernel.syncRoute())`. A no-op with routing off. |
-| `destroy()` | Stops every isolate and the bus, and removes the kernel's listeners. |
+| `destroy()` | Stops every isolate and the bus, and removes the kernel's listeners. Called from a `Kernel.subscribe` callback or a `Kernel.respond` handler, it hands out none of the records after it in the same delivery. Once it has resolved, no topic counts as answered by the host for `no_responder`. |
 
 ### `KernelConfig`
 
