@@ -861,7 +861,7 @@ export class Broker {
    * an isolate's `bus.request`, with `req: { from: 'host', id, via }` on the
    * record. `answer` gets one result: a failure to append, `dropped` when
    * retention removes the request before any subscriber got it, or the
-   * first reply the broker checks: its validated value, or `reply_invalid`
+   * first reply the broker receives: its validated value, or `reply_invalid`
    * when it fails the `reply` schema. Nothing, if no reply comes before the
    * caller's timeout; the request is forgotten after `timeoutMs`.
    */
@@ -1493,10 +1493,11 @@ export class Broker {
     if (estimateSize(value, topic.maxBytes) > topic.maxBytes) {
       return settle(fail('too_large', `reply is over ${topic.maxBytes} bytes`));
     }
+    // The first reply received settles the request, before its check runs:
+    // with an async `reply` schema, a later reply whose check finishes first
+    // still gets already_replied, and this check's result is the answer.
+    req.done = true;
     const answer = (r: Validated): void => {
-      if (req.done)
-        return settle(fail('already_replied', `request ${name}@${offset} has an answer`));
-      req.done = true;
       const checked = this.#check(name, r);
       let forCaller: CallResult = checked;
       if (!checked.ok) {
