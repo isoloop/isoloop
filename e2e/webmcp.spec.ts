@@ -168,7 +168,7 @@ test.describe('with WebMCP', () => {
     const r = await callTool(page, ASK, { q: 'anyone' });
     expect(r.ok).toBe(false);
     expect(r.ms).toBeLessThan(500);
-    await expect.poll(() => failure(r, logs)).toMatch(/No isolate can answer webmcp\.ask\.v1/);
+    await expect.poll(() => failure(r, logs)).toMatch(/Nothing can answer webmcp\.ask\.v1/);
   });
 
   test('a second connectWebMCP with the same tools throws invalid_config; the first stays', async ({

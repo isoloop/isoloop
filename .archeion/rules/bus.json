@@ -106,6 +106,7 @@
     ],
     "target": "0.3.0",
     "keywords": ["requests", "host-api", "compatibility", "grants"],
+    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/bus/controller.ts"],
     "events": [
       {
         "type": "proposed",
@@ -119,6 +120,12 @@
         "ref": "adr/0030#1-the-call-and-its-handler",
         "why": "M9 Large-file editor's main-thread engine has to answer `results.page` in `0.3.0`, ahead of M12 Tauri, and the API is generic.",
         "prev": "`kernel.respond(topic, handler)` lets the host answer a requestable topic, with the topic's schemas, grants, timeouts and `no_responder`. It adds no grant and doesn't change the isolate seam."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#678",
+        "why": "M9 Large-file editor, row L6: `kernel.respond`."
       }
     ]
   },
@@ -131,12 +138,19 @@
     "related": ["bus.kernel-respond", "bus.respond-signal"],
     "target": "0.3.0",
     "keywords": ["requests", "schemas", "host-api"],
+    "code": ["packages/host/src/kernel/kernel.ts"],
     "events": [
       {
         "type": "decided",
         "date": "2026-12-09",
         "ref": "adr/0030#1-the-call-and-its-handler",
         "why": "The handler needs `id` to stay idempotent and `via` to refuse or log agent calls, and the usual handler stays one line."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#678",
+        "why": "M9 Large-file editor, row L6: `kernel.respond`."
       }
     ]
   },
@@ -153,12 +167,19 @@
     ],
     "target": "0.3.0",
     "keywords": ["errors", "requests", "reserved-names"],
+    "code": ["packages/host/src/kernel/kernel.ts"],
     "events": [
       {
         "type": "decided",
         "date": "2026-12-09",
         "ref": "adr/0030#2-checks-at-the-call",
         "why": "Respond is the other half of `request`, so both sides get the same codes, and a mistake shows at the call instead of as callers timing out."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#678",
+        "why": "M9 Large-file editor, row L6: `kernel.respond`."
       }
     ]
   },
@@ -171,12 +192,19 @@
     "related": ["bus.respond-off-frees-topic"],
     "target": "0.3.0",
     "keywords": ["requests", "host-api", "errors"],
+    "code": ["packages/host/src/kernel/kernel.ts"],
     "events": [
       {
         "type": "decided",
         "date": "2026-12-09",
         "ref": "adr/0030#2-checks-at-the-call",
         "why": "Two host handlers would both run on every request, and a silent replace would let a library and the app take each other's topic."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#678",
+        "why": "M9 Large-file editor, row L6: `kernel.respond`."
       }
     ]
   },
@@ -189,12 +217,19 @@
     "related": ["agent.no-register-tool-api", "agent.kernel-tools"],
     "target": "0.3.0",
     "keywords": ["main-thread", "host-api", "errors"],
+    "code": ["packages/host/src/kernel/kernel.ts"],
     "events": [
       {
         "type": "decided",
         "date": "2026-12-09",
         "ref": "adr/0030#2-checks-at-the-call",
         "why": "ADR 0018 rejected a host-side tool handler, because it would run agent calls on the main thread."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#678",
+        "why": "M9 Large-file editor, row L6: `kernel.respond`."
       }
     ]
   },
@@ -206,12 +241,19 @@
     "related": ["bus.host-subscriptions", "bus.respond-crosses-main-thread"],
     "target": "0.3.0",
     "keywords": ["requests", "host-api", "own-stack"],
+    "code": ["packages/host/src/bus/controller.ts"],
     "events": [
       {
         "type": "decided",
         "date": "2026-12-09",
         "ref": "adr/0030#3-the-reply-goes-out-on-the-responders-own-connection",
         "why": "The broker already takes a reply from any connection it delivered the request to, so neither the protocol nor the broker changes."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#678",
+        "why": "M9 Large-file editor, row L6: `kernel.respond`."
       }
     ]
   },
@@ -224,6 +266,7 @@
     "related": ["bus.no-main-thread-routing", "bus.respond-own-connection"],
     "target": "0.3.0",
     "keywords": ["main-thread"],
+    "code": ["packages/host/src/bus/controller.ts"],
     "events": [
       {
         "type": "proposed",
@@ -236,6 +279,12 @@
         "date": "2026-12-09",
         "ref": "adr/0030#3-the-reply-goes-out-on-the-responders-own-connection",
         "why": "It's a host consumer the app asked for, like `kernel.subscribe`, so ADR 0005 holds."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#678",
+        "why": "M9 Large-file editor, row L6: `kernel.respond`."
       }
     ]
   },
@@ -247,12 +296,19 @@
     "related": ["agent.kernel-request"],
     "target": "0.3.0",
     "keywords": ["requests", "host-api"],
+    "code": ["packages/host/src/bus/controller.ts"],
     "events": [
       {
         "type": "decided",
         "date": "2026-12-09",
         "ref": "adr/0030#4-requests-take-the-buss-usual-path",
         "why": "One path keeps the schema checks, the record in the log for inspection and taps, and timeouts and `via`; a shortcut in the kernel would skip them all."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#678",
+        "why": "M9 Large-file editor, row L6: `kernel.respond`."
       }
     ]
   },
@@ -264,12 +320,19 @@
     "related": ["bus.respond-one-per-topic"],
     "target": "0.3.0",
     "keywords": ["requests", "delivery"],
+    "code": ["packages/host/src/bus/controller.ts"],
     "events": [
       {
         "type": "decided",
         "date": "2026-12-09",
         "ref": "adr/0030#4-requests-take-the-buss-usual-path",
         "why": "No special rule: the host's connection is one more recipient, so the broker doesn't change, and one responder per topic stays the usual case."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#678",
+        "why": "M9 Large-file editor, row L6: `kernel.respond`."
       }
     ]
   },
@@ -281,12 +344,19 @@
     "related": ["bus.respond-handler", "bus.respond-signal"],
     "target": "0.3.0",
     "keywords": ["errors", "timeouts", "requests"],
+    "code": ["packages/host/src/bus/controller.ts"],
     "events": [
       {
         "type": "decided",
         "date": "2026-12-09",
         "ref": "adr/0030#4-requests-take-the-buss-usual-path",
         "why": "The protocol has no error reply and an isolate's failing handler behaves the same; an app returns a failure as a value its `reply` schema allows."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#678",
+        "why": "M9 Large-file editor, row L6: `kernel.respond`."
       },
       {
         "type": "amended",
@@ -306,12 +376,19 @@
     "related": ["agent.no-responder", "bus.respond-bound-first"],
     "target": "0.3.0",
     "keywords": ["requests", "bus-restart", "errors"],
+    "code": ["packages/host/src/kernel/kernel.ts"],
     "events": [
       {
         "type": "decided",
         "date": "2026-12-09",
         "ref": "adr/0030#5-a-host-responder-counts-for-no_responder",
         "why": "While the bus restarts, the host's requests are queued and the responder is bound again first, so a request made then is answered."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#678",
+        "why": "M9 Large-file editor, row L6: `kernel.respond`."
       }
     ]
   },
@@ -323,12 +400,19 @@
     "related": ["bus.respond-commit-before-running"],
     "target": "0.3.0",
     "keywords": ["requests", "delivery"],
+    "code": ["packages/host/src/bus/controller.ts"],
     "events": [
       {
         "type": "decided",
         "date": "2026-12-09",
         "ref": "adr/0030#6-handlers-run-at-once",
         "why": "A slow request shouldn't hold up the ones behind it; unlike an isolate's subscription, which runs one record at a time."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#678",
+        "why": "M9 Large-file editor, row L6: `kernel.respond`."
       }
     ]
   },
@@ -341,12 +425,19 @@
     "related": ["bus.respond-hung-handler", "bus.combined-commits"],
     "target": "0.3.0",
     "keywords": ["commits", "back-pressure"],
+    "code": ["packages/host/src/bus/controller.ts", "packages/host/src/bus/respond.ts"],
     "events": [
       {
         "type": "decided",
         "date": "2026-12-09",
         "ref": "adr/0030#6-handlers-run-at-once",
         "why": "A commit is a prefix and gives back credit, so committing past a running handler would remove the bound on how many run at once."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#678",
+        "why": "M9 Large-file editor, row L6: `kernel.respond`."
       }
     ]
   },
@@ -359,12 +450,19 @@
     "related": ["bus.respond-commit-before-running", "bus.respond-off-no-timer"],
     "target": "0.3.0",
     "keywords": ["back-pressure", "timeouts", "commits"],
+    "code": ["packages/host/src/bus/controller.ts", "packages/host/src/bus/respond.ts"],
     "events": [
       {
         "type": "decided",
         "date": "2026-12-09",
         "ref": "adr/0030#6-handlers-run-at-once",
         "why": "It's the cost of bounding the handlers that run at once; handlers must settle and watch `signal`."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#678",
+        "why": "M9 Large-file editor, row L6: `kernel.respond`."
       }
     ]
   },
@@ -380,12 +478,19 @@
     ],
     "target": "0.3.0",
     "keywords": ["lifecycle", "requests"],
+    "code": ["packages/host/src/bus/controller.ts"],
     "events": [
       {
         "type": "decided",
         "date": "2026-12-09",
         "ref": "adr/0030#7-stopping-a-responder",
         "why": "Callers in flight get the answer they were already owed instead of waiting out their timeout."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#678",
+        "why": "M9 Large-file editor, row L6: `kernel.respond`."
       }
     ]
   },
@@ -397,12 +502,19 @@
     "related": ["bus.respond-one-per-topic"],
     "target": "0.3.0",
     "keywords": ["lifecycle"],
+    "code": ["packages/host/src/kernel/kernel.ts"],
     "events": [
       {
         "type": "decided",
         "date": "2026-12-09",
         "ref": "adr/0030#7-stopping-a-responder",
         "why": "Replacing a responder is `off()` then `respond`, with no wait."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#678",
+        "why": "M9 Large-file editor, row L6: `kernel.respond`."
       }
     ]
   },
@@ -414,12 +526,19 @@
     "related": ["bus.host-subscriptions"],
     "target": "0.3.0",
     "keywords": ["commits", "lifecycle"],
+    "code": ["packages/host/src/bus/controller.ts"],
     "events": [
       {
         "type": "decided",
         "date": "2026-12-09",
         "ref": "adr/0030#7-stopping-a-responder",
         "why": "The broker refuses a commit after the unsubscribe, and the offsets are dropped at detach as a `kernel.subscribe` connection's are."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#678",
+        "why": "M9 Large-file editor, row L6: `kernel.respond`."
       }
     ]
   },
@@ -431,12 +550,19 @@
     "related": ["bus.respond-hung-handler", "bus.respond-signal"],
     "target": "0.3.0",
     "keywords": ["lifecycle", "timeouts"],
+    "code": ["packages/host/src/bus/controller.ts"],
     "events": [
       {
         "type": "decided",
         "date": "2026-12-09",
         "ref": "adr/0030#7-stopping-a-responder",
         "why": "A fixed drain time could drop a reply promised to a caller with a longer timeout, and the delivery doesn't carry each request's deadline."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#678",
+        "why": "M9 Large-file editor, row L6: `kernel.respond`."
       }
     ]
   },
@@ -448,12 +574,19 @@
     "related": ["bus.respond-from-latest", "bus.respond-old-replies-dropped"],
     "target": "0.3.0",
     "keywords": ["bus-restart", "requests"],
+    "code": ["packages/host/src/bus/controller.ts"],
     "events": [
       {
         "type": "decided",
         "date": "2026-12-09",
         "ref": "adr/0030#8-bus-restarts",
         "why": "A request re-sent by the host or an isolate then reaches a responder that reads from `latest`."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#678",
+        "why": "M9 Large-file editor, row L6: `kernel.respond`."
       }
     ]
   },
@@ -465,12 +598,19 @@
     "related": ["bus.respond-signal", "bus.respond-idempotent"],
     "target": "0.3.0",
     "keywords": ["bus-restart", "memory-topic", "requests"],
+    "code": ["packages/host/src/bus/controller.ts"],
     "events": [
       {
         "type": "decided",
         "date": "2026-12-09",
         "ref": "adr/0030#8-bus-restarts",
         "why": "The broker matches a reply by topic, offset and recipient only, and a memory topic's offsets start again from 0 on a new bus."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#678",
+        "why": "M9 Large-file editor, row L6: `kernel.respond`."
       }
     ]
   },
@@ -482,12 +622,19 @@
     "related": ["agent.idempotent-handlers"],
     "target": "0.3.0",
     "keywords": ["bus-restart", "delivery", "requests"],
+    "code": ["packages/host/src/bus/controller.ts"],
     "events": [
       {
         "type": "decided",
         "date": "2026-12-09",
         "ref": "adr/0030#8-bus-restarts",
         "why": "The old bus's delivery and the re-sent request both reach the handler; delivery is at least once."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#678",
+        "why": "M9 Large-file editor, row L6: `kernel.respond`."
       }
     ]
   },
@@ -499,12 +646,19 @@
     "related": ["bus.respond-handler", "bus.respond-off-no-timer"],
     "target": "0.3.0",
     "keywords": ["lifecycle", "bus-restart", "timeouts"],
+    "code": ["packages/host/src/bus/controller.ts"],
     "events": [
       {
         "type": "decided",
         "date": "2026-12-09",
         "ref": "adr/0030#9-the-handlers-signal",
         "why": "It aborts exactly when the reply can no longer be delivered; the broker doesn't tell recipients when a caller gives up."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#678",
+        "why": "M9 Large-file editor, row L6: `kernel.respond`."
       }
     ]
   },
@@ -516,12 +670,19 @@
     "related": ["bus.respond-bound-first", "bus.respond-first-commit-gap"],
     "target": "0.3.0",
     "keywords": ["replay", "requests"],
+    "code": ["packages/host/src/bus/controller.ts"],
     "events": [
       {
         "type": "decided",
         "date": "2026-12-09",
         "ref": "adr/0030#10-reading-from-latest-and-the-gap-before-the-first-commit",
         "why": "Reading from `earliest` would hand answered and expired requests to the handler again; calling `respond` before spawning isolates that request avoids the gap."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#678",
+        "why": "M9 Large-file editor, row L6: `kernel.respond`."
       }
     ]
   },
@@ -533,12 +694,19 @@
     "related": ["bus.respond-from-latest"],
     "target": "0.3.0",
     "keywords": ["durability", "bus-restart", "commits"],
+    "code": ["packages/host/src/bus/controller.ts"],
     "events": [
       {
         "type": "decided",
         "date": "2026-12-09",
         "ref": "adr/0030#10-reading-from-latest-and-the-gap-before-the-first-commit",
         "why": "An accepted limit: a reattached subscription with no commit starts again at `latest`, and closing the window belongs in the broker."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#678",
+        "why": "M9 Large-file editor, row L6: `kernel.respond`."
       }
     ]
   },
@@ -554,12 +722,19 @@
     ],
     "target": "0.3.0",
     "keywords": ["requests", "timeouts"],
+    "code": ["packages/host/src/bus/controller.ts"],
     "events": [
       {
         "type": "decided",
         "date": "2026-12-10",
         "ref": "adr/0030#10-reading-from-latest-and-the-gap-before-the-first-commit",
         "why": "A request on the control port can reach the bus before the subscribe on the responder's own port, and a responder reading from `latest` would never get it."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-10",
+        "ref": "#678",
+        "why": "M9 Large-file editor, row L6: `kernel.respond`."
       }
     ]
   },

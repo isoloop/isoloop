@@ -12,6 +12,7 @@
 import {
   createCommitter,
   deepFreeze,
+  deliveryPoints,
   DEFAULT_COMMIT_INTERVAL_MS,
   topicConfigOf,
   type BusMetrics,
@@ -46,6 +47,7 @@ import {
   type SupervisorEffect,
   type SupervisorInput,
 } from '../supervisor/machine';
+import { createRunning, type Running } from './respond';
 
 export type BusFailure =
   /** The contracts module couldn't be used: the kernel can't start (ADR 0003). */
@@ -152,6 +154,20 @@ export interface BusController {
   drop(topic: string, force: boolean): Promise<CallResult>;
   subscribe(sub: HostSubscription): () => void;
   /**
+   * `kernel.respond` (ADR 0030): answers the requests on `topic` on a bus
+   * connection of its own, subscribed from `latest`. `handler` gets each
+   * request record as it arrives, several at once, and what it returns or
+   * resolves with goes back as the reply. The connection commits every
+   * request before the oldest one still running. After a bus restart it is
+   * bound first, and a reply to a request the old bus delivered is dropped.
+   * `signal` aborts on `destroy()` and when the bus that delivered the
+   * request dies.
+   * @returns `off()`: unsubscribes at once; running handlers still reply,
+   *   and the connection detaches, its offsets dropped, once the last one
+   *   has settled and the bus has answered its reply.
+   */
+  respond(topic: string, handler: (r: BusRecord, signal: AbortSignal) => unknown): () => void;
+  /**
    * `kernel.watch` (ADR 0023, points 30 to 34): every host watch shares one
    * host connection to the bus, and the watches on one topic share one bus
    * watch. After a bus restart the connection watches again with `have`.
@@ -184,6 +200,13 @@ export interface BusController {
   flush(): void;
   /** Test hook: kills the bus worker as a crash would. */
   crash(): void;
+  /**
+   * `kernel.destroy()` has begun: a delivery being handed out to a
+   * `subscribe` callback or `respond` handler right now stops before its
+   * next record. Deliveries that arrive later are handed out as before,
+   * until `destroy()`.
+   */
+  interrupt(): void;
   destroy(): void;
 }
 
@@ -233,6 +256,45 @@ function deadPort(): MessagePort {
 
 type Conn = { grants: Grants; gen: number };
 
+/** One handler run of a `kernel.respond` connection. */
+type RespondRun = { ac: AbortController };
+
+/** A `kernel.respond` connection (ADR 0030). */
+type Responder = {
+  id: string;
+  topic: string;
+  handler: (r: BusRecord, signal: AbortSignal) => unknown;
+  port: MessagePort | null;
+  committer: Committer | null;
+  /** Requests delivered on `port` and not yet covered by a commit. */
+  running: Running;
+  /** The highest offset delivered on `port`, `-1` for none. */
+  highest: number;
+  /** Handlers running for requests the live bus delivered. */
+  runs: Set<RespondRun>;
+  /**
+   * Ids of the replies sent on `port` that the bus hasn't answered yet. A
+   * stopped responder waits for them, so its `detach`, sent on the control
+   * port, can't reach the bus before a reply sent on this one.
+   */
+  replies: Set<string>;
+  /** `off()` was called: it detaches once `runs` and `replies` are empty. */
+  stopped: boolean;
+  /** Generation of the bus it's bound to; `-1` before its first bind. */
+  gen: number;
+  /** The id of its `subscribe` while the bus hasn't confirmed it. */
+  subscribing: string | undefined;
+  /**
+   * The host's requests on `topic` made while `subscribing`: sent once the
+   * subscription is in place, since they'd otherwise reach the bus on the
+   * control port before the subscribe on this one.
+   */
+  held: HostToBus[];
+};
+
+/** Refusals of a respond reply that aren't the handler's fault: another reply won, or the request is gone. */
+const QUIET_REPLY_ERRORS: ReadonlySet<ErrorCode> = new Set(['already_replied', 'timeout']);
+
 /** A crash this soon after `ready` still counts as one while loading (ADR 0007, decision 5). */
 export const SAFE_MODE_WINDOW_MS = 2000;
 /** Crashes while loading, in a row, before the next bus boots in safe mode. */
@@ -262,6 +324,8 @@ export function createBusController(o: BusControllerOptions): BusController {
   let loadCrashes = 0;
   let fatal = false;
   let destroyed = false;
+  /** Counts `interrupt()` calls: a delivery stops when it changes under it. */
+  let interrupts = 0;
   let spawnTimer: ReturnType<typeof setTimeout> | undefined;
   /** Control messages waiting for a worker. */
   const queue: { msg: HostToBus; transfer: Transferable[] }[] = [];
@@ -281,8 +345,19 @@ export function createBusController(o: BusControllerOptions): BusController {
   /** The host's own subscriptions, each on its own connection. */
   const hostSubs = new Map<
     string,
-    { sub: HostSubscription; port: MessagePort | null; committer: Committer | null }
+    {
+      sub: HostSubscription;
+      port: MessagePort | null;
+      committer: Committer | null;
+      /** Generation of the bus its `port` is attached to. */
+      gen: number;
+    }
   >();
+
+  /** `kernel.respond` connections by id, bound to a new bus before anything else. */
+  const responders = new Map<string, Responder>();
+  /** Ids for the respond connections' `subscribe` and `reply` messages. */
+  let replyIds = 0;
 
   /** Pool hubs by connection id, each with where its worker's end goes. */
   const hubs = new Map<
@@ -312,6 +387,18 @@ export function createBusController(o: BusControllerOptions): BusController {
     worker.terminate();
     worker = null;
     gen++;
+    // Respond handlers can no longer reply to the dead bus: abort and forget
+    // them. A responder already stopped is done (ADR 0030, decisions 7 to 9).
+    for (const [id, r] of responders) {
+      for (const job of r.runs) job.ac.abort();
+      r.runs.clear();
+      // The dead bus answers no reply.
+      r.replies.clear();
+      // Held requests count as sent to the dead bus: the loop below re-sends them.
+      r.held.length = 0;
+      r.subscribing = undefined;
+      if (r.stopped) endResponder(id, false);
+    }
     // Calls the dead worker never answered. Publishes go to the next bus, in
     // order: a persistent topic answers one it already wrote by its id, and a
     // memory topic's log is gone, so nothing duplicates (ADR 0007, step 6).
@@ -340,7 +427,8 @@ export function createBusController(o: BusControllerOptions): BusController {
     if ('code' in f) return;
     // Crash loop: isolates keep running, each on a port that rejects everything.
     for (const id of conns.keys()) {
-      if (!hostSubs.has(id) && id !== WATCH_CONNECTION_ID && !hubs.has(id)) o.events.reattach(id);
+      if (!hostSubs.has(id) && !responders.has(id) && id !== WATCH_CONNECTION_ID && !hubs.has(id))
+        o.events.reattach(id);
     }
     // A hub's worker gets a port that rejects everything too.
     for (const h of hubs.values()) h.deliver(deadPort(), true);
@@ -445,6 +533,9 @@ export function createBusController(o: BusControllerOptions): BusController {
         ...(o.delivery ? { delivery: o.delivery } : {}),
       },
     } satisfies HostToBus);
+    // Respond connections first, so the requests re-sent below and by
+    // isolates reach them (ADR 0030, decision 8).
+    for (const [id, r] of responders) if (!r.stopped && r.gen < mine) bindRespond(id, r.gen >= 0);
     for (const q of queue.splice(0)) w.postMessage(q.msg, q.transfer);
     for (const p of results.values()) p.sentTo ??= mine;
     feed({ k: 'spawned', at: performance.now() });
@@ -456,7 +547,7 @@ export function createBusController(o: BusControllerOptions): BusController {
     // Connections made to an older bus move to this one. The bus buffers
     // their publishes while it loads its contracts (ADR 0003, decision 8).
     for (const [id, c] of conns) {
-      if (c.gen >= mine) continue;
+      if (c.gen >= mine || responders.has(id)) continue;
       const host = hostSubs.get(id);
       if (host) bindHost(id, host.sub, true);
       else if (id === WATCH_CONNECTION_ID) bindWatch(true);
@@ -595,23 +686,194 @@ export function createBusController(o: BusControllerOptions): BusController {
     committer.flush();
     entry.port = port;
     entry.committer = committer;
+    entry.gen = gen;
     port.addEventListener('message', (e: MessageEvent<unknown>) => {
       const msg = e.data;
-      if (!isBusToIsolate(msg) || msg.t !== 'deliver' || hostSubs.get(id)?.port !== port) return;
+      if (!isBusToIsolate(msg) || msg.t !== 'deliver') return;
+      const at = interrupts;
+      /**
+       * This delivery still hands out records: the subscription not ended,
+       * rebound or destroyed, its bus not dead (`kill` bumps `gen`), and the
+       * kernel's destroy not begun since the delivery started.
+       */
+      const open = (): boolean =>
+        hostSubs.get(id) === entry && entry.port === port && entry.gen === gen && interrupts === at;
       for (const r of msg.p.records) {
+        // Checked before each record: a callback may unsubscribe, destroy the
+        // controller or the kernel, or crash the bus (which bumps `gen`), and
+        // then none of the records after it in this delivery reach `fn`.
+        if (!open()) return;
         try {
           sub.fn(r);
         } catch (err) {
           console.error('[isoloop] kernel.subscribe handler threw', err);
         }
       }
-      // The whole delivery is settled at once: its last offset and its seq.
+      // Every record reached `fn`: the whole delivery is settled at once, its
+      // last offset and its seq, unless the last callback ended the
+      // connection as above (its committer is then disposed or its bus gone).
       const last = msg.p.records.at(-1);
-      if (last)
+      if (last && open())
         committer.settle(sub.topic, { offset: last.offset, seq: msg.p.seq }, msg.p.records.length);
     });
     port.start();
     port.postMessage({ v: 1, t: 'subscribe', p: { topic: sub.topic, from: sub.from } });
+  };
+
+  /**
+   * (Re)connects one respond connection and subscribes it from `latest`
+   * (ADR 0030, decisions 3, 6 and 8). Offsets settled on the old port and
+   * not yet sent are dropped: those requests may be delivered again, and
+   * their handlers run again.
+   */
+  const bindRespond = (id: string, reattach: boolean): void => {
+    const r = responders.get(id);
+    if (!r) return;
+    r.port?.close();
+    r.committer?.dispose();
+    const port = connect(id, { publish: [], subscribe: [r.topic] }, { reattach });
+    const committer = createCommitter({
+      send: (offsets) => {
+        port.postMessage({ v: 1, t: 'commits', p: { offsets } });
+      },
+      ...(o.commitIntervalMs === undefined ? {} : { intervalMs: o.commitIntervalMs }),
+    });
+    r.port = port;
+    r.committer = committer;
+    r.gen = gen;
+    r.running = createRunning();
+    r.highest = -1;
+    r.replies.clear();
+    port.addEventListener('message', (e: MessageEvent<unknown>) => {
+      const msg = e.data;
+      if (r.port !== port || !isBusToIsolate(msg)) return;
+      if (msg.t === 'result' && msg.re !== undefined && msg.re === r.subscribing) {
+        r.subscribing = undefined;
+        if (!msg.p.ok)
+          console.error(
+            `[isoloop] kernel.respond could not subscribe to ${r.topic}: ${msg.p.error.message}`,
+          );
+        for (const held of r.held.splice(0)) send(held);
+        return;
+      }
+      if (msg.t === 'result') {
+        if (!msg.p.ok && !QUIET_REPLY_ERRORS.has(msg.p.error.code))
+          console.error(
+            `[isoloop] kernel.respond: the bus refused a reply on ${r.topic}: ${msg.p.error.message}`,
+          );
+        if (msg.re !== undefined && r.replies.delete(msg.re)) endIfDone(r);
+        return;
+      }
+      if (msg.t !== 'deliver') return;
+      const points = deliveryPoints(
+        msg.p.seq,
+        msg.p.records.map((rec) => rec.offset),
+        r.highest,
+      );
+      const at = interrupts;
+      for (const [i, rec] of msg.p.records.entries()) {
+        // Checked before each record, since a handler may call off(), destroy
+        // the kernel or crash the bus: after off() nothing new starts
+        // (decision 7), and a record from a dead bus is never answered.
+        if (
+          r.stopped ||
+          r.port !== port ||
+          r.gen !== gen ||
+          responders.get(r.id) !== r ||
+          interrupts !== at
+        )
+          return;
+        r.highest = Math.max(r.highest, rec.offset);
+        const point = points[i];
+        if (point) runRespond(r, port, rec, r.running.add(point));
+      }
+    });
+    port.start();
+    r.subscribing = `subscribe${++replyIds}`;
+    port.postMessage({
+      v: 1,
+      t: 'subscribe',
+      id: r.subscribing,
+      p: { topic: r.topic, from: 'latest' },
+    });
+  };
+
+  /**
+   * Runs the handler for one delivered record at once (decision 6). Its
+   * reply goes out on `port` only while the bus that delivered the record
+   * runs (decision 8). A record without `req` isn't a request: it settles
+   * at once.
+   */
+  const runRespond = (r: Responder, port: MessagePort, rec: BusRecord, token: number): void => {
+    const job: RespondRun = { ac: new AbortController() };
+    const settled = (): void => {
+      // Forgotten when its bus died: nothing to commit on the new one.
+      if (!r.runs.delete(job)) return;
+      if (r.stopped) {
+        endIfDone(r);
+        return;
+      }
+      const moved = r.running.settle(token);
+      if (moved) r.committer?.settle(r.topic, moved.point, moved.records);
+    };
+    if (!rec.req) {
+      const moved = r.running.settle(token);
+      if (moved) r.committer?.settle(r.topic, moved.point, moved.records);
+      return;
+    }
+    r.runs.add(job);
+    const reply = (value: unknown): void => {
+      if (r.runs.has(job)) {
+        const id = `respond${++replyIds}`;
+        try {
+          port.postMessage({
+            v: 1,
+            t: 'reply',
+            id,
+            p: { topic: r.topic, offset: rec.offset, value },
+          });
+          r.replies.add(id);
+        } catch (err) {
+          // A value structured clone can't copy (a function, a Symbol...):
+          // nothing is sent, as for a handler that throws (decision 4).
+          console.error(`[isoloop] kernel.respond could not send the reply on ${r.topic}`, err);
+        }
+      }
+      settled();
+    };
+    const failed = (err: unknown): void => {
+      console.error(`[isoloop] kernel.respond handler threw on ${r.topic}`, err);
+      settled();
+    };
+    let out: unknown;
+    try {
+      out = r.handler(rec, job.ac.signal);
+    } catch (err) {
+      failed(err);
+      return;
+    }
+    Promise.resolve(out).then(reply, failed);
+  };
+
+  /**
+   * Ends a stopped responder once no handler runs and the bus has answered
+   * every reply it sent (decision 7). The wait for those answers ends when
+   * they come, or when the bus dies (`kill`) or the kernel is destroyed.
+   */
+  const endIfDone = (r: Responder): void => {
+    if (r.stopped && r.runs.size === 0 && r.replies.size === 0) endResponder(r.id, true);
+  };
+
+  /** Ends a stopped responder's connection, detaching it with its offsets dropped when a bus runs. */
+  const endResponder = (id: string, detach: boolean): void => {
+    const r = responders.get(id);
+    if (!r) return;
+    responders.delete(id);
+    r.committer?.dispose();
+    r.port?.close();
+    for (const held of r.held.splice(0)) send(held);
+    if (conns.delete(id) && detach && worker)
+      send({ v: 1, t: 'detach', p: { isolateId: id, keepOffsets: false } });
   };
 
   /** (Re)connects the watch connection; on a new bus, every topic is watched again with `have`. */
@@ -750,9 +1012,15 @@ export function createBusController(o: BusControllerOptions): BusController {
         ...(via === undefined ? {} : { via }),
       };
       const msg: HostToBus = { v: 1, t: 'request', id, p: { ...p, epoch, seq: ++seq } };
+      // A respond connection on the topic not yet subscribed: wait for it.
+      let waiting: Responder | undefined;
+      for (const r of responders.values())
+        if (worker && r.topic === topic && r.subscribing !== undefined && r.gen === gen)
+          waiting = r;
       const result = new Promise<CallResult>((resolve) => {
         results.set(id, { resolve, sentTo: worker ? gen : undefined, resend: msg });
-        send(msg);
+        if (waiting) waiting.held.push(msg);
+        else send(msg);
       });
       return {
         result,
@@ -760,6 +1028,8 @@ export function createBusController(o: BusControllerOptions): BusController {
           results.delete(id);
           const i = queue.findIndex((q) => q.msg === msg);
           if (i >= 0) queue.splice(i, 1);
+          const h = waiting?.held.indexOf(msg) ?? -1;
+          if (waiting && h >= 0) waiting.held.splice(h, 1);
         },
       };
     },
@@ -801,7 +1071,7 @@ export function createBusController(o: BusControllerOptions): BusController {
 
     subscribe(sub) {
       const id = `${HOST_CONNECTION_PREFIX}host:${++nextId}`;
-      hostSubs.set(id, { sub, port: null, committer: null });
+      hostSubs.set(id, { sub, port: null, committer: null, gen });
       if (!down()) bindHost(id, sub, false);
       return () => {
         const entry = hostSubs.get(id);
@@ -811,6 +1081,37 @@ export function createBusController(o: BusControllerOptions): BusController {
         entry?.port?.close();
         if (conns.delete(id) && worker)
           send({ v: 1, t: 'detach', p: { isolateId: id, keepOffsets: false } });
+      };
+    },
+
+    respond(topic, handler) {
+      const id = `${HOST_CONNECTION_PREFIX}host:${++nextId}`;
+      responders.set(id, {
+        id,
+        topic,
+        handler,
+        port: null,
+        committer: null,
+        running: createRunning(),
+        highest: -1,
+        runs: new Set(),
+        replies: new Set(),
+        stopped: false,
+        gen: -1,
+        subscribing: undefined,
+        held: [],
+      });
+      // With no bus running, the next one binds it first.
+      if (worker && !down()) bindRespond(id, false);
+      return () => {
+        const r = responders.get(id);
+        if (!r || r.stopped) return;
+        r.stopped = true;
+        // No commits after off(): the broker would refuse them (decision 7).
+        r.committer?.dispose();
+        if (r.port && r.gen === gen && worker)
+          r.port.postMessage({ v: 1, t: 'unsubscribe', p: { topic } });
+        endIfDone(r);
       };
     },
 
@@ -846,7 +1147,12 @@ export function createBusController(o: BusControllerOptions): BusController {
         });
     },
 
+    interrupt() {
+      interrupts++;
+    },
+
     destroy() {
+      interrupts++;
       destroyed = true;
       pendingWatches.clear();
       clearTimeout(spawnTimer);
@@ -855,6 +1161,14 @@ export function createBusController(o: BusControllerOptions): BusController {
         h.port?.close();
       }
       hostSubs.clear();
+      for (const r of responders.values()) {
+        for (const job of r.runs) job.ac.abort();
+        r.runs.clear();
+        r.replies.clear();
+        r.committer?.dispose();
+        r.port?.close();
+      }
+      responders.clear();
       if (watchConn) {
         watchPort?.close();
         watchPort = null;
