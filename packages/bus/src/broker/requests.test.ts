@@ -139,7 +139,7 @@ describe('request/response', () => {
     });
   });
 
-  it('the first valid reply wins; a second gets already_replied', async () => {
+  it('the first reply settles the request; a second responder gets already_replied', async () => {
     const { broker, caller, responder } = await wired();
     const second = connect(broker, 'R2', all);
     await second.call('subscribe', { topic: price.name, from: 'latest' });

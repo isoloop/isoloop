@@ -125,7 +125,7 @@ export interface BusClient {
   ): () => void;
   /**
    * Appends a request record to a topic with a `reply` schema and waits for
-   * the first valid reply.
+   * its reply. The first reply the bus receives settles the request.
    * @param topic A topic with a `reply` schema.
    * @param value The request's value, checked against the topic's schema.
    * @param opts The key and the timeout.
