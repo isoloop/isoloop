@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (2026-11-17), after grilling. Its differences from the M4a grilling were grilled the same day (Q1–Q10, yes to all). What its implementation (isoloop#242) added was grilled on 2026-11-18 (Q1–Q5, yes to all) and is recorded in decisions 1–4 and 8. Amended on 2026-11-19 for Firefox's WebMCP and three details of Chromium's (decision 8, *Browsers that differ*); the amendment was grilled the same day (Q1–Q6, yes to all). Its code, and the `firefox-webmcp` Playwright project, landed in isoloop#267. Amended on 2026-11-20 for requests that retention removes before any responder gets them (decision 5, *A request retention drops*, from isoloop#288); grilled the same day (Q1–Q4, yes to all). Its code follows this amendment's acceptance. Amended by [ADR 0030](0030-kernel-respond.md) (accepted 2026-12-09): a host responder counts for `no_responder` (decision 6).
 - **Date:** 2026-11-17
+- **Clarified:** 2026-12-10, a restarted isolate gets a waiting call when its subscription starts from `committed` or `earliest` (see [decision 5](#5-a-call-waits-for-a-restart-up-to-the-timeout)).
 - **Amends:** [ADR 0003](0003-schema-format-standard-schema.md). A contract may describe a tool, and the host makes JSON Schema at run time through the same vendored interface that decision 21 uses for `isoloop contracts export`, not only at export.
 - **Plan:** [M4a](../plans/m4a-agents.md), grilled 2026-11-17 (decisions 1–8, 10, 11 and 14 there). Background: the [AI-enablers investigation](../investigations/ai-enablers.md).
 
@@ -118,6 +119,8 @@ Rules: `agent.kernel-request`, `agent.request-errors`, `agent.request-timeout-de
 ### 5. A call waits for a restart, up to the timeout
 
 The request record is in the topic's log, so an isolate that restarts within the timeout gets the call when it resubscribes, and replies. Agent calls time out after `agents.timeoutMs` (10 s by default): long enough for a restart and catch-up, short enough not to look broken.
+
+*Clarified (2026-12-10):* "when it resubscribes" holds when the isolate's subscription starts from `committed` or `earliest`. A restarted isolate subscribes anew. From `committed` it resumes after its last commit, which the bus keeps through the restart, or at the oldest retained record when it has none. From `latest`, the default, it starts at the head of the log, past a request appended before it, and that request's caller times out. The behaviour is unchanged: the Agents guide's responder subscribes from `committed`.
 
 **A request retention drops (amended 2026-11-20).** A request is a record in its topic's log, so the topic's retention applies to it. When a burst pushes a requestable topic past its retention before the bus has handed the older requests to a subscriber, those requests leave the log and nobody can answer them. Until this amendment each such caller waited out its whole timeout. isoloop#288 reproduces it at the broker (`packages/bus/src/requests.test.ts`): on a topic keeping 100 records, 100 of 1,000 calls sent at once are answered.
 
