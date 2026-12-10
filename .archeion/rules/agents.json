@@ -523,7 +523,7 @@
   },
   {
     "id": "agent.no-responder",
-    "statement": "Before sending a `kernel.request`, the host checks that at least one isolate could answer: its grants allow subscribing and it isn't `stopped` or `failed`. With none, the call fails at once with `no_responder`. An isolate's own `bus.request` gets no such check.",
+    "statement": "Before sending a `kernel.request`, the host checks that something could answer: a host responder on the topic, from its `kernel.respond` call until its `off()`, or an isolate whose grants allow subscribing and that isn't `stopped` or `failed`. With none, the call fails at once with `no_responder`. An isolate's own `bus.request` gets no such check.",
     "status": "active",
     "experimental": true,
     "errors": ["no_responder"],
@@ -549,6 +549,19 @@
         "date": "2026-11-23",
         "ref": "v0.1.0",
         "why": "First released in 0.1.0."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-09",
+        "ref": "adr/0030#5-a-host-responder-counts-for-no_responder",
+        "why": "The host can answer requests itself with `kernel.respond`, so a request it would answer isn't refused.",
+        "prev": "Before sending a `kernel.request`, the host checks that at least one isolate could answer: its grants allow subscribing and it isn't `stopped` or `failed`. With none, the call fails at once with `no_responder`. An isolate's own `bus.request` gets no such check."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-09",
+        "ref": "#678",
+        "why": "M9 Large-file editor, row L6: `kernel.request` counts host responders."
       }
     ]
   },
