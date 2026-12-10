@@ -2254,7 +2254,7 @@ The render bridge: the DOM subset in the worker and what reaches the page. Prefi
 | `dom.majors-in-ci` | CI proves each supported framework major: the catalog pins one exact version per major, the adapter tests and a DOM usage log run once per major, and Dependabot moves each pin within its major. |  | active, repo | in force since [#73](https://github.com/isoloop/isoloop/issues/73) |
 | `dom.vue-adapter` | A Vue `^3` adapter ships after 0.1, in M6 adapters. |  | decided | target `0.6.0` |
 | `dom.svelte-adapter` | A Svelte `^5` adapter (runes; Svelte 4 isn't supported) ships after 0.1, in M6 adapters. |  | decided | target `0.7.0` |
-| `dom.solid-adapter` | A Solid `^1` adapter ships after 0.1, in M6 adapters. |  | decided | target `0.8.0` |
+| `dom.solid-adapter` | A Solid `^1` and `^2` adapter ships after 0.1, in M6 adapters. |  | decided | target `0.8.0` |
 | `dom.html-parsing` | HTML parsing (`innerHTML`, `insertAdjacentHTML`, `<template>`), `cloneNode` and `importNode` are built in the worker in M6, sending ordinary insert records with no format change. |  | decided | target `0.6.0` |
 | `dom.no-worker-custom-elements` | Custom elements and Shadow DOM aren't available in the worker. An isolate can render elements the page defines, which the host creates on the real DOM through the registry. |  | active | since `0.1.0` |
 | `dom.no-angular` | There's no Angular adapter. |  | rejected |  |
@@ -2547,12 +2547,13 @@ History:
 ### `dom.solid-adapter`
 
 - **Related:** `dom.vue-adapter`, `dom.svelte-adapter`, `dom.html-parsing`
-- **Why:** Planned in M6 adapters: it comes after Svelte, with Solid 2 added when it ships stable.
+- **Why:** Solid 2.0.0 went stable on 2026-11-17, so the Solid adapter in M6 covers both majors.
 
 History:
 
 - 2026-11-06 · proposed · [ADR 0010 · Frameworks and versions](../../docs/adr/0010-own-render-bridge.md#frameworks-and-versions) · Solid and Svelte compile markup to HTML strings, so they need HTML parsing and `cloneNode` first.
 - 2026-11-16 · decided · [ADR 0010 · Amended 2026-11-16: adapters after 0.1](../../docs/adr/0010-own-render-bridge.md#amended-2026-11-16-adapters-after-01) · Planned in M6 adapters: it comes after Svelte, with Solid 2 added when it ships stable.
+- 2026-12-09 · amended · [ADR 0010 · Amended 2026-11-16: adapters after 0.1](../../docs/adr/0010-own-render-bridge.md#amended-2026-11-16-adapters-after-01) · Solid 2.0.0 went stable on 2026-11-17, so the Solid adapter in M6 covers both majors. Before: A Solid `^1` adapter ships after 0.1, in M6 adapters.
 
 ### `dom.html-parsing`
 
@@ -6482,15 +6483,15 @@ Topics defined by a plan over other topics. Prefix `derive`.
 
 | Rule | Statement | Values | Status | Version |
 | --- | --- | --- | --- | --- |
-| `derive.plan-on-topic` | `topic()` takes an optional `derive:` plan, built with `@isoloop/derive`'s builder, that names its source topics. The derived topic's schema checks the plan's output like any topic's. |  | proposed, experimental | target `0.3.0` |
-| `derive.plan-is-data` | A plan is a serialisable tree of operators, not code. v1's operators are filter, map, window, groupBy and aggregate. |  | proposed, experimental | target `0.3.0` |
-| `derive.not-in-bus-worker` | Each derived topic is kept by one derive isolate: a headless isolate the kernel spawns and owns, running a fixed engine and no user code. Derivations never run in the bus worker. |  | proposed, experimental | target `0.3.0` |
-| `derive.placement` | A light derive isolate shares a `derive` pool and a heavy one gets its own worker, set per topic. |  | proposed, experimental | target `0.3.0` |
-| `derive.supervised` | A blocked or crashed derive isolate is restarted by the supervisor and resumes from its committed offset on each source, while the bus and other topics keep running. |  | proposed, experimental | target `0.3.0` |
-| `derive.source-grants` | Subscribing to or watching a derived topic needs the subscribe grant on it and on every one of its sources, checked at subscribe time. |  | proposed, experimental | target `0.3.0` |
-| `derive.engine-interface` | The derive isolate runs a plan through one engine interface. A TypeScript reference engine ships first, with an engine conformance suite. |  | proposed, experimental | target `0.3.0` |
-| `derive.wasm-engine` | A Rust engine compiled to WASM runs behind the same interface, and ships only if it does better than the TypeScript engine on the M13 benchmark gate. |  | proposed, experimental | target `0.3.0` |
-| `derive.devtools-row` | Devtools shows a row per derived topic, with its plan, its lag behind each source and its engine, and lists derive isolates as the kernel's. |  | proposed, experimental | target `0.3.0` |
+| `derive.plan-on-topic` | `topic()` takes an optional `derive:` plan, built with `@isoloop/derive`'s builder, that names its source topics. The derived topic's schema checks the plan's output like any topic's. |  | proposed, experimental | target `0.4.0` |
+| `derive.plan-is-data` | A plan is a serialisable tree of operators, not code. v1's operators are filter, map, window, groupBy and aggregate. |  | proposed, experimental | target `0.4.0` |
+| `derive.not-in-bus-worker` | Each derived topic is kept by one derive isolate: a headless isolate the kernel spawns and owns, running a fixed engine and no user code. Derivations never run in the bus worker. |  | proposed, experimental | target `0.4.0` |
+| `derive.placement` | A light derive isolate shares a `derive` pool and a heavy one gets its own worker, set per topic. |  | proposed, experimental | target `0.4.0` |
+| `derive.supervised` | A blocked or crashed derive isolate is restarted by the supervisor and resumes from its committed offset on each source, while the bus and other topics keep running. |  | proposed, experimental | target `0.4.0` |
+| `derive.source-grants` | Subscribing to or watching a derived topic needs the subscribe grant on it and on every one of its sources, checked at subscribe time. |  | proposed, experimental | target `0.4.0` |
+| `derive.engine-interface` | The derive isolate runs a plan through one engine interface. A TypeScript reference engine ships first, with an engine conformance suite. |  | proposed, experimental | target `0.4.0` |
+| `derive.wasm-engine` | A Rust engine compiled to WASM runs behind the same interface, and ships only if it does better than the TypeScript engine on the M13 benchmark gate. |  | proposed, experimental | target `0.4.0` |
+| `derive.devtools-row` | Devtools shows a row per derived topic, with its plan, its lag behind each source and its engine, and lists derive isolates as the kernel's. |  | proposed, experimental | target `0.4.0` |
 
 ### `derive.plan-on-topic`
 
@@ -6618,14 +6619,14 @@ Isoloop inside a Tauri app. Prefix `tauri`.
 
 | Rule | Statement | Values | Status | Version |
 | --- | --- | --- | --- | --- |
-| `tauri.package` | `@isoloop/tauri` is an `@experimental` npm package, with a Rust crate, `isoloop-tauri`, as its Tauri plugin. Both are versioned with the other packages. |  | proposed, experimental | target `0.4.0` |
-| `tauri.expose-commands` | `exposeCommands(kernel, { topic: command })` answers each topic by `invoke`-ing its command. Isoloop's grant on the topic and Tauri's capability on the command both guard each call, and a command not listed can't be reached through the bus. |  | proposed, experimental | target `0.4.0` |
-| `tauri.native-storage` | `TauriStorage` is a third `LogStorage`, `kind: 'native'`, that writes the same `isoloop-codec@1` segment bytes as `OpfsStorage` and passes the same storage conformance suite. |  | proposed, experimental | target `0.4.0` |
-| `tauri.native-group-commit` | The Rust side writes `TauriStorage` segments under the app's data folder with the same group commit as OPFS, so a persistent publish is acked only once it's on disk. | `5 ms`, `256 records` | proposed, experimental | target `0.4.0` |
-| `tauri.native-reads-log` | Native code can read and replay a topic's log without the webview running. It can't write to it. |  | proposed, experimental | target `0.4.0` |
-| `tauri.storage-off-main-thread` | The bus worker reaches `TauriStorage` without going through the main thread, over a transport the M12 spike picks: a custom URI scheme with a token only the bus gets, or Tauri's IPC endpoint. A relay through the host is the fallback only if both fail. |  | proposed, experimental | target `0.4.0` |
-| `tauri.storage-opt-in` | `OpfsStorage` keeps working in Tauri, and an app opts in to `TauriStorage` in its kernel config. |  | proposed, experimental | target `0.4.0` |
-| `tauri.config-helper` | `@isoloop/tauri` ships the `tauri.conf.json` fragment for COOP and COEP and the CSP `connect-src` its storage needs, with a guide that lists each OS webview's support as measured. |  | proposed, experimental | target `0.4.0` |
+| `tauri.package` | `@isoloop/tauri` is an `@experimental` npm package, with a Rust crate, `isoloop-tauri`, as its Tauri plugin. Both are versioned with the other packages. |  | proposed, experimental | target `0.5.0` |
+| `tauri.expose-commands` | `exposeCommands(kernel, { topic: command })` answers each topic by `invoke`-ing its command. Isoloop's grant on the topic and Tauri's capability on the command both guard each call, and a command not listed can't be reached through the bus. |  | proposed, experimental | target `0.5.0` |
+| `tauri.native-storage` | `TauriStorage` is a third `LogStorage`, `kind: 'native'`, that writes the same `isoloop-codec@1` segment bytes as `OpfsStorage` and passes the same storage conformance suite. |  | proposed, experimental | target `0.5.0` |
+| `tauri.native-group-commit` | The Rust side writes `TauriStorage` segments under the app's data folder with the same group commit as OPFS, so a persistent publish is acked only once it's on disk. | `5 ms`, `256 records` | proposed, experimental | target `0.5.0` |
+| `tauri.native-reads-log` | Native code can read and replay a topic's log without the webview running. It can't write to it. |  | proposed, experimental | target `0.5.0` |
+| `tauri.storage-off-main-thread` | The bus worker reaches `TauriStorage` without going through the main thread, over a transport the M12 spike picks: a custom URI scheme with a token only the bus gets, or Tauri's IPC endpoint. A relay through the host is the fallback only if both fail. |  | proposed, experimental | target `0.5.0` |
+| `tauri.storage-opt-in` | `OpfsStorage` keeps working in Tauri, and an app opts in to `TauriStorage` in its kernel config. |  | proposed, experimental | target `0.5.0` |
+| `tauri.config-helper` | `@isoloop/tauri` ships the `tauri.conf.json` fragment for COOP and COEP and the CSP `connect-src` its storage needs, with a guide that lists each OS webview's support as measured. |  | proposed, experimental | target `0.5.0` |
 
 ### `tauri.package`
 

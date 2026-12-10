@@ -7,8 +7,8 @@
 **Depends on:**
 
 - **[M11 Pure kernel core](m11-pure-kernel-core.md),** done before this milestone starts: a Tauri host is a second shell around the same kernel decisions.
-- **[M5 Shared-memory engine](m5-shared-memory-engine.md),** in the same minor, `0.4.0` (the [releases table](roadmap.md#releases)). `TauriStorage` reuses M5's Rust code for the segment format, and the spike reuses its cross-origin isolated test setup. That's reuse, not a block: if M5's engine doesn't ship, this milestone writes the segment code in Rust itself, on the M2b segment layout `OpfsStorage` already uses.
-- With [M8 Watchers](m8-watchers.md) W3, also in `0.4.0`, Tauri apps get shared watch slots by default through the config helper. `kernel.respond` lands earlier, in `0.3.0` ([ADR 0030](../adr/0030-kernel-respond.md)).
+- **[M5 Shared-memory engine](m5-shared-memory-engine.md),** in `0.4.0`. This milestone comes a minor later, in `0.5.0`, after [M17 Sandboxed isolates](m17-sandboxed-isolates.md) (the [releases table](roadmap.md#releases)), so M5's verdict is known: if its engine ships, `TauriStorage` reuses M5's Rust code for the segment format; if it doesn't, this milestone writes the segment code in Rust itself, on the M2b segment layout `OpfsStorage` already uses. The spike reuses M5's cross-origin isolated test setup either way.
+- With [M8 Watchers](m8-watchers.md) W3, in `0.4.0`, Tauri apps get shared watch slots by default through the config helper. `kernel.respond` lands earlier, in `0.3.0` ([ADR 0030](../adr/0030-kernel-respond.md)).
 - **Reused later by [M16 Native runtimes](m16-native-runtimes.md),** whose isolates outside the webview reach the bus over this milestone's IPC, and whose example is this milestone's app. Nothing here waits on M16.
 
 Grilled before it gets a task list, together with its ADR.
