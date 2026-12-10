@@ -2,8 +2,7 @@
 
 - **Status:** Accepted (2026-12-09), after the planning review of M9 Large-file editor's library rows (Q52, Q66 to Q81, Q85, Q87, Q88, Q92 and Q94, yes to all).
 - **Date:** 2026-12-09
-- **Clarified:** after #678, the host holds its own requests on a topic until the bus answers its responder's subscribe (see [decision 10](#10-reading-from-latest-and-the-gap-before-the-first-commit), #678); decision 5 names the one rule #678 amended
-- **Amended:** 2026-12-10, a handler that fails after its `signal` aborted isn't logged (see [the amendment](#amended-a-failure-after-the-signal-aborted-isnt-logged-2026-12-10)).
+- **Amended:** 2026-12-10, a handler that fails after its `signal` aborted isn't logged (see [the amendment](#amended-a-failure-after-the-signal-aborted-isnt-logged-2026-12-10)); 2026-12-10, the host holds its own requests on a topic until the bus answers its responder's subscribe (see [decision 10](#10-reading-from-latest-and-the-gap-before-the-first-commit), #678). Decision 5 names the one rule #678 amended.
 - **Amends:** [ADR 0018](0018-tools-for-agents.md#6-no_responder-at-once), decision 6: a host responder counts for `no_responder` (decision 5 here).
 - **Takes over:** [ADR 0022](0022-tauri.md#2-kernelrespond-the-host-answers-requestable-topics), decision 2, and answers its question 2: `kernel.respond` ships in `0.3.0`, ahead of M12 Tauri, which builds `exposeCommands` on it.
 - **Plan:** [M9 Large-file editor](../plans/m9-large-file-editor.md), decision 70, row L6. Ships in `0.3.0` as `@experimental` ([releases](../plans/roadmap.md#releases)).
@@ -88,7 +87,7 @@ Rules: (bears on) `con.who-replies`
 
 This amends [ADR 0018](0018-tools-for-agents.md#6-no_responder-at-once), decision 6. Before sending a `kernel.request`, the host counts a host responder on the topic as one that could answer, from its `respond` call until its `off()`, whatever the bus is doing. While the bus starts or restarts, the host's requests are queued and re-sent, and the responder is bound again first (decision 8), so a request made then is answered. An isolate's own `bus.request` still gets no such check.
 
-The released rule that states ADR 0018's check, `agent.no-responder`, keeps its wording until L6's code PR changes the code. That PR amends it, with the `kernel.request` TSDoc, its error message, the `no_responder` comment in `@isoloop/protocol` and the guides. Until then the rule below says what changes, and `agent.no-responder` links to it. `bus.host-subscriptions` is about `kernel.subscribe` connections, says nothing about the check, and keeps its wording. *(Clarified after #678: this paragraph first named `bus.host-subscriptions` as a second rule stating the check. It never did, and #678 amended only `agent.no-responder`.)*
+The released rule that states ADR 0018's check, `agent.no-responder`, keeps its wording until L6's code PR changes the code. That PR amends it, with the `kernel.request` TSDoc, its error message, the `no_responder` comment in `@isoloop/protocol` and the guides. Until then the rule below says what changes, and `agent.no-responder` links to it. `bus.host-subscriptions` is about `kernel.subscribe` connections, says nothing about the check, and keeps its wording. *(Corrected 2026-12-10: this paragraph first named `bus.host-subscriptions` as a second rule stating the check. It never did, and #678 amended only `agent.no-responder`.)*
 
 Rules: `bus.host-responder-counts`
 
@@ -138,7 +137,7 @@ Rules: `bus.respond-signal`
 - **The responder subscribes from `latest`,** `kernel.subscribe`'s default. A request appended before the responder's subscription is in place isn't delivered to it, and its caller times out. An isolate's `bus.request` has no `no_responder` check, so it can be in that position. The guide says to call `respond` right after `createKernel`, before spawning isolates that request.
 - **The gap before the first commit is an accepted limit.** On a persistent requestable topic, a reattached subscription resumes from its commit only if it committed on the old bus, and from `latest` otherwise. If the bus dies before the respond connection's first commit reaches it, the requests already in the log aren't delivered to it again on the new bus. Their callers re-send them, but a persistent topic doesn't append a re-sent request again, so the responder never gets it and the caller times out. The window runs from `respond` until its first commit is handled, which is at most one commit interval after its first request settles. Closing it belongs in the broker, not in respond. (isoloop#663 is a different fault on the same path: an answer refused after a redelivery.)
 
-*Clarified (after #678):* while a bus worker is up, the host holds its own `kernel.request` calls on a topic from `respond` until the bus answers the responder's subscribe, which on a seeding topic is when the seed ends. It then sends them, whether the subscribe succeeded or failed; a failed one is logged with `console.error`. `off()` sends them too. Requests on other topics, publishes, and isolates' requests aren't held. With no bus worker, during a restart, requests are queued and re-sent as before (decision 8), and a held request is re-sent the same way if the bus dies. A held request's timeout runs from its `kernel.request` call, so the time it's held counts against it.
+*Amended (2026-12-10):* while a bus worker is up, the host holds its own `kernel.request` calls on a topic from `respond` until the bus answers the responder's subscribe, which on a seeding topic is when the seed ends. It then sends them, whether the subscribe succeeded or failed; a failed one is logged with `console.error`. `off()` sends them too. Requests on other topics, publishes, and isolates' requests aren't held. With no bus worker, during a restart, requests are queued and re-sent as before (decision 8), and a held request is re-sent the same way if the bus dies. A held request's timeout runs from its `kernel.request` call, so the time it's held counts against it.
 
 Rules: `bus.respond-from-latest`, `bus.respond-first-commit-gap`, `bus.respond-host-requests-wait`
 
@@ -157,7 +156,7 @@ Rules: `bus.respond-handler-throws`
 - **One hung handler stops its responder** after about 1,000 more requests, and after `off()` it keeps one idle connection open until it settles.
 - **A handler may run twice after a bus restart,** so it must be idempotent by `id`.
 - **Requests made before `respond` are missed,** and on a persistent topic a bus restart before the first commit can miss the requests in flight (decision 10).
-- **Between this ADR and L6's code,** `agent.no-responder` says what the code does today and links to `bus.host-responder-counts`, which says what L6 changes. The plan's L6 row lists its `amended` event, and `0.3.0`'s version PR checks that none is left. *(Clarified after #678: one rule and one `amended` event, not two.)*
+- **Between this ADR and L6's code,** `agent.no-responder` says what the code does today and links to `bus.host-responder-counts`, which says what L6 changes. The plan's L6 row lists its `amended` event, and `0.3.0`'s version PR checks that none is left. *(Corrected 2026-12-10: one rule and one `amended` event, not two.)*
 
 ## Alternatives considered
 

@@ -13,7 +13,7 @@ Isoloop already has most of it:
 
 - **A requestable topic is already a tool in all but name.** A contract with a `reply` schema can be requested. `bus.request()` validates the input, appends a record carrying `req: { from, id }`, and every subscriber gets it. The first valid reply wins, checked against the `reply` schema, and the caller times out after 30 s by default (system design §6).
 
-  *Clarified (after #678):* the first reply settles the request, whether or not it passes the `reply` schema. [ADR 0003, decision 16](0003-schema-format-standard-schema.md#requestreply) has the full rule. No decision in this ADR changes.
+  *Clarified (2026-12-10):* the first reply settles the request, whether or not it passes the `reply` schema. [ADR 0003, decision 16](0003-schema-format-standard-schema.md#requestreply) has the full rule. No decision in this ADR changes.
 
 - **Contracts are Standard Schema**, and ADR 0003 decision 21 already plans JSON Schema through the vendored Standard JSON Schema interface (`~standard.jsonSchema`), `reply` included.
 - **Grants** gate what an isolate may publish and subscribe to, with glob matchers.

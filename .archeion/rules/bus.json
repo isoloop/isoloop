@@ -557,7 +557,7 @@
     "events": [
       {
         "type": "decided",
-        "date": "2026-12-09",
+        "date": "2026-12-10",
         "ref": "adr/0030#10-reading-from-latest-and-the-gap-before-the-first-commit",
         "why": "A request on the control port can reach the bus before the subscribe on the responder's own port, and a responder reading from `latest` would never get it."
       }
