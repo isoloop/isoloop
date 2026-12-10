@@ -33,6 +33,7 @@ const scriptedBus = URL.createObjectURL(
             const answer = () => port.postMessage({ v: 1, t: 'result', re: d.id, p: { ok: true, value: null } });
             if (d.id === undefined) return;
             if (d.t === 'subscribe' && ${JSON.stringify([HELD, HELD_TOO])}.includes(d.p.topic)) held.push(answer);
+            else if (d.t === 'reply' && refuse) port.postMessage({ v: 1, t: 'result', re: d.id, p: { ok: false, error: { code: refuse, message: 'refused: ' + refuse } } });
             else if (d.t === 'reply' && holdReplies) held.push(answer);
             else answer();
           };
@@ -43,8 +44,10 @@ const scriptedBus = URL.createObjectURL(
       });
       const held = [];
       let holdReplies = false;
+      let refuse;
       cmd.onmessage = (e) => {
         if (e.data.holdReplies) holdReplies = true;
+        else if (e.data.refuse) refuse = e.data.refuse;
         else if (e.data.release) for (const answer of held.splice(0)) answer();
         else ports.get(e.data.to)?.postMessage(e.data.msg);
       };`,
@@ -124,7 +127,11 @@ async function setup(o: { commitIntervalMs?: number } = {}) {
   const holdReplies = (): void => {
     cmd.postMessage({ holdReplies: true });
   };
-  return { c, log, deliver, connId, release, holdReplies, ready: () => ready };
+  /** From now on the stand-in bus refuses every `reply` with `code`. */
+  const refuseReplies = (code: string): void => {
+    cmd.postMessage({ refuse: code });
+  };
+  return { c, log, deliver, connId, release, holdReplies, refuseReplies, ready: () => ready };
 }
 
 const req = (offset: number, n = offset): BusRecord => ({
@@ -351,6 +358,103 @@ describe('BusController.respond', () => {
     }
   });
 
+  it('a refused reply is logged, except already_replied and timeout', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { c, log, deliver, connId, refuseReplies } = await setup();
+    c.respond(TOPIC, (r) => ({ n: r.offset, by: 'host' }));
+    const id = await connId();
+    const codes = ['too_large', 'forbidden', 'already_replied', 'timeout'];
+    for (const [offset, code] of codes.entries()) {
+      refuseReplies(code);
+      // oxlint-disable-next-line no-await-in-loop -- one refusal code at a time
+      await tick(20);
+      deliver(id, offset + 1, [req(offset)]);
+      // oxlint-disable-next-line no-await-in-loop -- one refusal code at a time
+      await vi.waitUntil(() => log.filter((l) => l.on === id && l.t === 'reply').length > offset);
+      // oxlint-disable-next-line no-await-in-loop -- one refusal code at a time
+      await tick();
+    }
+    expect(error.mock.calls.map((call) => String(call[0]))).toEqual([
+      '[isoloop] kernel.respond: the bus refused a reply on respond.page.v1: refused: too_large',
+      '[isoloop] kernel.respond: the bus refused a reply on respond.page.v1: refused: forbidden',
+    ]);
+  });
+
+  it('off() from a handler starts none of the records after it in the same delivery', async () => {
+    const { c, log, deliver, connId } = await setup();
+    const seen: number[] = [];
+    const off = c.respond(TOPIC, (r) => {
+      seen.push(r.offset);
+      if (r.offset === 0) off();
+      return { n: r.offset, by: 'host' };
+    });
+    const id = await connId();
+    deliver(id, 1, [req(0), req(1), req(2)]);
+    await vi.waitUntil(() => log.some((l) => l.t === 'detach'));
+    expect(seen).toEqual([0]);
+    expect(log.filter((l) => l.on === id && l.t === 'reply').map((l) => l.p?.offset)).toEqual([0]);
+  });
+
+  it('off() and a throw from a handler: logged, and none of the records after it start', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { c, log, deliver, connId } = await setup();
+    const seen: number[] = [];
+    const off = c.respond(TOPIC, (r) => {
+      seen.push(r.offset);
+      if (r.offset === 0) {
+        off();
+        throw new Error('fatal');
+      }
+      return { n: r.offset, by: 'host' };
+    });
+    const id = await connId();
+    deliver(id, 1, [req(0), req(1), req(2)]);
+    await vi.waitUntil(() => log.some((l) => l.t === 'detach'));
+    await tick();
+    expect(seen).toEqual([0]);
+    expect(log.filter((l) => l.on === id && l.t === 'reply')).toEqual([]);
+    expect(error.mock.calls.map((call) => String(call[0]))).toEqual([
+      '[isoloop] kernel.respond handler threw on respond.page.v1',
+    ]);
+  });
+
+  it('destroy() from a handler starts none of the records after it in the same delivery', async () => {
+    const { c, deliver, connId } = await setup();
+    const seen: number[] = [];
+    const signals: AbortSignal[] = [];
+    c.respond(TOPIC, (r, signal) => {
+      seen.push(r.offset);
+      signals.push(signal);
+      if (r.offset === 0) c.destroy();
+      return new Promise(() => {});
+    });
+    const id = await connId();
+    deliver(id, 1, [req(0), req(1), req(2)]);
+    await vi.waitUntil(() => seen.length > 0);
+    await tick();
+    expect(seen).toEqual([0]);
+    expect(signals[0]?.aborted).toBe(true);
+  });
+
+  it('a bus crash from a handler starts none of the records after it in the same delivery', async () => {
+    const { c, deliver, connId, ready } = await setup();
+    const seen: number[] = [];
+    let crashed = false;
+    c.respond(TOPIC, (r) => {
+      seen.push(r.offset);
+      if (!crashed) {
+        crashed = true;
+        c.crash();
+      }
+      return { n: r.offset, by: 'host' };
+    });
+    const id = await connId();
+    deliver(id, 1, [req(0), req(1), req(2)]);
+    await vi.waitUntil(() => ready() === 2);
+    await tick();
+    expect(seen).toEqual([0]);
+  });
+
   it('off() with nothing running detaches at once', async () => {
     const { c, log, connId } = await setup();
     const off = c.respond(TOPIC, () => ({ n: 0, by: 'host' }));
@@ -478,5 +582,25 @@ describe('BusController.respond', () => {
     await vi.waitUntil(() => log.slice(before).some((l) => l.on === id && l.t === 'subscribe'));
     await tick(200);
     expect(log.slice(before).filter((l) => l.on === id && l.t === 'commits')).toEqual([]);
+  });
+});
+
+describe('BusController.subscribe', () => {
+  it('a handler that unsubscribes gets none of the records after it in the same delivery', async () => {
+    const { c, log, deliver, connId } = await setup();
+    const seen: number[] = [];
+    const unsubscribe = c.subscribe({
+      topic: TOPIC,
+      from: 'latest',
+      fn: (r) => {
+        seen.push(r.offset);
+        if (r.offset === 0) unsubscribe();
+      },
+    });
+    const id = await connId();
+    deliver(id, 1, [req(0), req(1), req(2)]);
+    await vi.waitUntil(() => log.some((l) => l.t === 'detach'));
+    await tick();
+    expect(seen).toEqual([0]);
   });
 });

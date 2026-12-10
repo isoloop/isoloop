@@ -673,8 +673,11 @@ export function createBusController(o: BusControllerOptions): BusController {
     entry.committer = committer;
     port.addEventListener('message', (e: MessageEvent<unknown>) => {
       const msg = e.data;
-      if (!isBusToIsolate(msg) || msg.t !== 'deliver' || hostSubs.get(id)?.port !== port) return;
+      if (!isBusToIsolate(msg) || msg.t !== 'deliver') return;
       for (const r of msg.p.records) {
+        // Checked before each record: a handler may unsubscribe, destroy the
+        // kernel or crash the bus, and the records after it are then dropped.
+        if (hostSubs.get(id)?.port !== port) return;
         try {
           sub.fn(r);
         } catch (err) {
@@ -734,18 +737,21 @@ export function createBusController(o: BusControllerOptions): BusController {
         if (msg.re !== undefined && r.replies.delete(msg.re)) endIfDone(r);
         return;
       }
-      // After off(), nothing new starts (decision 7).
-      if (msg.t !== 'deliver' || r.stopped) return;
+      if (msg.t !== 'deliver') return;
       const points = deliveryPoints(
         msg.p.seq,
         msg.p.records.map((rec) => rec.offset),
         r.highest,
       );
-      msg.p.records.forEach((rec, i) => {
+      for (const [i, rec] of msg.p.records.entries()) {
+        // Checked before each record, since a handler may call off(), destroy
+        // the kernel or crash the bus: after off() nothing new starts
+        // (decision 7), and a record from a dead bus is never answered.
+        if (r.stopped || r.port !== port || r.gen !== gen || responders.get(r.id) !== r) return;
         r.highest = Math.max(r.highest, rec.offset);
         const point = points[i];
         if (point) runRespond(r, port, rec, r.running.add(point));
-      });
+      }
     });
     port.start();
     r.subscribing = `subscribe${++replyIds}`;

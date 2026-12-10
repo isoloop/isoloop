@@ -321,6 +321,28 @@ describe('kernel.respond: off()', () => {
     );
   });
 
+  it('off() from a handler stops the requests delivered with it', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const kernel = setup();
+    const seen: number[] = [];
+    const off = kernel.respond(page, (v) => {
+      seen.push(v.n);
+      if (v.n === 1) {
+        off();
+        throw new Error('fatal');
+      }
+      return answer('host')(v);
+    });
+    expect(await kernel.request(page, { n: 0 })).toEqual({ n: 0, by: 'host' });
+    const calls = [1, 2, 3, 4, 5].map((n) =>
+      rejection(kernel.request(page, { n }, { timeoutMs: 400 })),
+    );
+    const codes = (await Promise.all(calls)).map((e) => e.code);
+    expect(seen).toEqual([0, 1]);
+    // Request 1's handler threw; the others came after off().
+    expect(codes[0]).toBe('timeout');
+  });
+
   it("doesn't abort the signal when the caller times out", async () => {
     const kernel = setup();
     let signal: AbortSignal | undefined;
