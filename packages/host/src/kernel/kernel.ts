@@ -659,7 +659,9 @@ export interface Kernel {
    * Subscribes from the host. Records cross the main thread only here and in
    * {@link Kernel.respond}, for the topics it answers.
    * @param topic The topic, from the contracts.
-   * @param fn Called with each record, in order.
+   * @param fn Called with each record, in order. One that unsubscribes,
+   *   calls `kernel.destroy()` or crashes the bus gets none of the records
+   *   after it in the same delivery.
    * @param opts `from`: where to start. Default `latest`.
    * @returns The function that unsubscribes.
    * @throws `Error` without contracts.
@@ -737,6 +739,10 @@ export interface Kernel {
   syncRoute(): void;
   /**
    * Stops every isolate and the bus, and removes the kernel's listeners.
+   * Called from a {@link Kernel.subscribe} callback or a
+   * {@link Kernel.respond} handler, it hands out none of the records after
+   * it in the same delivery. Once it has resolved, no topic counts as
+   * answered by the host for `no_responder`.
    * @returns Resolves once every isolate's worker is gone.
    */
   destroy(): Promise<void>;
@@ -2286,6 +2292,9 @@ export function createKernel(config: KernelConfig): Kernel {
     },
 
     async destroy() {
+      // Before the first await: a subscribe callback or respond handler that
+      // calls destroy() gets none of the records after it in its delivery.
+      controller?.interrupt();
       clearInterval(tick);
       inspectFeed.destroy();
       observer?.disconnect();
@@ -2296,6 +2305,7 @@ export function createKernel(config: KernelConfig): Kernel {
       await Promise.all([...slots.keys()].map((id) => kernel.stop(id)));
       router?.destroy();
       controller?.destroy();
+      hostResponders.clear();
     },
   };
   reservedSpawns.set(kernel, (manifest) => {

@@ -562,3 +562,77 @@ describe('kernel.respond: bus restarts', () => {
     });
   });
 });
+
+describe('a stop inside a callback stops the rest of a batched delivery', () => {
+  /** Requests n=0, then n=1..10 at once, which adaptive delivery batches. */
+  const burst = (kernel: Kernel): void => {
+    for (let n = 1; n <= 10; n++)
+      void kernel.request(page, { n }, { timeoutMs: 1000 }).catch(() => {});
+  };
+
+  it('kernel.respond: kernel.destroy() from a handler starts none of the requests after it', async () => {
+    const kernel = setup();
+    const seen: number[] = [];
+    kernel.respond(page, (v) => {
+      seen.push(v.n);
+      if (v.n === 2) void kernel.destroy();
+      return answer('host')(v);
+    });
+    expect(await kernel.request(page, { n: 0 })).toEqual({ n: 0, by: 'host' });
+    burst(kernel);
+    await vi.waitUntil(() => seen.includes(2));
+    await sleep(300);
+    expect(seen).toEqual([0, 1, 2]);
+  });
+
+  it('kernel.respond: once kernel.destroy() has resolved, the topic has no responder', async () => {
+    const kernel = setup();
+    kernel.respond(page, answer('host'));
+    await kernel.destroy();
+    expect(
+      codeOf(await kernel.request(page, { n: 1 }, { timeoutMs: 500 }).catch((e: unknown) => e)),
+    ).toBe(
+      'no_responder',
+    );
+  });
+
+  /** Publishes 0 and waits for it, then 1..10 at once, which adaptive delivery batches. */
+  const publishBurst = async (kernel: Kernel, seen: number[]): Promise<void> => {
+    await kernel.publish(told, 0);
+    await vi.waitUntil(() => seen.includes(0));
+    await Promise.all(
+      Array.from({ length: 10 }, (_, i) => kernel.publish(told, i + 1).catch(() => {})),
+    );
+  };
+
+  it('kernel.subscribe: a bus crash from a callback delivers none of the records after it', async () => {
+    const kernel = setup();
+    const seen: number[] = [];
+    let crashed = false;
+    kernel.subscribe(told, (r) => {
+      seen.push(r.value);
+      if (r.value === 2 && !crashed) {
+        crashed = true;
+        kernel.debug.crashBus();
+      }
+    });
+    await publishBurst(kernel, seen);
+    await vi.waitUntil(() => crashed);
+    await sleep(300);
+    // A memory topic's log goes with the bus: nothing after 2 comes back.
+    expect(seen).toEqual([0, 1, 2]);
+  });
+
+  it('kernel.subscribe: kernel.destroy() from a callback delivers none of the records after it', async () => {
+    const kernel = setup();
+    const seen: number[] = [];
+    kernel.subscribe(told, (r) => {
+      seen.push(r.value);
+      if (r.value === 2) void kernel.destroy();
+    });
+    await publishBurst(kernel, seen);
+    await vi.waitUntil(() => seen.includes(2));
+    await sleep(300);
+    expect(seen).toEqual([0, 1, 2]);
+  });
+});

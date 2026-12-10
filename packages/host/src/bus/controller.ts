@@ -200,6 +200,13 @@ export interface BusController {
   flush(): void;
   /** Test hook: kills the bus worker as a crash would. */
   crash(): void;
+  /**
+   * `kernel.destroy()` has begun: a delivery being handed out to a
+   * `subscribe` callback or `respond` handler right now stops before its
+   * next record. Deliveries that arrive later are handed out as before,
+   * until `destroy()`.
+   */
+  interrupt(): void;
   destroy(): void;
 }
 
@@ -317,6 +324,8 @@ export function createBusController(o: BusControllerOptions): BusController {
   let loadCrashes = 0;
   let fatal = false;
   let destroyed = false;
+  /** Counts `interrupt()` calls: a delivery stops when it changes under it. */
+  let interrupts = 0;
   let spawnTimer: ReturnType<typeof setTimeout> | undefined;
   /** Control messages waiting for a worker. */
   const queue: { msg: HostToBus; transfer: Transferable[] }[] = [];
@@ -336,7 +345,13 @@ export function createBusController(o: BusControllerOptions): BusController {
   /** The host's own subscriptions, each on its own connection. */
   const hostSubs = new Map<
     string,
-    { sub: HostSubscription; port: MessagePort | null; committer: Committer | null }
+    {
+      sub: HostSubscription;
+      port: MessagePort | null;
+      committer: Committer | null;
+      /** Generation of the bus its `port` is attached to. */
+      gen: number;
+    }
   >();
 
   /** `kernel.respond` connections by id, bound to a new bus before anything else. */
@@ -671,22 +686,34 @@ export function createBusController(o: BusControllerOptions): BusController {
     committer.flush();
     entry.port = port;
     entry.committer = committer;
+    entry.gen = gen;
     port.addEventListener('message', (e: MessageEvent<unknown>) => {
       const msg = e.data;
       if (!isBusToIsolate(msg) || msg.t !== 'deliver') return;
+      const at = interrupts;
+      /**
+       * This delivery still hands out records: the subscription not ended,
+       * rebound or destroyed, its bus not dead (`kill` bumps `gen`), and the
+       * kernel's destroy not begun since the delivery started.
+       */
+      const open = (): boolean =>
+        hostSubs.get(id) === entry && entry.port === port && entry.gen === gen && interrupts === at;
       for (const r of msg.p.records) {
-        // Checked before each record: a handler may unsubscribe, destroy the
-        // kernel or crash the bus, and the records after it are then dropped.
-        if (hostSubs.get(id)?.port !== port) return;
+        // Checked before each record: a callback may unsubscribe, destroy the
+        // controller or the kernel, or crash the bus (which bumps `gen`), and
+        // then none of the records after it in this delivery reach `fn`.
+        if (!open()) return;
         try {
           sub.fn(r);
         } catch (err) {
           console.error('[isoloop] kernel.subscribe handler threw', err);
         }
       }
-      // The whole delivery is settled at once: its last offset and its seq.
+      // Every record reached `fn`: the whole delivery is settled at once, its
+      // last offset and its seq, unless the last callback ended the
+      // connection as above (its committer is then disposed or its bus gone).
       const last = msg.p.records.at(-1);
-      if (last)
+      if (last && open())
         committer.settle(sub.topic, { offset: last.offset, seq: msg.p.seq }, msg.p.records.length);
     });
     port.start();
@@ -743,11 +770,19 @@ export function createBusController(o: BusControllerOptions): BusController {
         msg.p.records.map((rec) => rec.offset),
         r.highest,
       );
+      const at = interrupts;
       for (const [i, rec] of msg.p.records.entries()) {
         // Checked before each record, since a handler may call off(), destroy
         // the kernel or crash the bus: after off() nothing new starts
         // (decision 7), and a record from a dead bus is never answered.
-        if (r.stopped || r.port !== port || r.gen !== gen || responders.get(r.id) !== r) return;
+        if (
+          r.stopped ||
+          r.port !== port ||
+          r.gen !== gen ||
+          responders.get(r.id) !== r ||
+          interrupts !== at
+        )
+          return;
         r.highest = Math.max(r.highest, rec.offset);
         const point = points[i];
         if (point) runRespond(r, port, rec, r.running.add(point));
@@ -1036,7 +1071,7 @@ export function createBusController(o: BusControllerOptions): BusController {
 
     subscribe(sub) {
       const id = `${HOST_CONNECTION_PREFIX}host:${++nextId}`;
-      hostSubs.set(id, { sub, port: null, committer: null });
+      hostSubs.set(id, { sub, port: null, committer: null, gen });
       if (!down()) bindHost(id, sub, false);
       return () => {
         const entry = hostSubs.get(id);
@@ -1112,7 +1147,12 @@ export function createBusController(o: BusControllerOptions): BusController {
         });
     },
 
+    interrupt() {
+      interrupts++;
+    },
+
     destroy() {
+      interrupts++;
       destroyed = true;
       pendingWatches.clear();
       clearTimeout(spawnTimer);
