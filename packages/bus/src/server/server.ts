@@ -277,10 +277,20 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
   /** Each id's latest port attached before the broker, closed by a `detach` or a later `attach`. */
   const ports = new Map<string, HeldPort>();
   let earlyPublishes = 0;
+  /** The heartbeat's interval, once `boot` starts it. */
+  let beat: ReturnType<typeof setInterval> | undefined;
 
-  /** Stops taking messages, posts the fatal error and drops what was held before boot. */
+  /**
+   * Stops taking messages and beating, posts the fatal error and drops what
+   * was held before boot. The `isoloop-bus` lock and the storage's open files
+   * stay held: the host terminates this worker when the error arrives, with
+   * or without a `code`, and that releases both. Releasing the lock here with
+   * the files still open would let the next bus take it and then fail to
+   * open them.
+   */
   const fatal = (f: Failure): void => {
     failed = true;
+    clearInterval(beat);
     post({
       v: 1,
       t: 'error',
@@ -487,7 +497,7 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
 
   const startBeat = (everyMs: number): void => {
     let last = now();
-    setInterval(() => {
+    beat = setInterval(() => {
       const t = now();
       post({ v: 1, t: 'beat', p: { lagMs: Math.max(0, t - last - everyMs) } });
       last = t;
@@ -616,7 +626,14 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
       // The files, not a record: run in memory, as when they don't open.
       console.warn('[isoloop] persistent topics are in memory: reading them back failed', e);
       storage = new MemoryStorage();
-      built = await build(list, storage, await storage.open(), dev, p.delivery);
+      try {
+        built = await build(list, storage, await storage.open(), dev, p.delivery);
+      } catch (err) {
+        // Nothing on disk is read here: a crash, so the host restarts the bus.
+        const message = err instanceof Error ? err.message : String(err);
+        fatal({ message: `Running persistent topics in memory failed: ${message}` });
+        return;
+      }
       degraded = 'open_failed';
     }
     const { b, restored } = built;
