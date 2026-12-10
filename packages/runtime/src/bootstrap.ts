@@ -24,6 +24,7 @@ import {
   type ShutdownReason,
 } from '@isoloop/protocol';
 import { applyStamp } from './bus/stamped';
+import { isFetchFailure } from './isolate/load-failure';
 import { busy, installBusy, type Life } from './pools/busy';
 import { freezeBuiltins } from './pools/freeze';
 import type { VanillaRuntime } from './isolate/vanilla';
@@ -255,10 +256,11 @@ async function boot(m: Member, init: InitPayload): Promise<void> {
       mod = await import(/* @vite-ignore */ init.src);
     } catch (err) {
       const why = err instanceof Error ? err.message : String(err);
-      const cross = new URL(init.src).origin !== self.location.origin;
+      // The CORS hint only when the module couldn't be fetched, not when it threw.
+      const hint = isFetchFailure(err) && new URL(init.src).origin !== self.location.origin;
       fatal(
         m,
-        `Could not import ${init.src}: ${why}${cross ? ' (a cross-origin isolate needs CORS headers; see docs/guide/hosting.md)' : ''}`,
+        `Could not import ${init.src}: ${why}${hint ? ' (a cross-origin isolate needs CORS headers; see docs/guide/hosting.md)' : ''}`,
       );
       return;
     }
