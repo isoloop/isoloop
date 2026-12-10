@@ -153,7 +153,7 @@ export default defineConfig({
 });
 ```
 
-Keep CSS imports out of the code an Rsbuild remote exposes as an isolate. Rsbuild loads a chunk's CSS by adding a `<link>` tag to the page. In a worker that has a `document`, as one with a surface does, that step crashes the isolate ([Limits](#limits)). Import the CSS as a string and pass it to `ctx.styles`: `import css from './panel.css?inline'`. CSS that other code in the remote imports doesn't affect an isolate whose own chunks have none.
+Keep CSS imports out of the code an Rsbuild remote exposes as an isolate. Rsbuild loads a chunk's CSS by adding a `<link>` tag to the page. A worker gets a `document` when its first isolate with a surface starts. If the worker had one when the remote's `remoteEntry.js` ran, that step crashes the isolate ([Limits](#limits)). Import the CSS as a string and pass it to `ctx.styles`: `import css from './panel.css?inline'`. CSS that other code in the remote imports doesn't affect an isolate whose own chunks have none.
 
 List in `shared` each module the loader provides that the remote imports, so the remote asks the share scope for it instead of bundling a copy.
 
@@ -257,7 +257,7 @@ It keeps one federation instance, prints the same messages, and `add(remotes)` r
 - **The loader entry is yours to keep current.** It lists the shared modules and their versions by hand, and a drift from the remotes' versions shows only as the message above.
 - **CSS that a remote's code imports isn't applied** in an isolate. This is tested for remotes built with Vite and with Rsbuild.
   - **Vite, with `isoloop()`:** the chunk loads without its CSS. Under `vite dev`, an isolate whose code imports CSS fails to load from the remote's dev server.
-  - **Rsbuild:** a chunk that has CSS of its own crashes an isolate whose worker has a `document`, such as an isolate with a surface. The message is `document.getElementsByTagName is not a function`. A headless isolate in a worker of its own loads without the CSS.
+  - **Rsbuild:** the remote's `remoteEntry.js` checks for a `document` once, when it runs in a worker. A worker gets a `document` when its first isolate with a surface starts. If the worker had one by then, a chunk that has CSS of its own crashes the isolate that loads it. The message is `document.getElementsByTagName is not a function`. An isolate with a surface in a worker of its own crashes this way. If the worker had none, the chunk loads without its CSS, as in a headless isolate in a worker of its own. In a pool, the order decides for every member that loads the remote: when a visual member started first, headless members crash too, and when a headless member loaded the remote first, visual members load without the CSS.
 
   Pass the CSS to `ctx.styles` as a string instead. With either bundler, `import css from './panel.css?inline'` gives it ([hosting](hosting.md#limits)).
 - **The CSP needs the remotes' origins** in `worker-src` and `script-src`, and in `connect-src` when the remote's code makes requests of its own. It's sent as a header, not a `<meta>` tag.
