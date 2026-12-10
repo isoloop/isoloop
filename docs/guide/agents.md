@@ -92,7 +92,7 @@ export default defineIsolate({
 });
 ```
 
-The isolate needs a subscribe grant for the topic, as for any request. The first valid reply wins, checked against the `reply` schema.
+The isolate needs a subscribe grant for the topic, as for any request. The first reply the bus receives settles the request. The bus checks it against the `reply` schema: a valid one is the answer, and one that fails the schema answers the caller with `reply_invalid`. A later reply rejects with `already_replied`.
 
 ### Handlers must be idempotent
 

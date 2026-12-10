@@ -5,7 +5,8 @@ import { useCallback } from 'preact/hooks';
 import { useIsolate } from '../isolate/context';
 
 /**
- * A function that sends a request on `topic` and resolves with the first valid reply.
+ * A function that sends a request on `topic` and resolves with its reply. The first reply
+ * the bus receives settles the request.
  * The function is stable while `topic` is the same.
  *
  * @param topic - A topic with a `reply` schema.
