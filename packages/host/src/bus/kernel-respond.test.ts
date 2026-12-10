@@ -87,6 +87,14 @@ function gate() {
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * Resolves once the bus worker has loaded its contracts and answers: a
+ * publish on a topic no test reads. Tests whose first request has a short
+ * timeout wait for it, so a slow worker start (a cold module cache) doesn't
+ * use up that timeout before the handler runs.
+ */
+const busUp = (kernel: Kernel): Promise<void> => kernel.publish(told, -1);
+
 /** The code of a `BusError`, or `undefined` for anything else. */
 const codeOf = (e: unknown): string | undefined => (e instanceof BusError ? e.code : undefined);
 
@@ -178,6 +186,7 @@ describe('kernel.respond: the call', () => {
       if (v.n === 1) throw new Error('thrown');
       return Promise.reject(new Error('rejected'));
     });
+    await busUp(kernel);
     const [a, b] = await Promise.all([
       rejection(kernel.request(page, { n: 1 }, { timeoutMs: 300 })),
       rejection(kernel.request(page, { n: 2 }, { timeoutMs: 300 })),
@@ -259,6 +268,7 @@ describe('kernel.respond: off()', () => {
       await slow.promise;
       return { n: v.n, by: 'old' };
     });
+    await busUp(kernel);
     const owed = kernel.request(page, { n: 1 }, { timeoutMs: 5000 });
     await vi.waitUntil(() => calls.length === 1);
     off();
@@ -273,6 +283,7 @@ describe('kernel.respond: off()', () => {
 
   it('the reply of the last handler running at off() reaches its caller', async () => {
     const kernel = setup();
+    await busUp(kernel);
     let timeouts = 0;
     for (let i = 0; i < 10; i++) {
       const slow = gate();
@@ -309,6 +320,7 @@ describe('kernel.respond: off()', () => {
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- an invalid reply on purpose
       return { nope: true } as unknown as Answer;
     });
+    await busUp(kernel);
     const call = rejection(kernel.request(page, { n: 1 }, { timeoutMs: 2000 }));
     await vi.waitUntil(() => started);
     off();
@@ -350,6 +362,7 @@ describe('kernel.respond: off()', () => {
       signal = req.signal;
       return new Promise<Answer>(() => {});
     });
+    await busUp(kernel);
     const call = rejection(kernel.request(page, { n: 1 }, { timeoutMs: 1000 }));
     await vi.waitUntil(() => signal !== undefined);
     expect((await call).code).toBe('timeout');
@@ -366,6 +379,7 @@ describe('kernel.respond: off()', () => {
       signal = req.signal;
       return new Promise<Answer>(() => {});
     });
+    await busUp(kernel);
     void kernel.request(page, { n: 1 }, { timeoutMs: 5000 }).catch(() => {});
     await vi.waitUntil(() => signal !== undefined);
     await kernel.destroy();
@@ -418,6 +432,7 @@ describe('kernel.respond: a handler that never settles', () => {
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a reply structured clone can't copy, on purpose
       const uncloneable = (() => {}) as unknown as Answer;
       kernel.respond(page, (v) => (v.n === 0 ? uncloneable : answer('host')(v)));
+      await busUp(kernel);
       expect((await rejection(kernel.request(page, { n: 0 }, { timeoutMs: 200 }))).code).toBe(
         'timeout',
       );
