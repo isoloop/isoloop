@@ -2,6 +2,10 @@
 
 What was decided and shipped, by date, newest first. The order ahead is in the [roadmap](roadmap.md), and each milestone's status in the [plans index](README.md#milestones). Until 2026-11-25 this was one paragraph in the plans index; it was split into dates with its wording kept.
 
+## 2026-12-11
+
+- [M9 Large-file editor](m9-large-file-editor.md): the output viewer's scroll range is half lines, half bytes (decision 88); every build writes output through the same store, by a writer worker on the main thread (decision 80); a parse stopped by storage or any other error shows a code (decision 78).
+
 ## 2026-12-09
 
 - [M9 Large-file editor](m9-large-file-editor.md) was grilled again after its skeleton (2026-12-09, yes to all): `kernel.respond` comes into `0.3.0` as row L6 with ADR 0030; the `parse.stats` cap; a same-id respawn fault ([#648](https://github.com/isoloop/isoloop/issues/648)) with rows L7 and A1b; and the plan no longer records who builds a row (decisions 70 to 76).
