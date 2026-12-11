@@ -1,6 +1,6 @@
 {
   "name": "@isoloop/webmcp",
-  "version": "0.3.0-next.3",
+  "version": "0.3.0-next.4",
   "description": "Experimental: registers an Isoloop app's exposed tools with the browser's WebMCP API, for AI agents.",
   "keywords": [
     "isoloop",
