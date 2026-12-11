@@ -253,7 +253,7 @@
       "y": 710,
       "label": "{ default: defineIsolate(…) }",
       "variant": "return",
-      "note": "the loader prints what the load added to the share scope"
+      "note": "prints for a shared module it doesn't provide, or another version of one it does"
     },
     {
       "id": "m-ready",
