@@ -83,7 +83,7 @@ kernel.spawn({
 
 - **`publish(topic, value, { key? })`** resolves once the bus appended the record, and rejects with a `BusError` otherwise. `request(topic, value, { key?, timeoutMs? })`, `reply(record, value)` and `usePublish`'s function take the value the same way.
 - **`subscribe(topic, fn, opts?)`** runs `fn` for one record at a time, in order, and returns the function that unsubscribes. By default a record is committed once `fn` returns, so delivery is at least once: a handler that throws stops the subscription's commits, and that record is delivered again after a restart.
-- **`request(topic, value, opts?)`** (`@experimental`) sends a request on a topic with a `reply` schema and resolves with the first valid reply. It rejects with `timeout` after `timeoutMs` (30 s by default), or with `dropped` when the topic's retention removed the request before any subscriber got it.
+- **`request(topic, value, opts?)`** (`@experimental`) sends a request on a topic with a `reply` schema and resolves with its reply. The first reply the bus receives settles the request. It rejects with `reply_invalid` when that reply fails the `reply` schema, with `timeout` after `timeoutMs` (30 s by default), or with `dropped` when the topic's retention removed the request before any subscriber got it.
 - **`reply(record, value)`** (`@experimental`) answers a request record this isolate received. The bus checks `value` against the topic's `reply` schema.
 - **`commit(record)`** (`@experimental`) settles a record by hand, for subscriptions with `autoCommit: false`.
 

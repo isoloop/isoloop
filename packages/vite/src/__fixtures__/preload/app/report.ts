@@ -4,6 +4,12 @@ export const CHANNEL = 'isoloop-vite-preload';
 
 export type Report = { id: string; ok: boolean; text: string; document: string };
 
+/**
+ * What the same-server page (same-server.ts) posts to the suite: the report,
+ * with the colour of the `.out` element the isolate rendered, or `null`.
+ */
+export type SameServerResult = Report & { color: string | null };
+
 export async function report(id: string, run: () => Promise<string>): Promise<void> {
   const channel = new BroadcastChannel(CHANNEL);
   const document = typeof globalThis.document;

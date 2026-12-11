@@ -650,6 +650,13 @@ interface Kernel {
   }): Promise<void>;
   request<In, ROut>(topic: TopicRef<In, any, any, ROut>, value: In, opts?: KernelRequestOptions): Promise<ROut>;
   tools(): readonly AgentTool[];
+  respond<Out, RIn>(topic: TopicRef<any, Out, RIn, any>, handler: (value: Out, request: {
+    id: string;
+    from: string;
+    via: RequestVia | undefined;
+    key: string | undefined;
+    signal: AbortSignal;
+  }) => RIn | Promise<RIn>): () => void;
   subscribe<Out>(topic: TopicRef<any, Out, any, any>, fn: (r: TypedRecord<Out>) => void, opts?: {
     from?: StartPosition;
   }): () => void;
@@ -671,16 +678,17 @@ interface Kernel {
 | `resume()` | Wakes a suspended isolate; a no-op otherwise. |
 | `publish()` | Publishes a record from the host: `kernel.publish(count, 1)`, or `kernel.publish(prices, 102, { key: 'AAPL' })` with a key. |
 | `dropTopic()` | Deletes a persistent topic the contracts no longer list (see `bus:orphaned_topics`). |
-| `request()` | **Experimental.** Requests from the host, the mirror of `bus.request`: appends a request record with `req: { from: 'host', id, via }` and resolves with the first valid reply. Works on any requestable topic, exposed to agents or not. An isolate that restarts within the timeout still gets the request and can answer it. |
+| `request()` | **Experimental.** Requests from the host, the mirror of `bus.request`: appends a request record with `req: { from: 'host', id, via }` and resolves with its reply. The first reply the bus receives settles the request. Works on any requestable topic, exposed to agents or not. An isolate that restarts within the timeout still gets the request and can answer it. |
 | `tools()` | **Experimental.** The tools exposed through `agents.expose`, with their JSON Schemas, made once at `createKernel`. Transports list these and call them with `kernel.request`. |
-| `subscribe()` | Subscribes from the host. Records cross the main thread only here. |
+| `respond()` | **Experimental.** Answers a requestable topic from the host: each request on `topic`, from `kernel.request` or an isolate's `bus.request`, runs `handler`, and what it returns, or what its promise resolves with, is the reply, checked against the topic's `reply` schema. The requests take the bus's usual path, so the host's own requests to its responder are in the log too. Call it right after `createKernel`, before spawning isolates that request the topic: the responder reads from `latest`, so a request appended before it subscribes isn't delivered to it. A `kernel.request` made right after it waits until the responder has subscribed. The responder carries on through a bus restart with no extra code. Handlers start as their requests arrive, several at once, and replies go out in any order. Every handler must settle: one that never does holds the responder's commit, and after about 1,000 later requests the responder gets nothing more until it settles. A handler that throws or rejects, or whose reply can't be copied to the bus worker (a function, a `Symbol`, a DOM node), is logged with `console.error` and sends nothing, so its caller times out; return a failure as a value the `reply` schema allows instead. After a bus restart a handler may run twice for one request, so make it idempotent by `id`, counting a run still in progress as taken. |
+| `subscribe()` | Subscribes from the host. Records cross the main thread only here and in `Kernel.respond`, for the topics it answers. |
 | `watch()` | **Experimental.** A watcher skips values; use `subscribe` to get every record. Reads a topic's current value per key from the host, not its stream: `onView` gets a snapshot first, the newest retained value of each key it watches, then the keys that changed. When several values arrive for one key between two views, only the newest is passed on. Records with no key share the key `null`. A key leaves the view when retention removes its newest record. The host's watches on one topic share one watch on the bus. After a bus restart the watch carries on; a memory topic the restart lost comes back empty, with every key it had in `changed`. Treat the values as read-only; with `dev: true` they are deep-frozen, so a change throws in strict code. The watch code loads on the first call, as a chunk of its own, so a page that never calls `watch` doesn't carry it. `watch` still returns at once: watches made while the chunk loads wait and start when it arrives, and the function it returns drops a watch that hasn't started. If the chunk fails to load, the error is logged, the waiting watches stay queued, and the next `watch` loads it again and starts them. |
 | `on()` | Listens to one of the kernel's events. |
 | `isolates()` | Every isolate not stopped, as the kernel sees it now. |
 | `pools()` | The named pools that have members. |
 | `inspect()` | **Experimental.** A reader of the inspection feed: a snapshot of isolates, pools, the bus and the last 200 events, then events as they happen, with beats and bus metrics coalesced to about one a second. Costs nothing until a reader listens, apart from the ring buffer of recent events the kernel always keeps. |
 | `syncRoute()` | Tells the kernel the host's router changed the URL: it republishes `isoloop.route.v1` if `href` or `state` differ. Wire it once, for example `router.subscribe(() => kernel.syncRoute())`. A no-op with routing off. |
-| `destroy()` | Stops every isolate and the bus, and removes the kernel's listeners. |
+| `destroy()` | Stops every isolate and the bus, and removes the kernel's listeners. Called from a `Kernel.subscribe` callback, or from a `Kernel.respond` handler before its first `await`, it hands out none of the records after it in the same delivery. The bus runs until the isolates have stopped: records that arrive meanwhile, such as what their `onShutdown` handlers publish or request, still reach `subscribe` callbacks and `respond` handlers, the one that called `destroy()` included. Once it has resolved, no topic counts as answered by the host for `no_responder`. |
 
 ### `KernelConfig`
 

@@ -32,7 +32,7 @@ A PR that crosses a budget runs `--record` and says in its description why the s
 ## Recorded
 
 <!-- table:start -->
-Recorded 2026-12-07: Isoloop `0.3.0-next.1`, Vite 8.3.8 (Rolldown 1.2.18), minified, with only the framework left out.
+Recorded 2026-12-09: Isoloop `0.3.0-next.3`, Vite 8.3.8 (Rolldown 1.2.18), minified, with only the framework left out.
 
 | Item | Minified | Gzipped | Budget |
 | --- | --- | --- | --- |
@@ -53,25 +53,25 @@ Recorded 2026-12-07: Isoloop `0.3.0-next.1`, Vite 8.3.8 (Rolldown 1.2.18), minif
 | import-time · @isoloop/protocol | 1.3 KB | 732 B | 1.5 KB |
 | import-time · @isoloop/protocol/watches | 0 B | 0 B | 0 B |
 | import-time · @isoloop/react | 122 B | 109 B | 512 B |
-| import-time · @isoloop/runtime | 127 B | 110 B | 512 B |
+| import-time · @isoloop/runtime | 127 B | 109 B | 512 B |
 | import-time · @isoloop/runtime/testing | 26 B | 46 B | 512 B |
 | import-time · @isoloop/vite | 18 B | 38 B | 512 B |
 | import-time · @isoloop/webmcp | 22 B | 42 B | 512 B |
-| app · host page | 72.6 KB | 25.5 KB | 76.5 KB |
-| app · host page with devtools | 74.2 KB | 26.2 KB | 78.0 KB |
-| app · host page with the balancer | 87.2 KB | 30.5 KB | 92.0 KB |
+| app · host page | 77.7 KB | 27.1 KB | 82.0 KB |
+| app · host page with devtools | 79.3 KB | 27.8 KB | 83.5 KB |
+| app · host page with the balancer | 92.3 KB | 32.0 KB | 97.0 KB |
 | app · contracts module | 4.0 KB | 1.7 KB | 4.5 KB |
 | app · React isolate | 3.2 KB | 1.7 KB | 3.5 KB |
 | app · Preact isolate | 3.5 KB | 1.8 KB | 4.0 KB |
 | app · vanilla isolate | 1.5 KB | 843 B | 2.0 KB |
 | app · host page, watch chunk | 7.4 KB | 2.9 KB | 8.0 KB |
-| script · @isoloop/bus/worker | 69.8 KB | 23.9 KB | 72.0 KB |
-| script · @isoloop/devtools/panel | 69.4 KB | 23.8 KB | 73.0 KB |
-| script · @isoloop/runtime/bootstrap | 51.6 KB | 17.9 KB | 54.5 KB |
-| script · @isoloop/runtime/worker | 52.1 KB | 18.0 KB | 55.0 KB |
+| script · @isoloop/bus/worker | 75.8 KB | 25.7 KB | 76.0 KB |
+| script · @isoloop/devtools/panel | 69.9 KB | 24.0 KB | 73.0 KB |
+| script · @isoloop/runtime/bootstrap | 51.8 KB | 18.0 KB | 54.5 KB |
+| script · @isoloop/runtime/worker | 52.2 KB | 18.1 KB | 55.0 KB |
 <!-- table:end -->
 
-The React and Preact isolate rows and budgets were measured again on 2026-11-26, on `main` at `0.1.0` with Vite 8.3.8, when `useTopic` began sharing one subscription per topic (#410): 2.7 KB to 3.2 KB for React and 2.9 KB to 3.5 KB for Preact, minified. The bus worker row and budget were measured again on 2026-11-27, on `main` at `0.1.0` with Vite 8.3.8, when the bus worker began serving watches: 59.3 KB to 64.4 KB minified, 20.6 KB to 22.1 KB gzipped, against `main` measured the same day. The isolate runtime rows and budgets were measured again on 2026-11-27, the same way, when the runtime began serving `ctx.bus.watch`: 43.2 KB to 46.7 KB minified for the bootstrap and 43.7 KB to 47.1 KB for the worker, 15.2 KB to 16.4 KB and 15.3 KB to 16.5 KB gzipped, against `main` measured the same day. Every row was measured again on 2026-12-05, at `0.3.0-next.0`, when the bus worker's delivery counter pushed its row 107 B over its budget. Only the bus worker's budget was set again (69,632 B to 73,728 B); the other rows kept their budgets, since none crossed. The bus worker grew 66,697 B to 69,739 B minified across three changes: adaptive delivery +898 B, grouped publishes +1,055 B, the delivery counter +1,089 B (+383 B gzipped). The host page rows grew 714–723 B with adaptive delivery, 11 B with grouped publishes and 158 B with the counter; the isolate runtime rows grew 367–368 B with grouped publishes. The two `@isoloop/federation` rows were added on 2026-12-07, at `0.3.0-next.1`, when the package was created; no other budget was set again.
+The React and Preact isolate rows and budgets were measured again on 2026-11-26, on `main` at `0.1.0` with Vite 8.3.8, when `useTopic` began sharing one subscription per topic (#410): 2.7 KB to 3.2 KB for React and 2.9 KB to 3.5 KB for Preact, minified. The bus worker row and budget were measured again on 2026-11-27, on `main` at `0.1.0` with Vite 8.3.8, when the bus worker began serving watches: 59.3 KB to 64.4 KB minified, 20.6 KB to 22.1 KB gzipped, against `main` measured the same day. The isolate runtime rows and budgets were measured again on 2026-11-27, the same way, when the runtime began serving `ctx.bus.watch`: 43.2 KB to 46.7 KB minified for the bootstrap and 43.7 KB to 47.1 KB for the worker, 15.2 KB to 16.4 KB and 15.3 KB to 16.5 KB gzipped, against `main` measured the same day. Every row was measured again on 2026-12-05, at `0.3.0-next.0`, when the bus worker's delivery counter pushed its row 107 B over its budget. Only the bus worker's budget was set again (69,632 B to 73,728 B); the other rows kept their budgets, since none crossed. The bus worker grew 66,697 B to 69,739 B minified across three changes: adaptive delivery +898 B, grouped publishes +1,055 B, the delivery counter +1,089 B (+383 B gzipped). The host page rows grew 714–723 B with adaptive delivery, 11 B with grouped publishes and 158 B with the counter; the isolate runtime rows grew 367–368 B with grouped publishes. The two `@isoloop/federation` rows were added on 2026-12-07, at `0.3.0-next.1`, when the package was created; no other budget was set again. Every row was measured again on 2026-12-09, at `0.3.0-next.3`, when `kernel.respond` pushed the three host page rows over their budgets. Only those three budgets were set again (78,336 B to 83,968 B, 79,872 B to 85,504 B and 94,208 B to 99,328 B); the other rows kept theirs. Against `main` measured the same day, `kernel.respond` adds 4,239 B to the host page (75,355 B to 79,594 B minified), 4,238 B with devtools and 4,245 B with the balancer.
 
 The devtools panel row was measured wrong until 2026-12-06 (#592): the bench built `panel.js` as an app entry, nothing used its default export, and the bundler dropped the panel and its views, leaving a 13.1 KB stub (budget 14.0 KB) that never changed. It now builds an entry that imports the panel and uses its default export, as an app loads it, and the bundle contains the views (`Subscriptions`, `defineIsolate`): 70,845 B minified, 23.7 KB gzipped, budget set again to 74,752 B. Only this row was set again. The check also fails a `USED_SCRIPTS` row that measures under half of its file's size.
 

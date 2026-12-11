@@ -47,6 +47,22 @@ test('without CORS it crashes with a clear reason', async ({ page }) => {
   expect(out.ok || out.message).toContain('needs CORS headers');
 });
 
+for (const [file, thrown] of [
+  ['throws.js', 'boom'],
+  ['throws-type-error.js', 'reading'],
+] as const) {
+  test(`a module from another origin that throws (${file}) crashes with no CORS hint`, async ({
+    page,
+  }) => {
+    const src = new URL(file, ISOLATES_CORS).href;
+    const out = await page.evaluate(spawnOne, src);
+    expect(out).toMatchObject({ ok: false, reason: 'error' });
+    expect(out.ok || out.message).toContain(`Could not import ${src}`);
+    expect(out.ok || out.message).toContain(thrown);
+    expect(out.ok || out.message).not.toContain('CORS');
+  });
+}
+
 test('a visual manifest with a pool is accepted (ADR 0015)', async ({ page }) => {
   const code = await page.evaluate(() => {
     const kernel = window.harness.createKernel();

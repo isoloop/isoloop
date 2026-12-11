@@ -79,7 +79,7 @@ interface BusClient {
 | --- | --- |
 | `publish()` | Appends a record to a topic: `publish(count, 1)`, or `publish(prices, 102, { key: 'AAPL' })` with a key. |
 | `subscribe()` | Delivers a topic's records to `fn`, one at a time, in order: the next waits until `fn`'s promise settles. One subscription per topic: subscribing again replaces the last one. |
-| `request()` | **Experimental.** Appends a request record to a topic with a `reply` schema and waits for the first valid reply. |
+| `request()` | **Experimental.** Appends a request record to a topic with a `reply` schema and waits for its reply. The first reply the bus receives settles the request. |
 | `reply()` | **Experimental.** Answers a request record delivered to this isolate. |
 | `commit()` | **Experimental.** Commits a record by hand, for `autoCommit: false`: that record and every one delivered before it on its subscription count as settled. |
 | `watch()` | **Experimental.** A watcher skips values; use `subscribe` to get every record. Reads a topic's current value per key, not its stream: `onView` gets a snapshot first, the newest retained value of each key it watches, then the keys that changed. When several values arrive for one key between two views, only the newest is passed on. Records with no key share the key `null`. A key leaves the view when retention removes its newest record. Several watches on one topic share one watch on the bus, so each component can have its own. Needs the subscribe grant for the topic; a refused watch is reported as a non-fatal error. |
