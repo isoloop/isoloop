@@ -1,5 +1,18 @@
 # @isoloop/bus
 
+## 0.3.0-next.4
+
+### Patch Changes
+
+- 8584986: When the bus fails to start, it now stops sending heartbeats, so the failed worker no longer looks alive to the host. When reading persistent topics back throws a `DOMException` and starting the bus in memory then fails as well, the bus now reports a fatal error without a `code`, so the host restarts it. Before, that failure became an unhandled rejection: the bus never sent `ready`, and the host waited for its ready timeout before restarting it.
+- e41ea0c: The first reply the bus receives for a request now settles it, even when the topic's `reply` schema checks asynchronously. A later reply rejects with `already_replied` at once, and the first reply's check decides the answer: its value if it passes, `reply_invalid` to the requester if it fails. Before, with an async `reply` schema, the reply whose check finished first settled the request. A reply refused with `too_large` or `forbidden` still settles nothing. An async check that never finishes now holds the request: the requester gets `timeout`, and a later reply can't answer it.
+- b14aa12: On a persistent topic, a request the bus delivered before a bus restart can be answered after it by a responder that reattached and hadn't committed the request, whether it or the requester reattaches first. Before, a responder that got the request again before the requester re-sent it had its reply refused, with `timeout` or `forbidden`, and the requester waited out its timeout. Now the new bus counts the responder as a recipient and keeps a reply that comes before the re-send, up to the default request timeout, then sends it to the requester when the re-send arrives.
+- 5039d68: When a stored record breaks the restore of persistent topics, the bus now stops taking messages and closes the isolate connections it held while starting, as it does when the contracts fail. Before, it kept holding those connections and queueing what was sent to it until the host replaced the worker. The error it reports still has no `code`, so the host restarts the bus as before.
+- 6bc938f: An isolate stopped and spawned again at once under the same id, before the bus has loaded its contracts, keeps its bus connection. The bus replayed the second `attach`'s port under the first one, closed it with the `detach` in between, and left the new instance on a closed port: its publishes and the records it watched never arrived, with no error. Each `attach` that waits for the contracts now takes its own port when it is replayed, and the replay keeps the order the messages arrived in.
+- Updated dependencies [6262d3e]
+  - @isoloop/protocol@0.3.0-next.4
+  - @isoloop/codec@0.3.0-next.4
+
 ## 0.3.0-next.3
 
 ### Patch Changes
