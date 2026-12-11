@@ -8,6 +8,9 @@ import { citations, problemOf } from './anchors.ts';
 import { DEFAULT_COMMIT_INTERVAL_MS } from '../../packages/protocol/src/topics/commits.ts';
 import { DEFAULT_FRAME_BUDGET_MS } from '../../packages/host/src/render/compositor.ts';
 import { FORWARDED_EVENTS } from '../../packages/host/src/render/events.ts';
+import { srcKind } from '../../packages/host/src/kernel/sources.ts';
+import { splitId } from '../../packages/federation/src/remote/remotes.ts';
+import type { InitSource } from '../../packages/protocol/src/messages/isolate.ts';
 import type { IsolateManifest } from '../../packages/host/src/kernel/kernel.ts';
 import {
   DEFAULT_SUPERVISOR_CONFIG,
@@ -16,8 +19,10 @@ import {
 
 type Labelled = { id?: string; label?: string; sublabel?: string; wraps?: string[] };
 type Card = { title?: string; items?: string[] };
+type Participant = Labelled & { sources?: { anchor?: string }[] };
 type Diagram = {
   cards?: Card[];
+  participants?: Participant[];
   meta: { repository?: { revision?: string } };
   components?: Labelled[];
   boundaries?: Labelled[];
@@ -37,6 +42,7 @@ const NAMES = [
   'restart-own-worker',
   'restart-pool',
   'bus-crash-reattach',
+  'mf-load',
 ] as const;
 
 const read = (name: string): Diagram =>
@@ -74,11 +80,20 @@ const STATES: Record<IsolateState, true> = {
   suspended: true,
 };
 
+// What `init` carries for a scheme src, as a record so `tsc` fails when a
+// field is added or removed and this list isn't updated.
+const INIT_SOURCE: Record<keyof InitSource, true> = {
+  scheme: true,
+  loader: true,
+  rest: true,
+  data: true,
+};
+
 // The manifest field that places an isolate in a pool.
 const POOL_FIELD = 'pool' satisfies keyof IsolateManifest;
 
 describe('core diagrams', () => {
-  it('has exactly the eight diagrams, each with its rendered page', () => {
+  it('has exactly the nine diagrams, each with its rendered page', () => {
     const json = readdirSync(dir).filter((f) => f.endsWith('.json'));
     sameMembers(
       json.map((f) => f.replace(/\.json$/, '')),
@@ -180,6 +195,33 @@ describe('core diagrams', () => {
         else expect(Number(threads), `${name}: ${b.label}`).toBe(Number(isolates));
       }
     }
+  });
+
+  it('mf load: the shown src reads as a scheme src, split as the labels say', () => {
+    const d = read('mf-load');
+    const sources = { mf: { loader: 'x' } };
+    const shown = /src: '([^']+)'/.exec(label(d.messages, 'm-spawn'))?.[1] ?? '';
+    const kind = srcKind(shown, sources);
+    const rest = /^load\('([^']+)'/.exec(label(d.messages, 'm-load'))?.[1];
+    expect(kind).toEqual({ kind: 'scheme', scheme: 'mf', rest });
+    expect(srcKind('mff:x', sources).kind).toBe('unknown');
+    const parts = splitId(rest ?? '');
+    expect(parts).toBeDefined();
+    const remote = d.participants?.find((p) => p.id === 'remote');
+    expect(remote?.sublabel).toBe(`${parts?.remote}: remoteEntry.js`);
+    expect(label(d.messages, 'm-get')).toContain(`get('./${parts?.expose}')`);
+  });
+
+  it("mf load: init's source fields are exactly InitSource's", () => {
+    const init = label(read('mf-load').messages, 'm-init');
+    const fields = /source: \{ ([^}]+) \}/.exec(init)?.[1]?.split(', ') ?? [];
+    sameMembers(fields, Object.keys(INIT_SOURCE));
+  });
+
+  it("mf load: the federation runtime's share strategy stays loaded-first", () => {
+    const fed = read('mf-load').participants?.find((p) => p.id === 'federation');
+    const anchors = (fed?.sources ?? []).map((s) => s.anchor);
+    expect(anchors).toContain("shareStrategy: 'loaded-first',");
   });
 
   // The pages are public: they say how it works and don't cite ADRs or
