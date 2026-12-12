@@ -74,7 +74,7 @@
 
 ## Tasks
 
-About one evening each ([conventions](README.md#conventions)). Forks follow the usual rules: one PR per task, squash-merged on green CI. ADR 0018 goes to the user, and so do any findings that contradict it.
+About one evening each ([conventions](README.md#conventions)). The usual rules apply: one PR per task, squash-merged on green CI. ADR 0018 goes to the user, and so do any findings that contradict it.
 
 | # | Task | Files | Tests |
 | --- | --- | --- | --- |

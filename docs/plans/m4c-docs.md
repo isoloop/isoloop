@@ -96,8 +96,8 @@
     7. an export without TSDoc at decision 30's bar (from the freeze on).
 
     The fence check (2) lands in phase A, so the freeze's renames break the guides where they can be seen.
-23. **Removing a feature:** the API check flags the removal, `docs:check` (item 5) fails while any guide still names it, and the author rewrites or deletes those sections. If a whole page goes, its `docs.json` entry is removed in `isoloop/web` in the same session (Site impact: `update needed`).
-24. **Who approves docs.** Edits to existing pages inside a feature PR merge on green CI and a steward pass; the maintainer reviews after, as for forks' code. New pages, removed pages, restructures, `docs/writing.md`, the `docs` skill and the user-facing skill go to the maintainer before merging. Docs-only PRs in this repo still go to the maintainer, as `AGENTS.md` says.
+23. **Removing a feature:** the API check flags the removal, `docs:check` (item 5) fails while any guide still names it, and the author rewrites or deletes those sections. If a whole page goes, its `docs.json` entry is removed in `isoloop/web` right away (Site impact: `update needed`).
+24. **Who approves docs.** Edits to existing pages inside a feature PR merge on green CI and a steward pass; the maintainer reviews after, as for code PRs. New pages, removed pages, restructures, `docs/writing.md`, the `docs` skill and the user-facing skill go to the maintainer before merging. Docs-only PRs in this repo still go to the maintainer, as `AGENTS.md` says.
 25. **The user-facing skill and the `AGENTS.md` snippet are docs too:** the "build with Isoloop" skill (M4a task 12) and getting started's snippet are in the map, their fences are type-checked, they follow `docs/writing.md`, and the steward reviews them.
 26. **Recorded as `isoloop/web` ADR 0006, "Docs",** covering both repos, as ADR 0004 does. It amends `isoloop/web` ADR 0002 decision 12 and ADR 0005 (the nav), and extends ADR 0004 decisions 2, 4 and 6. Each repo's `AGENTS.md` gets one line pointing to the `docs` skill, and this repo's `CONTRIBUTING.md` says how `docs:check` runs.
 
@@ -136,7 +136,7 @@ Counted on the published `0.1.0-next.6` rollups (the `.d.ts` installed in `isolo
 
 ## Tasks
 
-About one evening each ([conventions](README.md#conventions)). One PR per task. Code PRs merge on green CI. Tasks marked "maintainer" go to the maintainer and aren't merged by the fork. `isoloop/web` tasks 7–12 can be drafted before ADR 0006 is accepted, but merge only after it is.
+About one evening each ([conventions](README.md#conventions)). One PR per task. Code PRs merge on green CI. Tasks marked "maintainer" go to the maintainer and merge only after the maintainer's review. `isoloop/web` tasks 7–12 can be drafted before ADR 0006 is accepted, but merge only after it is.
 
 ### Phase A
 
@@ -162,7 +162,7 @@ About one evening each ([conventions](README.md#conventions)). One PR per task. 
 | 18 | Guide: Supervision and restarts | library | `docs/guide/supervision.md` | `docs:check` | 4 (maintainer) |
 | 19 | Guide: Build a dev tool as an isolate | library | `docs/guide/dev-tools.md` | `docs:check` | 5 (maintainer) |
 | 28 | Guide: Testing isolates and contracts | library | `docs/guide/testing.md` | `docs:check` | 4 (maintainer) |
-| 20 | The steward reads `docs/writing.md` and the `docs` skill; the weekly docs drift pass | web | `.claude/agents/steward.md`, the weekly routine | — (maintainer) | 2 |
+| 20 | The steward reads `docs/writing.md` and the `docs` skill; the weekly docs drift pass | web | the steward's rules file (`isoloop/web`), the weekly routine | — (maintainer) | 2 |
 
 ### Phase B (after the freeze)
 
@@ -181,4 +181,4 @@ About one evening each ([conventions](README.md#conventions)). One PR per task. 
 - Docs time is easy to underestimate, which is why "What Isoloop can't hide" (task 14) can start at once.
 - The fence check (task 4) type-checks fragments. Guides that show a fragment out of context need `nocheck` or a few hidden lines, and too many `nocheck`s would defeat it. The skill says which.
 - The map's notice (decision 21) is judgement, not a gate. A guide can still drift where no mapped path changed; the weekly drift pass is the backstop.
-- An AI review can be wrong in both directions; the maintainer's override label from ADR 0004 still applies.
+- The steward's review can be wrong in both directions; the maintainer's override label from ADR 0004 still applies.

@@ -52,10 +52,10 @@ Each PR carries changesets for `@isoloop/bus`, `@isoloop/runtime`, `@isoloop/hos
 
 | # | Task | Review | Status |
 | --- | --- | --- | --- |
-| 1 | Broker adaptive delivery: `broker/pacing.ts` (the window, hold, sent and arm logic, with injected timers), plain subscriptions and groups, `KernelConfig.bus.delivery` through the boot message, a browser test of the real gap between deliveries on a sustained stream, a hidden-tab test per engine (decision 9), and the broker tests it breaks | the session, then maintainer after | |
-| 2 | Client publish batching: `publishes` and `results` in `@isoloop/protocol`, the bus client's hold and flush, the broker's receive and `results`, the pre-boot limit counted per record (see Risks), reattach re-sends, and the tests it breaks. Starts after task 1 merges: both edit `broker.ts` and the bus messages | the session, then maintainer after | |
-| 3 | The delivery counter in the bus metrics and the inspection feed, and the devtools bus view's setting line and columns (decision 8) | the session | |
-| 4 | Docs: the bus guide (grouped deliveries, the setting, the window under load, hidden tabs), design §3 and §6.3, the experimental docs page, a changelog note ("records may arrive grouped; don't assume one handler call per publish") | the session | |
+| 1 | Broker adaptive delivery: `broker/pacing.ts` (the window, hold, sent and arm logic, with injected timers), plain subscriptions and groups, `KernelConfig.bus.delivery` through the boot message, a browser test of the real gap between deliveries on a sustained stream, a hidden-tab test per engine (decision 9), and the broker tests it breaks | review before merge, then the maintainer | |
+| 2 | Client publish batching: `publishes` and `results` in `@isoloop/protocol`, the bus client's hold and flush, the broker's receive and `results`, the pre-boot limit counted per record (see Risks), reattach re-sends, and the tests it breaks. Starts after task 1 merges: both edit `broker.ts` and the bus messages | review before merge, then the maintainer | |
+| 3 | The delivery counter in the bus metrics and the inspection feed, and the devtools bus view's setting line and columns (decision 8) | review before merge | |
+| 4 | Docs: the bus guide (grouped deliveries, the setting, the window under load, hidden tabs), design §3 and §6.3, the experimental docs page, a changelog note ("records may arrive grouped; don't assume one handler call per publish") | review before merge | |
 | 5 | Measurement: the driver in `bench/`, the prediction, plant at 5 kHz under `matched` and markets at their default rate, before and after, on bench machine 1, run on the maintainer's word; the write-up | maintainer | Done 2026-12-06 (driver #593); [write-up](../investigations/bus-pacing.md) |
 
 Order: 1 → 2 → 3 and 4 → 5.
