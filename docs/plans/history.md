@@ -6,6 +6,7 @@ What was decided and shipped, by date, newest first. The order ahead is in the [
 
 - [M9 Large-file editor](m9-large-file-editor.md): `parse.errors` records name the file they come from, and the error list keeps only the open file's (decision 89); the query box's input is a new row, A4b, before the three builds (A7), and publishes a query once typing pauses (decision 90).
 - [M9 Large-file editor](m9-large-file-editor.md): a stopped parse stays stopped, and a query that comes during the stop is held for the next open (decision 78).
+- [M9 Large-file editor](m9-large-file-editor.md): the engine publishes each file's first 100 errors, and the summary counts all (decision 91).
 
 ## 2026-12-11
 
