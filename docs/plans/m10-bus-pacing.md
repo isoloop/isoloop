@@ -21,7 +21,7 @@ The [delivery batching investigation](../investigations/delivery-batching.md) ha
 
 ## Decisions (2026-12-05, grilled; maintainer, yes to all)
 
-The first round (Q1–Q8) was reviewed by a separate agent and an advisor before the maintainer answered; the second round (Q1–Q10) took in their findings.
+The first round (Q1–Q8) went through two independent reviews before the maintainer answered; the second round (Q1–Q10) took in their findings.
 
 1. **Always on, with one setting.** Batching ships on by default. `KernelConfig.bus.delivery?: { windowMs?, max? }`, `@experimental`, defaults to 1 ms and 64; `windowMs: 0` turns adaptive delivery off. It replaces the spike's internal switch and its environment override. Publish batching has no setting: it gathers one microtask, which leaves nothing to tune. ADR 0028 is amended for it (decision 5 there).
 2. **The window stays as measured: about 4 ms on a busy stream.** The window is a `setTimeout` set from inside the previous window's callback, so browsers raise it to 4 ms once the nesting passes 5 levels. The bench machine 1 figures were measured that way, and 4 ms serves M10's goal, fewer messages, better than a strict 1 ms. The docs say so plainly. Task 1 measures the real gap between deliveries in a browser test.
@@ -50,13 +50,13 @@ The first round (Q1–Q8) was reviewed by a separate agent and an advisor before
 
 Each PR carries changesets for `@isoloop/bus`, `@isoloop/runtime`, `@isoloop/host` and `@isoloop/protocol` as it touches them, and the Site impact line. No codemod: nothing that exists changes ([ADR 0019](../adr/0019-versioning-and-releases.md), decision 10).
 
-| # | Task | Built by | Review | Status |
-| --- | --- | --- | --- | --- |
-| 1 | Broker adaptive delivery: `broker/pacing.ts` (the window, hold, sent and arm logic, with injected timers), plain subscriptions and groups, `KernelConfig.bus.delivery` through the boot message, a browser test of the real gap between deliveries on a sustained stream, a hidden-tab test per engine (decision 9), and the broker tests it breaks | Opus fork | the session, then maintainer after | |
-| 2 | Client publish batching: `publishes` and `results` in `@isoloop/protocol`, the bus client's hold and flush, the broker's receive and `results`, the pre-boot limit counted per record (see Risks), reattach re-sends, and the tests it breaks. Starts after task 1 merges: both edit `broker.ts` and the bus messages | Opus fork | the session, then maintainer after | |
-| 3 | The delivery counter in the bus metrics and the inspection feed, and the devtools bus view's setting line and columns (decision 8) | Sonnet agent | the session | |
-| 4 | Docs: the bus guide (grouped deliveries, the setting, the window under load, hidden tabs), design §3 and §6.3, the experimental docs page, a changelog note ("records may arrive grouped; don't assume one handler call per publish") | Sonnet agent | the session | |
-| 5 | Measurement: the driver in `bench/`, the prediction, plant at 5 kHz under `matched` and markets at their default rate, before and after, on bench machine 1, run on the maintainer's word through a fork; the write-up | fork | maintainer | Done 2026-12-06 (driver #593); [write-up](../investigations/bus-pacing.md) |
+| # | Task | Review | Status |
+| --- | --- | --- | --- |
+| 1 | Broker adaptive delivery: `broker/pacing.ts` (the window, hold, sent and arm logic, with injected timers), plain subscriptions and groups, `KernelConfig.bus.delivery` through the boot message, a browser test of the real gap between deliveries on a sustained stream, a hidden-tab test per engine (decision 9), and the broker tests it breaks | the session, then maintainer after | |
+| 2 | Client publish batching: `publishes` and `results` in `@isoloop/protocol`, the bus client's hold and flush, the broker's receive and `results`, the pre-boot limit counted per record (see Risks), reattach re-sends, and the tests it breaks. Starts after task 1 merges: both edit `broker.ts` and the bus messages | the session, then maintainer after | |
+| 3 | The delivery counter in the bus metrics and the inspection feed, and the devtools bus view's setting line and columns (decision 8) | the session | |
+| 4 | Docs: the bus guide (grouped deliveries, the setting, the window under load, hidden tabs), design §3 and §6.3, the experimental docs page, a changelog note ("records may arrive grouped; don't assume one handler call per publish") | the session | |
+| 5 | Measurement: the driver in `bench/`, the prediction, plant at 5 kHz under `matched` and markets at their default rate, before and after, on bench machine 1, run on the maintainer's word; the write-up | maintainer | Done 2026-12-06 (driver #593); [write-up](../investigations/bus-pacing.md) |
 
 Order: 1 → 2 → 3 and 4 → 5.
 

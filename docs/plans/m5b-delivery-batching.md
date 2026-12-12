@@ -50,7 +50,7 @@ The plant dashboard shows the same shape (the [plant CPU investigation](../inves
 4. **Matrix.** The memory topic at 1, 10, 50 and 100 subscribers, and the persistent topic at 10. The gated 10-subscriber case stays unchanged. The new cases are reported, not gated.
 5. **Fixed window.** A `MessageChannel` tick with a cap of 64 records. The window is a flag value, so 1 ms can be tried in the same run.
 6. **Zod.** One case: 10 subscribers, memory topic, the baseline against the best candidate, with the contract load time. Not gated.
-7. **How the runs go.** The prototypes pass the conformance suite and the broker tests locally first. Then one block of runs on the maintainer's word (baseline, A, B fixed, B adaptive, A+B, the full matrix), through a fork, about 1.5 to 2 hours in bench mode.
+7. **How the runs go.** The prototypes pass the conformance suite and the broker tests locally first. Then one block of runs on the maintainer's word (baseline, A, B fixed, B adaptive, A+B, the full matrix), about 1.5 to 2 hours in bench mode.
 8. **When a candidate pays.** Firefox at 10 subscribers rises by at least 20%, it passes decision 2, and the conformance suite and the M2 broker tests pass unchanged. Whether the result meets 50k or recalibrates §9 is the write-up's and the ADR's call.
 9. **Port-message counts.** Plant and markets counts stay with [M10 Bus pacing](m10-bus-pacing.md). The write-up names the gap.
 

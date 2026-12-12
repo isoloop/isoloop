@@ -60,7 +60,7 @@
 
 ### The docs pipeline
 
-17. **The agent that makes a change writes its docs, in the same PR,** following the `docs` skill. The steward reviews them against the skill's rules. There's no separate docs-writer agent, for the reason ADR 0004 gives for publishing: it would have to rediscover the context from the diff, and copy written from diffs drifts. The steward's weekly routine adds a docs drift pass: every guide read against the code on `main`, with at most a few fix PRs.
+17. **Whoever makes a change writes its docs, in the same PR,** following the `docs` skill. The steward reviews them against the skill's rules. There's no separate docs writer, for the reason ADR 0004 gives for publishing: it would have to rediscover the context from the diff, and copy written from diffs drifts. The steward's weekly routine adds a docs drift pass: every guide read against the code on `main`, with at most a few fix PRs.
 18. **The `docs` skill** is `.claude/skills/docs/SKILL.md` in this repo, committed. It holds:
     1. the page types (guide, generated reference) and the guide skeleton (decision 19);
     2. what each kind of change means for the docs:
@@ -136,7 +136,7 @@ Counted on the published `0.1.0-next.6` rollups (the `.d.ts` installed in `isolo
 
 ## Tasks
 
-About one evening each ([conventions](README.md#conventions)). One PR per task. Forks merge code PRs on green CI. Tasks marked "maintainer" go to the maintainer and aren't merged by the fork. `isoloop/web` tasks 7–12 can be drafted before ADR 0006 is accepted, but merge only after it is.
+About one evening each ([conventions](README.md#conventions)). One PR per task. Code PRs merge on green CI. Tasks marked "maintainer" go to the maintainer and aren't merged by the fork. `isoloop/web` tasks 7–12 can be drafted before ADR 0006 is accepted, but merge only after it is.
 
 ### Phase A
 
