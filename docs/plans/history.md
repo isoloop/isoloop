@@ -2,6 +2,17 @@
 
 What was decided and shipped, by date, newest first. The order ahead is in the [roadmap](roadmap.md), and each milestone's status in the [plans index](README.md#milestones). Until 2026-11-25 this was one paragraph in the plans index; it was split into dates with its wording kept.
 
+## 2026-12-13
+
+- [M9 Large-file editor](m9-large-file-editor.md): A7 is three rows: A7a, the main-thread engine's pages and the writer worker; A7b, the two native builds; A7c, block and crash, `?read=`, the metrics strip and the end of the E2E hook (decision 92). In the native builds a crashed engine worker restarts from the last checkpoint, a main-thread engine crash stops the parse with `failed`, and the editor sits behind an error boundary (decision 93). A small metrics strip in the shell shows the same figures in every build (decision 94). Block goes over a new app topic, `part.block`, and crash uses the `@experimental` `kernel.inspect().kill(...)` (decision 95). The other open choices were settled in review by citing earlier decisions:
+  - the native builds use a bus-free driver lifted out of `startEngine` (decision 68);
+  - the early responder is registered at module scope in the shell (decision 71, [ADR 0030](../adr/0030-kernel-respond.md) decision 10);
+  - there's no readiness gate;
+  - `file.keep` is wired generically;
+  - the writer worker is a worker file the shell serves;
+  - `?read=` is in the Isoloop build only;
+  - the three builds are three outputs at three paths, as the dashboards' are.
+
 ## 2026-12-12
 
 - [M9 Large-file editor](m9-large-file-editor.md): `parse.errors` records name the file they come from, and the error list keeps only the open file's (decision 89); the query box's input is a new row, A4b, before the three builds (A7), and publishes a query once typing pauses (decision 90).
