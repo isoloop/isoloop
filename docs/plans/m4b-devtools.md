@@ -49,7 +49,7 @@ Grilled on 2026-11-18 (Q1–Q11, yes to all); [ADR 0020](../adr/0020-inspection-
 
 ## Tasks
 
-About one evening each ([conventions](README.md#conventions)). The usual rules apply: one PR per task, squash-merged on green CI. ADR 0020 goes to the user, and so do any findings that contradict it. Tasks 2–6 can run alongside [M4a](m4a-agents.md) tasks 6 and 7.
+About one evening each ([conventions](README.md#conventions)). The usual rules apply: one PR per task, squash-merged on green CI. ADR 0020 goes to the maintainer, and so do any findings that contradict it. Tasks 2–6 can run alongside [M4a](m4a-agents.md) tasks 6 and 7.
 
 | # | Task | Files | Tests |
 | --- | --- | --- | --- |
