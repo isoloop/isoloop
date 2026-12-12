@@ -2,6 +2,10 @@
 
 What was decided and shipped, by date, newest first. The order ahead is in the [roadmap](roadmap.md), and each milestone's status in the [plans index](README.md#milestones). Until 2026-11-25 this was one paragraph in the plans index; it was split into dates with its wording kept.
 
+## 2026-12-12
+
+- [M9 Large-file editor](m9-large-file-editor.md): `parse.errors` records name the file they come from, and the error list keeps only the open file's (decision 89); the query box's input is a new row, A4b, before the three builds (A7).
+
 ## 2026-12-11
 
 - [M9 Large-file editor](m9-large-file-editor.md): the output viewer's scroll range is half lines, half bytes (decision 88); every build writes output through the same store, by a writer worker on the main thread (decision 80); a parse stopped by storage or any other error shows a code (decision 78).
