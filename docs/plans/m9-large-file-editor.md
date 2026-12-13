@@ -359,9 +359,9 @@ From the review of A7b, the two native builds (isoloop/web#447).
 From the planning of row A7c (Q1 to Q8).
 
 97. **A7c is three tasks.** This amends decision 92. A7c1 is block and crash in every build, with the shell's README line on `kill`. A7c2 is `?read=`, the metrics strip and the build links. A7c3 is the end of the E2E hook. A7c1 lands first, and A7c2 and A7c3 follow it in either order. A8 and A9 follow A7c2.
-    - **Native + worker restarts** (refines decision 93): the crash control, a worker error and a failed load take one path. The page starts a new worker after 250 ms, 500 ms, then 1,000 ms. On a fourth crash the engine stops with a message, unless the worker ran 60 s or more before one of them. These are the kernel's default numbers.
+    - **Native + worker restarts** (refines decision 93): the crash control, a worker error and a failed load take one path. The page starts a new worker after 250 ms, 500 ms, then 1,000 ms. The fourth crash in a row stops the engine with a message. A crash after the worker ran 60 s or more counts as the first again. This is the kernel's default rule.
     - **Cases with no control** (refines decision 82): the generator killed mid-write, the note for a list that is missing errors, and a refused query publish have no control on the page. Their E2E cases go with the hook, and their unit tests stay.
-    - **Restart limit:** the Isoloop build keeps the kernel's default supervisor numbers. A fourth crash fails a part unless it ran 60 s or more before one of them, and the page shows its stop message. The editor's surface keeps the kernel's fallback, and its Retry starts the editor again. The engine stays down until a reload.
+    - **Restart limit:** the Isoloop build keeps the kernel's default supervisor numbers. The fourth crash in a row fails a part, and a crash after the part ran 60 s or more counts as the first again. The page shows its stop message. The editor's surface keeps the kernel's fallback, and its Retry starts the editor again. The engine stays down until a reload.
     - **Copy:** the maintainer approved this set on 2026-12-13:
         - Controls: group labels "Engine" and "Editor", each group with "Block for 3 s" and "Crash".
         - Block titles: "Keep the engine busy for 3 s" and "Keep the editor busy for 3 s".
@@ -373,12 +373,12 @@ From the planning of row A7c (Q1 to Q8).
         - Boundary: "The editor crashed: {message}", then "Reload the page to start it again."
         - Status: "The engine stopped: {why}", "The editor stopped: {why}" and "Engine restarts: {n}".
         - Strip (`aria-label` "Measurements"):
-            - "Frame rate" — "{n} fps"
-            - "Longest frame gap" — "{n} ms", with the tooltip "The longest gap between two frames in the last 10 s"
-            - "Input latency" — "{n} ms" or "no input yet", with the tooltip "Median time from an input to the next frame, over the last 10 s"
-            - "Parse time" — "{s} s" or "—", with the tooltip "From the file's first progress record to its end, on the page's clock"
-            - "Parsed" — "{x} of {y} MiB"
-            - "Parsed again" — "{x} MiB" or "—"
+            - "Frame rate": "{n} fps"
+            - "Longest frame gap": "{n} ms", with the tooltip "The longest gap between two frames in the last 10 s"
+            - "Input latency": "{n} ms" or "no input yet", with the tooltip "Median time from an input to the next frame, over the last 10 s"
+            - "Parse time": "{s} s" or "—", with the tooltip "From the file's first progress record to its end, on the page's clock"
+            - "Parsed": "{x} of {y} MiB"
+            - "Parsed again": "{x} MiB" or "—"
             - "Stats read with: useWatch" or "useTopic", on the isolate editor only
         - Build names: "Isoloop", "Native", "Native + worker".
         - README: "The crash control ends a part's worker with `kernel.inspect().kill(id)`. `kernel.inspect()` is `@experimental` and may change before it's stable."
