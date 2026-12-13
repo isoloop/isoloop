@@ -4,6 +4,7 @@ What was decided and shipped, by date, newest first. The order ahead is in the [
 
 ## 2026-12-13
 
+- [M9 Large-file editor](m9-large-file-editor.md): in review of A7b, the three builds link to each other from the status bar (in A7c); the native builds keep the shared remotes' bus code, which A9 discloses with its size; "Generate logs" and "Keep for later" stay in the Isoloop build only, and A9 says why (decision 96).
 - [M9 Large-file editor](m9-large-file-editor.md): A7 is three rows: A7a, the main-thread engine's pages and the writer worker; A7b, the two native builds; A7c, block and crash, `?read=`, the metrics strip and the end of the E2E hook (decision 92). Where the kernel doesn't supervise a part, a crashed engine worker restarts from the last checkpoint, a main-thread engine crash stops the parse with `failed`, and a main-thread editor sits behind an error boundary (decision 93). A small metrics strip in the shell shows the same figures in every build (decision 94). Block goes over a new app topic, `part.block`, and crash uses the `@experimental` `kernel.inspect().kill(...)` (decision 95).
 
 ## 2026-12-12
