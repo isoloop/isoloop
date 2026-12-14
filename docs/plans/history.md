@@ -4,6 +4,7 @@ What was decided and shipped, by date, newest first. The order ahead is in the [
 
 ## 2026-12-14
 
+- [M9 Large-file editor](m9-large-file-editor.md): in planning of A7c2, A7c3 and A8, the isolate editor counts the `parse.stats` values its reader shows, per file and from 0, and A9 takes records and messages from the inspection feed; the strip's number formats, KiB under 1 MiB, the build links with the current build as text, and the tab titles; A7c3 follows A7c2, drops two more E2E cases with no control and adds a unit test for two crashes in a row; A8 draws one start-up sequence and three build diagrams, with a drift test on worker counts (decision 99).
 - [M9 Large-file editor](m9-large-file-editor.md): in review of A7c1, the maintainer approved its stop reasons, the editor boundary's message and when "Engine restarts" counts; a main-thread engine's Block and Crash stay enabled after a crash, and a crash before any file is open has its own message; the control groups' labels end with a colon; new page strings use ’; strings no page shows and README prose about how the code behaves are reviewed as code (decision 98).
 
 ## 2026-12-13
