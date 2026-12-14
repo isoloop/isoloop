@@ -394,6 +394,8 @@ From the review of A7c1, block and crash in every build (isoloop/web#449).
     - **The editor's boundary**, when the crash control throws: "the crash control threw while rendering".
     - **"Engine restarts: {n}"** shows from the first restart and counts for the page's life. A restart counts when the new part starts: each `isolate:ready` after the first in the Isoloop build, each worker's `started` after the first in native + worker.
     - **After a main-thread engine's crash,** its Block and Crash stay enabled.
+    - **A crash before any file:** A main-thread engine that crashes before any file is open says "The engine threw an error before a file was open. Open a file to start a parse."
+    - **The control groups' labels:** Control group labels show with a colon, "Engine:" and "Editor:", as the status bar's labels do. The group's accessible name has none.
     - **Apostrophes:** A7c1's new page strings use ’. The older strings that use a straight ' are left for a separate change.
     - **Strings no page shows,** such as a message only the console gets, need no approval. Review checks them as code.
     - **README prose** that describes how the code behaves is reviewed as code, not by the maintainer, unless the row's review cell gives the README, or the whole row, to the maintainer, as row A1b's does for its README. Page strings a README quotes still need the maintainer's approval.
