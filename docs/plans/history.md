@@ -4,7 +4,7 @@ What was decided and shipped, by date, newest first. The order ahead is in the [
 
 ## 2026-12-14
 
-- [M9 Large-file editor](m9-large-file-editor.md): in review of A7c1, the maintainer approved its stop reasons, the editor boundary's message and when "Engine restarts" counts; a main-thread engine keeps its controls after a crash; new page strings use ’; strings no page shows and README prose about how the code behaves are reviewed as code (decision 98).
+- [M9 Large-file editor](m9-large-file-editor.md): in review of A7c1, the maintainer approved its stop reasons, the editor boundary's message and when "Engine restarts" counts; a main-thread engine's Block and Crash stay enabled after a crash; new page strings use ’; strings no page shows and README prose about how the code behaves are reviewed as code (decision 98).
 
 ## 2026-12-13
 
