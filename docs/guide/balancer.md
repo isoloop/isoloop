@@ -185,7 +185,7 @@ A balancer that watches every beat but never moves anything was measured on the 
 
 ## Limits
 
-- **It's `@experimental` in 0.1.**
+- **It's `@experimental`.**
 - **It groups by load, not by what belongs together,** and every move restarts the isolate ([When to use it](#when-to-use-it), [Moves](#moves)).
 - **`busyMs` misses some work:** promise continuations, other libraries' schedulers and work the whole worker shares. Report your own busy time for work it misses ([`busyMs`](#busyms-whats-measured)).
 - **`navigator.hardwareConcurrency` can overstate the cores** in a container or VM, and with it the default `maxWorkers` ([What it costs](#what-it-costs)).

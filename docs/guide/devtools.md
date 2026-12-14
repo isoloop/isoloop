@@ -110,7 +110,7 @@ The records come from a tap on the bus:
 
 ## Limits
 
-- **It's `@experimental` in 0.1.**
+- **It's `@experimental`.**
 - **Nothing stops a production build from including it.** Keep `connectDevtools` out of production code yourself.
 - **Memory is measured only in Chromium, on a cross-origin isolated page** ([Isolates view](#isolates-view)).
 - **The messages are a sample:** at most 50 records a second reach the Messages tab, and it keeps the last 200 ([Messages view](#messages-view)).

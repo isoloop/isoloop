@@ -270,7 +270,7 @@ A persistent topic that the contracts no longer list stays on disk, reported by 
 
 ## Consumer groups
 
-Consumer groups are `@experimental` in 0.1: `group`, `autoCommit` and `ctx.bus.commit` may change before 1.0.
+Consumer groups are `@experimental`: `group`, `autoCommit` and `ctx.bus.commit` may change before 1.0.
 
 By default every subscribing isolate gets every record. Give subscriptions the same `group` and the topic's records are shared out: each goes to one member.
 
@@ -309,7 +309,7 @@ export default defineIsolate({
 
 ## Request and reply
 
-Request and reply are `@experimental` in 0.1: `ctx.bus.request`, `ctx.bus.reply`, a topic's `reply` schema and `useRequest` may change before 1.0.
+Request and reply are `@experimental`: `ctx.bus.request`, `ctx.bus.reply`, a topic's `reply` schema and `useRequest` may change before 1.0.
 
 A topic with a `reply` schema can be requested. The requester sends a value and waits for one answer. The request is appended to the topic like a publish, with `req` set on the record; the reply goes straight back to the requester and isn't stored in a log.
 
