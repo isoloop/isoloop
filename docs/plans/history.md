@@ -2,6 +2,10 @@
 
 What was decided and shipped, by date, newest first. The order ahead is in the [roadmap](roadmap.md), and each milestone's status in the [plans index](README.md#milestones). Until 2026-11-25 this was one paragraph in the plans index; it was split into dates with its wording kept.
 
+## 2026-12-14
+
+- [M9 Large-file editor](m9-large-file-editor.md): in review of A7c1, the maintainer approved its stop reasons, the editor boundary's message and when "Engine restarts" counts; a main-thread engine keeps its controls after a crash; new page strings use ’; strings no page shows and README prose about how the code behaves are reviewed as code (decision 98).
+
 ## 2026-12-13
 
 - [M9 Large-file editor](m9-large-file-editor.md): A7c is three rows: A7c1, block and crash in every build; A7c2, `?read=`, the metrics strip and the build links; A7c3, the end of the E2E hook. Native + worker restarts its worker with the kernel's default numbers, then stops with a message. The Isoloop build keeps the kernel's default restart limit. Three behaviours with no control on the page lose their E2E cases with the hook and keep their unit tests (decision 97).
