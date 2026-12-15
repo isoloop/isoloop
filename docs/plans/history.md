@@ -4,7 +4,7 @@ What was decided and shipped, by date, newest first. The order ahead is in the [
 
 ## 2026-12-15
 
-- [M9 Large-file editor](m9-large-file-editor.md): the editor takes the plant and markets dashboards' toolbar, layout and colours (web#463): the header's "Build" switch holds the build links and the status bar shows the current build's name only; dark only; the header labels "Build" and "Builds" approved, with "Engine:" and "Editor:" keeping their colons; the Isoloop build's bar carries the Devtools switch (decision 100).
+- [M9 Large-file editor](m9-large-file-editor.md): the editor takes the plant and markets dashboards' toolbar, layout and colours (web#463): the header's "Build" switch holds the build links and the status bar shows the current build's name only; dark only; the header labels "Build" and "Builds" approved, with "Engine:" and "Editor:" keeping their colons; the Isoloop build's bar carries the Devtools switch; the query box sits above both viewers, which are side by side from 1100 px and stacked below, with a "Layout" switch in the header, and the file controls are one compact row (decision 100).
 
 ## 2026-12-14
 

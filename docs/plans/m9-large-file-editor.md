@@ -438,8 +438,9 @@ From the planning of rows A7c2, A7c3 and A8 (Q1 to Q16).
 100. **Restyle** (web#463): the editor takes the plant and markets dashboards' toolbar, layout and colours.
     - **Build links** (amends decisions 96 and 99): the header's "Build" switch names the three builds, the current one as text marked `aria-current="page"` and the other two as links, as in the plant dashboard. The status bar shows the current build's name only. The links' addresses don't change.
     - **Dark only** (amends decision 14): the editor uses the plant and markets dashboards' layout and colours, under `ui`'s fixed-dark bar, and has no light theme.
-    - **Header labels**: "Build", with "Builds" as the switch's accessible name, as on the dashboards. "Engine:" and "Editor:" keep their colons (decision 98).
+    - **Header labels**: "Build", with "Builds" as the switch's accessible name, as on the dashboards. The "Layout" switch's labels are "Layout", "Side by side" and "Stacked". "Engine:" and "Editor:" keep their colons (decision 98).
     - **Devtools switch**: the Isoloop build's bar carries the dashboards' Devtools switch. The native builds don't.
+    - **Layout** (refines decisions 1 and 3): the query box sits above both viewers. Input and output are side by side from 1100 px and stacked below that, with a "Layout" switch in the header, "Side by side" and "Stacked", where both fit. The choice isn't kept across reloads or build links. The file controls are one compact row above the editor.
 
 ## Later
 
