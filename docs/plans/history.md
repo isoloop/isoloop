@@ -2,6 +2,10 @@
 
 What was decided and shipped, by date, newest first. The order ahead is in the [roadmap](roadmap.md), and each milestone's status in the [plans index](README.md#milestones). Until 2026-11-25 this was one paragraph in the plans index; it was split into dates with its wording kept.
 
+## 2026-12-15
+
+- [M9 Large-file editor](m9-large-file-editor.md): the editor takes the plant and markets dashboards' toolbar, layout and colours (web#463): the header's "Build" switch holds the build links and the status bar shows the current build's name only; dark only; the header labels "Build" and "Builds" approved, with "Engine:" and "Editor:" keeping their colons; the Isoloop build's bar carries the Devtools switch (decision 100).
+
 ## 2026-12-14
 
 - [M9 Large-file editor](m9-large-file-editor.md): in planning of A7c2, A7c3 and A8, the isolate editor counts the `parse.stats` values its reader shows, per file and from 0, and A9 takes records and messages from the inspection feed; the strip's number formats, KiB under 1 MiB, the build links with the current build as text, and the tab titles; A7c3 follows A7c2, drops two more E2E cases with no control and adds a unit test for two crashes in a row; A8 draws one start-up sequence and three build diagrams, with a drift test on worker counts (decision 99).

@@ -90,6 +90,8 @@ The shop's decisions of 2026-11-26 are replaced by these, except those carried o
 
     **Dropped:** the shop's catalogue, the cart modal and the host's dialog shell, the `catalogue` isolate, and the "three teams" story.
 
+    *Amended 2026-12-15:* see decision 100.
+
 ### Measured
 
 15. **The first version measures** (Q12), on bench machine 1, Chromium and Firefox, at 1, 10, 60 and 200 MB, 5 rounds, the three builds:
@@ -353,6 +355,7 @@ From the review of A7b, the two native builds (isoloop/web#447).
 96. **What the native builds show and carry.**
     - **Build links** (in A7c2): the status bar's "Build:" label becomes three links, one to each build, so the builds link to each other as in the plant dashboard's build switch.
       Note (2026-12-14, decision 99): two links and the current build's name as plain text, with no parameters carried over.
+      *Amended 2026-12-15:* see decision 100.
     - **Bus code** (kept, disclosed in A9): the native builds load the same `./Editor` and `./Engine` remotes (decision 8). These carry `@isoloop/bus` code, for the topic definitions in `editor-contracts` that the remotes' bus wiring uses. A native page downloads and evaluates it, and never publishes or reads a topic. The native shells carry no Isoloop code, and A7b checks their built files for it. A9's write-up says what each native page loads and never uses, with its measured size.
     - **Generate and keep** (Isoloop build only): the native builds have no "Generate logs" and no "Keep for later", since both need the kernel (decisions 5 and 84). A9 reports the generator's writes and the keep copy for the Isoloop build only and says why, as decision 93 does with "no restart".
 
@@ -417,6 +420,7 @@ From the planning of rows A7c2, A7c3 and A8 (Q1 to Q16).
     - **Input latency** is the median, as its tooltip says.
     - **Raw values:** the strip and the count also carry their raw values on `data-` attributes, for the specs and A9's runner. No page shows them (decision 98).
     - **Build links** (amends decision 96): "Build:" is followed by "Isoloop", "Native" and "Native + worker". The current build is plain text marked `aria-current="page"`, and the other two are links, as in the plant dashboard's build switch. Each link is relative, to the other build's folder, and carries none of the current address's parameters, since the native builds read none.
+      *Amended 2026-12-15:* see decision 100.
     - **Tab titles** use the same names: "Large-file editor", "Large-file editor (Native)" and "Large-file editor (Native + worker)".
     - **Order** (amends decision 97): A7c1, then A7c2, then A7c3. A7c3's specs read "Parsed again" from the strip, which A7c2 adds. A8 and A9 follow A7c2.
     - **Files in the specs:** a spec makes a big file in the page and drops it on the page, in every build. A file of 50 MB or less can go through the file input.
@@ -428,6 +432,14 @@ From the planning of rows A7c2, A7c3 and A8 (Q1 to Q16).
     - **The drift test** (decision 20) is a unit test. It checks each build diagram's thread and pool counts against a table of the workers each build starts, which the shell's own start-up code reads. Citations follow `main` and are checked by anchor, as the library's `docs/diagrams` are, with the anchor tool copied into the app.
     - **Published in A10:** A8 commits each diagram's JSON and rendered page, externalised as the plant dashboard's are. Publishing them and any link from the page go with A10's copy.
     - **Copy:** the maintainer approved on 2026-12-14: "Stats updates shown: {n}"; "{x} of {y} KiB" and "—" for "Parsed"; "{x} KiB" for "Parsed again"; and the two tab titles above.
+
+### Decisions on the restyle (2026-12-15; maintainer)
+
+100. **Restyle** (web#463): the editor takes the plant and markets dashboards' toolbar, layout and colours.
+    - **Build links** (amends decisions 96 and 99): the header's "Build" switch names the three builds, the current one as text marked `aria-current="page"` and the other two as links, as in the plant dashboard. The status bar shows the current build's name only. The links' addresses don't change.
+    - **Dark only** (amends decision 14): the editor uses the plant and markets dashboards' layout and colours, under `ui`'s fixed-dark bar, and has no light theme.
+    - **Header labels**: "Build", with "Builds" as the switch's accessible name, as on the dashboards. "Engine:" and "Editor:" keep their colons (decision 98).
+    - **Devtools switch**: the Isoloop build's bar carries the dashboards' Devtools switch. The native builds don't.
 
 ## Later
 
