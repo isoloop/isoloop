@@ -440,7 +440,8 @@ From the planning of rows A7c2, A7c3 and A8 (Q1 to Q16).
     - **Dark only** (amends decision 14): the editor uses the plant and markets dashboards' layout and colours, under `ui`'s fixed-dark bar, and has no light theme.
     - **Header labels**: "Build", with "Builds" as the switch's accessible name, as on the dashboards. The "Layout" switch's labels are "Layout", "Side by side" and "Stacked". "Engine:" and "Editor:" keep their colons (decision 98).
     - **Devtools switch**: the Isoloop build's bar carries the dashboards' Devtools switch. The native builds don't.
-    - **Layout** (refines decisions 1 and 3): the query box sits above both viewers. Input and output are side by side from 1100 px and stacked below that, with a "Layout" switch in the header, "Side by side" and "Stacked", where both fit. The choice isn't kept across reloads or build links. The file controls are one compact row above the editor.
+    - **Layout** (refines decisions 1 and 3): the query box sits above both viewers. Input and output are side by side over 1100 px and stacked at 1100 px and under, with a "Layout" switch in the header, "Side by side" and "Stacked", where both fit. The choice isn't kept across reloads or build links. The file controls are one compact row above the editor.
+    - **File controls**: a switch shows one view at a time, "Open" (the file picker and the stored files) or "Generate" (the generator; on the native builds, the note that generating needs the Isoloop build). The switch's accessible name is "Open or generate". Open shows first, after a reload too, and generating doesn't switch views. A file can be dropped on the controls in either view, and the line naming the open file shows in both. The native note reads "Generating logs needs the Isoloop build. Files stored there are listed under Open."
 
 ## Later
 
