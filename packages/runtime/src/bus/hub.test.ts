@@ -207,6 +207,31 @@ describe('a pool’s hub (ADR 0023, point 35)', () => {
     expect(b.errors).toEqual([]);
   });
 
+  it('forgets an ended member’s unanswered join: not sent again after a bus restart, no error to others', async () => {
+    // The old bus never answers C's join.
+    const { busy, hub, sent } = setup((msg) =>
+      msg.t === 'join' && msg.p.member === 'C' ? undefined : { ok: true, value: null },
+    );
+    const a = member(busy, 'A', 'ta');
+    const c = member(busy, 'C', 'tc');
+    hub.member(a)('items.v1', () => {});
+    hub.member(c)('notes.v1', () => {});
+    await vi.waitUntil(() => sent('join').length === 2 && sent('watch').length === 1);
+    hub.end(c, true);
+    const next = fakeBus();
+    next.port.addEventListener('message', (e: MessageEvent<unknown>) => {
+      hub.receive(e.data);
+    });
+    next.port.start();
+    hub.attach(next.port, true);
+    await vi.waitUntil(() => next.got.some((m) => m.t === 'watch'));
+    await new Promise((r) => setTimeout(r, 20));
+    const joins = next.got.filter((m) => m.t === 'join').map((m) => m.p);
+    expect(joins).toEqual([{ member: 'A', token: 'ta', topic: 'items.v1' }]);
+    expect(a.errors).toEqual([]);
+    expect(c.errors).toEqual([]);
+  });
+
   it('after a bus restart, sends each member’s join again, then the watch (point 44)', async () => {
     const { busy, hub, sent, f } = setup();
     const a = member(busy, 'A', 'ta');

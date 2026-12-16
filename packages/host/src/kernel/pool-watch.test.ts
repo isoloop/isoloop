@@ -142,11 +142,14 @@ describe('pool members’ watches through the hub (ADR 0023, point 35)', () => {
   });
 
   it('skips a member that doesn’t settle; the others keep getting views (point 39)', async () => {
-    const { kernel, log, valueOf } = setup();
+    const { kernel, log, valueOf, itemsWatch } = setup();
     const ready = log('isolate:ready');
     kernel.spawn({ id: 'S', src, grants: ALL, pool: 'p', config: { slow: true } });
     kernel.spawn({ id: 'A', src, grants: ALL, pool: 'p' });
     await vi.waitUntil(() => ready.length === 2, { timeout: 5000 });
+    // Both through the hub: one bus watch, two members.
+    await vi.waitUntil(() => itemsWatch()?.members === 2, { timeout: 3000 });
+    expect(itemsWatch()?.watches).toBe(1);
     for (let n = 1; n <= 5; n++) {
       // oxlint-disable-next-line no-await-in-loop -- one view at a time, so the slow member is busy for each
       await kernel.publish(items, { n }, { key: 'k' });
@@ -243,7 +246,7 @@ describe('pool members’ watches through the hub (ADR 0023, point 35)', () => {
   });
 
   it('a member without the grant gets the error alone; the others read on (point 43)', async () => {
-    const { kernel, log, valueOf } = setup();
+    const { kernel, log, valueOf, itemsWatch } = setup();
     const ready = log('isolate:ready');
     const errors = log('isolate:error');
     kernel.spawn({
@@ -259,15 +262,23 @@ describe('pool members’ watches through the hub (ADR 0023, point 35)', () => {
     expect(errors[0]?.message).toMatch(/forbidden|not allowed|grant/i);
     await kernel.publish(items, { n: 4 }, { key: 'k' });
     await vi.waitUntil(() => valueOf('A', 'k') === 4, { timeout: 3000 });
+    // A read through the hub: one bus watch, and X's refused join isn't a member.
+    await vi.waitUntil(() => itemsWatch()?.watches === 1 && itemsWatch()?.members === 1, {
+      timeout: 3000,
+    });
   });
 
   it('a suspended pool keeps its members’ joins, so a watched record wakes it (point 42)', async () => {
-    const { kernel, log, valueOf } = setup();
+    const { kernel, log, valueOf, itemsWatch } = setup();
     const ready = log('isolate:ready');
-    const idle = { whenIdle: { afterMs: 300 } } as const;
+    // Idle long enough for a metrics row (one a second) to show both members first.
+    const idle = { whenIdle: { afterMs: 2000 } } as const;
     kernel.spawn({ id: 'A', src, grants: ALL, pool: 'p', suspend: idle, config: { keys: ['a'] } });
     kernel.spawn({ id: 'B', src, grants: ALL, pool: 'p', suspend: idle, config: { keys: ['b'] } });
     await vi.waitUntil(() => ready.length === 2, { timeout: 5000 });
+    // Both through the hub before they sleep: one bus watch, two members.
+    await vi.waitUntil(() => itemsWatch()?.members === 2, { timeout: 3000 });
+    expect(itemsWatch()?.watches).toBe(1);
     const state = (id: string) => kernel.isolates().find((s) => s.id === id)?.state;
     await vi.waitUntil(() => state('A') === 'suspended' && state('B') === 'suspended', {
       timeout: 5000,

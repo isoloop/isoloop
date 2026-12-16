@@ -80,8 +80,9 @@ export function createPoolHub(o: PoolHubOptions): PoolHub {
    * call never answers: `bind` forgets its id, and the worker reads only the
    * current port. Settling twice would do nothing anyway.
    */
-  const inFlight = new Set<{ msg: IsolateToBus; settle: (r: CallResult) => void }>();
-  const ask = (e: { msg: IsolateToBus; settle: (r: CallResult) => void }): void => {
+  type Unanswered = { member: HubMember; msg: IsolateToBus; settle: (r: CallResult) => void };
+  const inFlight = new Set<Unanswered>();
+  const ask = (e: Unanswered): void => {
     void conn.call(e.msg).then((r) => {
       inFlight.delete(e);
       e.settle(r);
@@ -121,7 +122,7 @@ export function createPoolHub(o: PoolHubOptions): PoolHub {
           },
         };
         return new Promise<CallResult>((settle) => {
-          const e = { msg, settle };
+          const e = { member: m, msg, settle };
           inFlight.add(e);
           ask(e);
         });
@@ -167,6 +168,13 @@ export function createPoolHub(o: PoolHubOptions): PoolHub {
       // While it's still known, so its `leave` can name it.
       conn.watches.endMember(m, { leave });
       members.delete(m);
+      // Its joins still unanswered aren't sent again after a bus restart; the
+      // shared code has cancelled them, so this answer serves nothing.
+      for (const e of inFlight) {
+        if (e.member !== m) continue;
+        inFlight.delete(e);
+        e.settle({ ok: false, error: { code: 'not_found', message: `${m.isolateId} ended` } });
+      }
     },
   };
 }
