@@ -170,8 +170,10 @@ export interface BusClient {
    * two views, only the newest is passed on. Records with no key share the
    * key `null`. A key leaves the view when retention removes its newest
    * record. Several watches on one topic share one watch on the bus, so
-   * each component can have its own. Needs the subscribe grant for the
-   * topic; a refused watch is reported as a non-fatal error.
+   * each component can have its own. In a pool, the members' watches on a
+   * topic share one watch for the pool's worker, and the values are always
+   * deep-frozen, since the members share one realm. Needs the subscribe
+   * grant for the topic; a refused watch is reported as a non-fatal error.
    * @param topic The topic, from the contracts.
    * @param onView Called with the whole view and the keys that changed; the
    *   next view waits until it returns or its promise settles.
