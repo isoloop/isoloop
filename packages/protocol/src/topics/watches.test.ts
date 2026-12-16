@@ -346,3 +346,106 @@ describe('createWatches with pool members', () => {
     expect(flushes).toHaveLength(1);
   });
 });
+
+/**
+ * A book on a clock the test sets. A burst's `seen` goes out at once, as a
+ * connection's would; `sendSeen` stands for the timer of any other.
+ */
+function clocked(s: Setup & { intervalMs?: number } = {}) {
+  let clock = 0;
+  const flushes: ('now' | 'soon')[] = [];
+  const watches = createWatches({
+    send: () => {},
+    call: () => Promise.resolve(OK),
+    now: () => clock,
+    onError: () => {},
+    intervalMs: s.intervalMs ?? INTERVAL,
+    flushNow: () => {
+      flushes.push('now');
+      watches.takeSeen();
+    },
+    flushSoon: () => flushes.push('soon'),
+    delivered: () => {},
+    ...(s.members ? { members: s.members } : {}),
+  });
+  /** A view arrives at `t` ms and its `onView` runs. */
+  const at = async (t: number, msg: Extract<BusToIsolate, { t: 'view' }>): Promise<void> => {
+    clock = t;
+    watches.receive(msg);
+    await vi.advanceTimersByTimeAsync(0);
+  };
+  /** The pending `seen` goes out at `t` ms. */
+  const sendSeen = (t: number): void => {
+    clock = t;
+    watches.takeSeen();
+  };
+  return { watches, flushes, at, sendSeen };
+}
+
+describe('createWatches: the burst rule', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('keeps a burst going when its second view comes one interval late', async () => {
+    const { watches, flushes, at, sendSeen } = clocked();
+    watches.watch('t', () => {});
+    await vi.advanceTimersByTimeAsync(0);
+    await at(0, view(1, { a: 1 }));
+    sendSeen(INTERVAL);
+    // A quiet spell, then records start: the first view is no burst.
+    await at(1000, view(2, { a: 2 }));
+    sendSeen(1000 + INTERVAL);
+    // The bus had the next view waiting for that `seen`: it comes 2 ms after
+    // it, but more than one interval after the view before.
+    await at(1000 + INTERVAL + 2, view(3, { a: 3 }));
+    await at(1000 + INTERVAL + 4, view(4, { a: 4 }));
+    expect(flushes).toEqual(['soon', 'soon', 'now', 'now']);
+  });
+
+  it('is no burst when the view comes more than one frame after the seen', async () => {
+    const { watches, flushes, at, sendSeen } = clocked();
+    watches.watch('t', () => {});
+    await vi.advanceTimersByTimeAsync(0);
+    await at(0, view(1, { a: 1 }));
+    sendSeen(INTERVAL);
+    await at(INTERVAL + 17, view(2, { a: 2 }));
+    sendSeen(2 * INTERVAL + 17);
+    await at(2 * INTERVAL + 17 + 15, view(3, { a: 3 }));
+    expect(flushes).toEqual(['soon', 'soon', 'now']);
+  });
+
+  it('caps the frame at the commit interval', async () => {
+    const { watches, flushes, at, sendSeen } = clocked({ intervalMs: 10 });
+    watches.watch('t', () => {});
+    await vi.advanceTimersByTimeAsync(0);
+    await at(0, view(1, { a: 1 }));
+    sendSeen(10);
+    // 12 ms after the seen: within a frame, but not within the 10 ms interval.
+    await at(22, view(2, { a: 2 }));
+    sendSeen(32);
+    await at(41, view(3, { a: 3 }));
+    expect(flushes).toEqual(['soon', 'soon', 'now']);
+  });
+
+  it('still settles a view nobody reads with the next commits, however soon after the seen', async () => {
+    const { watches, flushes, at, sendSeen } = clocked({ members: { leave: () => {} } });
+    const calls: Call[] = [];
+    watches.watch('t', recorder('A', calls), { keys: ['a'] }, 'A');
+    const unwatchB = watches.watch('t', recorder('B', calls), { keys: ['b'] }, 'B');
+    await vi.advanceTimersByTimeAsync(0);
+    await at(0, view(1, { a: 1, b: 1 }));
+    unwatchB();
+    await vi.advanceTimersByTimeAsync(0);
+    sendSeen(INTERVAL);
+    // Only `b`, which no member reads now: it waits for the commits.
+    await at(INTERVAL + 2, view(2, { b: 2 }));
+    sendSeen(2 * INTERVAL + 2);
+    // The same timing on a key a member reads is a burst.
+    await at(2 * INTERVAL + 4, view(3, { a: 3 }));
+    expect(flushes).toEqual(['soon', 'soon', 'now']);
+  });
+});

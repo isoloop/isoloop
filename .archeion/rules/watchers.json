@@ -661,10 +661,10 @@
   },
   {
     "id": "watch.fixed-constants",
-    "statement": "The watch constants are fixed and internal: one view in flight, 512 values per part, 5 s of grace and 1,000 keys for the warning. There is no `KernelConfig.bus` setting for them.",
+    "statement": "The watch constants are fixed and internal: one view in flight, 512 values per part, 5 s of grace, 1,000 keys for the warning, and 16 ms after a view's `seen` within which the next view is a burst. There is no `KernelConfig.bus` setting for them.",
     "status": "active",
     "experimental": true,
-    "code": ["packages/bus/src/broker/watch.ts"],
+    "code": ["packages/bus/src/broker/watch.ts", "packages/protocol/src/topics/watches.ts"],
     "keywords": ["keys", "lifecycle", "host-api"],
     "since": "0.2.0",
     "related": [
@@ -693,6 +693,13 @@
         "date": "2026-12-04",
         "ref": "v0.2.0",
         "why": "First released in 0.2.0."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-16",
+        "ref": "adr/0023#in-the-bus-worker",
+        "why": "The burst rule gains a 16 ms window after a view's `seen`, fixed like the others until a measurement asks for a setting.",
+        "prev": "The watch constants are fixed and internal: one view in flight, 512 values per part, 5 s of grace and 1,000 keys for the warning. There is no `KernelConfig.bus` setting for them."
       }
     ]
   },
@@ -752,7 +759,7 @@
   },
   {
     "id": "watch.burst-rule",
-    "statement": "A view that arrives less than one commit interval after the previous one gets its `seen` at once; any other view's `seen` rides on the next `commits`, or on a `commits` of its own when none goes out within one interval.",
+    "statement": "A view that arrives less than one commit interval after the previous one, or within 16 ms of the previous view's `seen` going out (one commit interval if that is shorter), gets its `seen` at once; any other view's `seen` rides on the next `commits`, or on a `commits` of its own when none goes out within one interval.",
     "status": "active",
     "experimental": true,
     "knob": "`KernelConfig.bus.commitIntervalMs`",
@@ -785,6 +792,13 @@
         "date": "2026-12-04",
         "ref": "v0.2.0",
         "why": "First released in 0.2.0."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-16",
+        "ref": "adr/0023#when-seen-is-sent",
+        "why": "A burst whose second view came one commit interval or more after its first stayed at about one view per interval to its end, and on a port that only watches it always did.",
+        "prev": "A view that arrives less than one commit interval after the previous one gets its `seen` at once; any other view's `seen` rides on the next `commits`, or on a `commits` of its own when none goes out within one interval."
       }
     ]
   },
