@@ -1315,6 +1315,12 @@
         "date": "2026-12-07",
         "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
         "why": "Grilled with the maintainer (Q1–Q24, yes to all); the parts are points 35 to 48."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-16",
+        "ref": "#629",
+        "why": "The last part: pool members watch through their worker's hub. Waking from a kept snapshot map came in #618 and #624, the host's lazy watch code in #620 and #621, and the bus and host sides of the hub in #626 and #628."
       }
     ]
   },

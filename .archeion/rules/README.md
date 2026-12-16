@@ -4761,6 +4761,7 @@ History:
 
 - 2026-11-25 · proposed · [ADR 0023 · Not in this ADR](../../docs/adr/0023-watchers.md#not-in-this-adr) · In W1 each pool member watches on its own; W2 is decided before 0.3.0.
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · Grilled with the maintainer (Q1–Q24, yes to all); the parts are points 35 to 48.
+- 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · The last part: pool members watch through their worker's hub. Waking from a kept snapshot map came in #618 and #624, the host's lazy watch code in #620 and #621, and the bus and host sides of the hub in #626 and #628.
 
 ### `watch.pool-hub`
 

@@ -17,7 +17,7 @@ To declare topics and schemas, see [contracts and grants](contracts.md). To give
 
 ## Where the bus runs
 
-The kernel starts the bus worker before any isolate. Each isolate gets a `MessageChannel` of its own to it, so records go from an isolate's worker to the bus worker and on to the subscribers' workers without passing through the main thread. The records that do reach the main thread are the host's own: `kernel.publish`, `kernel.subscribe`, `kernel.request` and `kernel.respond`.
+The kernel starts the bus worker before any isolate. Each isolate gets a `MessageChannel` of its own to it, so records go from an isolate's worker to the bus worker and on to the subscribers' workers without passing through the main thread. The records that do reach the main thread are the host's own: `kernel.publish`, `kernel.subscribe`, `kernel.request` and `kernel.respond`. So do the views of a `kernel.watch`: the newest value of each key it watches, built in the bus worker from the topic's records.
 
 The bus worker runs only Isoloop's code, never an isolate's. It checks each publish against the isolate's **grants**, the topic's schema and size limit, and appends the validated output to the topic's log ([diagram: a record through the bus](../diagrams/bus-publish.html)).
 
