@@ -1018,7 +1018,7 @@
   },
   {
     "id": "watch.wake-from-scratch",
-    "statement": "A woken isolate watches from scratch and gets a full snapshot, which the bus builds from the topic's kept snapshot map rather than the whole retained log. A bus restart starts with no map, so the first snapshot of the topic after a restart reads the retained log once. A changed key on a watched topic wakes a suspended headless isolate, as a subscription does; a watch with `keys` wakes it only for those keys.",
+    "statement": "A woken isolate watches from scratch and gets a full snapshot, which the bus builds from the topic's kept snapshot map rather than the whole retained log. A bus restart starts with no map, so the first wake after one still reads the retained log once. A changed key on a watched topic wakes a suspended headless isolate, as a subscription does; a watch with `keys` wakes it only for those keys.",
     "status": "active",
     "experimental": true,
     "code": [

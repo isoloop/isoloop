@@ -89,6 +89,21 @@ describe('a pool’s hub (ADR 0023, point 35)', () => {
     expect(new Set(keys)).toEqual(new Set(['a', 'b']));
   });
 
+  it('leaves `keys` out of an unfiltered member’s join, so the bus can name it in the wide-watch warning (point 12)', async () => {
+    // The bus's side, naming those members: `names the members that watch
+    // every key in the wide-watch warning` in packages/bus/src/broker/hubs.test.ts.
+    const { busy, hub, sent } = setup();
+    const a = member(busy, 'A', 'ta');
+    const b = member(busy, 'B', 'tb');
+    hub.member(a)('items.v1', () => {});
+    hub.member(b)('items.v1', () => {}, { keys: ['b'] });
+    await vi.waitUntil(() => sent('join').length === 2);
+    expect(sent('join').map((m) => m.p)).toEqual([
+      { member: 'A', token: 'ta', topic: 'items.v1' },
+      { member: 'B', token: 'tb', topic: 'items.v1', keys: ['b'] },
+    ]);
+  });
+
   it('sends `leave` for a stopped member, and none for a suspended one (point 42)', async () => {
     const { busy, hub, sent } = setup();
     const a = member(busy, 'A', 'ta');
@@ -174,6 +189,22 @@ describe('a pool’s hub (ADR 0023, point 35)', () => {
     await vi.waitUntil(() => sent('join').length === 2 && x.errors.length === 1);
     expect(String(x.errors[0])).toMatch(/may not read/);
     expect(a.errors).toEqual([]);
+  });
+
+  it('sends an error for the hub as a whole only to the members with a watch (point 43)', async () => {
+    const { busy, hub, sent } = setup((msg) =>
+      msg.t === 'watch'
+        ? { ok: false, error: { code: 'bus_unavailable', message: 'the bus is down' } }
+        : { ok: true, value: null },
+    );
+    const a = member(busy, 'A', 'ta');
+    const b = member(busy, 'B', 'tb');
+    hub.member(a)('items.v1', () => {});
+    // B is a member of the hub, as every pool member is once it's built, with no watch.
+    hub.member(b);
+    await vi.waitUntil(() => sent('watch').length === 1 && a.errors.length === 1);
+    expect(String(a.errors[0])).toMatch(/bus is down/);
+    expect(b.errors).toEqual([]);
   });
 
   it('after a bus restart, sends each member’s join again, then the watch (point 44)', async () => {

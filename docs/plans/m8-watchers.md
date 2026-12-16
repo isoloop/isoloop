@@ -150,6 +150,8 @@ Two rounds, found while building task 10 (#629): the freeze walk skipped a `Map`
 
 Tasks 2 to 8 and 11 can run alongside M9 Large-file editor task L1. One PR per task; the steward's rows merge on green.
 
+Task 10 (#629) also carries part of task 12: the pool tests of *Decisions (W2)* 7 that need the hub (one view built per change, each member's keys, a member leaving, a member moved as the balancer moves one), and the *In a pool* section of the watchers guide. Task 12 keeps the bench, `limits.md`, the rest of the guide and anything those tests don't cover.
+
 **Open, for the maintainer's review of task 1:** the registry gains W2's rules as `decided` for `0.3.0`, and the W1 rules W2 changes (`watch.values-not-frozen`, `watch.many-watches`, `watch.settled`, `watch.snapshot-grace`, `watch.wake-from-scratch`, `watch.no-work-on-append`, `watch.fixed-constants`, `watch.metrics-rows`, `watch.wide-watch-warning`, `watch.host-shares`) keep their released wording and link the new rules. `rules:ship` doesn't amend them, so the task that builds each change adds their `amended` events in its own PR:
 
 | W1 rule | Amended by task |

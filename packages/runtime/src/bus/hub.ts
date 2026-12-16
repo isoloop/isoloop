@@ -100,8 +100,8 @@ export function createPoolHub(o: PoolHubOptions): PoolHub {
         m.onError(err);
         return;
       }
-      // The hub's own: every member with a watch hears it.
-      for (const each of members.values()) each.onError(err);
+      // The hub's own: every member with a watch hears it (point 43).
+      for (const each of members.values()) if (conn.watches.watching(each)) each.onError(err);
     },
     delivered(member) {
       asMember(member)?.delivered();

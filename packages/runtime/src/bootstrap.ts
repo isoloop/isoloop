@@ -62,7 +62,7 @@ type Member = {
   onInspect: ((port: MessagePort) => void) | null;
   /** A pool member's instance token from `init`, which its hub repeats in `join` and `leave` (ADR 0023, point 36). */
   token: string | undefined;
-  /** This instance as its pool's hub knows it, once it has watched through it. */
+  /** This instance as its pool's hub knows it, from when it's built while the worker has a hub. */
   hubRef: HubMember | null;
 };
 
@@ -74,7 +74,7 @@ const members = new Map<string | undefined, Member>();
  * restart. Its members' watches go through it.
  */
 let hub: { pool: string; port: MessagePort; reattach: boolean } | null = null;
-/** The hub's watches, made when the first member watches through it. */
+/** The hub's watches, made when the first member is built after the hub's port came. */
 let poolHub: PoolHub | null = null;
 
 /**

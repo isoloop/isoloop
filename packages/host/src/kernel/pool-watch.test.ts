@@ -201,7 +201,8 @@ describe('pool members’ watches through the hub (ADR 0023, point 35)', () => {
     spawn({ id: 'B', src, grants: ALL, pool: 'balancer-1' });
     await vi.waitUntil(() => ready.length === 2, { timeout: 5000 });
     await vi.waitUntil(() => itemsWatch()?.members === 2, { timeout: 3000 });
-    // The balancer's move: stop the member, then spawn it in the new pool.
+    // The balancer's move, as `move` in packages/balancer/src/balancer/balancer.ts
+    // does it: stop the member, then spawn it in the new pool through the claim.
     await kernel.stop('A');
     spawn({ id: 'A', src, grants: ALL, pool: 'balancer-2' });
     await vi.waitUntil(() => ready.length === 3, { timeout: 5000 });

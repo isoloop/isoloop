@@ -34,6 +34,8 @@ A PR that crosses a budget runs `--record` and says in its description why the s
 <!-- table:start -->
 Recorded 2026-12-09: Isoloop `0.3.0-next.3`, Vite 8.3.8 (Rolldown 1.2.18), minified, with only the framework left out.
 
+The `@isoloop/runtime/bootstrap` and `@isoloop/runtime/worker` rows were measured again on 2026-12-16, with the pool hub (#629), on the same Vite.
+
 | Item | Minified | Gzipped | Budget |
 | --- | --- | --- | --- |
 | import-time · @isoloop/balancer | 22 B | 42 B | 512 B |
@@ -67,8 +69,8 @@ Recorded 2026-12-09: Isoloop `0.3.0-next.3`, Vite 8.3.8 (Rolldown 1.2.18), minif
 | app · host page, watch chunk | 7.4 KB | 2.9 KB | 8.0 KB |
 | script · @isoloop/bus/worker | 75.8 KB | 25.7 KB | 76.0 KB |
 | script · @isoloop/devtools/panel | 69.9 KB | 24.0 KB | 73.0 KB |
-| script · @isoloop/runtime/bootstrap | 51.8 KB | 18.0 KB | 54.5 KB |
-| script · @isoloop/runtime/worker | 52.2 KB | 18.1 KB | 55.0 KB |
+| script · @isoloop/runtime/bootstrap | 55.2 KB | 19.1 KB | 58.0 KB |
+| script · @isoloop/runtime/worker | 55.7 KB | 19.2 KB | 58.5 KB |
 <!-- table:end -->
 
 The React and Preact isolate rows and budgets were measured again on 2026-11-26, on `main` at `0.1.0` with Vite 8.3.8, when `useTopic` began sharing one subscription per topic (#410): 2.7 KB to 3.2 KB for React and 2.9 KB to 3.5 KB for Preact, minified. The bus worker row and budget were measured again on 2026-11-27, on `main` at `0.1.0` with Vite 8.3.8, when the bus worker began serving watches: 59.3 KB to 64.4 KB minified, 20.6 KB to 22.1 KB gzipped, against `main` measured the same day. The isolate runtime rows and budgets were measured again on 2026-11-27, the same way, when the runtime began serving `ctx.bus.watch`: 43.2 KB to 46.7 KB minified for the bootstrap and 43.7 KB to 47.1 KB for the worker, 15.2 KB to 16.4 KB and 15.3 KB to 16.5 KB gzipped, against `main` measured the same day. Every row was measured again on 2026-12-05, at `0.3.0-next.0`, when the bus worker's delivery counter pushed its row 107 B over its budget. Only the bus worker's budget was set again (69,632 B to 73,728 B); the other rows kept their budgets, since none crossed. The bus worker grew 66,697 B to 69,739 B minified across three changes: adaptive delivery +898 B, grouped publishes +1,055 B, the delivery counter +1,089 B (+383 B gzipped). The host page rows grew 714–723 B with adaptive delivery, 11 B with grouped publishes and 158 B with the counter; the isolate runtime rows grew 367–368 B with grouped publishes. The two `@isoloop/federation` rows were added on 2026-12-07, at `0.3.0-next.1`, when the package was created; no other budget was set again. Every row was measured again on 2026-12-09, at `0.3.0-next.3`, when `kernel.respond` pushed the three host page rows over their budgets. Only those three budgets were set again (78,336 B to 83,968 B, 79,872 B to 85,504 B and 94,208 B to 99,328 B); the other rows kept theirs. Against `main` measured the same day, `kernel.respond` adds 4,239 B to the host page (75,355 B to 79,594 B minified), 4,238 B with devtools and 4,245 B with the balancer.

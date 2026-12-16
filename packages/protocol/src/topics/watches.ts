@@ -216,6 +216,8 @@ export type Watches = {
    * (not when it's suspended).
    */
   endMember(member: WatchMember, opts: { leave: boolean }): void;
+  /** Whether a member has a local watch on any topic: an error for the connection as a whole goes to those (point 43). */
+  watching(member: WatchMember): boolean;
   receive(msg: Extract<BusToIsolate, { t: 'view' }>): void;
   /** A bus restart: every topic is watched again on the new port, with `have`. */
   reattach(): void;
@@ -576,6 +578,12 @@ export function createWatches(o: WatchesOptions): Watches {
         }
         dropTopic(mine);
       };
+    },
+
+    watching(member) {
+      for (const w of topics.values())
+        if ((w.groups.get(member)?.locals.size ?? 0) > 0) return true;
+      return false;
     },
 
     endMember(member, opts) {
