@@ -166,6 +166,8 @@ Tasks 2 to 8 and 11 can run alongside M9 Large-file editor task L1. One PR per t
 
 Task 6b also adds the `built` event to `watch.burst-after-seen`. Each `amended` event carries the statement it replaces as `prev`. `0.3.0`'s version PR checks that none is left.
 
+Each `built` event, and each `amended` event on a released rule, is dated the UTC day the code that makes it true merged on `main`; the decision's date stays in the `why`.
+
 ## Open risks
 
 - **Code that needs every value picks a watcher** (a sparkline, a sum, a count) and loses values without an error. The guide's first sentence and table, the TSDoc's first line and the devtools ratio have to make it obvious.

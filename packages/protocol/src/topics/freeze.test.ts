@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { deepFreeze } from './freeze';
 
 describe('deepFreeze (ADR 0023, point 40)', () => {
@@ -50,17 +50,92 @@ describe('deepFreeze (ADR 0023, point 40)', () => {
     expect(bytes[0]).toBe(9);
   });
 
-  it('leaves ArrayBuffer, Map, Set, Date and Blob unfrozen', () => {
-    const m = new Map([[1, { deep: 1 }]]);
-    const s = new Set([1]);
+  it('freezes what a Map and a Set hold, keys included, and leaves them open', () => {
+    const key = { id: 1 };
+    const entry = { deep: { n: 1 } };
+    const member = { tag: ['a'] };
+    const m = new Map<unknown, unknown>([[key, entry]]);
+    const s = new Set<unknown>([member]);
+    const v = deepFreeze({ m, s });
+    expect(Object.isFrozen(v)).toBe(true);
+    for (const x of [key, entry, entry.deep, member, member.tag]) {
+      expect(Object.isFrozen(x)).toBe(true);
+    }
+    expect(Object.isFrozen(m)).toBe(false);
+    expect(Object.isFrozen(s)).toBe(false);
+    m.set(2, { deep: 2 });
+    s.add(2);
+    m.delete(key);
+    expect(m.size).toBe(1);
+    expect(s.size).toBe(2);
+  });
+
+  it('freezes a Map in a Set in an array, and a Map in a Map, all the way down', () => {
+    const leaf = { x: 1 };
+    const inner = new Map([['k', leaf]]);
+    const outer = new Map([['inner', inner]]);
+    const list = [new Set([outer])];
+    deepFreeze(list);
+    expect(Object.isFrozen(list)).toBe(true);
+    expect(Object.isFrozen(leaf)).toBe(true);
+    expect(Object.isFrozen(inner)).toBe(false);
+  });
+
+  it('ends on a cycle through a Map or a Set, and on one reached twice', () => {
+    const m = new Map<unknown, unknown>();
+    m.set(m, m);
+    const s = new Set<unknown>();
+    s.add(s);
+    const obj: { m?: unknown } = {};
+    const back = new Map<string, unknown>([['obj', obj]]);
+    obj.m = back;
+    const shared = new Map([['a', { n: 1 }]]);
+    const v = deepFreeze({ m, s, obj, one: shared, two: shared, set: new Set([s, m]) });
+    expect(Object.isFrozen(v)).toBe(true);
+    expect(Object.isFrozen(obj)).toBe(true);
+    expect(Object.isFrozen(shared.get('a'))).toBe(true);
+  });
+
+  it('makes no WeakSet for a value with no Map or Set, and one per walk otherwise', () => {
+    let made = 0;
+    const Real = WeakSet;
+    class Counting<T extends WeakKey> extends Real<T> {
+      constructor() {
+        super();
+        made += 1;
+      }
+    }
+    vi.stubGlobal('WeakSet', Counting);
+    try {
+      const plain = deepFreeze({ a: [{ b: 1 }, [2, { c: 'x' }]], d: { e: null } });
+      expect(made).toBe(0);
+      expect(Object.isFrozen(plain.a[1])).toBe(true);
+      deepFreeze({ one: new Map([[1, {}]]), two: [new Set([{}]), new Map()] });
+      expect(made).toBe(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('leaves ArrayBuffer, Date, RegExp and Blob unfrozen', () => {
     const d = new Date(0);
     const buf = new ArrayBuffer(2);
     const blob = new Blob(['x']);
-    const v = deepFreeze({ m, s, d, buf, blob });
+    const re = /a/g;
+    const v = deepFreeze({ d, buf, blob, re });
     expect(Object.isFrozen(v)).toBe(true);
-    for (const x of [m, s, d, buf, blob]) expect(Object.isFrozen(x)).toBe(false);
-    expect(Object.isFrozen(m.get(1))).toBe(false);
-    m.set(2, { deep: 2 });
-    expect(m.size).toBe(2);
+    for (const x of [d, buf, blob, re]) expect(Object.isFrozen(x)).toBe(false);
+    expect(re.exec('aa')?.index).toBe(0);
+    expect(re.exec('aa')?.index).toBe(1);
+  });
+
+  it('leaves an Error and what its cause holds unfrozen', () => {
+    const cause = { reason: { code: 1 } };
+    const e = new Error('x', { cause });
+    const v = deepFreeze({ e });
+    expect(Object.isFrozen(v)).toBe(true);
+    expect(Object.isFrozen(e)).toBe(false);
+    expect(Object.isFrozen(cause)).toBe(false);
+    expect(Object.isFrozen(cause.reason)).toBe(false);
   });
 });
