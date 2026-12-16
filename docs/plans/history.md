@@ -4,7 +4,7 @@ What was decided and shipped, by date, newest first. The order ahead is in the [
 
 ## 2026-12-17
 
-- [M8 Watchers](m8-watchers.md) W2's tasks 1 to 12 are done: a pool worker watches through one bus connection of its own, with frozen values and a 100 ms deadline per member (#629 the last part); a woken isolate's snapshot no longer reads the whole log; the host loads its watch code on the first `kernel.watch`. In the wake bench (#725), with 100 keys and 1,000 records published while asleep, a wake reads 1,100 records whether the log holds 1k, 10k or 100k, and the first wake after a bus restart reads 2,000 to 101,000. The guide covers freezing, the deadline, waking and a visual isolate's frame rate (PR_NUM). Task 13, markets on bench machine 1, is next; the plan's *Done-when check (W2)* lists each item and the PR that meets it.
+- [M8 Watchers](m8-watchers.md) W2's tasks 1 to 12 are done: a pool worker watches through one bus connection of its own, with frozen values and a 100 ms deadline per member (#629 the last part); a woken isolate's snapshot no longer reads the whole log; the host loads its watch code on the first `kernel.watch`. In the wake bench (#725), with 100 keys and 1,000 records published while asleep, a wake reads 1,100 records whether the log holds 1k, 10k or 100k, and the first wake after a bus restart reads 2,000 to 101,000. The guide covers freezing, the deadline, waking and a visual isolate's frame rate (#728). Task 13, markets on bench machine 1, is next; the plan's *Done-when check (W2)* lists each item and the PR that meets it.
 
 ## 2026-12-16
 
