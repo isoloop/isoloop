@@ -1865,10 +1865,16 @@
   },
   {
     "id": "tool.code-pr-verification",
-    "statement": "A code PR, into `main` or a milestone branch, merges only after independent verification at its head commit, and merges at that commit (`--match-head-commit`). A sync of `main` into a milestone branch is the exception.",
+    "statement": "A code PR, into `main` or a milestone branch, merges only after independent verification at its head commit, and merges at that commit (`--match-head-commit`). A sync of `main` into a milestone branch is the exception. On a code PR into `main`, clean merges of `main` and date-only commits after the verification keep it, once a narrow check passes. Task PRs into a milestone branch, until that case is decided, and backports into `release/0.N` need a new verification for any commit after the verification.",
     "status": "active",
     "repo": true,
-    "related": ["tool.milestone-task-prs"],
+    "related": [
+      "tool.milestone-task-prs",
+      "tool.verification-clean-merge",
+      "tool.verification-date-only",
+      "tool.verification-narrow-check",
+      "tool.review-later-head"
+    ],
     "keywords": ["ci"],
     "events": [
       {
@@ -1888,6 +1894,116 @@
         "date": "2026-12-09",
         "ref": "#637",
         "why": "In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-16",
+        "ref": "adr/0029#amended-2026-12-16-commits-after-the-verification",
+        "why": "A PR into `main` is often verified days before it merges, after `main` has moved, and may have to date its rule events by the day it merges.",
+        "prev": "A code PR, into `main` or a milestone branch, merges only after independent verification at its head commit, and merges at that commit (`--match-head-commit`). A sync of `main` into a milestone branch is the exception."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-16",
+        "ref": "#724",
+        "why": "In force from the amendment's PR, which put it in `AGENTS.md`, `CONTRIBUTING.md` and the plans README."
+      }
+    ]
+  },
+  {
+    "id": "tool.verification-clean-merge",
+    "statement": "On a code PR into `main`, a merge commit of `main` made after the verification keeps it once every check is green on the new head, if the merge is clean: its files are exactly what `git merge-tree` writes for its two parents, with no conflicts and no hand edits. Someone other than the author runs the test. A rebase or a force-push needs a new verification.",
+    "status": "active",
+    "repo": true,
+    "related": [
+      "tool.code-pr-verification",
+      "tool.verification-narrow-check",
+      "tool.milestone-sync"
+    ],
+    "keywords": ["ci"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-16",
+        "ref": "adr/0029#amended-2026-12-16-commits-after-the-verification",
+        "why": "A clean merge adds no change of its own, and every check runs again on the merged head; what it can't rule out, a break without a conflict, has no release round behind it on `main`."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-16",
+        "ref": "#724",
+        "why": "In force from the amendment's PR, which put it in `AGENTS.md`, `CONTRIBUTING.md` and the plans README."
+      }
+    ]
+  },
+  {
+    "id": "tool.verification-date-only",
+    "statement": "On a code PR into `main`, a commit after the verification that changes only the `date` of rules-registry events the PR itself added, and the generated rules README, gets a narrow check instead of a new verification. It sets those dates to the UTC day the PR merges; which events carry that day is for the plan or the PR body to say.",
+    "status": "active",
+    "repo": true,
+    "related": ["tool.code-pr-verification", "tool.verification-narrow-check"],
+    "keywords": ["ci"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-16",
+        "ref": "adr/0029#amended-2026-12-16-commits-after-the-verification",
+        "why": "Some rule events can only be dated on the day the PR merges, and a full verification for a change of dates costs a round with nothing to judge."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-16",
+        "ref": "#724",
+        "why": "In force from the amendment's PR, which put it in `AGENTS.md`, `CONTRIBUTING.md` and the plans README."
+      }
+    ]
+  },
+  {
+    "id": "tool.verification-narrow-check",
+    "statement": "Before a code PR into `main` merges at a head later than its verified one, someone other than the author walks the branch's own commits in between (first parents): each is a clean merge of `main` or a date-only commit, judged against its own first parent. On the head being merged, every date the date-only commits set equals the UTC day of the merge, and every check is green; a merge on a later day sets the dates and runs the check again. A PR whose plan or body says events carry the merge day, and that has no date-only commit for that day, doesn't pass. A conflicting merge, in the generated rules README too, or any other commit needs a new verification. Before the merge, a comment on the PR names the verified head, the head being merged, and that the check passed.",
+    "status": "active",
+    "repo": true,
+    "related": [
+      "tool.code-pr-verification",
+      "tool.verification-clean-merge",
+      "tool.verification-date-only",
+      "tool.review-later-head"
+    ],
+    "keywords": ["ci"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-16",
+        "ref": "adr/0029#amended-2026-12-16-commits-after-the-verification",
+        "why": "Each commit is judged against its own parent, so merges of `main` and date-only commits can come in any order, and the PR comment lets anyone check the chain afterwards."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-16",
+        "ref": "#724",
+        "why": "In force from the amendment's PR, which put it in `AGENTS.md`, `CONTRIBUTING.md` and the plans README."
+      }
+    ]
+  },
+  {
+    "id": "tool.review-later-head",
+    "statement": "On a code PR into `main` that the maintainer reviews, the maintainer's word given at one head covers a later head that differs from it only by clean merges of `main` and date-only commits that passed the narrow check; the PR comment before the merge also names the head the word was given at. Any other commit after the word goes back to the maintainer. This concerns the review of a PR only, not gate 3, tags, releases or `steward-override`.",
+    "status": "active",
+    "repo": true,
+    "related": ["tool.code-pr-verification", "tool.verification-narrow-check"],
+    "keywords": ["ci"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-16",
+        "ref": "adr/0029#amended-2026-12-16-commits-after-the-verification",
+        "why": "The maintainer reviews the PR's own changes, which neither kind of commit touches, so a merge-day commit doesn't send the PR back for another review."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-16",
+        "ref": "#724",
+        "why": "In force from the amendment's PR, which put it in `AGENTS.md`, `CONTRIBUTING.md` and the plans README."
       }
     ]
   },

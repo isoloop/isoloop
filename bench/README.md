@@ -19,8 +19,9 @@ How the benches in this folder run, and how the benchmark gate uses some of them
 | `pools` | Memory and start-up of 20 headless isolates, as own workers or as one pool, in three engines. See its [README](pools/README.md). | `pnpm bench:pools` |
 | `throughput` | Bus throughput with one publisher and 10 subscribers, in three engines, plus the [M5b matrix](#the-throughput-matrix-m5b) with `BENCH_MATRIX=1`; also the engine and watcher micro-benches. | `pnpm bench:throughput`, `pnpm bench` |
 | `visual-pools` | Widgets in one worker against own workers. See its [README](visual-pools/README.md). | `pnpm bench:visual-pools` |
+| `wake` | Records the bus reads from the log to wake a suspended watcher, with the retained log at 1,000, 10,000 and 100,000 records: a headless sleeper, a keyed sleeper through traffic on other keys, a visual isolate, and the first and next wake after a bus restart. Asserts the counts, reports the time. Node only. | `pnpm bench:wake` |
 
-Every PR runs the `bench` job in `.github/workflows/ci.yml` on GitHub's runners: click-to-paint, throughput, memory, codec and pools. It's report only. It has no threshold, and its numbers are in the job log and the `bench-results` artifact. Those machines change from run to run, so its figures can't be compared between runs. The bundle guard (`pnpm bench:bundle`) runs in the `check` job and does fail.
+Every PR runs the `bench` job in `.github/workflows/ci.yml` on GitHub's runners: wake, click-to-paint, throughput, memory, codec and pools. Apart from wake, it's report only. It has no threshold, and its numbers are in the job log and the `bench-results` artifact. Wake asserts records read, a count that is the same on any machine, and fails the job when one is off; its times are reported only. Those machines change from run to run, so its figures can't be compared between runs. The bundle guard (`pnpm bench:bundle`) runs in the `check` job and does fail.
 
 ## The gate
 
