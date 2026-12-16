@@ -673,7 +673,8 @@
       "watch.snapshot-grace",
       "watch.wide-watch-warning",
       "watch.pool-deadline",
-      "watch.pool-join-leave"
+      "watch.pool-join-leave",
+      "watch.burst-after-seen"
     ],
     "events": [
       {
@@ -759,7 +760,7 @@
     "code": ["packages/protocol/src/topics/watches.ts"],
     "keywords": ["timeouts", "commits", "own-stack", "host-api"],
     "since": "0.2.0",
-    "related": ["watch.one-view-in-flight", "watch.no-seen-message"],
+    "related": ["watch.one-view-in-flight", "watch.no-seen-message", "watch.burst-after-seen"],
     "events": [
       {
         "type": "decided",
@@ -785,6 +786,25 @@
         "date": "2026-12-04",
         "ref": "v0.2.0",
         "why": "First released in 0.2.0."
+      }
+    ]
+  },
+  {
+    "id": "watch.burst-after-seen",
+    "statement": "A view that arrives within 16 ms of the previous view's `seen` going out, or within one commit interval if that is shorter, is a burst too, and gets its `seen` at once. The 16 ms is fixed and internal.",
+    "status": "decided",
+    "experimental": true,
+    "values": ["16 ms"],
+    "code": ["packages/protocol/src/topics/watches.ts"],
+    "related": ["watch.burst-rule", "watch.fixed-constants", "watch.one-view-in-flight"],
+    "target": "0.3.0",
+    "keywords": ["timeouts", "commits", "rendering"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-16",
+        "ref": "adr/0023#when-seen-is-sent",
+        "why": "A burst whose second view came one commit interval or more after its first stayed at about one view per interval to its end, and on a port that only watches it always did."
       }
     ]
   },
