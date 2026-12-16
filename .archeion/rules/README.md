@@ -4289,8 +4289,8 @@ Reading the current value per key, beside a stream. Prefix `watch`.
 | `watch.use-watch-shared` | Components that call `useWatch` on one topic and one key, or all with no key, share one watch entry, so a component that mounts later renders the current view at once. |  | active, experimental | since `0.2.0` |
 | `watch.skips-values-docs` | The first line of the TSDoc of `bus.watch` and `useWatch` says a watcher skips values, and the guide opens by sending code that needs history, sums or counts to `subscribe`. |  | active, experimental | since `0.2.0` |
 | `watch.subscribe-grant` | A watch needs the subscribe grant for its topic; a refused watch fails the way a refused `subscribe` does. |  | active, experimental | since `0.2.0` |
-| `watch.many-watches` | An isolate may have any number of watches on a topic; the client runs them over one bus watch per topic per port, with the union of their keys, and each `onView` gets only its own keys. Watches and subscriptions on a topic are independent. |  | active, experimental | since `0.2.0` |
-| `watch.wide-watch-warning` | With the kernel's `dev: true`, the bus warns once in the console when an unfiltered watch holds more than 1,000 keys. | `1,000 keys` | active, experimental | since `0.2.0` |
+| `watch.many-watches` | An isolate may have any number of watches on a topic; the client runs them over one bus watch per topic per port, with the union of their keys, and each `onView` gets only its own keys. In a pool, the members' watches run over one bus watch per topic per worker, on the pool's hub, with the union of the members' keys. Watches and subscriptions on a topic are independent. |  | active, experimental | since `0.2.0` |
+| `watch.wide-watch-warning` | With the kernel's `dev: true`, the bus warns once in the console when an unfiltered watch holds more than 1,000 keys. For a pool's hub, the warning names the members whose watch is unfiltered, not the hub. | `1,000 keys` | active, experimental | since `0.2.0` |
 | `watch.wire-messages` | Watches add `watch`, `view` and `unwatch` messages and a `seen` field on `commits` to the bus port. `PROTOCOL` stays `{ v: 1, min: 1 }`. |  | active, experimental | since `0.2.0` |
 | `watch.new-watch-drops-seen` | Before it sends a new `watch` on a topic, the client drops that topic's unsent `seen`, and the bus ignores a `seen` above the last view number it sent. |  | active, experimental | since `0.2.0` |
 | `watch.replaced-watch-views` | A view that arrives while a newer `watch` on its topic is still unanswered belongs to the replaced watch: its values are applied, but it gets no `seen`. |  | active, experimental | since `0.2.0` |
@@ -4301,12 +4301,12 @@ Reading the current value per key, beside a stream. Prefix `watch`.
 | `watch.snapshot-parts` | A watch's first view carries every key it asked for, in parts of at most 512 values sent back to back; every part but the last carries `more`, and `onView` runs once after the last. | `512 values per part` | active, experimental | since `0.2.0` |
 | `watch.snapshot-grace` | The bus drops a topic's snapshot map 5 s after its last watch leaves, or, while a suspended isolate had a watch on the topic, 5 s after the last such isolate wakes or stops, so a remount or a reattach within that time doesn't read the log again. | `5 s` | active, experimental | since `0.2.0` |
 | `watch.fixed-constants` | The watch constants are fixed and internal: one view in flight, 512 values per part, 5 s of grace, 1,000 keys for the warning, 16 ms after a view's `seen` within which the next view is a burst (or one commit interval if that is shorter), and for a pool's hub, 100 ms to wait for a member and 5 s before its keys leave the union. There is no `KernelConfig.bus` setting for them. |  | active, experimental | since `0.2.0` |
-| `watch.settled` | A view is settled when its consumer is done with it: when `onView` returns or its promise settles, or for `useWatch` on the next animation frame after the render commits (16 ms later on a thread with no frame clock). A view several local watches share is settled when all of them are. |  | active, experimental | since `0.2.0` |
+| `watch.settled` | A view is settled when its consumer is done with it: when `onView` returns or its promise settles, or for `useWatch` on the next animation frame after the render commits (16 ms later on a thread with no frame clock). A view several local watches share is settled when all of them are. Across the members of a pool, a view is settled once each member it called has settled it, or after 100 ms for a member that hasn't. |  | active, experimental | since `0.2.0` |
 | `watch.burst-rule` | A view that arrives less than one commit interval after the previous one, or within 16 ms of the previous view's `seen` going out (or one commit interval if that is shorter), gets its `seen` at once; any other view's `seen` rides on the next `commits`, or on a `commits` of its own when none goes out within one interval. |  | active, experimental | since `0.2.0` |
 | `watch.burst-after-seen` | A view that arrives within 16 ms of the previous view's `seen` going out, or within one commit interval if that is shorter, is a burst too, and gets its `seen` at once. The 16 ms is fixed and internal. | `16 ms` | decided, experimental | target `0.3.0` |
 | `watch.reattach-have` | After a bus restart, isolates and the host send `watch` again with the versions they hold, and the new bus sends only the keys that differ and clears the rest. For a memory topic it ignores those versions and sends a full snapshot, which resets the view. |  | active, experimental | since `0.2.0` |
 | `watch.wake-from-scratch` | A woken isolate watches from scratch and gets a full snapshot, which the bus builds from the topic's kept snapshot map rather than the whole retained log. A bus restart starts with no map, so the first wake after one still reads the retained log once. A changed key on a watched topic wakes a suspended headless isolate, as a subscription does; a watch with `keys` wakes it only for those keys. |  | active, experimental | since `0.2.0` |
-| `watch.metrics-rows` | The bus metrics have a row per watched topic: the number of watches, live keys, the transport, totals since the bus worker started of the records on the topic and the values sent to watchers, and the key count of the topic's snapshot map while the bus has one, including a map kept for suspended isolates. The devtools show the ratio in words, such as "showed 1 of every 40 records on the topic", and the map's key count. |  | active, experimental | since `0.2.0` |
+| `watch.metrics-rows` | The bus metrics have a row per watched topic: the number of watches, live keys, the transport, totals since the bus worker started of the records on the topic and the values sent to watchers, and the key count of the topic's snapshot map while the bus has one, including a map kept for suspended isolates. A pool's hub counts as one watch, and while pool members watch the topic, the row also has the number of their watches. The devtools show the ratio in words, such as "showed 1 of every 40 records on the topic", the map's key count and the member watches. |  | active, experimental | since `0.2.0` |
 | `watch.needs-new-host` | An isolate that uses watches needs a host of the same minor; an older host fails it at start, and there is no fallback over `subscribe`. |  | active, experimental | since `0.2.0` |
 | `watch.kernel-watch` | `kernel.watch(topic, onView, { keys? })` on the host has the same signature as `ctx.bus.watch`, needs no grant, throws without contracts, and settles a view when `onView` returns. |  | active, experimental | since `0.2.0` |
 | `watch.host-shares` | The host's watches on a topic share one bus watch and run the same watch code as isolates, from the `@internal` entry `@isoloop/protocol/watches` with its helper for a watch-only connection. They're counted in the same watcher rows with no label of their own. |  | active, experimental | since `0.2.0` |
@@ -4457,28 +4457,32 @@ History:
 
 ### `watch.many-watches`
 
-- **Code:** `packages/protocol/src/topics/watches.ts`, `packages/runtime/src/bus/bus-client.ts`
+- **Code:** `packages/protocol/src/topics/watches.ts`, `packages/runtime/src/bus/bus-client.ts`, `packages/runtime/src/bus/hub.ts`
 - **Related:** `watch.use-watch-shared`, `watch.host-shares`, `watch.pool-hub`
-- **Why:** Two components on one topic both get values, which `useTopic` doesn't allow.
+- **Why:** Per the 2026-12-07 decision, a pool's members watch through their worker's hub, so N members on one topic cost one bus watch and one view, not N (points 11 and 35).
 
 History:
 
 - 2026-11-25 · decided · [ADR 0023 · The API](../../docs/adr/0023-watchers.md#the-api) · Two components on one topic both get values, which `useTopic` doesn't allow.
 - 2026-11-27 · built · [#478](https://github.com/isoloop/isoloop/issues/478) · ctx.bus.watch, the current value per key.
 - 2026-12-04 · shipped · [v0.2.0](https://github.com/isoloop/isoloop/releases/tag/v0.2.0) · First released in 0.2.0.
+- 2026-12-16 · amended · [ADR 0023 · The API](../../docs/adr/0023-watchers.md#the-api) · Per the 2026-12-07 decision, a pool's members watch through their worker's hub, so N members on one topic cost one bus watch and one view, not N (points 11 and 35). Before: An isolate may have any number of watches on a topic; the client runs them over one bus watch per topic per port, with the union of their keys, and each `onView` gets only its own keys. Watches and subscriptions on a topic are independent.
+- 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · Pool members' watches go through their worker's hub, one bus watch per topic for the worker.
 
 ### `watch.wide-watch-warning`
 
 - **Change it:** `KernelConfig.dev`
 - **Code:** `packages/bus/src/broker/watch.ts`
 - **Related:** `watch.fixed-constants`
-- **Why:** An unfiltered watch on a wide topic holds an entry for every retained key.
+- **Why:** Per the 2026-12-07 decision, a pool's members watch through one hub, and the hub's name doesn't say which member to fix; each `join` says whether its watch is unfiltered (points 12 and 36).
 
 History:
 
 - 2026-11-25 · decided · [ADR 0023 · The API](../../docs/adr/0023-watchers.md#the-api) · An unfiltered watch on a wide topic holds an entry for every retained key.
 - 2026-11-27 · built · [#476](https://github.com/isoloop/isoloop/issues/476) · Watches in the bus worker.
 - 2026-12-04 · shipped · [v0.2.0](https://github.com/isoloop/isoloop/releases/tag/v0.2.0) · First released in 0.2.0.
+- 2026-12-16 · amended · [ADR 0023 · The API](../../docs/adr/0023-watchers.md#the-api) · Per the 2026-12-07 decision, a pool's members watch through one hub, and the hub's name doesn't say which member to fix; each `join` says whether its watch is unfiltered (points 12 and 36). Before: With the kernel's `dev: true`, the bus warns once in the console when an unfiltered watch holds more than 1,000 keys.
+- 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · The hub's `join` leaves out `keys` for a member's unfiltered watch, so the bus can name that member.
 
 ### `watch.wire-messages`
 
@@ -4612,9 +4616,9 @@ History:
 
 ### `watch.settled`
 
-- **Code:** `packages/protocol/src/topics/watches.ts`, `packages/react/src/hooks/watch.ts`, `packages/react/src/hooks/shared-topic.ts`, `packages/preact/src/hooks/shared-topic.ts`
+- **Code:** `packages/protocol/src/topics/watches.ts`, `packages/react/src/hooks/watch.ts`, `packages/react/src/hooks/shared-topic.ts`, `packages/preact/src/hooks/shared-topic.ts`, `packages/runtime/src/bus/hub.ts`
 - **Related:** `watch.burst-rule`, `watch.pool-deadline`
-- **Why:** Settling in the layout effect let a burst reach a component at about one view per record; with every isolate in one worker that starved the others (web#352).
+- **Why:** Per the 2026-12-07 decision, a pool's members share one watch through their worker's hub, and a visual member on a hidden page gets no frames, so without a deadline it would stall the others (points 21 and 39).
 
 History:
 
@@ -4624,6 +4628,8 @@ History:
 - 2026-11-29 · amended · [ADR 0023 · When seen is sent](../../docs/adr/0023-watchers.md#when-seen-is-sent) · Settling in the layout effect let a burst reach a component at about one view per record; with every isolate in one worker that starved the others (web#352). Before: A view is settled when its consumer is done with it: when `onView` returns or its promise settles, or for `useWatch` after the render commits. A view several local watches share is settled when all of them are.
 - 2026-11-29 · built · [#535](https://github.com/isoloop/isoloop/issues/535) · The React and Preact adapters settle a `useWatch` view on the next animation frame after its commit.
 - 2026-12-04 · shipped · [v0.2.0](https://github.com/isoloop/isoloop/releases/tag/v0.2.0) · First released in 0.2.0.
+- 2026-12-16 · amended · [ADR 0023 · When seen is sent](../../docs/adr/0023-watchers.md#when-seen-is-sent) · Per the 2026-12-07 decision, a pool's members share one watch through their worker's hub, and a visual member on a hidden page gets no frames, so without a deadline it would stall the others (points 21 and 39). Before: A view is settled when its consumer is done with it: when `onView` returns or its promise settles, or for `useWatch` on the next animation frame after the render commits (16 ms later on a thread with no frame clock). A view several local watches share is settled when all of them are.
+- 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · A pool's hub settles a view across its members through the shared watch code's member deadline.
 
 ### `watch.burst-rule`
 
@@ -4686,7 +4692,7 @@ History:
 
 - **Code:** `packages/bus/src/server/server.ts`, `packages/bus/src/broker/watch.ts`, `packages/devtools/src/views/bus-view.tsx`, `packages/devtools/src/views/format.ts`
 - **Related:** `watch.host-shares`, `watch.pool-metrics`
-- **Why:** The bus now keeps snapshot maps for suspended isolates, and that memory has to be visible (point 48).
+- **Why:** Per the 2026-12-07 decision, a pool's hub is one watch for `records` and `values`, so the ratio shows what reached the worker, and the member watches need a figure of their own (point 48).
 
 History:
 
@@ -4696,6 +4702,8 @@ History:
 - 2026-12-04 · shipped · [v0.2.0](https://github.com/isoloop/isoloop/releases/tag/v0.2.0) · First released in 0.2.0.
 - 2026-12-07 · amended · [ADR 0023 · Inspection](../../docs/adr/0023-watchers.md#inspection) · The bus now keeps snapshot maps for suspended isolates, and that memory has to be visible (point 48). Before: The bus metrics have a row per watched topic: the number of watches, live keys, the transport, and totals since the bus worker started of the records on the topic and the values sent to watchers. The devtools show the ratio in words, such as "showed 1 of every 40 records on the topic".
 - 2026-12-07 · built · [#627](https://github.com/isoloop/isoloop/issues/627) · The snapshot map's key count in the topic rows and a column for it in the devtools watcher table.
+- 2026-12-16 · amended · [ADR 0023 · Inspection](../../docs/adr/0023-watchers.md#inspection) · Per the 2026-12-07 decision, a pool's hub is one watch for `records` and `values`, so the ratio shows what reached the worker, and the member watches need a figure of their own (point 48). Before: The bus metrics have a row per watched topic: the number of watches, live keys, the transport, totals since the bus worker started of the records on the topic and the values sent to watchers, and the key count of the topic's snapshot map while the bus has one, including a map kept for suspended isolates. The devtools show the ratio in words, such as "showed 1 of every 40 records on the topic", and the map's key count.
+- 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · Pool members join through their worker's hub, so the member-watch figure is filled in.
 
 ### `watch.needs-new-host`
 
@@ -4755,7 +4763,7 @@ History:
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · N members watching one topic cost N bus watches, N views and N decodes, and views on one member's port would break the ordering the client relies on.
 - 2026-12-07 · built · [#626](https://github.com/isoloop/isoloop/issues/626) · The bus side: a hub's `attach` with its pool, and its `watch` accepted only for a topic a member joined.
 - 2026-12-07 · built · [#628](https://github.com/isoloop/isoloop/issues/628) · The host side: the loader opens the pool's hub when its worker starts and sends the port in a `hub` message before the first `init`; own workers get none.
-- 2026-12-07 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · The runtime side: a pool member's watches go through its worker's hub, one bus watch per topic for the worker.
+- 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · The runtime side: a pool member's watches go through its worker's hub, one bus watch per topic for the worker.
 
 ### `watch.pool-join-token`
 
@@ -4769,7 +4777,7 @@ History:
 - 2026-12-07 · decided · [ADR 0023 · On the bus port](../../docs/adr/0023-watchers.md#on-the-bus-port) · A pool hub adds `join` and `leave` to the bus port, and a member's `attach` gains its pool and a token.
 - 2026-12-07 · built · [#626](https://github.com/isoloop/isoloop/issues/626) · The bus side: `join` and `leave` name the member instance by token; a join before its `attach` is held, one from a detached instance refused.
 - 2026-12-07 · built · [#628](https://github.com/isoloop/isoloop/issues/628) · The host side: each start of a pool member gets a new token, sent in its `attach` with the pool's name and in its `init`, and kept across a bus restart's reattach.
-- 2026-12-07 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · The runtime side: the hub's `join` and `leave` name the member instance by its isolate id and token, and its watches are keyed by the instance.
+- 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · The runtime side: the hub's `join` and `leave` name the member instance by its isolate id and token, and its watches are keyed by the instance.
 
 ### `watch.pool-member-grant`
 
@@ -4793,7 +4801,7 @@ History:
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · Balancer moves and quick restarts shouldn't make the hub drop and watch the same keys again, and no views should flow to a hub with no member granted.
 - 2026-12-07 · built · [#626](https://github.com/isoloop/isoloop/issues/626) · The bus side: the hub's watch of a topic ends when its last member leaves or is detached.
 - 2026-12-07 · built · [#622](https://github.com/isoloop/isoloop/issues/622) · The 5 s leave grace, `LEAVE_GRACE_MS`, in the shared watch code.
-- 2026-12-07 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · The runtime side: a member's watch is served once its `join` is accepted, and a stopped member's `leave` goes out once its handlers settle.
+- 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · The runtime side: a member's watch is served once its `join` is accepted, and a stopped member's `leave` goes out once its handlers settle.
 
 ### `watch.pool-deadline`
 
@@ -4805,7 +4813,7 @@ History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · A visual member on a hidden page gets no frames, so without a deadline it would stall the headless members on the same topic.
 - 2026-12-07 · built · [#622](https://github.com/isoloop/isoloop/issues/622) · The deadline and the merged view in the shared watch code, which a pool's hub runs for its members.
-- 2026-12-07 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · The runtime side: a pool member's views go through the hub's shared watch code, so a member still busy at the deadline is skipped while the others read on.
+- 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · The runtime side: a pool member's views go through the hub's shared watch code, so a member still busy at the deadline is skipped while the others read on.
 
 ### `watch.pool-values-frozen`
 
@@ -4817,7 +4825,7 @@ History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · Members share one realm, so a value one member changed would show in another member's view.
 - 2026-12-16 · amended · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · Members share one realm, and a `Map` of objects is a natural shape for keyed state, so the walk goes into `Map` and `Set` entries; the containers stay unfrozen so that frozen still means the value can't change. Before: A pool's hub freezes each watched value once, deeply, when it applies a view. Typed arrays and `DataView` are skipped, and `ArrayBuffer`, `Map`, `Set` and `Date` still change through their methods: a documented gap, with no copy made.
-- 2026-12-07 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · Every value the hub applies is deep-frozen, with or without dev.
+- 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · Every value the hub applies is deep-frozen, with or without dev.
 
 ### `watch.dev-values-frozen`
 
@@ -4839,7 +4847,7 @@ History:
 History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · Busy time and idleness stay per member, so the balancer and suspension see each member as in its own worker.
-- 2026-12-07 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · Applying a view is split among the members whose keys it changed, each member's `onView` runs in its frame, and a view counts as a delivery only for the members it called.
+- 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · Applying a view is split among the members whose keys it changed, each member's `onView` runs in its frame, and a view counts as a delivery only for the members it called.
 
 ### `watch.pool-member-suspend`
 
@@ -4852,7 +4860,7 @@ History:
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · On suspend each member is detached before the pool's worker ends, so the hub can't carry what its members watched.
 - 2026-12-07 · built · [#626](https://github.com/isoloop/isoloop/issues/626) · The bus side: a suspending member's joins become sleeper entries under its own id; a hub's detach is plain.
 - 2026-12-07 · built · [#628](https://github.com/isoloop/isoloop/issues/628) · The host side: the hub is detached plainly when the pool's worker ends; members' detaches keep `wake` and `suspended`.
-- 2026-12-07 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · The runtime side: a member suspending sends no `leave`; its watches end in the worker.
+- 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · The runtime side: a member suspending sends no `leave`; its watches end in the worker.
 
 ### `watch.pool-member-errors`
 
@@ -4863,7 +4871,7 @@ History:
 History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · A member shouldn't see another member's errors.
-- 2026-12-07 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · A refused `join` or an `onView` that throws reaches only its member, as a non-fatal error; the hub's own errors reach every member.
+- 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · A refused `join` or an `onView` that throws reaches only its member, as a non-fatal error; the hub's own errors reach every member.
 
 ### `watch.pool-reattach`
 
@@ -4876,7 +4884,7 @@ History:
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · The new bus has lost the hub's members.
 - 2026-12-07 · built · [#626](https://github.com/isoloop/isoloop/issues/626) · The bus side: a reattached hub's joins are taken before its `watch` with `have`.
 - 2026-12-07 · built · [#628](https://github.com/isoloop/isoloop/issues/628) · The host side: after a bus restart the controller reattaches the hub itself and the pool's worker gets the new port in a `hub` message with `reattach`.
-- 2026-12-07 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · The runtime side: the hub binds the new port and sends its members' joins again before each `watch` with `have`.
+- 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · The runtime side: the hub binds the new port and sends its members' joins again before each `watch` with `have`.
 
 ### `watch.snapshot-map-kept`
 

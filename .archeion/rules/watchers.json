@@ -327,10 +327,14 @@
   },
   {
     "id": "watch.many-watches",
-    "statement": "An isolate may have any number of watches on a topic; the client runs them over one bus watch per topic per port, with the union of their keys, and each `onView` gets only its own keys. Watches and subscriptions on a topic are independent.",
+    "statement": "An isolate may have any number of watches on a topic; the client runs them over one bus watch per topic per port, with the union of their keys, and each `onView` gets only its own keys. In a pool, the members' watches run over one bus watch per topic per worker, on the pool's hub, with the union of the members' keys. Watches and subscriptions on a topic are independent.",
     "status": "active",
     "experimental": true,
-    "code": ["packages/protocol/src/topics/watches.ts", "packages/runtime/src/bus/bus-client.ts"],
+    "code": [
+      "packages/protocol/src/topics/watches.ts",
+      "packages/runtime/src/bus/bus-client.ts",
+      "packages/runtime/src/bus/hub.ts"
+    ],
     "keywords": ["keys", "own-stack"],
     "since": "0.2.0",
     "related": ["watch.use-watch-shared", "watch.host-shares", "watch.pool-hub"],
@@ -352,12 +356,25 @@
         "date": "2026-12-04",
         "ref": "v0.2.0",
         "why": "First released in 0.2.0."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-16",
+        "ref": "adr/0023#the-api",
+        "why": "Per the 2026-12-07 decision, a pool's members watch through their worker's hub, so N members on one topic cost one bus watch and one view, not N (points 11 and 35).",
+        "prev": "An isolate may have any number of watches on a topic; the client runs them over one bus watch per topic per port, with the union of their keys, and each `onView` gets only its own keys. Watches and subscriptions on a topic are independent."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-16",
+        "ref": "#629",
+        "why": "Pool members' watches go through their worker's hub, one bus watch per topic for the worker."
       }
     ]
   },
   {
     "id": "watch.wide-watch-warning",
-    "statement": "With the kernel's `dev: true`, the bus warns once in the console when an unfiltered watch holds more than 1,000 keys.",
+    "statement": "With the kernel's `dev: true`, the bus warns once in the console when an unfiltered watch holds more than 1,000 keys. For a pool's hub, the warning names the members whose watch is unfiltered, not the hub.",
     "status": "active",
     "experimental": true,
     "values": ["1,000 keys"],
@@ -384,6 +401,19 @@
         "date": "2026-12-04",
         "ref": "v0.2.0",
         "why": "First released in 0.2.0."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-16",
+        "ref": "adr/0023#the-api",
+        "why": "Per the 2026-12-07 decision, a pool's members watch through one hub, and the hub's name doesn't say which member to fix; each `join` says whether its watch is unfiltered (points 12 and 36).",
+        "prev": "With the kernel's `dev: true`, the bus warns once in the console when an unfiltered watch holds more than 1,000 keys."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-16",
+        "ref": "#629",
+        "why": "The hub's `join` leaves out `keys` for a member's unfiltered watch, so the bus can name that member."
       }
     ]
   },
@@ -762,14 +792,15 @@
   },
   {
     "id": "watch.settled",
-    "statement": "A view is settled when its consumer is done with it: when `onView` returns or its promise settles, or for `useWatch` on the next animation frame after the render commits (16 ms later on a thread with no frame clock). A view several local watches share is settled when all of them are.",
+    "statement": "A view is settled when its consumer is done with it: when `onView` returns or its promise settles, or for `useWatch` on the next animation frame after the render commits (16 ms later on a thread with no frame clock). A view several local watches share is settled when all of them are. Across the members of a pool, a view is settled once each member it called has settled it, or after 100 ms for a member that hasn't.",
     "status": "active",
     "experimental": true,
     "code": [
       "packages/protocol/src/topics/watches.ts",
       "packages/react/src/hooks/watch.ts",
       "packages/react/src/hooks/shared-topic.ts",
-      "packages/preact/src/hooks/shared-topic.ts"
+      "packages/preact/src/hooks/shared-topic.ts",
+      "packages/runtime/src/bus/hub.ts"
     ],
     "keywords": ["frameworks", "commits", "rendering"],
     "since": "0.2.0",
@@ -811,6 +842,19 @@
         "date": "2026-12-04",
         "ref": "v0.2.0",
         "why": "First released in 0.2.0."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-16",
+        "ref": "adr/0023#when-seen-is-sent",
+        "why": "Per the 2026-12-07 decision, a pool's members share one watch through their worker's hub, and a visual member on a hidden page gets no frames, so without a deadline it would stall the others (points 21 and 39).",
+        "prev": "A view is settled when its consumer is done with it: when `onView` returns or its promise settles, or for `useWatch` on the next animation frame after the render commits (16 ms later on a thread with no frame clock). A view several local watches share is settled when all of them are."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-16",
+        "ref": "#629",
+        "why": "A pool's hub settles a view across its members through the shared watch code's member deadline."
       }
     ]
   },
@@ -947,7 +991,7 @@
   },
   {
     "id": "watch.wake-from-scratch",
-    "statement": "A woken isolate watches from scratch and gets a full snapshot, which the bus builds from the topic's kept snapshot map rather than the whole retained log. A bus restart starts with no map, so the first wake after one still reads the retained log once. A changed key on a watched topic wakes a suspended headless isolate, as a subscription does; a watch with `keys` wakes it only for those keys.",
+    "statement": "A woken isolate watches from scratch and gets a full snapshot, which the bus builds from the topic's kept snapshot map rather than the whole retained log. A bus restart starts with no map, so the first snapshot of the topic after a restart reads the retained log once. A changed key on a watched topic wakes a suspended headless isolate, as a subscription does; a watch with `keys` wakes it only for those keys.",
     "status": "active",
     "experimental": true,
     "code": [
@@ -1000,7 +1044,7 @@
   },
   {
     "id": "watch.metrics-rows",
-    "statement": "The bus metrics have a row per watched topic: the number of watches, live keys, the transport, totals since the bus worker started of the records on the topic and the values sent to watchers, and the key count of the topic's snapshot map while the bus has one, including a map kept for suspended isolates. The devtools show the ratio in words, such as \"showed 1 of every 40 records on the topic\", and the map's key count.",
+    "statement": "The bus metrics have a row per watched topic: the number of watches, live keys, the transport, totals since the bus worker started of the records on the topic and the values sent to watchers, and the key count of the topic's snapshot map while the bus has one, including a map kept for suspended isolates. A pool's hub counts as one watch, and while pool members watch the topic, the row also has the number of their watches. The devtools show the ratio in words, such as \"showed 1 of every 40 records on the topic\", the map's key count and the member watches.",
     "status": "active",
     "experimental": true,
     "code": [
@@ -1050,6 +1094,19 @@
         "date": "2026-12-07",
         "ref": "#627",
         "why": "The snapshot map's key count in the topic rows and a column for it in the devtools watcher table."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-16",
+        "ref": "adr/0023#inspection",
+        "why": "Per the 2026-12-07 decision, a pool's hub is one watch for `records` and `values`, so the ratio shows what reached the worker, and the member watches need a figure of their own (point 48).",
+        "prev": "The bus metrics have a row per watched topic: the number of watches, live keys, the transport, totals since the bus worker started of the records on the topic and the values sent to watchers, and the key count of the topic's snapshot map while the bus has one, including a map kept for suspended isolates. The devtools show the ratio in words, such as \"showed 1 of every 40 records on the topic\", and the map's key count."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-16",
+        "ref": "#629",
+        "why": "Pool members join through their worker's hub, so the member-watch figure is filled in."
       }
     ]
   },
@@ -1222,7 +1279,7 @@
       },
       {
         "type": "built",
-        "date": "2026-12-07",
+        "date": "2026-12-16",
         "ref": "#629",
         "why": "The runtime side: a pool member's watches go through its worker's hub, one bus watch per topic for the worker."
       }
@@ -1271,7 +1328,7 @@
       },
       {
         "type": "built",
-        "date": "2026-12-07",
+        "date": "2026-12-16",
         "ref": "#629",
         "why": "The runtime side: the hub's `join` and `leave` name the member instance by its isolate id and token, and its watches are keyed by the instance."
       }
@@ -1338,7 +1395,7 @@
       },
       {
         "type": "built",
-        "date": "2026-12-07",
+        "date": "2026-12-16",
         "ref": "#629",
         "why": "The runtime side: a member's watch is served once its `join` is accepted, and a stopped member's `leave` goes out once its handlers settle."
       }
@@ -1376,7 +1433,7 @@
       },
       {
         "type": "built",
-        "date": "2026-12-07",
+        "date": "2026-12-16",
         "ref": "#629",
         "why": "The runtime side: a pool member's views go through the hub's shared watch code, so a member still busy at the deadline is skipped while the others read on."
       }
@@ -1406,7 +1463,7 @@
       },
       {
         "type": "built",
-        "date": "2026-12-07",
+        "date": "2026-12-16",
         "ref": "#629",
         "why": "Every value the hub applies is deep-frozen, with or without dev."
       }
@@ -1454,7 +1511,7 @@
       },
       {
         "type": "built",
-        "date": "2026-12-07",
+        "date": "2026-12-16",
         "ref": "#629",
         "why": "Applying a view is split among the members whose keys it changed, each member's `onView` runs in its frame, and a view counts as a delivery only for the members it called."
       }
@@ -1490,7 +1547,7 @@
       },
       {
         "type": "built",
-        "date": "2026-12-07",
+        "date": "2026-12-16",
         "ref": "#629",
         "why": "The runtime side: a member suspending sends no `leave`; its watches end in the worker."
       }
@@ -1519,7 +1576,7 @@
       },
       {
         "type": "built",
-        "date": "2026-12-07",
+        "date": "2026-12-16",
         "ref": "#629",
         "why": "A refused `join` or an `onView` that throws reaches only its member, as a non-fatal error; the hub's own errors reach every member."
       }
@@ -1555,7 +1612,7 @@
       },
       {
         "type": "built",
-        "date": "2026-12-07",
+        "date": "2026-12-16",
         "ref": "#629",
         "why": "The runtime side: the hub binds the new port and sends its members' joins again before each `watch` with `have`."
       }
