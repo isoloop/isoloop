@@ -4631,8 +4631,7 @@ History:
 
 ### `watch.burst-after-seen`
 
-- **Code:** `packages/protocol/src/topics/watches.ts`
-- **Related:** `watch.burst-rule`, `watch.fixed-constants`, `watch.one-view-in-flight`
+- **Related:** `watch.burst-rule`, `watch.fixed-constants`, `watch.one-view-in-flight`, `watch.pool-deadline`
 - **Why:** Point 39's "about 10 views a second" for a headless member beside a skipped one was this stuck burst, not the deadline, so that member also gets one view per settled `onView`.
 
 History:
@@ -4774,7 +4773,7 @@ History:
 ### `watch.pool-deadline`
 
 - **Code:** `packages/protocol/src/topics/watches.ts`
-- **Related:** `watch.settled`, `watch.pool-hub`
+- **Related:** `watch.settled`, `watch.pool-hub`, `watch.burst-after-seen`
 - **Why:** A visual member on a hidden page gets no frames, so without a deadline it would stall the headless members on the same topic.
 
 History:
