@@ -125,9 +125,14 @@
   },
   {
     "id": "watch.values-not-frozen",
-    "statement": "A watcher's values go through the same codec and checks as a delivered record, and aren't frozen; treat them as read-only.",
+    "statement": "A watcher's values go through the same codec and checks as a delivered record. With the kernel's `dev: true` they're frozen deeply, so a change throws in strict code (typed arrays, `Map`, `Set` and `Date` can still change); otherwise they aren't frozen, so treat them as read-only.",
     "status": "active",
     "experimental": true,
+    "code": [
+      "packages/protocol/src/topics/freeze.ts",
+      "packages/runtime/src/bus/bus-client.ts",
+      "packages/host/src/bus/controller.ts"
+    ],
     "keywords": ["trust-boundary"],
     "since": "0.2.0",
     "related": ["watch.current-value", "watch.pool-values-frozen", "watch.dev-values-frozen"],
@@ -149,6 +154,19 @@
         "date": "2026-12-04",
         "ref": "v0.2.0",
         "why": "First released in 0.2.0."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-07",
+        "ref": "adr/0023#semantics",
+        "why": "With dev freezing in every placement, a mutation shows up as an error in dev before the isolate moves into a pool (point 40).",
+        "prev": "A watcher's values go through the same codec and checks as a delivered record, and aren't frozen; treat them as read-only."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#619",
+        "why": "The deep-freeze helper, used in dev by the isolate client and the host."
       }
     ]
   },
@@ -466,10 +484,10 @@
   },
   {
     "id": "watch.no-work-on-append",
-    "statement": "An append doesn't touch any watch's state; the bus only notes that the topic has news for watches with no view in flight.",
+    "statement": "An append doesn't touch any watch's state; the bus only notes that the topic has news for watches with no view in flight. On a topic where a suspended isolate's watch has `keys`, the append also does one lookup of the record's key, to wake only the isolates that watch it.",
     "status": "active",
     "experimental": true,
-    "code": ["packages/bus/src/broker/watch.ts"],
+    "code": ["packages/bus/src/broker/watch.ts", "packages/bus/src/broker/sleepers.ts"],
     "since": "0.2.0",
     "related": ["watch.view-built-when-sent", "watch.no-slots-on-append", "watch.keyed-wake"],
     "events": [
@@ -490,6 +508,19 @@
         "date": "2026-12-04",
         "ref": "v0.2.0",
         "why": "First released in 0.2.0."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-07",
+        "ref": "adr/0023#in-the-bus-worker",
+        "why": "A keyed sleeper woke on every record of its topic; one lookup per append lets it wake only for its keys (point 46).",
+        "prev": "An append doesn't touch any watch's state; the bus only notes that the topic has news for watches with no view in flight."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#624",
+        "why": "Keyed sleepers indexed by key, and the wake told the record's key."
       }
     ]
   },
@@ -661,10 +692,10 @@
   },
   {
     "id": "watch.fixed-constants",
-    "statement": "The watch constants are fixed and internal: one view in flight, 512 values per part, 5 s of grace and 1,000 keys for the warning. There is no `KernelConfig.bus` setting for them.",
+    "statement": "The watch constants are fixed and internal: one view in flight, 512 values per part, 5 s of grace, 1,000 keys for the warning, and for a pool's hub, 100 ms to wait for a member and 5 s before its keys leave the union. There is no `KernelConfig.bus` setting for them.",
     "status": "active",
     "experimental": true,
-    "code": ["packages/bus/src/broker/watch.ts"],
+    "code": ["packages/bus/src/broker/watch.ts", "packages/protocol/src/topics/watches.ts"],
     "keywords": ["keys", "lifecycle", "host-api"],
     "since": "0.2.0",
     "related": [
@@ -693,6 +724,19 @@
         "date": "2026-12-04",
         "ref": "v0.2.0",
         "why": "First released in 0.2.0."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-07",
+        "ref": "adr/0023#in-the-bus-worker",
+        "why": "W2 adds two constants for a pool's hub: the deadline for a slow member and the grace after a member leaves (points 38 and 39).",
+        "prev": "The watch constants are fixed and internal: one view in flight, 512 values per part, 5 s of grace and 1,000 keys for the warning. There is no `KernelConfig.bus` setting for them."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#622",
+        "why": "`MEMBER_DEADLINE_MS` and `LEAVE_GRACE_MS` in the shared watch code."
       }
     ]
   },
@@ -834,10 +878,14 @@
   },
   {
     "id": "watch.wake-from-scratch",
-    "statement": "A woken isolate watches from scratch and gets a full snapshot. A changed key on a watched topic wakes a suspended headless isolate, as a subscription does.",
+    "statement": "A woken isolate watches from scratch and gets a full snapshot, which the bus builds from the topic's kept snapshot map rather than the whole retained log. A changed key on a watched topic wakes a suspended headless isolate, as a subscription does; a watch with `keys` wakes it only for those keys.",
     "status": "active",
     "experimental": true,
-    "code": ["packages/bus/src/broker/broker.ts"],
+    "code": [
+      "packages/bus/src/broker/broker.ts",
+      "packages/bus/src/broker/watch.ts",
+      "packages/bus/src/broker/sleepers.ts"
+    ],
     "keywords": ["keys", "suspension"],
     "since": "0.2.0",
     "related": ["watch.w2-pools-wake", "watch.snapshot-map-kept", "watch.keyed-wake"],
@@ -859,15 +907,39 @@
         "date": "2026-12-04",
         "ref": "v0.2.0",
         "why": "First released in 0.2.0."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-07",
+        "ref": "adr/0023#restart-and-wake",
+        "why": "Waking read the whole retained log again once the grace had passed, and a keyed watch woke its isolate on any record (points 45 and 46).",
+        "prev": "A woken isolate watches from scratch and gets a full snapshot. A changed key on a watched topic wakes a suspended headless isolate, as a subscription does."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#618",
+        "why": "Snapshot maps kept and caught up for suspended isolates."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#624",
+        "why": "A keyed watcher wakes only on its keys."
       }
     ]
   },
   {
     "id": "watch.metrics-rows",
-    "statement": "The bus metrics have a row per watched topic: the number of watches, live keys, the transport, and totals since the bus worker started of the records on the topic and the values sent to watchers. The devtools show the ratio in words, such as \"showed 1 of every 40 records on the topic\".",
+    "statement": "The bus metrics have a row per watched topic: the number of watches, live keys, the transport, totals since the bus worker started of the records on the topic and the values sent to watchers, and the key count of the snapshot map the bus keeps for suspended isolates, while it keeps one. The devtools show the ratio in words, such as \"showed 1 of every 40 records on the topic\", and whether a map is kept.",
     "status": "active",
     "experimental": true,
-    "code": ["packages/bus/src/server/server.ts", "packages/devtools/src/index.ts"],
+    "code": [
+      "packages/bus/src/server/server.ts",
+      "packages/bus/src/broker/watch.ts",
+      "packages/devtools/src/views/bus-view.tsx",
+      "packages/devtools/src/views/format.ts"
+    ],
     "keywords": ["keys", "measurement", "observability"],
     "since": "0.2.0",
     "related": ["watch.host-shares", "watch.pool-metrics"],
@@ -896,6 +968,19 @@
         "date": "2026-12-04",
         "ref": "v0.2.0",
         "why": "First released in 0.2.0."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-07",
+        "ref": "adr/0023#inspection",
+        "why": "The bus now keeps snapshot maps for suspended isolates, and that memory has to be visible (point 48).",
+        "prev": "The bus metrics have a row per watched topic: the number of watches, live keys, the transport, and totals since the bus worker started of the records on the topic and the values sent to watchers. The devtools show the ratio in words, such as \"showed 1 of every 40 records on the topic\"."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#627",
+        "why": "The snapshot map's key count in the topic rows and a column for it in the devtools watcher table."
       }
     ]
   },
@@ -954,10 +1039,15 @@
   },
   {
     "id": "watch.host-shares",
-    "statement": "The host's watches on a topic share one bus watch, run the same watch code as isolates, and are counted in the same watcher rows with no label of their own.",
+    "statement": "The host's watches on a topic share one bus watch and run the same watch code as isolates, from the `@internal` entry `@isoloop/protocol/watches` with its helper for a watch-only connection. They're counted in the same watcher rows with no label of their own.",
     "status": "active",
     "experimental": true,
-    "code": ["packages/protocol/src/topics/watches.ts", "packages/host/src/bus/controller.ts"],
+    "code": [
+      "packages/protocol/src/watches.ts",
+      "packages/protocol/src/topics/watches.ts",
+      "packages/protocol/src/topics/watch-connection.ts",
+      "packages/host/src/bus/controller.ts"
+    ],
     "since": "0.2.0",
     "related": [
       "watch.kernel-watch",
@@ -990,6 +1080,19 @@
         "date": "2026-12-04",
         "ref": "v0.2.0",
         "why": "First released in 0.2.0."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-07",
+        "ref": "adr/0023#the-hosts-watch-amended-2026-11-26",
+        "why": "The watch code moved to an entry of its own, so a bundle that never calls `kernel.watch` can leave it out (point 47).",
+        "prev": "The host's watches on a topic share one bus watch, run the same watch code as isolates, and are counted in the same watcher rows with no label of their own."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#620",
+        "why": "The watch code in `@isoloop/protocol/watches`, with the watch-connection helper the host uses."
       }
     ]
   },
