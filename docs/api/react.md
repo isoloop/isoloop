@@ -121,7 +121,8 @@ for a value the bus can't store, `quota_exceeded` when storage is full,
 
 **Experimental.**
 
-A function that sends a request on `topic` and resolves with the first valid reply.
+A function that sends a request on `topic` and resolves with its reply. The first reply
+the bus receives settles the request.
 The function is stable while `topic` is the same.
 
 ```ts nocheck

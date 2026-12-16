@@ -87,12 +87,12 @@ async function check(stage: boolean): Promise<void> {
   const tag = distTag(version);
   if (!tag) throw new Error(`version ${version} is neither x.y.z nor x.y.z-next.N`);
 
-  const registry = new Map<string, Registry>(
+  const registry = new Map<string, Registry | undefined>(
     await Promise.all(
-      names.map(async (name): Promise<[string, Registry]> => [
-        name,
-        registryOf(await npm.packument(name), name),
-      ]),
+      names.map(async (name): Promise<[string, Registry | undefined]> => {
+        const packument = await npm.packument(name);
+        return [name, packument === undefined ? undefined : registryOf(packument, name)];
+      }),
     ),
   );
   const problems = stageProblems({

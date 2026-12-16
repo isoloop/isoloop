@@ -53,6 +53,8 @@ export type Report = {
   /** Offsets delivered per topic, in order, and how many deliveries carried a gap. */
   offsets: Record<string, number[]>;
   gaps: number;
+  /** The last value a watch got, from the watch-pace fixture. */
+  last?: unknown;
 };
 
 export const report: Topic<Report> = {

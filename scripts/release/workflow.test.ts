@@ -17,6 +17,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseRecord } from './finish.ts';
 import { tarballName } from './packages.ts';
+import { RELEASE_BRANCHES } from './rules.ts';
 
 const workflow = (name: string): string =>
   readFileSync(`.github/workflows/${name}.yml`, 'utf8').replaceAll('\r\n', '\n');
@@ -64,7 +65,7 @@ describe('release.yml', () => {
   it('gives the OIDC token and the environment to the stage job only', () => {
     expect(jobs.filter((name) => code(name).includes('id-token'))).toEqual(['stage']);
     expect(jobs.filter((name) => code(name).includes('environment: npm'))).toEqual(['stage']);
-    const branches = "(github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/0.1')";
+    const branches = "(github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/0.2')";
     expect(code('stage')).toContain(`inputs.mode == 'stage' && ${branches}`);
     expect(code('finish')).toContain(`inputs.mode == 'finish' && ${branches}`);
   });
@@ -156,9 +157,20 @@ case "$3" in *"\${FAIL_ON:-no-package}"*)
 esac
 echo "+ package (staged with id id-$(wc -l < "$FAKE/calls" | tr -d ' '))"
 `;
-  const FAKE_CURL = `if [ -f "$FAKE/packument" ]; then cat "$FAKE/packument"
-else echo '{"dist-tags":{"latest":"0.0.0","next":"0.1.0-next.11"},"versions":{"0.1.0-next.11":{}}}'
-fi
+  // As curl with \`-o <file> -w '%{http_code}'\`: the body in the file, the status on
+  // stdout. With \`$FAKE/retry\`, a first attempt answers that body and is retried, as
+  // \`--retry\` does for a 5xx: curl truncates an -o file between attempts, but on
+  // stdout the failed attempt's body would come before the next one's.
+  const FAKE_CURL = `out=
+while [ $# -gt 0 ]; do case "$1" in -o) out=$2; shift 2;; *) shift;; esac; done
+body() {
+  if [ -f "$FAKE/packument" ]; then cat "$FAKE/packument"
+  else echo '{"dist-tags":{"latest":"0.0.0","next":"0.1.0-next.11"},"versions":{"0.1.0-next.11":{}}}'
+  fi
+}
+if [ -f "$FAKE/retry" ] && [ -z "$out" ]; then cat "$FAKE/retry"; fi
+if [ -n "$out" ]; then body > "$out"; else body; fi
+if [ -f "$FAKE/status" ]; then cat "$FAKE/status"; else printf 200; fi
 `;
 
   interface Stage {
@@ -195,7 +207,7 @@ fi
       SUMS: sums.join('\n'),
       PACKAGES: packages.join('\n'),
       GITHUB_RUN_ID: '4500',
-      GITHUB_REF_NAME: 'release/0.1',
+      GITHUB_REF_NAME: 'release/0.2',
       GITHUB_RUN_ATTEMPT: '1',
       GITHUB_SHA: 'a'.repeat(40),
     };
@@ -245,7 +257,7 @@ fi
     expect(ran.status, ran.log).toBe(0);
     expect(ran.calls).toHaveLength(3);
     expect(ran.summary).toContain('(attempt 2)');
-    expect(ran.summary).toContain('Run *Release* on release/0.1 with mode');
+    expect(ran.summary).toContain('Run *Release* on release/0.2 with mode');
   });
 
   it('a re-run without the rejects fails on "already staged"', () => {
@@ -291,6 +303,36 @@ fi
     const ran = stage(given);
     expect(ran.log).toContain('already on npm');
     expect(ran.calls).toEqual([]);
+  });
+
+  it('stages nothing, and names the missed step, when npm answers 404', () => {
+    const given = built();
+    writeFileSync(join(given.root, 'packument'), '{"error":"Not found"}');
+    writeFileSync(join(given.root, 'status'), '404');
+    const ran = stage(given);
+    expect(ran.status).not.toBe(0);
+    expect(ran.log).toContain(
+      "@isoloop/protocol isn't on npm: publish its placeholder and add its trust entry first (CONTRIBUTING, Adding a package)",
+    );
+    expect(ran.calls).toEqual([]);
+  });
+
+  it('stages nothing, naming the status, when npm answers anything but 200', () => {
+    const given = built();
+    writeFileSync(join(given.root, 'status'), '503');
+    const ran = stage(given);
+    expect(ran.status).not.toBe(0);
+    expect(ran.log).toContain('npm answered 503 for @isoloop/protocol');
+    expect(ran.calls).toEqual([]);
+  });
+
+  it('stages after a retried 5xx, reading only the answer that succeeded', () => {
+    const given = built();
+    writeFileSync(join(given.root, 'retry'), '<html>503 Service Unavailable</html>');
+    const ran = stage(given);
+    expect(ran.status).toBe(0);
+    expect(ran.log).not.toContain('::error');
+    expect(ran.calls).toHaveLength(NAMES.length);
   });
 
   it('stages nothing when the dist-tag moved since the check', () => {
@@ -367,5 +409,15 @@ esac
     const ran = finish({ stable: true, taggedAt: 'b'.repeat(40) });
     expect(ran.status).not.toBe(0);
     expect(ran.calls.join('\n')).not.toMatch(/-X POST|release create/);
+  });
+});
+
+describe('ci.yml', () => {
+  it('runs on pushes to the release branches and to milestone branches', () => {
+    const ci = workflow('ci');
+    const filter = /^ {2}push:\n {4}branches: \[(.*)\]$/m.exec(ci);
+    expect(filter, 'on.push.branches as an inline list').not.toBeNull();
+    const branches = filter![1]!.split(',').map((name) => name.trim().replace(/^'(.*)'$/, '$1'));
+    expect(branches).toEqual([...RELEASE_BRANCHES, 'milestone/*']);
   });
 });

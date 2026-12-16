@@ -165,17 +165,17 @@ describe('checkFinish', () => {
     ['a run with no record', { artifacts: ['tarballs-1'] }, 'no staged-<attempt> artifact'],
     ['a record of another run', { recordRun: '4499' }, 'record is of run 4499'],
     ['a record short of a package', { recordPackages: staged.slice(1) }, 'different packages'],
-    ['another ref', { ref: 'refs/heads/ci/x' }, 'main or release/0.1 only'],
-    ['a pattern-alike ref', { ref: 'refs/heads/release/0.1.0' }, 'main or release/0.1 only'],
+    ['another ref', { ref: 'refs/heads/ci/x' }, 'main or release/0.2 only'],
+    ['a pattern-alike ref', { ref: 'refs/heads/release/0.2.0' }, 'main or release/0.2 only'],
     [
-      'a stage on main finished on release/0.1',
-      { ref: 'refs/heads/release/0.1', branch: 'main' },
+      'a stage on main finished on release/0.2',
+      { ref: 'refs/heads/release/0.2', branch: 'main' },
       'its branch',
     ],
     [
       'a provenance from another branch',
-      { provenanceRef: 'refs/heads/main', ref: 'refs/heads/release/0.1' },
-      "ref isn't refs/heads/release/0.1",
+      { provenanceRef: 'refs/heads/main', ref: 'refs/heads/release/0.2' },
+      "ref isn't refs/heads/release/0.2",
     ],
     ['an id that is not a number', { id: '1; echo x' }, "isn't a run id"],
     ['a workflow change since the stage', { workflowsChanged: true }, 'workflows changed'],
@@ -183,8 +183,8 @@ describe('checkFinish', () => {
     await expect(finish(world)).rejects.toThrow(message);
   });
 
-  it('passes a stage and finish on release/0.1', async () => {
-    await expect(finish({ ref: 'refs/heads/release/0.1' })).resolves.toMatchObject({
+  it('passes a stage and finish on release/0.2', async () => {
+    await expect(finish({ ref: 'refs/heads/release/0.2' })).resolves.toMatchObject({
       commit: COMMIT,
     });
   });

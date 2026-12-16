@@ -1,5 +1,17 @@
 # @isoloop/codec
 
+## 0.3.0-next.4
+
+No changes in this release.
+
+## 0.3.0-next.3
+
+No changes in this release.
+
+## 0.3.0-next.2
+
+No changes in this release.
+
 ## 0.3.0-next.1
 
 No changes in this release.

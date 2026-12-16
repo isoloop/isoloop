@@ -1,5 +1,48 @@
 # @isoloop/bus
 
+## 0.3.0-next.4
+
+### Patch Changes
+
+- 8584986: When the bus fails to start, it now stops sending heartbeats, so the failed worker no longer looks alive to the host. When reading persistent topics back throws a `DOMException` and starting the bus in memory then fails as well, the bus now reports a fatal error without a `code`, so the host restarts it. Before, that failure became an unhandled rejection: the bus never sent `ready`, and the host waited for its ready timeout before restarting it.
+- e41ea0c: The first reply the bus receives for a request now settles it, even when the topic's `reply` schema checks asynchronously. A later reply rejects with `already_replied` at once, and the first reply's check decides the answer: its value if it passes, `reply_invalid` to the requester if it fails. Before, with an async `reply` schema, the reply whose check finished first settled the request. A reply refused with `too_large` or `forbidden` still settles nothing. An async check that never finishes now holds the request: the requester gets `timeout`, and a later reply can't answer it.
+- b14aa12: On a persistent topic, a request the bus delivered before a bus restart can be answered after it by a responder that reattached and hadn't committed the request, whether it or the requester reattaches first. Before, a responder that got the request again before the requester re-sent it had its reply refused, with `timeout` or `forbidden`, and the requester waited out its timeout. Now the new bus counts the responder as a recipient and keeps a reply that comes before the re-send, up to the default request timeout, then sends it to the requester when the re-send arrives.
+- 5039d68: When a stored record breaks the restore of persistent topics, the bus now stops taking messages and closes the isolate connections it held while starting, as it does when the contracts fail. Before, it kept holding those connections and queueing what was sent to it until the host replaced the worker. The error it reports still has no `code`, so the host restarts the bus as before.
+- 6bc938f: An isolate stopped and spawned again at once under the same id, before the bus has loaded its contracts, keeps its bus connection. The bus replayed the second `attach`'s port under the first one, closed it with the `detach` in between, and left the new instance on a closed port: its publishes and the records it watched never arrived, with no error. Each `attach` that waits for the contracts now takes its own port when it is replayed, and the replay keeps the order the messages arrived in.
+- Updated dependencies [6262d3e]
+  - @isoloop/protocol@0.3.0-next.4
+  - @isoloop/codec@0.3.0-next.4
+
+## 0.3.0-next.3
+
+### Patch Changes
+
+- @isoloop/codec@0.3.0-next.3
+  - @isoloop/protocol@0.3.0-next.3
+
+## 0.3.0-next.2
+
+### Minor Changes
+
+- b9f6908: The bus metrics' watched-topic rows (`TopicWatchMetrics`) gain an optional `snapshotKeys`: how many keys the snapshot map the bus keeps for the topic holds, present while it keeps one (`@experimental`). The devtools watcher table shows each topic's pool member watches beside its watches, and its kept snapshot map with the key count, in words ("kept, 4 keys" or "none kept"). The "showed 1 of every N records" ratio still comes from the `records` and `values` totals, in which a pool's worker counts as one watch.
+- bbe01a6: A suspended isolate whose watch has `keys` now wakes only for records with one of those keys (`@experimental` watchers). Before, any record on a topic it watched woke it. A record without a key counts as the key `null`. An isolate that also subscribes to the topic, or watches it without `keys`, still wakes on any record. On a topic with such sleepers, each append does one key lookup however many isolates sleep there; other topics do no extra work.
+- 022c1e3: The bus can serve a pool's watchers through one connection per pool (`@experimental` watchers). The host's `attach` message gains `pool` and `token` for a pool member, and `hub` for the pool's own watch connection. On that connection, `join` and `leave` messages say which member watches which topic, naming the member and its instance token, and the bus checks each member's subscribe grant at its `join`: a refused member gets `forbidden` while the others carry on. A `join` that arrives before its member's `attach` waits for it, and one from an instance already detached is refused with `not_found`. The bus ends the connection's watch of a topic when its last member leaves. A member that suspends sleeps on the keys it had joined, under its own id. The watcher figures in `bus:metrics` gain `members`, the number of member watches on a topic, while each pool connection counts as one watch.
+- 7c74e8e: Waking a suspended isolate that watches a topic no longer reads the topic's whole retained log again (`@experimental` watchers). The bus keeps a topic's snapshot map past the 5 s grace while a suspended isolate, visual or headless, had a watch on it, and each snapshot now first brings the map up to date, from where it was last read to the tail. A woken watcher's snapshot costs the topic's keys plus the records published since, whatever the length of the log. A bus restart still starts with no map. The host's `detach` message gains `suspended`, sent when an isolate suspends.
+
+### Patch Changes
+
+- bcb34ba: Each pool worker now gets a bus connection of its own for its members' watches (`@experimental` watchers). The host opens it when the pool's worker starts, sends its port to the worker in a new `hub` message before the first member's `init`, and detaches it when the worker ends; after a bus restart the worker gets a new port in a `hub` message with `reattach`. Own workers get none. Each start of a pool member is a new instance with a token of its own: the host sends it in the member's `attach` with the pool's name and in its `init` (new `token` field), and keeps it when the member is reattached after a bus restart. In `bus:metrics`, the row of `ports` for a pool's connection carries `hub` with the pool's name.
+- Updated dependencies [b9f6908]
+- Updated dependencies [91d2b9a]
+- Updated dependencies [0258a50]
+- Updated dependencies [cfda389]
+- Updated dependencies [022c1e3]
+- Updated dependencies [bcb34ba]
+- Updated dependencies [7c74e8e]
+- Updated dependencies [6c985e0]
+  - @isoloop/protocol@0.3.0-next.2
+  - @isoloop/codec@0.3.0-next.2
+
 ## 0.3.0-next.1
 
 ### Minor Changes

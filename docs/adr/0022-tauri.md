@@ -36,6 +36,8 @@ Rules: `tauri.package`
 
 ### 2. `kernel.respond`: the host answers requestable topics
 
+*Taken over by [ADR 0030](0030-kernel-respond.md) (accepted 2026-12-09), which decides `kernel.respond` for `0.3.0`, ahead of M12. The sketch below is kept as it was proposed; ADR 0030 holds the API as decided.*
+
 A new public, `@experimental` host API, the mirror of an isolate answering a request:
 
 ```ts
@@ -48,7 +50,7 @@ const off = kernel.respond(readFile, async (req, { signal }) => {
 - **It reuses what requests already have:** the topic's input and `reply` schemas, grants on topic patterns, timeouts, `no_responder` (ADR 0018). It adds no grant and changes nothing in the isolate seam: isolates call `bus.request` as today.
 - **Records for these topics cross the main thread.** That's a host consumer the app chose, as `kernel.subscribe` is, and only for the topics it responds to.
 
-Rules: `tauri.kernel-respond`, `tauri.respond-crosses-main-thread`
+Rules: `bus.kernel-respond`, `bus.respond-crosses-main-thread`
 
 ### 3. Native commands as requestable topics
 
@@ -106,7 +108,7 @@ If item 2 fails on any OS, `TauriStorage` is dropped and the package ships decis
 ## To grill
 
 1. **Placement.** M12 in `0.4.0`, alongside M5, with its own segment code if M5's engine doesn't ship. Or after M5's verdict, in a later minor?
-2. **Respond API.** 0.1 shipped without it. `kernel.respond` in an earlier minor, ahead of M12, since it's generic and cheap and outside the seam? Or with M12?
+2. **Respond API.** 0.1 shipped without it. `kernel.respond` in an earlier minor, ahead of M12, since it's generic and cheap and outside the seam? Or with M12? *(Answered 2026-12-09: in `0.3.0`, ahead of M12, in [ADR 0030](0030-kernel-respond.md).)*
 3. **Many windows.** One bus shared across a Tauri app's windows, with the Rust core as broker, is the feature a browser can't match. In this ADR, or deferred to [would-like](../would-like.md)?
 4. **Rust writes.** Native code publishing to a topic, not only reading it. Deferred (it needs the broker's validation and offsets on the Rust side)?
 5. **Mobile.** Tauri also targets iOS and Android. Out of M12, to [would-like](../would-like.md)?

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-03
-- **Amended:** 2026-11-20, the bus worker's restart limit is a default (see [the amendment](#amended-the-restart-limit-is-a-default-2026-11-20)); 2026-11-24, short runs count (see [the amendment](#amended-short-runs-count-2026-11-24)); 2026-11-26, the healthy run is `healthyAfterMs` (see [the amendment](#amended-the-healthy-run-is-healthyafterms-2026-11-26)); 2026-11-26, the kill and ready timers use the host's lag clock (see [the amendment](#amended-the-heartbeat-clock-is-the-hosts-lag-2026-11-26))
+- **Amended:** 2026-11-20, the bus worker's restart limit is a default (see [the amendment](#amended-the-restart-limit-is-a-default-2026-11-20)); 2026-11-24, short runs count (see [the amendment](#amended-short-runs-count-2026-11-24)); 2026-11-26, the healthy run is `healthyAfterMs` (see [the amendment](#amended-the-healthy-run-is-healthyafterms-2026-11-26)); 2026-11-26, the kill and ready timers use the host's lag clock (see [the amendment](#amended-the-heartbeat-clock-is-the-hosts-lag-2026-11-26)); 2026-12-09, replies to requests across a bus restart (see [decision 4](#4-reattach-not-restart-after-a-bus-crash), steps 5 and 6)
 - **Fills a gap in:** RFC 0001 (which covers isolate crashes only)
 - **Replaces:** the RFC's "Persistence (later): compacted topics written to IndexedDB"
 
@@ -62,11 +62,16 @@ Rules: `dur.log-storage`, `dur.evict-replay`
    - each record frame on disk stores the triple, and the bus keeps the producer's last 1,000 `seq`s per topic, for its current epoch, rebuilt from the records it reads when it loads (1,000 is the `BusClient`'s inbox limit, so no re-send is older);
    - a re-send whose `seq` the bus already has is answered with the record's original offset and not appended again. Requests carry the triple too; a re-sent request is answered by the reply to the original record.
    Rejecting instead wouldn't prevent the duplicate: an app that retries after `bus_unavailable` writes the record again. Memory topics skip the check.
-6. On the host, `kernel.publish` calls the old bus never answered are sent again on the new bus, the same as an isolate's, with the host as the producer. Calls made while no bus is running wait for the new one, up to the same limit of 1,000. (Until M2b the host rejected them with `bus_unavailable`, because it couldn't tell whether they were appended; deduplication makes the re-send safe.)
+
+   Replies aren't re-sent (amended 2026-12-09, [#669](https://github.com/isoloop/isoloop/pull/669)). The `BusClient` drops a reply to a record the old bus delivered, whether it was waiting for the old bus or a handler makes it after the restart, and `reply()` resolves with no error. A reply names its request by topic and offset, and a memory topic's offsets start again from 0, so an old offset can name another request on the new bus. A request delivered again is answered again by its handler. On a persistent topic, the new bus may deliver a request an earlier bus wrote, on a reattached connection, before its requester re-sends it. The bus then opens the request for 30 s from that delivery, the default request timeout, keeps the first reply it gets, and sends it when the re-send arrives ([#668](https://github.com/isoloop/isoloop/pull/668)). It does this once per request. Three cases are still not answered:
+   - a responder that committed the request before the crash, whose answer the old bus lost, isn't given the request again, so the re-sent request waits out its timeout. The requester gets `timeout`. A new `request()` call has a new `req.id`, so a handler that must not repeat its work on a retry needs an id the caller puts in the value ([#672](https://github.com/isoloop/isoloop/issues/672));
+   - a responder that restarted rather than reattached, and gets the record before the re-send, still has its reply refused ([#671](https://github.com/isoloop/isoloop/issues/671));
+   - a re-send that arrives more than 30 s after that delivery finds the kept reply gone, and waits out its timeout.
+6. On the host, `kernel.publish` and `kernel.request` calls the old bus never answered are sent again on the new bus, the same as an isolate's, with the host as the producer (clarified 2026-12-09: `kernel.request` has been re-sent the same way since it was built, [#242](https://github.com/isoloop/isoloop/pull/242)). Calls made while no bus is running wait for the new one, up to the same limit of 1,000. (Until M2b the host rejected them with `bus_unavailable`, because it couldn't tell whether they were appended; deduplication makes the re-send safe.)
 
 Since M2b, persistent topics resume as step 3 says. Memory topics, and persistent ones running in memory because of a fallback in decision 6, still get the reset: better than restarting every isolate, and the same code path.
 
-Rules: `dur.reattach`, `dur.resume-committed`, `dur.memory-reset`, `dur.on-reset-restart`, `dur.publish-buffer`, `dur.dedupe`, `dur.host-resend`
+Rules: `dur.reattach`, `dur.resume-committed`, `dur.memory-reset`, `dur.on-reset-restart`, `dur.publish-buffer`, `dur.dedupe`, `dur.host-resend`, `dur.request-redelivered`, `bus.old-connection-replies`
 
 ### 5. Safe mode against crash loops
 

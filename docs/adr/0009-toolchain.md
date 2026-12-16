@@ -1,6 +1,6 @@
 # ADR 0009: Toolchain: pnpm, TypeScript 7, OXC, Vite 8
 
-- **Status:** Accepted. Amended 2026-11-27 for what CI runs when: docs-only pull requests run only `check`, and a nightly replaces the weekly run (*What runs when*, below; grilled Q1–Q7, yes to all). Rule 12's job count corrected the same day.
+- **Status:** Accepted. Amended 2026-11-27 for what CI runs when: docs-only pull requests run only `check`, and a nightly replaces the weekly run (*What runs when*, below; grilled Q1–Q7, yes to all). Rule 12's job count corrected the same day. Amended 2026-12-08 (accepted the same day, in [ADR 0029](0029-delivery-workflow.md), decision 6): pushes to `milestone/*` branches run what pushes to `main` run; the release branch is named as the current `release/0.N`.
 - **Date:** 2026-11-04
 - **Answers:** which tools M0 sets up, and the rules around them. The plan had assumed ESLint, Prettier, Vite library mode and pnpm 10.
 
@@ -83,9 +83,9 @@ Until this amendment every pull request ran every job, and the full set also ran
 - **Only `pull_request` runs can be docs-only.** Release dry runs and stage runs, the nightly, pushes and runs by hand always run everything. The check is a `git diff --name-only` against the PR's base in a `changes` job, with no third-party action.
 - **A nightly replaces the weekly run.** `nightly.yml` calls `ci.yml` on `main` at 03:00 UTC, so every job runs, `bench` included. It skips the night when `main` has no commits since the last green nightly.
 - **A failed nightly is an issue.** It opens one labelled `nightly-failure`, or comments on the open one, with the failed jobs and the commits since the last green nightly. The next green nightly closes it. Only the reporting job may write issues.
-- **Pushes to `main` and `release/0.1` don't change:** `check` and `cli-node24`.
+- **Pushes to `main` and `release/0.1` don't change:** `check` and `cli-node24`. *(Amended 2026-12-08: pushes to `main` and the current `release/0.N` branch; pushes to `milestone/*` run the same jobs, from [ADR 0029](0029-delivery-workflow.md), decision 6.)*
 
-Rules: `tool.ci-docs-only`, `tool.ci-docs-only-paths`, `tool.ci-docs-only-required-checks`, `tool.ci-docs-only-pr-events`, `tool.ci-nightly`, `tool.ci-nightly-quiet-skip`, `tool.ci-nightly-issue`
+Rules: `tool.ci-docs-only`, `tool.ci-docs-only-paths`, `tool.ci-docs-only-required-checks`, `tool.ci-docs-only-pr-events`, `tool.ci-nightly`, `tool.ci-nightly-quiet-skip`, `tool.ci-nightly-issue`, `tool.ci-push-milestone`
 
 Rules: (bears on) `tool.no-ci-paths-ignore`
 

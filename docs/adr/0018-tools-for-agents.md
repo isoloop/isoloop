@@ -1,6 +1,6 @@
 # ADR 0018: Tools for agents
 
-- **Status:** Accepted (2026-11-17), after grilling. Its differences from the M4a grilling were grilled the same day (Q1–Q10, yes to all). What its implementation (isoloop#242) added was grilled on 2026-11-18 (Q1–Q5, yes to all) and is recorded in decisions 1–4 and 8. Amended on 2026-11-19 for Firefox's WebMCP and three details of Chromium's (decision 8, *Browsers that differ*); the amendment was grilled the same day (Q1–Q6, yes to all). Its code, and the `firefox-webmcp` Playwright project, landed in isoloop#267. Amended on 2026-11-20 for requests that retention removes before any responder gets them (decision 5, *A request retention drops*, from isoloop#288); grilled the same day (Q1–Q4, yes to all). Its code follows this amendment's acceptance.
+- **Status:** Accepted (2026-11-17), after grilling. Its differences from the M4a grilling were grilled the same day (Q1–Q10, yes to all). What its implementation (isoloop#242) added was grilled on 2026-11-18 (Q1–Q5, yes to all) and is recorded in decisions 1–4 and 8. Amended on 2026-11-19 for Firefox's WebMCP and three details of Chromium's (decision 8, *Browsers that differ*); the amendment was grilled the same day (Q1–Q6, yes to all). Its code, and the `firefox-webmcp` Playwright project, landed in isoloop#267. Amended on 2026-11-20 for requests that retention removes before any responder gets them (decision 5, *A request retention drops*, from isoloop#288); grilled the same day (Q1–Q4, yes to all). Its code follows this amendment's acceptance. Amended by [ADR 0030](0030-kernel-respond.md) (accepted 2026-12-09): a host responder counts for `no_responder` (decision 6).
 - **Date:** 2026-11-17
 - **Amends:** [ADR 0003](0003-schema-format-standard-schema.md). A contract may describe a tool, and the host makes JSON Schema at run time through the same vendored interface that decision 21 uses for `isoloop contracts export`, not only at export.
 - **Plan:** [M4a](../plans/m4a-agents.md), grilled 2026-11-17 (decisions 1–8, 10, 11 and 14 there). Background: the [AI-enablers investigation](../investigations/ai-enablers.md).
@@ -134,7 +134,11 @@ Rules: `agent.request-errors`, `agent.agent-timeout`, `agent.restart-wait`, `age
 
 Before sending any `kernel.request`, agent or not, the host checks for at least one isolate that could answer: its grants allow subscribing to the topic, and its state is anything but `stopped` or `failed` (so `loading`, `running`, `blocked`, `crashed`, `restarting` and `suspended` all count, since each can still answer within the timeout). If there's none (every such isolate has given up with `failed` or was stopped, or none was spawned), the call fails at once with `no_responder` instead of waiting out the timeout. This only reads grants and states the host already has; the bus doesn't change. A positive check doesn't promise that a reply will come, so the timeout still applies. An isolate's own `bus.request` doesn't get this check: that would need the bus to know which isolates could answer, and it's in [would-like](../would-like.md).
 
+**A host responder counts (amended by [ADR 0030](0030-kernel-respond.md#5-a-host-responder-counts-for-no_responder), accepted 2026-12-09).** The check also counts a host responder on the topic, registered with `kernel.respond`, from its `respond` call until its `off()`, through bus restarts. Until that code lands (M9 Large-file editor, row L6), the check counts isolates only, as above.
+
 Rules: `agent.no-responder`
+
+Rules: (bears on) `bus.host-responder-counts`
 
 ### 7. Tool handlers must be idempotent by `req.id`
 

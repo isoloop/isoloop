@@ -125,9 +125,14 @@
   },
   {
     "id": "watch.values-not-frozen",
-    "statement": "A watcher's values go through the same codec and checks as a delivered record, and aren't frozen; treat them as read-only.",
+    "statement": "A watcher's values go through the same codec and checks as a delivered record. With the kernel's `dev: true`, plain objects and arrays are frozen deeply, so a change throws in strict code; typed arrays, `DataView`, `ArrayBuffer`, `Map`, `Set`, `Date` and other class instances are left as they are. Outside dev nothing is frozen, so treat values as read-only.",
     "status": "active",
     "experimental": true,
+    "code": [
+      "packages/protocol/src/topics/freeze.ts",
+      "packages/runtime/src/bus/bus-client.ts",
+      "packages/host/src/bus/controller.ts"
+    ],
     "keywords": ["trust-boundary"],
     "since": "0.2.0",
     "related": ["watch.current-value", "watch.pool-values-frozen", "watch.dev-values-frozen"],
@@ -149,6 +154,19 @@
         "date": "2026-12-04",
         "ref": "v0.2.0",
         "why": "First released in 0.2.0."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-07",
+        "ref": "adr/0023#semantics",
+        "why": "With dev freezing in every placement, a mutation shows up as an error in dev before the isolate moves into a pool (point 40).",
+        "prev": "A watcher's values go through the same codec and checks as a delivered record, and aren't frozen; treat them as read-only."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#619",
+        "why": "The deep-freeze helper, used in dev by the isolate client and the host."
       }
     ]
   },
@@ -466,10 +484,10 @@
   },
   {
     "id": "watch.no-work-on-append",
-    "statement": "An append doesn't touch any watch's state; the bus only notes that the topic has news for watches with no view in flight.",
+    "statement": "An append doesn't touch any watch's state; the bus only notes that the topic has news for watches with no view in flight. On a topic where a suspended isolate's watch has `keys`, the append also does one lookup of the record's key, to wake only the isolates that watch it.",
     "status": "active",
     "experimental": true,
-    "code": ["packages/bus/src/broker/watch.ts"],
+    "code": ["packages/bus/src/broker/watch.ts", "packages/bus/src/broker/sleepers.ts"],
     "since": "0.2.0",
     "related": ["watch.view-built-when-sent", "watch.no-slots-on-append", "watch.keyed-wake"],
     "events": [
@@ -490,6 +508,19 @@
         "date": "2026-12-04",
         "ref": "v0.2.0",
         "why": "First released in 0.2.0."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-07",
+        "ref": "adr/0023#in-the-bus-worker",
+        "why": "A keyed sleeper woke on every record of its topic; one lookup per append lets it wake only for its keys (point 46).",
+        "prev": "An append doesn't touch any watch's state; the bus only notes that the topic has news for watches with no view in flight."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#624",
+        "why": "Keyed sleepers indexed by key, and the wake told the record's key."
       }
     ]
   },
@@ -561,7 +592,7 @@
     "values": ["1 view in flight"],
     "code": ["packages/bus/src/broker/watch.ts"],
     "since": "0.2.0",
-    "related": ["watch.burst-rule"],
+    "related": ["watch.burst-rule", "watch.burst-after-seen"],
     "events": [
       {
         "type": "decided",
@@ -656,15 +687,21 @@
         "ref": "adr/0023#in-the-bus-worker",
         "why": "W2 keeps the map for suspended isolates, so waking reads the keys and the records since, not the whole log (point 45).",
         "prev": "The bus drops a topic's snapshot map 5 s after its last watch leaves, so a remount or a reattach within that time doesn't read the log again."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#618",
+        "why": "Snapshot maps kept and caught up for suspended isolates."
       }
     ]
   },
   {
     "id": "watch.fixed-constants",
-    "statement": "The watch constants are fixed and internal: one view in flight, 512 values per part, 5 s of grace and 1,000 keys for the warning. There is no `KernelConfig.bus` setting for them.",
+    "statement": "The watch constants are fixed and internal: one view in flight, 512 values per part, 5 s of grace, 1,000 keys for the warning, 16 ms after a view's `seen` within which the next view is a burst (or one commit interval if that is shorter), and for a pool's hub, 100 ms to wait for a member and 5 s before its keys leave the union. There is no `KernelConfig.bus` setting for them.",
     "status": "active",
     "experimental": true,
-    "code": ["packages/bus/src/broker/watch.ts"],
+    "code": ["packages/bus/src/broker/watch.ts", "packages/protocol/src/topics/watches.ts"],
     "keywords": ["keys", "lifecycle", "host-api"],
     "since": "0.2.0",
     "related": [
@@ -673,7 +710,8 @@
       "watch.snapshot-grace",
       "watch.wide-watch-warning",
       "watch.pool-deadline",
-      "watch.pool-join-leave"
+      "watch.pool-join-leave",
+      "watch.burst-after-seen"
     ],
     "events": [
       {
@@ -693,6 +731,32 @@
         "date": "2026-12-04",
         "ref": "v0.2.0",
         "why": "First released in 0.2.0."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-07",
+        "ref": "adr/0023#in-the-bus-worker",
+        "why": "W2 adds two constants for a pool's hub: the deadline for a slow member and the grace after a member leaves (points 38 and 39).",
+        "prev": "The watch constants are fixed and internal: one view in flight, 512 values per part, 5 s of grace and 1,000 keys for the warning. There is no `KernelConfig.bus` setting for them."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#622",
+        "why": "`MEMBER_DEADLINE_MS` and `LEAVE_GRACE_MS` in the shared watch code."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-16",
+        "ref": "adr/0023#in-the-bus-worker",
+        "why": "The burst rule gains a 16 ms window after a view's `seen`, fixed like the others until a measurement asks for a setting (point 22).",
+        "prev": "The watch constants are fixed and internal: one view in flight, 512 values per part, 5 s of grace, 1,000 keys for the warning, and for a pool's hub, 100 ms to wait for a member and 5 s before its keys leave the union. There is no `KernelConfig.bus` setting for them."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-16",
+        "ref": "#719",
+        "why": "`FRAME_MS` in the shared watch code."
       }
     ]
   },
@@ -752,14 +816,14 @@
   },
   {
     "id": "watch.burst-rule",
-    "statement": "A view that arrives less than one commit interval after the previous one gets its `seen` at once; any other view's `seen` rides on the next `commits`, or on a `commits` of its own when none goes out within one interval.",
+    "statement": "A view that arrives less than one commit interval after the previous one, or within 16 ms of the previous view's `seen` going out (or one commit interval if that is shorter), gets its `seen` at once; any other view's `seen` rides on the next `commits`, or on a `commits` of its own when none goes out within one interval.",
     "status": "active",
     "experimental": true,
     "knob": "`KernelConfig.bus.commitIntervalMs`",
     "code": ["packages/protocol/src/topics/watches.ts"],
     "keywords": ["timeouts", "commits", "own-stack", "host-api"],
     "since": "0.2.0",
-    "related": ["watch.one-view-in-flight", "watch.no-seen-message"],
+    "related": ["watch.one-view-in-flight", "watch.no-seen-message", "watch.burst-after-seen"],
     "events": [
       {
         "type": "decided",
@@ -785,8 +849,57 @@
         "date": "2026-12-04",
         "ref": "v0.2.0",
         "why": "First released in 0.2.0."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-16",
+        "ref": "adr/0023#when-seen-is-sent",
+        "why": "A burst whose second view came one commit interval or more after its first stayed at about one view per interval to its end, and on a port that only watches it always did.",
+        "prev": "A view that arrives less than one commit interval after the previous one gets its `seen` at once; any other view's `seen` rides on the next `commits`, or on a `commits` of its own when none goes out within one interval."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-16",
+        "ref": "#719",
+        "why": "The shared watch code also counts a view within 16 ms of the topic's last `seen` as a burst."
       }
     ]
+  },
+  {
+    "id": "watch.burst-after-seen",
+    "statement": "A view that arrives within 16 ms of the previous view's `seen` going out, or within one commit interval if that is shorter, is a burst too, and gets its `seen` at once. The 16 ms is fixed and internal.",
+    "status": "decided",
+    "experimental": true,
+    "values": ["16 ms"],
+    "related": [
+      "watch.burst-rule",
+      "watch.fixed-constants",
+      "watch.one-view-in-flight",
+      "watch.pool-deadline"
+    ],
+    "target": "0.3.0",
+    "keywords": ["timeouts", "commits", "rendering"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-16",
+        "ref": "adr/0023#when-seen-is-sent",
+        "why": "A burst whose second view came one commit interval or more after its first stayed at about one view per interval to its end, and on a port that only watches it always did."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-16",
+        "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
+        "why": "Point 39's \"about 10 views a second\" for a headless member beside a skipped one was this stuck burst, not the deadline, so that member also gets one view per settled `onView`."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-16",
+        "ref": "#719",
+        "why": "The shared watch code notes when each topic's `seen` goes out, so the host's connection, own workers and a pool's hub all get it."
+      }
+    ],
+    "code": ["packages/protocol/src/topics/watches.ts"]
   },
   {
     "id": "watch.reattach-have",
@@ -834,10 +947,14 @@
   },
   {
     "id": "watch.wake-from-scratch",
-    "statement": "A woken isolate watches from scratch and gets a full snapshot. A changed key on a watched topic wakes a suspended headless isolate, as a subscription does.",
+    "statement": "A woken isolate watches from scratch and gets a full snapshot, which the bus builds from the topic's kept snapshot map rather than the whole retained log. A bus restart starts with no map, so the first wake after one still reads the retained log once. A changed key on a watched topic wakes a suspended headless isolate, as a subscription does; a watch with `keys` wakes it only for those keys.",
     "status": "active",
     "experimental": true,
-    "code": ["packages/bus/src/broker/broker.ts"],
+    "code": [
+      "packages/bus/src/broker/broker.ts",
+      "packages/bus/src/broker/watch.ts",
+      "packages/bus/src/broker/sleepers.ts"
+    ],
     "keywords": ["keys", "suspension"],
     "since": "0.2.0",
     "related": ["watch.w2-pools-wake", "watch.snapshot-map-kept", "watch.keyed-wake"],
@@ -859,15 +976,39 @@
         "date": "2026-12-04",
         "ref": "v0.2.0",
         "why": "First released in 0.2.0."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-07",
+        "ref": "adr/0023#restart-and-wake",
+        "why": "Waking read the whole retained log again once the grace had passed, and a keyed watch woke its isolate on any record (points 45 and 46).",
+        "prev": "A woken isolate watches from scratch and gets a full snapshot. A changed key on a watched topic wakes a suspended headless isolate, as a subscription does."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#618",
+        "why": "Snapshot maps kept and caught up for suspended isolates."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#624",
+        "why": "A keyed watcher wakes only on its keys."
       }
     ]
   },
   {
     "id": "watch.metrics-rows",
-    "statement": "The bus metrics have a row per watched topic: the number of watches, live keys, the transport, and totals since the bus worker started of the records on the topic and the values sent to watchers. The devtools show the ratio in words, such as \"showed 1 of every 40 records on the topic\".",
+    "statement": "The bus metrics have a row per watched topic: the number of watches, live keys, the transport, totals since the bus worker started of the records on the topic and the values sent to watchers, and the key count of the topic's snapshot map while the bus has one, including a map kept for suspended isolates. The devtools show the ratio in words, such as \"showed 1 of every 40 records on the topic\", and the map's key count.",
     "status": "active",
     "experimental": true,
-    "code": ["packages/bus/src/server/server.ts", "packages/devtools/src/index.ts"],
+    "code": [
+      "packages/bus/src/server/server.ts",
+      "packages/bus/src/broker/watch.ts",
+      "packages/devtools/src/views/bus-view.tsx",
+      "packages/devtools/src/views/format.ts"
+    ],
     "keywords": ["keys", "measurement", "observability"],
     "since": "0.2.0",
     "related": ["watch.host-shares", "watch.pool-metrics"],
@@ -896,6 +1037,19 @@
         "date": "2026-12-04",
         "ref": "v0.2.0",
         "why": "First released in 0.2.0."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-07",
+        "ref": "adr/0023#inspection",
+        "why": "The bus now keeps snapshot maps for suspended isolates, and that memory has to be visible (point 48).",
+        "prev": "The bus metrics have a row per watched topic: the number of watches, live keys, the transport, and totals since the bus worker started of the records on the topic and the values sent to watchers. The devtools show the ratio in words, such as \"showed 1 of every 40 records on the topic\"."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#627",
+        "why": "The snapshot map's key count in the topic rows and a column for it in the devtools watcher table."
       }
     ]
   },
@@ -954,10 +1108,15 @@
   },
   {
     "id": "watch.host-shares",
-    "statement": "The host's watches on a topic share one bus watch, run the same watch code as isolates, and are counted in the same watcher rows with no label of their own.",
+    "statement": "The host's watches on a topic share one bus watch and run the same watch code as isolates, from the `@internal` entry `@isoloop/protocol/watches` with its helper for a watch-only connection. They're counted in the same watcher rows with no label of their own.",
     "status": "active",
     "experimental": true,
-    "code": ["packages/protocol/src/topics/watches.ts", "packages/host/src/bus/controller.ts"],
+    "code": [
+      "packages/protocol/src/watches.ts",
+      "packages/protocol/src/topics/watches.ts",
+      "packages/protocol/src/topics/watch-connection.ts",
+      "packages/host/src/bus/controller.ts"
+    ],
     "since": "0.2.0",
     "related": [
       "watch.kernel-watch",
@@ -990,6 +1149,19 @@
         "date": "2026-12-04",
         "ref": "v0.2.0",
         "why": "First released in 0.2.0."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-07",
+        "ref": "adr/0023#the-hosts-watch-amended-2026-11-26",
+        "why": "The watch code moved to an entry of its own, so a bundle that never calls `kernel.watch` can leave it out (point 47).",
+        "prev": "The host's watches on a topic share one bus watch, run the same watch code as isolates, and are counted in the same watcher rows with no label of their own."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#620",
+        "why": "The watch code in `@isoloop/protocol/watches`, with the watch-connection helper the host uses."
       }
     ]
   },
@@ -1161,6 +1333,12 @@
       {
         "type": "built",
         "date": "2026-12-07",
+        "ref": "#622",
+        "why": "The 5 s leave grace, `LEAVE_GRACE_MS`, in the shared watch code."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
         "ref": "#629",
         "why": "The runtime side: a member's watch is served once its `join` is accepted, and a stopped member's `leave` goes out once its handlers settle."
       }
@@ -1168,6 +1346,7 @@
     "code": [
       "packages/bus/src/broker/pools.ts",
       "packages/bus/src/broker/broker.ts",
+      "packages/protocol/src/topics/watches.ts",
       "packages/runtime/src/bus/hub.ts",
       "packages/runtime/src/bootstrap.ts"
     ]
@@ -1179,7 +1358,7 @@
     "experimental": true,
     "values": ["100 ms"],
     "code": ["packages/protocol/src/topics/watches.ts", "packages/runtime/src/bus/hub.ts"],
-    "related": ["watch.settled", "watch.pool-hub"],
+    "related": ["watch.settled", "watch.pool-hub", "watch.burst-after-seen"],
     "target": "0.3.0",
     "keywords": ["pools", "timeouts", "tabs"],
     "events": [

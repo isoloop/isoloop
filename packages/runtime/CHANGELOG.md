@@ -1,5 +1,50 @@
 # @isoloop/runtime
 
+## 0.3.0-next.4
+
+### Patch Changes
+
+- bca2205: The docs for `bus.request`, `useRequest` and `kernel.request` now say that the first reply the bus receives settles the request, valid or not. They said the first valid reply wins, but a reply that fails the `reply` schema settles it too: the caller gets `reply_invalid`, and later replies get `already_replied`.
+- 91547b3: A cross-origin isolate module that loads and then throws while it evaluates no longer crashes with the CORS hint "(a cross-origin isolate needs CORS headers; see docs/guide/hosting.md)" after its error. The hint now follows only a failure to fetch the module, which the browser reports as a `TypeError` worded as a loader error, so the crash message shows the module's own error on its own. When a browser words a failed fetch in a way the runtime doesn't recognise, the crash message gives the browser's error without the hint.
+- 452715e: After a bus restart, an isolate no longer sends the new bus a reply to a record the old bus delivered. Such a reply named its request by offset, and a memory topic numbers its records from 0 again, so it could answer another request delivered to the same isolate at that offset, with no error. The bus client now drops it, both when the old bus never answered it and when a handler makes it after the restart, and `bus.reply` resolves for it with no error. A request delivered again is answered again by its handler.
+- Updated dependencies [6262d3e]
+  - @isoloop/protocol@0.3.0-next.4
+  - @isoloop/dom@0.3.0-next.4
+
+## 0.3.0-next.3
+
+### Patch Changes
+
+- @isoloop/dom@0.3.0-next.3
+  - @isoloop/protocol@0.3.0-next.3
+
+## 0.3.0-next.2
+
+### Minor Changes
+
+- cfda389: An isolate can be loaded through a source scheme instead of a URL. `KernelConfig.sources` (`@experimental`) registers schemes by name, each with a loader module's URL and plain data: `sources: { mf: { loader, data } }`. A manifest `src` of the form `<scheme>:<rest>`, such as `mf:editor/Editor.isolate`, is then loaded in the isolate's worker by that loader module: the worker imports it once and calls its default export's `load(rest, data)`, which returns the isolate module. Members of a pool share the worker's loader module.
+  
+  A scheme name starts with a lowercase letter, then lowercase letters, digits and `-`. `http`, `https`, `blob`, `data`, `file` and `isoloop` are reserved, and `createKernel` throws `invalid_config` for them, for a missing loader URL, and for `data` that doesn't survive `structuredClone`. A loader that throws or rejects fails the isolate as a failed import does, with the same restarts.
+  
+  A `src` such as `mff:editor/Editor.isolate`, a scheme followed by no `//` that isn't registered and isn't one of those URL schemes, makes `spawn` throw `invalid_manifest`, naming the scheme. Before, such a `src` was resolved as a URL and its import failed in the worker. A `src` with `//` after its scheme, such as `chrome-extension://…`, loads as a URL, as before.
+  
+  Isolate code doesn't change. `@isoloop/host` exports the `SourceScheme` type, and `@isoloop/protocol` the `InitSource` type of the `init` message's new `source` field.
+- bcb34ba: Each pool worker now gets a bus connection of its own for its members' watches (`@experimental` watchers). The host opens it when the pool's worker starts, sends its port to the worker in a new `hub` message before the first member's `init`, and detaches it when the worker ends; after a bus restart the worker gets a new port in a `hub` message with `reattach`. Own workers get none. Each start of a pool member is a new instance with a token of its own: the host sends it in the member's `attach` with the pool's name and in its `init` (new `token` field), and keeps it when the member is reattached after a bus restart. In `bus:metrics`, the row of `ports` for a pool's connection carries `hub` with the pool's name.
+- 6c985e0: With the kernel's `dev: true`, the values a watch hands over are deep-frozen before `onView` runs, in an isolate's own worker (`ctx.bus.watch`, `useWatch`) and on the host (`kernel.watch`), so a change to one throws in strict code. Without `dev` they stay unfrozen, as before. Typed arrays and `DataView` are skipped, and `ArrayBuffer`, `Map`, `Set` and `Date` are not frozen, so they can still change: treat watched values as read-only. `@isoloop/protocol` exports the helper as `deepFreeze` (`@internal`) and `WatchesOptions` takes it as a `freeze` hook.
+
+### Patch Changes
+
+- Updated dependencies [b9f6908]
+- Updated dependencies [91d2b9a]
+- Updated dependencies [0258a50]
+- Updated dependencies [cfda389]
+- Updated dependencies [022c1e3]
+- Updated dependencies [bcb34ba]
+- Updated dependencies [7c74e8e]
+- Updated dependencies [6c985e0]
+  - @isoloop/protocol@0.3.0-next.2
+  - @isoloop/dom@0.3.0-next.2
+
 ## 0.3.0-next.1
 
 ### Minor Changes

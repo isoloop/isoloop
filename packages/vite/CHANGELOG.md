@@ -1,5 +1,21 @@
 # @isoloop/vite
 
+## 0.3.0-next.4
+
+No changes in this release.
+
+## 0.3.0-next.3
+
+### Patch Changes
+
+- be3b422: A lazy `import()` in an isolate built inside a Vite app loads when the chunk it imports has imports or CSS of its own. Vite's preload helper, which a build puts in front of such an import, reached for the page's `document`: it threw `NotSupportedError` in a visual isolate and `ReferenceError` in a headless one. In a worker the helper now imports the chunk directly; on the page it preloads as before. CSS that an isolate's code imports isn't loaded in the worker: pass it to `ctx.styles` as a string, as the hosting guide shows.
+
+## 0.3.0-next.2
+
+### Patch Changes
+
+- 1a88495: `isolateOrigins` also goes in the default policy's `worker-src`, next to `script-src` and `connect-src`. Firefox checks the static imports of a cross-origin isolate module against `worker-src`, so an isolate with chunks on another origin failed to start under the old policy. The hosting guide's `worker-src` row and example policy say the same.
+
 ## 0.3.0-next.1
 
 No changes in this release.

@@ -1,6 +1,7 @@
 {
-  // Config files (root and per package) and the e2e tests. None of it is
-  // published, so it stays out of the packages' isolatedDeclarations configs.
+  // Config files (root and per package), the e2e tests, and @isoloop/vite's
+  // browser suite, which runs on a page. None of it is published, so it
+  // stays out of the packages' isolatedDeclarations configs.
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ES2022"],
@@ -19,7 +20,11 @@
     "bench/throughput/bus-throughput.spec.ts",
     "bench/pacing/probe.ts",
     "bench/hidden-tab/*.ts",
-    "docs/diagrams"
+    "docs/diagrams",
+    // @isoloop/vite's browser suite, and the global setup that types its
+    // `inject`: the package's own tsconfig is Node only.
+    "packages/vite/src/**/*.browser.test.ts",
+    "packages/vite/src/__fixtures__/preload/build.ts"
   ],
   // The harness page and the adapter fixtures have their own DOM tsconfigs.
   // The harness build copies the devtools panel's source as an asset (its

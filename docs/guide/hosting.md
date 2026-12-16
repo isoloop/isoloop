@@ -12,6 +12,8 @@ Read it before deploying an app. In development, `@isoloop/vite` sends the heade
 2. The bootstrap `import()`s the isolate module at `manifest.src`. That URL can be on another origin, such as a CDN.
 3. The isolate replies `ready` within `heartbeat.readyTimeoutMs` (10 s by default), or it crashes with reason `ready_timeout`.
 
+An isolate's lazy `import()`s load in its worker too. In a Vite build, Vite preloads a lazy chunk's imports and CSS by adding `<link>` tags to the page. A worker has no page, so under `@isoloop/vite` a lazy `import()` that runs in a worker skips that step and loads the chunk, which imports what it needs as it runs. On the page, Vite preloads as usual.
+
 ## The bus worker and the contracts module
 
 The bus runs in its own worker, which the kernel starts before any isolate. It needs two URLs, given together:
@@ -58,7 +60,7 @@ Only one tab's bus owns the files. In a second tab, and where the browser has no
 | --- | --- | --- |
 | `worker-src` | `'self'` plus every origin that serves isolates or the contracts module | The bootstrap and the bus worker are same-origin module workers, and no `blob:` is needed. Firefox checks the static imports of a cross-origin isolate module against `worker-src`, not `script-src`, so an isolate with chunks fails to start without its origin here. |
 | `script-src` | `'self'` plus every origin that serves isolates or the contracts module | The bootstrap `import()`s isolate modules; the bus worker `import()`s the contracts. |
-| `connect-src` | The same origins as `script-src`, plus any API the isolates call | `fetch` from inside a worker. |
+| `connect-src` | The same origins as `script-src`, plus any API the isolates call | `fetch`, `WebSocket` and `EventSource` from inside a worker. Loading a module needs only `worker-src` and `script-src`; an origin needs `connect-src` only if code calls it this way. |
 | `style-src` | `'self'` | Stylesheets are adopted as `CSSStyleSheet` objects, which `'self'` allows. The page writes the `style` an isolate renders through the element's `style` object, and CSP doesn't govern that, so no `'unsafe-inline'` is needed. |
 
 That holds on a page with surfaces and with the devtools panel, which styles its own elements the same way. Styles your app's own code writes with `setAttribute('style', …)`, or in `<style>` elements, still need `'unsafe-inline'`.
@@ -119,6 +121,7 @@ Isolate modules on another origin load in CORS mode under either value, so the [
 - **A contracts module that fails to load isn't retried:** the bus fails and every isolate with it ([above](#the-bus-worker-and-the-contracts-module)).
 - **COEP `credentialless` doesn't isolate the page in Safari or Firefox for Android** ([above](#cross-origin-isolation)).
 - **The worker budget only warns.** It never blocks a spawn, and the right number depends on the device.
+- **CSS that an isolate's code imports isn't loaded.** A worker has no page to add a stylesheet to, so `import './panel.css'` in an isolate, or in a chunk it imports lazily, gives no styles. Pass the CSS to `ctx.styles` instead, as a string. With Vite, `import css from './panel.css?inline'` gives that string. Under `vite dev`, Vite adds imported CSS through `document`, so a headless isolate that imports CSS fails to load. A visual isolate that imports one stylesheet loads unstyled when the page's own dev server serves it. When its static imports bring in two or more, such as two components that each import a `.css` file, it fails to load. It also fails to load when another dev server serves it, such as a remote's. A remote built with Rsbuild behaves differently: see [Module Federation](module-federation.md#limits).
 
 ## See also
 

@@ -49,6 +49,8 @@ const app = createKernel({
 app.spawn({ id: 'engine', src: 'mf:engine/Engine.isolate' });
 ```
 
+**Guides:** [Source schemes and Module Federation](../guide/module-federation.md).
+
 ### `MfRemote`
 
 **Experimental.**
@@ -129,6 +131,8 @@ const remotes = createRemoteLoader({
 const mod = await remotes.load('engine/Engine');
 ```
 
+**Guides:** [Source schemes and Module Federation](../guide/module-federation.md).
+
 ### `defineMfLoader`
 
 **Experimental.**
@@ -163,6 +167,8 @@ export default defineMfLoader({
   },
 });
 ```
+
+**Guides:** [Source schemes and Module Federation](../guide/module-federation.md).
 
 ### `MfLoader`
 

@@ -18,8 +18,8 @@ Added 2026-11-20 as a note; given an id on 2026-11-24; grilled on 2026-12-04; do
 ## Decisions (2026-12-04, grilled; maintainer, yes to all)
 
 1. **M5b starts on the runner, not on the CI wiring.** M5b Delivery batching's spike measures with the gate runner on bench machine 1 once tasks 2–4 merge. The PR posting (task 5) is built beside the spike.
-2. **Runs happen on request.** Bench mode pauses the server's other containers and fixes the clock, so nothing starts a run on its own: no poller, no webhook, no nightly. The maintainer asks for a run ("run the gate on #NNN"); a fork copies the code to bench machine 1 (`git archive` and scp), switches bench mode on with a trap that switches it off, takes `~/bench/.lock`, runs, and copies the results back.
-3. **Results go back through `gh` on the dev machine.** The fork posts a `bench-gate` commit status and a comment on the PR. The bench server keeps holding no GitHub credentials; there is no results repo and no GitHub App.
+2. **Runs happen on request.** Bench mode pauses the server's other containers and fixes the clock, so nothing starts a run on its own: no poller, no webhook, no nightly. The maintainer asks for a run ("run the gate on #NNN"); the code is copied to bench machine 1 (`git archive` and scp), bench mode goes on with a trap that switches it off, the run takes `~/bench/.lock`, and the results are copied back.
+3. **Results go back through `gh` on the dev machine.** The dev machine posts a `bench-gate` commit status and a comment on the PR. The bench server keeps holding no GitHub credentials; there is no results repo and no GitHub App.
 4. **When it runs:** on PRs that touch the bus, the kernel or the render path (the PR says so, and the maintainer decides), on M5b's prototypes, and before each minor release next to jsbench and plant-bench. The `bench` job on GitHub's runners stays on every PR, report only.
 5. **The gated benches:** the `bench/` set CI already runs (throughput, click-to-paint, memory, codec, pools) on Chromium, Firefox and WebKit, within 45 minutes a run. plant-bench and jsbench stay per-minor release runs, by hand, reported only, and the hidden-tab check (`bench/hidden-tab`, three browsers by hand on the maintainer's word) joins them; they aren't part of the gate.
 6. **What fails:** a regression against the baseline. Each [design §9](../design/system-design.md#9-performance-budgets) budget is shown as met or not met and fails nothing until a release first meets it; from then on it's a floor that fails. (The throughput budget of ≥ 50k records/s isn't met today, which is what M5b looks into.)
@@ -29,7 +29,7 @@ Added 2026-11-20 as a note; given an id on 2026-11-24; grilled on 2026-12-04; do
 10. **Device class:** one for now, the base profile: 4 pinned cores (`--cpuset-cpus=2,4,6,8`) at 2.0 GHz in bench mode. jsbench's two-core and quota profiles are added later as named classes if M5b or M10 needs them. The browsers come from the official Playwright image at the exact version in the lockfile; a Playwright bump re-records the baseline in the same PR.
 11. **Run safety:** dependencies install in one container step; the bench then runs with `--network none` and no token mounted, on the PR's exact head SHA, which the comment records.
 12. **How results read:** plain ops/s (or ms, or MB) first, then the budget, the change against the baseline, and the native ratio last. The ratio is reported, never asserted. Neutral wording, whichever way a figure goes.
-13. **Accepting a regression:** the maintainer accepts it in the same place they ask for runs, the session that runs the gate, naming the metric and the reason; the session sets the status to green and the comment records "accepted by the maintainer: <reason>", so the PR keeps the reason. The PR's figures don't become a baseline; baselines move only at releases.
+13. **Accepting a regression:** the maintainer accepts it in the same place they ask for runs, where the gate is run, naming the metric and the reason; the status is then set to green and the comment records "accepted by the maintainer: <reason>", so the PR keeps the reason. The PR's figures don't become a baseline; baselines move only at releases.
 14. **Docs:** `bench/README.md` (how a run starts, how to read the comment, a run by hand on bench machine 1, re-recording a baseline) and a two-line pointer in `CONTRIBUTING.md`. Nothing on the public docs site.
 15. **No ADR:** the trigger no longer touches CI security, so these decisions live here and in the [history](history.md).
 16. **A crash fails the gate:** a gated bench that crashes in any round fails the gate, shown as crashed in round N, apart from regressions. (Added 2026-12-04, Q18.)
@@ -38,15 +38,15 @@ Added 2026-11-20 as a note; given an id on 2026-11-24; grilled on 2026-12-04; do
 
 ## Tasks
 
-| # | Task | Built by | Status |
-| --- | --- | --- | --- |
-| 1 | This plan, the history entry, and the roadmap, plans index and M5b wording | the session that ran the grill; maintainer review on the PR | Done, #574 39e42ea |
-| 2 | Gate runner `bench/gate/`: the gated benches in the pinned Playwright image, 5 rounds, median and spread, JSON out; `server-run.sh` with bench mode, the trap, the lock and `--network none` | fork | Done, #575 3e60377 |
-| 3 | Budgets and compare: `bench/gate/budgets.json`, the baseline comparison, pass or fail, the comment's markdown | Sonnet agent | Done, #576 6e8c9ae |
-| 4 | Baseline on `v0.2.0`, recorded on bench machine 1 | fork (bench run) | Done, #579 2cc27c0 |
-| 5 | Post script: the `bench-gate` status and the PR comment through `gh` | Sonnet agent | Done, #578 b53553f |
-| 6 | Docs: `bench/README.md` and the `CONTRIBUTING.md` pointer | Sonnet agent | Done, #577 96d4ea3 |
-| 7 | First gate run on a real PR | fork | Done, #581 eef47dd |
+| # | Task | Status |
+| --- | --- | --- |
+| 1 | This plan, the history entry, and the roadmap, plans index and M5b wording | Done, #574 39e42ea (maintainer review on the PR) |
+| 2 | Gate runner `bench/gate/`: the gated benches in the pinned Playwright image, 5 rounds, median and spread, JSON out; `server-run.sh` with bench mode, the trap, the lock and `--network none` | Done, #575 3e60377 |
+| 3 | Budgets and compare: `bench/gate/budgets.json`, the baseline comparison, pass or fail, the comment's markdown | Done, #576 6e8c9ae |
+| 4 | Baseline on `v0.2.0`, recorded on bench machine 1 | Done, #579 2cc27c0 |
+| 5 | Post script: the `bench-gate` status and the PR comment through `gh` | Done, #578 b53553f |
+| 6 | Docs: `bench/README.md` and the `CONTRIBUTING.md` pointer | Done, #577 96d4ea3 |
+| 7 | First gate run on a real PR | Done, #581 eef47dd |
 
 M5b Delivery batching can start once tasks 2–4 merge.
 

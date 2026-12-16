@@ -12,6 +12,17 @@
 // (b) a change under docs/ or to TSDoc in its src/, and (c) a "Site impact:"
 // other than `none`. The changed declarations go to the job summary.
 //
+// A sync of `main` into a milestone branch (scripts/ci/sync-check.ts, ADR 0029,
+// decision 8) needs none of (a) to (c): each change in it passed this check on
+// its own PR into `main`, and the changesets that came with them may already be
+// consumed by a version PR there. With the maintainer's `sync-resolved` label,
+// in the event that adds it, a sync with a resolved conflict is asked for
+// nothing either, the resolution's own API changes included: the maintainer
+// reads the resolution for them first. The workflow says so with SYNC=true, from
+// `main`'s copy of the sync check. The declarations are still compared and
+// listed, and a guide naming a removed export still fails it: that can come
+// from the merge itself.
+//
 // It also compares the dist JS, without tsdown's `// src/<path>` comments.
 // When a package's JS changed and no changeset in the PR bumps it, the summary
 // says so: a notice, not a failure, since a refactor may change output on
@@ -28,7 +39,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { checkRemovedNames } from '../docs/markdown.ts';
-import { parseSiteImpact } from './site-impact-parse.ts';
+import { parseSiteImpact, type SiteImpact } from './site-impact-parse.ts';
 import { prBody } from './site-impact.ts';
 
 const sh = (cwd: string, cmd: string, args: string[]): string =>
@@ -421,6 +432,31 @@ function documented(root: string, base: string, pkgDir: string): boolean {
   return diff.split('\n').some((l) => /^\+(?!\+\+)\s*(\/\*\*|\*(?!\/))/.test(l));
 }
 
+export interface Requirement {
+  okBump: boolean;
+  okDocs: boolean;
+  okImpact: boolean;
+}
+
+/**
+ * What a package whose declarations changed needs: a changeset bumping it at
+ * least `minor`, docs, and a Site impact other than `none`. A sync of `main`
+ * needs none of them.
+ */
+export function requirements(input: {
+  level: string | undefined;
+  documented: boolean;
+  impact: SiteImpact;
+  sync: boolean;
+}): Requirement {
+  if (input.sync) return { okBump: true, okDocs: true, okImpact: true };
+  return {
+    okBump: input.level === 'minor' || input.level === 'major',
+    okDocs: input.documented,
+    okImpact: input.impact.ok && input.impact.value !== 'none',
+  };
+}
+
 function main(): void {
   const root = process.cwd();
   const summaryFile = process.env['GITHUB_STEP_SUMMARY'];
@@ -488,22 +524,28 @@ function main(): void {
     const stale = guidesNaming(root, gone);
 
     const impact = parseSiteImpact(prBody());
+    const sync = process.env['SYNC'] === 'true';
     let failed = false;
     say('## API check\n\nThe public API changed:');
+    if (sync)
+      say(
+        '\nThis PR merges `main` into a milestone branch and nothing else: each change below passed this check on its PR into `main`, so it needs no changeset, docs or Site impact here.',
+      );
     for (const c of changes) {
       const level = bumped.get(c.name);
-      const okBump = level === 'minor' || level === 'major';
-      const okDocs = documented(root, base, dirs.get(c.name) ?? '');
-      const okImpact = impact.ok && impact.value !== 'none';
+      const okDocs = sync || documented(root, base, dirs.get(c.name) ?? '');
+      const { okBump, okImpact } = requirements({ level, documented: okDocs, impact, sync });
       failed ||= !okBump || !okDocs || !okImpact;
       say(`\n### \`${c.name}\`\n`);
-      say(
-        `- ${mark(okBump)} a changeset bumping it at least \`minor\` (found: ${level ?? 'none'})`,
-      );
-      say(`- ${mark(okDocs)} a change under \`docs/\` or to TSDoc in its \`src/\``);
-      say(
-        `- ${mark(okImpact)} \`Site impact:\` other than \`none\` (found: ${impact.ok ? impact.value : 'missing or invalid'})`,
-      );
+      if (!sync) {
+        say(
+          `- ${mark(okBump)} a changeset bumping it at least \`minor\` (found: ${level ?? 'none'})`,
+        );
+        say(`- ${mark(okDocs)} a change under \`docs/\` or to TSDoc in its \`src/\``);
+        say(
+          `- ${mark(okImpact)} \`Site impact:\` other than \`none\` (found: ${impact.ok ? impact.value : 'missing or invalid'})`,
+        );
+      }
       say('\n```diff');
       for (const s of c.removed) say(`- ${s}`);
       for (const s of c.added) say(`+ ${s}`);

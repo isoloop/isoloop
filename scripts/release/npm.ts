@@ -12,6 +12,7 @@ export const text = (v: unknown): string => (typeof v === 'string' ? v : '');
 
 /** The public registry's answers, as a seam for the tests. */
 export interface Npm {
+  /** `undefined` when npm answers 404: the package isn't on npm at all. */
   packument(name: string): Promise<unknown>;
   /** `undefined` when the version has no attestations. */
   attestations(name: string, version: string): Promise<unknown>;
@@ -22,6 +23,7 @@ export const npm: Npm = {
     const response = await fetch(`${REGISTRY}/${name.replace('/', '%2f')}`, {
       headers: { accept: 'application/vnd.npm.install-v1+json', 'cache-control': 'no-cache' },
     });
+    if (response.status === 404) return undefined;
     if (!response.ok) throw new Error(`npm answered ${response.status} for ${name}`);
     const body: unknown = await response.json();
     return body;

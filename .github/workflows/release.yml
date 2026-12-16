@@ -2,7 +2,7 @@
 #
 # - dry-run (the default): the checks (reported), full CI, the tarballs, their
 #   shasums and the notes. No OIDC token, no environment, nothing written.
-# - stage: the same on main or release/0.1 (scripts/release/rules.ts,
+# - stage: the same on main or release/0.2 (scripts/release/rules.ts,
 #   RELEASE_BRANCHES), then stages the tarballs on npm. The maintainer
 #   approves them there with 2FA; nothing is published from here.
 # - finish: takes a stage run's id, checks that all of it is on npm as staged,
@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'dry-run, stage or finish (stage and finish: main or release/0.1 only)'
+        description: 'dry-run, stage or finish (stage and finish: main or release/0.2 only)'
         type: choice
         options: [dry-run, stage, finish]
         default: dry-run
@@ -105,7 +105,7 @@ jobs:
 
   stage:
     needs: [verify, build]
-    if: inputs.mode == 'stage' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/0.1')
+    if: inputs.mode == 'stage' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/0.2')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: npm
@@ -186,7 +186,14 @@ jobs:
                 'length == 1 and .[0].name == $name and .[0].version == $version and .[0].publishConfig == null' > /dev/null ||
               refuse "$file isn't a plain $name@$VERSION"
 
-            packument=$(curl -fsS --retry 3 -H 'accept: application/vnd.npm.install-v1+json' "$registry/${name/\//%2f}")
+            # A 404 is a missed step, not a network error. The body goes to a file,
+            # which curl truncates on each retry, so a 5xx body never precedes the 200's.
+            body=$(mktemp)
+            status=$(curl -sS --retry 3 -o "$body" -w '%{http_code}' -H 'accept: application/vnd.npm.install-v1+json' "$registry/${name/\//%2f}")
+            packument=$(< "$body")
+            [ "$status" != 404 ] ||
+              refuse "$name isn't on npm: publish its placeholder and add its trust entry first (CONTRIBUTING, Adding a package)"
+            [ "$status" = 200 ] || refuse "npm answered $status for $name"
             jq -e --arg version "$VERSION" '.versions[$version] == null' <<< "$packument" > /dev/null ||
               refuse "$name@$VERSION is already on npm"
             jq -e --arg tag "$TAG" --arg before "$before" '(.["dist-tags"][$tag] // "-") == $before' <<< "$packument" > /dev/null ||
@@ -267,7 +274,7 @@ jobs:
   # Its own job: no checkout, so the write token meets no repo code.
   finish:
     needs: finish-check
-    if: inputs.mode == 'finish' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/0.1')
+    if: inputs.mode == 'finish' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/release/0.2')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

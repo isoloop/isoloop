@@ -68,6 +68,19 @@ const variants: Variant[] = [
 ];
 
 describe('stop, then spawn the same id at once', () => {
+  it('right after createKernel, before the bus loads its contracts: the new instance keeps its bus connection (#648)', async () => {
+    const { kernel, seen, state } = setup();
+    // A spawn, a stop and a spawn in one task, as React's StrictMode runs an effect twice.
+    kernel.spawn({ id: 'X', src, grants: ALL, config: { instance: 'a' } });
+    void kernel.stop('X');
+    kernel.spawn({ id: 'X', src, grants: ALL, config: { instance: 'b' } });
+    await until(() => seen('b'));
+    await kernel.publish(count, 1);
+    await until(() => seen('b')?.length === 1);
+    expect(seen('b')).toEqual([1]);
+    expect(state('X')).toBe('running');
+  });
+
   it.for(variants)(
     '$name: the new instance keeps its subscription',
     async ({ pool, neighbour, visual }) => {

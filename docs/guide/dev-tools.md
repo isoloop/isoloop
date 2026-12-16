@@ -231,7 +231,7 @@ Add the topic to the contracts, list it in `agents.expose`, and give the isolate
 
 ## Limits
 
-- **It's `@experimental` in 0.1:** `kernel.inspect()`, the `inspect` grant and `ctx.inspector`, and `@isoloop/devtools`.
+- **It's `@experimental`:** `kernel.inspect()`, the `inspect` grant and `ctx.inspector`, and `@isoloop/devtools`.
 - **A tool costs a worker.** It adds CPU, memory and start-up time, so spawn it in development only.
 - **No production gate.** Nothing stops a production build from including a dev tool, and the controls work wherever the grant is held ([inspection guide](inspection.md#controls)).
 - **A tap is a sample,** capped per second, and a record is a preview of at most 2,048 characters.

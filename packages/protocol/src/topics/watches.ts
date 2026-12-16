@@ -11,8 +11,12 @@
  *   with `more` are applied and wait, and `onView` runs once, after the part
  *   without it (points 13 and 18).
  * - Once every local `onView` has settled, the view's `seen` goes out: at once
- *   when the view came less than one commit interval after the one before (a
- *   burst), otherwise in the next `commits` (points 21 and 22).
+ *   when the view is a burst, otherwise in the next `commits` (points 21 and
+ *   22). A view is a burst when it came less than one commit interval after
+ *   the one before, or within one frame (`FRAME_MS`, capped at the interval)
+ *   of the topic's last `seen` going out: the bus had it waiting for that
+ *   `seen`. Without the second test, a burst whose second view came one
+ *   interval late stayed at one view per interval to its end.
  * - A change in the union of keys sends a new `watch`, with `have`. The bus
  *   numbers the new watch's views from 1 again, so the topic's `seen` not yet
  *   sent is dropped first, and views of the replaced watch still on their
@@ -73,6 +77,11 @@ export type WatchMember = object | string | number;
 export const MEMBER_DEADLINE_MS = 100;
 /** How long a member's keys stay in the union after it leaves. @internal */
 export const LEAVE_GRACE_MS = 5_000;
+/**
+ * A view this soon after the topic's last `seen` went out is a burst: the bus
+ * had it waiting. One frame; capped at the commit interval.
+ */
+const FRAME_MS = 16;
 
 type Local = {
   keys: ReadonlySet<WatchKey> | undefined;
@@ -131,6 +140,8 @@ type Watched = {
   queue: Item[];
   running: boolean;
   lastViewAt: number | undefined;
+  /** When the topic's last `seen` went out, for the burst rule. */
+  seenAt: number | undefined;
   rewatchQueued: boolean;
 };
 
@@ -156,7 +167,10 @@ export type WatchesOptions = {
   now: () => number;
   /** An error, with the member it belongs to; no member for the implicit one or the whole connection. */
   onError: (err: unknown, member?: WatchMember) => void;
-  /** `KernelConfig.bus.commitIntervalMs`: a view less than this after the one before is a burst. */
+  /**
+   * `KernelConfig.bus.commitIntervalMs`: a view less than this after the one
+   * before is a burst, as is one within a frame of the topic's last `seen`.
+   */
   intervalMs: number;
   /** Sends pending commits and `seen` now: the burst rule. */
   flushNow: () => void;
@@ -589,7 +603,9 @@ export function createWatches(o: WatchesOptions): Watches {
       }
       w.parts = undefined;
       const burst =
-        o.intervalMs === 0 || (w.lastViewAt !== undefined && t - w.lastViewAt < o.intervalMs);
+        o.intervalMs === 0 ||
+        (w.lastViewAt !== undefined && t - w.lastViewAt < o.intervalMs) ||
+        (w.seenAt !== undefined && t - w.seenAt < Math.min(FRAME_MS, o.intervalMs));
       w.lastViewAt = t;
       if (current) w.snapped = true;
       w.queue.push({ changed, vseq: current ? msg.p.vseq : undefined, burst, gen: w.gen });
@@ -603,6 +619,7 @@ export function createWatches(o: WatchesOptions): Watches {
         w.owed = 0;
         w.parts = undefined;
         w.lastViewAt = undefined;
+        w.seenAt = undefined;
         if (w.locals.size === 0) continue;
         // The new bus has lost the members: their joins go first (point 44).
         const join = o.members?.join;
@@ -622,6 +639,11 @@ export function createWatches(o: WatchesOptions): Watches {
 
     takeSeen() {
       const out = [...seen].map(([topic, vseq]) => ({ topic, vseq }));
+      const at = o.now();
+      for (const topic of seen.keys()) {
+        const w = topics.get(topic);
+        if (w) w.seenAt = at;
+      }
       seen.clear();
       return out;
     },
@@ -645,6 +667,7 @@ function newWatched(topic: string): Watched {
     queue: [],
     running: false,
     lastViewAt: undefined,
+    seenAt: undefined,
     rewatchQueued: false,
   };
 }

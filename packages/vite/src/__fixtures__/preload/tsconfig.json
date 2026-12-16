@@ -1,0 +1,16 @@
+{
+  // The fixture app of the preload browser suite: the app runs on a page
+  // and in workers, so this has the DOM lib; the global setup that builds
+  // and serves it runs in Node. Preact is the newest major, as the build
+  // resolves it. The suite itself is in the root tsconfig.
+  "extends": "../../../../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "paths": {
+      "preact": ["../../../../preact/node_modules/preact11"],
+      "preact/*": ["../../../../preact/node_modules/preact11/*"]
+    }
+  },
+  "include": ["."]
+}

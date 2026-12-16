@@ -6,13 +6,20 @@
 #   edit that changes no fact);
 # - every rule id and alias on the base is still there on the PR, unless the
 #   PR is labelled `rules-moved` (rules moving to another registry).
+# A sync of main into a milestone branch (ADR 0029, decision 8) is checked as
+# if it had both labels: main's ADR and rules changes were paired, labels
+# included, on their own PRs. With the maintainer's `sync-resolved` label, in
+# the event that adds it, a sync with a resolved conflict is waived too, unless
+# the resolution touches docs/adr/ or .archeion/. The rest of `archeion check`
+# still runs in ci.yml.
 # Its own workflow, like changeset.yml, so adding or removing a label re-runs
 # only this check. ci.yml runs the rest of `archeion check` on every PR.
 name: Rules
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    # `edited` for a retarget: a sync stops being one when its base changes.
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
 
 permissions:
   contents: read
@@ -36,13 +43,34 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Is this a sync of main into a milestone branch?
+        id: sync
+        if: startsWith(github.base_ref, 'milestone/')
+        # main's copy of scripts/ci/sync-check.ts, so a PR can't change the
+        # script it's judged by (this YAML still comes from the PR). Without
+        # it, or without main, the PR isn't treated as a sync.
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EVENT_ACTION: ${{ github.event.action }}
+          EVENT_LABEL: ${{ github.event.label.name }}
+        run: |
+          git fetch --no-tags --quiet origin +refs/heads/main:refs/remotes/origin/main || true
+          if git show refs/remotes/origin/main:scripts/ci/sync-check.ts > "$RUNNER_TEMP/sync-check.ts"; then
+            node "$RUNNER_TEMP/sync-check.ts"
+          else
+            echo "main has no sync check: not a sync."
+            echo "kind=none" >> "$GITHUB_OUTPUT"
+          fi
       - name: ADR changes come with rules changes; no rule id removed
         run: |
           flags=(--base "origin/$BASE_REF")
-          if [ "$NO_RULES" = true ]; then flags+=(--no-rules); fi
-          if [ "$RULES_MOVED" = true ]; then flags+=(--rules-moved); fi
+          if [ "$NO_RULES" = true ] || [ "$WAIVED" = true ]; then flags+=(--no-rules); fi
+          if [ "$RULES_MOVED" = true ] || [ "$WAIVED" = true ]; then flags+=(--rules-moved); fi
           pnpm rules:check "${flags[@]}"
         env:
           BASE_REF: ${{ github.base_ref }}
           NO_RULES: ${{ contains(github.event.pull_request.labels.*.name, 'no-rules') }}
           RULES_MOVED: ${{ contains(github.event.pull_request.labels.*.name, 'rules-moved') }}
+          WAIVED: ${{ steps.sync.outputs.rules }}
