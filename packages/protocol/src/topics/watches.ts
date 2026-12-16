@@ -59,9 +59,9 @@ export type WatchOptions = {
  * per key the watch reads, `changed` the keys added, updated or cleared since
  * the last call. Treat both as read-only; with the kernel's `dev: true` the
  * values are frozen deeply, so a change throws in strict code. Only plain
- * objects and arrays are frozen, and what a `Map` or `Set` holds, keys
- * included: the `Map` or `Set` itself still changes through `set`, `add`,
- * `delete` and `clear`. Typed arrays, `ArrayBuffer`, `Date`, `RegExp` and other
+ * objects and arrays are frozen, including the plain objects and arrays a
+ * `Map` or `Set` holds, keys included: the `Map` or `Set` itself still changes
+ * through `set`, `add`, `delete` and `clear`. Typed arrays, `ArrayBuffer`, `Date`, `RegExp` and other
  * objects are not frozen, nor is an `Error`, nor what its `cause` holds. The
  * next view waits until this returns, or until its promise settles.
  * @experimental

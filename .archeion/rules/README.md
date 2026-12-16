@@ -4386,7 +4386,7 @@ History:
 
 - **Code:** `packages/protocol/src/topics/freeze.ts`, `packages/runtime/src/bus/bus-client.ts`, `packages/host/src/bus/controller.ts`
 - **Related:** `watch.current-value`, `watch.pool-values-frozen`, `watch.dev-values-frozen`
-- **Why:** Dev freezing walks into `Map` and `Set` entries, so an object kept in a `Map`, a common shape for keyed state, can't be changed in place (points 6 and 40).
+- **Why:** With dev freezing in every placement, a mutation shows up in dev before the isolate moves into a pool; the walk also goes into `Map` and `Set` entries, so an object kept in a `Map` can't be changed in place (points 6 and 40).
 
 History:
 
@@ -4395,7 +4395,7 @@ History:
 - 2026-12-04 · shipped · [v0.2.0](https://github.com/isoloop/isoloop/releases/tag/v0.2.0) · First released in 0.2.0.
 - 2026-12-07 · amended · [ADR 0023 · Semantics](../../docs/adr/0023-watchers.md#semantics) · With dev freezing in every placement, a mutation shows up as an error in dev before the isolate moves into a pool (point 40). Before: A watcher's values go through the same codec and checks as a delivered record, and aren't frozen; treat them as read-only.
 - 2026-12-07 · built · [#619](https://github.com/isoloop/isoloop/issues/619) · The deep-freeze helper, used in dev by the isolate client and the host.
-- 2026-12-16 · amended · [ADR 0023 · Semantics](../../docs/adr/0023-watchers.md#semantics) · Dev freezing walks into `Map` and `Set` entries, so an object kept in a `Map`, a common shape for keyed state, can't be changed in place (points 6 and 40). Before: A watcher's values go through the same codec and checks as a delivered record. With the kernel's `dev: true`, plain objects and arrays are frozen deeply, so a change throws in strict code; typed arrays, `DataView`, `ArrayBuffer`, `Map`, `Set`, `Date` and other class instances are left as they are. Outside dev nothing is frozen, so treat values as read-only.
+- 2026-12-16 · amended · [ADR 0023 · Semantics](../../docs/adr/0023-watchers.md#semantics) · With dev freezing in every placement, a mutation shows up in dev before the isolate moves into a pool; the walk also goes into `Map` and `Set` entries, so an object kept in a `Map` can't be changed in place (points 6 and 40). Before: A watcher's values go through the same codec and checks as a delivered record. With the kernel's `dev: true`, plain objects and arrays are frozen deeply, so a change throws in strict code; typed arrays, `DataView`, `ArrayBuffer`, `Map`, `Set`, `Date` and other class instances are left as they are. Outside dev nothing is frozen, so treat values as read-only.
 - 2026-12-16 · built · [#722](https://github.com/isoloop/isoloop/issues/722) · `deepFreeze` enters each `Map` and `Set` once and freezes what it holds.
 
 ### `watch.bus-watch`

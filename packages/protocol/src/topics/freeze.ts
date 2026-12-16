@@ -12,8 +12,9 @@
  * already frozen and enters each `Map` or `Set` once, which makes it safe on
  * cycles.
  *
- * Only plain objects and arrays, and what `Map`s and `Set`s hold, are frozen;
- * anything else is left as it is, with no copy made. Typed arrays and
+ * Only plain objects and arrays are frozen, including the plain objects and
+ * arrays that `Map`s and `Set`s hold; anything else is left as it is, with no
+ * copy made. Typed arrays and
  * `DataView` (`ArrayBuffer.isView`) are skipped, since `Object.freeze` throws
  * on a typed array that isn't empty. `ArrayBuffer`, `Date`, `RegExp`, `Blob`,
  * `File` and other objects are not frozen, nor is an `Error`, nor what its
