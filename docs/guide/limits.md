@@ -132,7 +132,7 @@ A [watcher](watchers.md) (`useWatch`, `ctx.bus.watch`, `kernel.watch`, `@experim
 - **In a pool, watched values are frozen,** and everywhere with `dev: true`. Code that changes one throws in strict code, so an isolate that changed a watched value in its own worker breaks when it moves into a pool. Freezing takes time on every view, more for values that hold more objects.
 - **Some values still change in a pool:** typed arrays, `DataView`, `ArrayBuffer`, `Date`, `RegExp`, an `Error`, and a `Map` or `Set` through its own methods. A member that changes one changes it for the other members ([read-only values](watchers.md#watching-in-a-component)).
 - **A slow pool member misses views.** One that takes more than 100 ms on a view is skipped, and gets one view with every key that changed once it's done.
-- **The first wake after a bus restart reads the log.** A woken isolate's snapshot costs at most the topic's keys plus the records published since the topic's last snapshot, but a restarted bus has kept nothing, so the first snapshot of each topic reads its whole retained log once.
+- **The first snapshot of a topic after a bus restart reads the log.** A woken isolate's snapshot costs at most the topic's keys plus the records published since the topic's last snapshot, but a restarted bus has kept nothing, so the first snapshot of each topic reads its whole retained log once.
 
 ## Browsers and the first paint
 

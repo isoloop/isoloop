@@ -97,7 +97,7 @@ The Messages tab shows the records your app publishes, as they are appended to t
 - the time, topic, offset and key (the Time, Offset, Key and Size columns have a fixed width);
 - the producer;
 - the value's size;
-- the value as a coloured one-line preview (the value arrives cut at 2,048 characters; the Value panel shows all of that).
+- the value as a coloured one-line preview of its first 240 characters. The panel receives at most the first 2,048 characters of a value, and the Value panel shows those in full.
 
 Click a row, or its chevron, to open it into two panels: **Value** (indented and coloured) and **Record** (the exact time, topic, offset, key, producer, size and the request that produced it, if any). Each has a Copy button; the page does the copying, since the panel's worker has no clipboard.
 
