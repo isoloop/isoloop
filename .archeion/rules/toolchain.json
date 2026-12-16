@@ -1865,7 +1865,7 @@
   },
   {
     "id": "tool.code-pr-verification",
-    "statement": "A code PR, into `main` or a milestone branch, merges only after independent verification at its head commit, and merges at that commit (`--match-head-commit`). A sync of `main` into a milestone branch is the exception. On a code PR into `main`, clean merges of `main` and date-only commits after the verification keep it, once a narrow check passes. Task PRs into a milestone branch, until that case is decided, and backports into `release/0.N` need a new verification for any commit after it.",
+    "statement": "A code PR, into `main` or a milestone branch, merges only after independent verification at its head commit, and merges at that commit (`--match-head-commit`). A sync of `main` into a milestone branch is the exception. On a code PR into `main`, clean merges of `main` and date-only commits after the verification keep it, once a narrow check passes. Task PRs into a milestone branch, until that case is decided, and backports into `release/0.N` need a new verification for any commit after the verification.",
     "status": "active",
     "repo": true,
     "related": [
@@ -1960,7 +1960,7 @@
   },
   {
     "id": "tool.verification-narrow-check",
-    "statement": "Before a code PR into `main` merges at a head later than its verified one, someone other than the author walks every commit in between: each is a clean merge of `main` or a date-only commit, judged against its own first parent. On the head being merged, every date the date-only commits set equals the UTC day of the merge, and every check is green; a merge on a later day sets the dates and runs the check again. A conflicting merge, in the generated rules README too, or any other commit needs a new verification. Before the merge, a comment on the PR names the verified head, the head being merged, and that the check passed.",
+    "statement": "Before a code PR into `main` merges at a head later than its verified one, someone other than the author walks the branch's own commits in between (first parents): each is a clean merge of `main` or a date-only commit, judged against its own first parent. On the head being merged, every date the date-only commits set equals the UTC day of the merge, and every check is green; a merge on a later day sets the dates and runs the check again. A PR whose plan or body says events carry the merge day, and that has no date-only commit for that day, doesn't pass. A conflicting merge, in the generated rules README too, or any other commit needs a new verification. Before the merge, a comment on the PR names the verified head, the head being merged, and that the check passed.",
     "status": "active",
     "repo": true,
     "related": [
@@ -1987,7 +1987,7 @@
   },
   {
     "id": "tool.review-later-head",
-    "statement": "On a PR the maintainer reviews, the maintainer's word given at one head covers a later head that differs from it only by clean merges of `main` and date-only commits that passed the narrow check; the PR comment before the merge also names the head the word was given at. Any other commit after the word goes back to the maintainer. This concerns the review of a PR only, not gate 3, tags, releases or `steward-override`.",
+    "statement": "On a code PR into `main` that the maintainer reviews, the maintainer's word given at one head covers a later head that differs from it only by clean merges of `main` and date-only commits that passed the narrow check; the PR comment before the merge also names the head the word was given at. Any other commit after the word goes back to the maintainer. This concerns the review of a PR only, not gate 3, tags, releases or `steward-override`.",
     "status": "active",
     "repo": true,
     "related": ["tool.code-pr-verification", "tool.verification-narrow-check"],
