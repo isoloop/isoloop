@@ -65,6 +65,7 @@ export default {
           }
         }
         const held = inMap(first);
+        const mapY: unknown = held ? Reflect.get(held, 'y') : undefined;
         let mapFrozen: boolean | undefined;
         let mapMutateThrew: boolean | undefined;
         if (c.mutateMap && held) {
@@ -85,7 +86,7 @@ export default {
           entries,
           ...(frozen === undefined ? {} : { frozen, mutateThrew }),
           ...(mapFrozen === undefined ? {} : { mapFrozen, mapMutateThrew }),
-          ...(held ? { mapY: Reflect.get(held, 'y') } : {}),
+          ...(held ? { mapY } : {}),
         });
         // Never settles after its first view: the hub skips it at the deadline.
         if (c.slow && calls > 1) return new Promise(() => {});

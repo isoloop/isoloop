@@ -148,6 +148,8 @@ type Watched = {
   /** When the topic's last `seen` went out, for the burst rule. */
   seenAt: number | undefined;
   rewatchQueued: boolean;
+  /** Joins sent and not answered yet: the topic stays while one may still add a local. */
+  pending: number;
 };
 
 /**
@@ -449,7 +451,7 @@ export function createWatches(o: WatchesOptions): Watches {
 
   /** The topic has no watch left: it's dropped, and the bus told. */
   const dropTopic = (w: Watched): void => {
-    if (topics.get(w.topic) !== w) return;
+    if (topics.get(w.topic) !== w || w.pending > 0) return;
     topics.delete(w.topic);
     seen.delete(w.topic);
     if (w.gen > 0) o.send({ v: 1, t: 'unwatch', p: { topic: w.topic } });
@@ -531,17 +533,19 @@ export function createWatches(o: WatchesOptions): Watches {
       } else {
         // Served only once the bus accepts the member's join (point 37).
         const keys = keysOf([...(mine.groups.get(member)?.locals ?? []), local]);
+        mine.pending++;
         void join(member, topic, keys ? [...keys] : undefined).then((r) => {
+          mine.pending--;
           if (topics.get(topic) !== mine) return;
           if (!r.ok) {
             if (!cancelled) o.onError(new BusError(r.error), member);
-            if (mine.locals.size === 0 && mine.gen === 0) topics.delete(topic);
+            if (mine.locals.size === 0) dropTopic(mine);
             return;
           }
           if (cancelled) {
             // Accepted after it ended: the bus holds a join with nothing behind it.
             if (!mine.groups.has(member)) o.members?.leave?.(member, topic);
-            if (mine.locals.size === 0 && mine.gen === 0) topics.delete(topic);
+            if (mine.locals.size === 0) dropTopic(mine);
             return;
           }
           mine.joined.set(member, keys ?? ALL);
@@ -674,6 +678,7 @@ function newWatched(topic: string): Watched {
     lastViewAt: undefined,
     seenAt: undefined,
     rewatchQueued: false,
+    pending: 0,
   };
 }
 
