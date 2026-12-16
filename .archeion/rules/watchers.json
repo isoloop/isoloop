@@ -805,6 +805,12 @@
         "date": "2026-12-16",
         "ref": "adr/0023#when-seen-is-sent",
         "why": "A burst whose second view came one commit interval or more after its first stayed at about one view per interval to its end, and on a port that only watches it always did."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-16",
+        "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
+        "why": "Point 39's \"about 10 views a second\" for a headless member beside a skipped one was this stuck burst, not the deadline, so that member also gets one view per settled `onView`."
       }
     ]
   },

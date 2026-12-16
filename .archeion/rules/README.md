@@ -4633,11 +4633,12 @@ History:
 
 - **Code:** `packages/protocol/src/topics/watches.ts`
 - **Related:** `watch.burst-rule`, `watch.fixed-constants`, `watch.one-view-in-flight`
-- **Why:** A burst whose second view came one commit interval or more after its first stayed at about one view per interval to its end, and on a port that only watches it always did.
+- **Why:** Point 39's "about 10 views a second" for a headless member beside a skipped one was this stuck burst, not the deadline, so that member also gets one view per settled `onView`.
 
 History:
 
 - 2026-12-16 · decided · [ADR 0023 · When seen is sent](../../docs/adr/0023-watchers.md#when-seen-is-sent) · A burst whose second view came one commit interval or more after its first stayed at about one view per interval to its end, and on a port that only watches it always did.
+- 2026-12-16 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · Point 39's "about 10 views a second" for a headless member beside a skipped one was this stuck burst, not the deadline, so that member also gets one view per settled `onView`.
 
 ### `watch.reattach-have`
 
