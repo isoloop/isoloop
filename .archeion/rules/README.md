@@ -5659,7 +5659,11 @@ Tools, source layout, checks and the repo's own process. Prefix `tool`.
 | `tool.milestone-ruleset` | Two rulesets cover `milestone/*`. `milestone/*`, with no bypass, requires a PR, blocks force-pushes, requires `main`'s checks (not enforced when a branch is created), and allows squash and merge commits. `milestone/* deletion` only blocks deletion, with an admin bypass. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
 | `tool.ci-push-milestone` | Pushes to `milestone/*` branches run `check` and `cli-node24`, as pushes to `main` do. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
 | `tool.milestone-task-prs` | A task PR into a milestone branch runs every check a PR into `main` runs, has its own changeset, and is squash-merged. Syncs of `main` and a sync's conflict PR merge into the branch with a merge commit instead. The changesets are proofread together in the release round. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
-| `tool.code-pr-verification` | A code PR, into `main` or a milestone branch, merges only after independent verification at its head commit, and merges at that commit (`--match-head-commit`). A sync of `main` into a milestone branch is the exception. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
+| `tool.code-pr-verification` | A code PR, into `main` or a milestone branch, merges only after independent verification at its head commit, and merges at that commit (`--match-head-commit`). A sync of `main` into a milestone branch is the exception. On a code PR into `main`, clean merges of `main` and date-only commits after the verification keep it, once a narrow check passes. Task PRs into a milestone branch, until that case is decided, and backports into `release/0.N` need a new verification for any commit after it. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
+| `tool.verification-clean-merge` | On a code PR into `main`, a merge commit of `main` made after the verification keeps it once every check is green on the new head, if the merge is clean: its files are exactly what `git merge-tree` writes for its two parents, with no conflicts and no hand edits. Someone other than the author runs the test. A rebase or a force-push needs a new verification. |  | active, repo | in force since [#724](https://github.com/isoloop/isoloop/issues/724) |
+| `tool.verification-date-only` | On a code PR into `main`, a commit after the verification that changes only the `date` of rules-registry events the PR itself added, and the generated rules README, gets a narrow check instead of a new verification. It sets those dates to the UTC day the PR merges; which events carry that day is for the plan or the PR body to say. |  | active, repo | in force since [#724](https://github.com/isoloop/isoloop/issues/724) |
+| `tool.verification-narrow-check` | Before a code PR into `main` merges at a head later than its verified one, someone other than the author walks every commit in between: each is a clean merge of `main` or a date-only commit, judged against its own first parent. On the head being merged, every date the date-only commits set equals the UTC day of the merge, and every check is green; a merge on a later day sets the dates and runs the check again. A conflicting merge, in the generated rules README too, or any other commit needs a new verification. Before the merge, a comment on the PR names the verified head, the head being merged, and that the check passed. |  | active, repo | in force since [#724](https://github.com/isoloop/isoloop/issues/724) |
+| `tool.review-later-head` | On a PR the maintainer reviews, the maintainer's word given at one head covers a later head that differs from it only by clean merges of `main` and date-only commits that passed the narrow check; the PR comment before the merge also names the head the word was given at. Any other commit after the word goes back to the maintainer. This concerns the review of a PR only, not gate 3, tags, releases or `steward-override`. |  | active, repo | in force since [#724](https://github.com/isoloop/isoloop/issues/724) |
 | `tool.milestone-sync` | `main` is merged into each milestone branch daily, and on any day another milestone lands, through a PR with a merge commit, the `no-changeset` label and "Site impact: none", merged on green with no verification of its own. The API check, the rules pairing and the steward recognise a sync from git and don't judge `main`'s changes a second time. A sync with conflicts isn't merged as a sync: `main` is synced up to the last commit that merges cleanly, and the conflict is resolved in a `chore/` PR whose head is the merge of `main` with the resolution, merged with a merge commit. That PR is judged on what differs from git's own merge: the steward reviews it and it needs independent verification. With the maintainer's `sync-resolved` label, the API check asks the PR for nothing, the resolution's own API changes included, so the maintainer reads the resolution for them first. The rules pairing is waived too, unless the resolution touches `docs/adr/` or `.archeion/`. |  | active, repo | in force since [#639](https://github.com/isoloop/isoloop/issues/639) |
 | `tool.milestone-fixes-via-main` | A fix goes to `main` first and reaches milestone branches through the syncs. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
 | `tool.release-round` | Before gate 3, the PR from a milestone branch into `main`, synced with `main`, runs the full CI on its head, every per-PR check, an independent verification of the whole feature, and the benchmark gate when the plan's checklist lists it. A website done-when counts only from a preview of the round's head, or of a commit that differs only outside `packages/`. A milestone's web PRs stay unmerged until the milestone lands on `main` and a `next` version from `main` is published. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
@@ -6486,14 +6490,56 @@ History:
 
 ### `tool.code-pr-verification`
 
-- **Related:** `tool.milestone-task-prs`
-- **Why:** The maintainer accepted ADR 0029 the day it was proposed.
+- **Related:** `tool.milestone-task-prs`, `tool.verification-clean-merge`, `tool.verification-date-only`, `tool.verification-narrow-check`, `tool.review-later-head`
+- **Why:** A PR into `main` is often verified days before it merges, after `main` has moved, and may have to date its rule events by the day it merges.
 
 History:
 
 - 2026-12-08 · proposed · [ADR 0029 · 7. Task pull requests](../../docs/adr/0029-delivery-workflow.md#7-task-pull-requests) · Green checks don't show that the change does what its task asked.
 - 2026-12-08 · decided · [ADR 0029 · 7. Task pull requests](../../docs/adr/0029-delivery-workflow.md#7-task-pull-requests) · The maintainer accepted ADR 0029 the day it was proposed.
 - 2026-12-09 · built · [#637](https://github.com/isoloop/isoloop/issues/637) · In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README.
+- 2026-12-16 · amended · [ADR 0029 · Amended 2026-12-16: commits after the verification](../../docs/adr/0029-delivery-workflow.md#amended-2026-12-16-commits-after-the-verification) · A PR into `main` is often verified days before it merges, after `main` has moved, and may have to date its rule events by the day it merges. Before: A code PR, into `main` or a milestone branch, merges only after independent verification at its head commit, and merges at that commit (`--match-head-commit`). A sync of `main` into a milestone branch is the exception.
+- 2026-12-16 · built · [#724](https://github.com/isoloop/isoloop/issues/724) · In force from the amendment's PR, which put it in `AGENTS.md`, `CONTRIBUTING.md` and the plans README.
+
+### `tool.verification-clean-merge`
+
+- **Related:** `tool.code-pr-verification`, `tool.verification-narrow-check`, `tool.milestone-sync`
+- **Why:** A clean merge adds no change of its own, and every check runs again on the merged head; what it can't rule out, a break without a conflict, has no release round behind it on `main`.
+
+History:
+
+- 2026-12-16 · decided · [ADR 0029 · Amended 2026-12-16: commits after the verification](../../docs/adr/0029-delivery-workflow.md#amended-2026-12-16-commits-after-the-verification) · A clean merge adds no change of its own, and every check runs again on the merged head; what it can't rule out, a break without a conflict, has no release round behind it on `main`.
+- 2026-12-16 · built · [#724](https://github.com/isoloop/isoloop/issues/724) · In force from the amendment's PR, which put it in `AGENTS.md`, `CONTRIBUTING.md` and the plans README.
+
+### `tool.verification-date-only`
+
+- **Related:** `tool.code-pr-verification`, `tool.verification-narrow-check`
+- **Why:** Some rule events can only be dated on the day the PR merges, and a full verification for a change of dates costs a round with nothing to judge.
+
+History:
+
+- 2026-12-16 · decided · [ADR 0029 · Amended 2026-12-16: commits after the verification](../../docs/adr/0029-delivery-workflow.md#amended-2026-12-16-commits-after-the-verification) · Some rule events can only be dated on the day the PR merges, and a full verification for a change of dates costs a round with nothing to judge.
+- 2026-12-16 · built · [#724](https://github.com/isoloop/isoloop/issues/724) · In force from the amendment's PR, which put it in `AGENTS.md`, `CONTRIBUTING.md` and the plans README.
+
+### `tool.verification-narrow-check`
+
+- **Related:** `tool.code-pr-verification`, `tool.verification-clean-merge`, `tool.verification-date-only`, `tool.review-later-head`
+- **Why:** Each commit is judged against its own parent, so merges of `main` and date-only commits can come in any order, and the PR comment lets anyone check the chain afterwards.
+
+History:
+
+- 2026-12-16 · decided · [ADR 0029 · Amended 2026-12-16: commits after the verification](../../docs/adr/0029-delivery-workflow.md#amended-2026-12-16-commits-after-the-verification) · Each commit is judged against its own parent, so merges of `main` and date-only commits can come in any order, and the PR comment lets anyone check the chain afterwards.
+- 2026-12-16 · built · [#724](https://github.com/isoloop/isoloop/issues/724) · In force from the amendment's PR, which put it in `AGENTS.md`, `CONTRIBUTING.md` and the plans README.
+
+### `tool.review-later-head`
+
+- **Related:** `tool.code-pr-verification`, `tool.verification-narrow-check`
+- **Why:** The maintainer reviews the PR's own changes, which neither kind of commit touches, so a merge-day commit doesn't send the PR back for another review.
+
+History:
+
+- 2026-12-16 · decided · [ADR 0029 · Amended 2026-12-16: commits after the verification](../../docs/adr/0029-delivery-workflow.md#amended-2026-12-16-commits-after-the-verification) · The maintainer reviews the PR's own changes, which neither kind of commit touches, so a merge-day commit doesn't send the PR back for another review.
+- 2026-12-16 · built · [#724](https://github.com/isoloop/isoloop/issues/724) · In force from the amendment's PR, which put it in `AGENTS.md`, `CONTRIBUTING.md` and the plans README.
 
 ### `tool.milestone-sync`
 
