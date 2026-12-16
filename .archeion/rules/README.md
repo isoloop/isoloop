@@ -4283,7 +4283,7 @@ Reading the current value per key, beside a stream. Prefix `watch`.
 | `watch.use-topic-unchanged` | `useTopic` stays a stream with the same options and result; `useWatch` sits beside it, with no break and no codemod. |  | active | since `0.2.0` |
 | `watch.null-key` | Records with no key share one key, `null`. On a topic without keys, that key holds the newest value. |  | active, experimental | since `0.2.0` |
 | `watch.key-clears` | A key leaves the view when retention removes its newest record. On a compacted topic a key's newest record stays, so its key stays. On a quiet bus a watcher holds the same value per key as a stream reader that started from `earliest`. |  | active, experimental | since `0.2.0` |
-| `watch.values-not-frozen` | A watcher's values go through the same codec and checks as a delivered record. With the kernel's `dev: true`, plain objects and arrays are frozen deeply, so a change throws in strict code; typed arrays, `DataView`, `ArrayBuffer`, `Map`, `Set`, `Date` and other class instances are left as they are. Outside dev nothing is frozen, so treat values as read-only. |  | active, experimental | since `0.2.0` |
+| `watch.values-not-frozen` | A watcher's values go through the same codec and checks as a delivered record. With the kernel's `dev: true`, plain objects and arrays are frozen deeply, and so are those a `Map` or `Set` holds, keys included, so a change throws in strict code; the `Map` or `Set` itself still changes through `set`, `add`, `delete` and `clear`. Typed arrays, `DataView`, `ArrayBuffer`, `Date`, `RegExp` and other objects are left as they are, and so are an `Error` and what its `cause` holds. Outside dev nothing is frozen, so treat values as read-only. |  | active, experimental | since `0.2.0` |
 | `watch.bus-watch` | `ctx.bus.watch(topic, onView, { keys? })` calls `onView(view, changed)` with the whole map and the keys added, updated or cleared, and returns `unwatch()`. It has no `from`, no group, no `onGap` and nothing to commit. |  | active, experimental | since `0.2.0` |
 | `watch.use-watch` | `useWatch(topic)` returns the map of current values, empty before the first view; `useWatch(topic, { key })` returns that key's value or `undefined`. It reads through the same external store as `useTopic`, so concurrent renders never tear. |  | active, experimental | since `0.2.0` |
 | `watch.use-watch-shared` | Components that call `useWatch` on one topic and one key, or all with no key, share one watch entry, so a component that mounts later renders the current view at once. |  | active, experimental | since `0.2.0` |
@@ -4386,7 +4386,7 @@ History:
 
 - **Code:** `packages/protocol/src/topics/freeze.ts`, `packages/runtime/src/bus/bus-client.ts`, `packages/host/src/bus/controller.ts`
 - **Related:** `watch.current-value`, `watch.pool-values-frozen`, `watch.dev-values-frozen`
-- **Why:** With dev freezing in every placement, a mutation shows up as an error in dev before the isolate moves into a pool (point 40).
+- **Why:** Dev freezing walks into `Map` and `Set` entries, so an object kept in a `Map`, a common shape for keyed state, can't be changed in place (points 6 and 40).
 
 History:
 
@@ -4395,6 +4395,8 @@ History:
 - 2026-12-04 · shipped · [v0.2.0](https://github.com/isoloop/isoloop/releases/tag/v0.2.0) · First released in 0.2.0.
 - 2026-12-07 · amended · [ADR 0023 · Semantics](../../docs/adr/0023-watchers.md#semantics) · With dev freezing in every placement, a mutation shows up as an error in dev before the isolate moves into a pool (point 40). Before: A watcher's values go through the same codec and checks as a delivered record, and aren't frozen; treat them as read-only.
 - 2026-12-07 · built · [#619](https://github.com/isoloop/isoloop/issues/619) · The deep-freeze helper, used in dev by the isolate client and the host.
+- 2026-12-16 · amended · [ADR 0023 · Semantics](../../docs/adr/0023-watchers.md#semantics) · Dev freezing walks into `Map` and `Set` entries, so an object kept in a `Map`, a common shape for keyed state, can't be changed in place (points 6 and 40). Before: A watcher's values go through the same codec and checks as a delivered record. With the kernel's `dev: true`, plain objects and arrays are frozen deeply, so a change throws in strict code; typed arrays, `DataView`, `ArrayBuffer`, `Map`, `Set`, `Date` and other class instances are left as they are. Outside dev nothing is frozen, so treat values as read-only.
+- 2026-12-16 · built · [#722](https://github.com/isoloop/isoloop/issues/722) · `deepFreeze` enters each `Map` and `Set` once and freezes what it holds.
 
 ### `watch.bus-watch`
 
