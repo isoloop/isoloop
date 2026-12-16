@@ -31,18 +31,18 @@ Read this when you're checking what Isoloop costs in bytes, or keeping an isolat
 | The isolate worker | 56.0 KB | 19.4 KB |
 | The devtools panel | 69.9 KB | 24.0 KB |
 
-These are Isoloop `0.3.0-next.4` plus the changes on `main` up to 2026-12-16, built with Vite 8.3.8 (Rolldown 1.2.18), minified, with React and Preact left out ([bench/bundle-size](../../bench/bundle-size/README.md)). Sizes don't depend on the machine. CI checks each one against a budget, so a change that grows one says why.
+These are Isoloop `0.3.0-next.4` plus the changes on `main` up to 6850c30 (2026-12-16), built with Vite 8.3.8 (Rolldown 1.2.18), minified, with React and Preact left out ([bench/bundle-size](../../bench/bundle-size/README.md)). Sizes don't depend on the machine. CI checks each one against a budget, so a change that crosses one says why.
 
 ## The watch code loads when you first watch
 
-`kernel.watch` loads its code the first time it's called, as a chunk of its own, so a page that never calls it doesn't load that code. Measured on 2026-12-16 with Isoloop `0.3.0-next.4` plus the changes on `main` up to that day, and Vite 8.3.8, minified and gzipped ([bench/bundle-size](../../bench/bundle-size/README.md)):
+`kernel.watch` loads its code the first time it's called, as a chunk of its own, so a page that never calls it doesn't load that code. Measured on 2026-12-16 with Isoloop `0.3.0-next.4` plus the changes on `main` up to 6850c30, and Vite 8.3.8, minified and gzipped ([bench/bundle-size](../../bench/bundle-size/README.md)):
 
 | What | Minified | Gzipped |
 | --- | --- | --- |
 | A page with `createKernel`, loaded at once | 80,171 B | 27,978 B |
 | The watch chunk, fetched on the first `kernel.watch` | 8,007 B | 3,171 B |
 
-An app with a dynamic `import()` of its own loads about the same page: measured on 2026-12-07 with `0.3.0-next.1`, 74,411 B minified against 74,369 B without one (26,195 B against 26,158 B gzipped).
+An app with a dynamic `import()` of its own gets a page of about the same size: measured on 2026-12-07 with `0.3.0-next.1`, 74,411 B minified against 74,369 B without one (26,195 B against 26,158 B gzipped).
 
 A page that calls `kernel.watch` fetches the chunk once, on the first call, so its first watch starts one request later. If that request fails, the error is logged and the next `kernel.watch` tries again.
 
