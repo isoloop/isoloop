@@ -46,7 +46,7 @@ The phase's gate (wake cost flat as topics grow, pool tests pass) as *Decisions 
 - **The host loads its watch code on the first `kernel.watch`:** #621, with the Vite bundle guard; budgets in #625.
 - **Devtools rows:** #627 (member watches, the per-hub ratio, kept snapshot maps).
 - **The guide and TSDoc:** #629 (*In a pool*), #728 (freezing in the limits, the deadline, waking, a visual isolate's frame rate, `limits.md`).
-- **The changesets:** #618, #619, #621, #624, #626, #627 and #628 are in `0.3.0-next.2`; #719, #722, #629 and #728 wait for the next preview.
+- **The changesets:** #618, #619, #621, #624, #626, #627 and #628 are in `0.3.0-next.2`; #719, #722, #629 and #728 wait for the next preview. #620, #622, #625 and #725 changed nothing published and have none.
 - **The rules:** every W2 rule has its `built` events, and `watch.w2-pools-wake` has one for #629. They stay `decided` until `0.3.0`'s version PR runs `rules:ship`.
 
 Found on the way: a burst stuck at about 10 views a second (#601; amendment #718, fix #719); the freeze walk skipping `Map` and `Set` entries (amendment #721, fix #722); a refused `join` dropping another member's pending `join` on the same topic, fixed in #629; a rewatch keeping the topic's burst clocks, pinned by tests in #725.
