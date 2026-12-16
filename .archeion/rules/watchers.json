@@ -1355,7 +1355,7 @@
   },
   {
     "id": "watch.pool-values-frozen",
-    "statement": "A pool's hub freezes each watched value once, deeply, when it applies a view. Typed arrays and `DataView` are skipped, and `ArrayBuffer`, `Map`, `Set` and `Date` still change through their methods: a documented gap, with no copy made.",
+    "statement": "A pool's hub freezes each watched value once, deeply, when it applies a view. Plain objects and arrays are frozen, and so are the keys, values and members of a `Map` or `Set`; the `Map` or `Set` itself and any other object are left as they are and can still change: a documented gap, with no copy made.",
     "status": "decided",
     "experimental": true,
     "related": ["watch.values-not-frozen", "watch.dev-values-frozen", "watch.no-clone-per-member"],
@@ -1367,6 +1367,13 @@
         "date": "2026-12-07",
         "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
         "why": "Members share one realm, so a value one member changed would show in another member's view."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-16",
+        "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
+        "why": "A `Map` of objects is a natural shape for keyed state, so the walk goes into `Map` and `Set` entries; the containers stay unfrozen so that frozen still means the value can't change.",
+        "prev": "A pool's hub freezes each watched value once, deeply, when it applies a view. Typed arrays and `DataView` are skipped, and `ArrayBuffer`, `Map`, `Set` and `Date` still change through their methods: a documented gap, with no copy made."
       }
     ]
   },

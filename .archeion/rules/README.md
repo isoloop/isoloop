@@ -4316,7 +4316,7 @@ Reading the current value per key, beside a stream. Prefix `watch`.
 | `watch.pool-member-grant` | The bus checks each pool member's subscribe grant at its `join`. The hub serves a member only after its join is accepted; a refused join fails with `forbidden` on that member alone. |  | decided, experimental | target `0.3.0` |
 | `watch.pool-join-leave` | A join the hub's union already covers is served from the hub's values with no new bus watch; a join with new keys sends a new `watch` with `have`. The union shrinks 5 s after a member leaves, and the bus ends the hub's watch on a topic when its last member leaves. | `5 s` | decided, experimental | target `0.3.0` |
 | `watch.pool-deadline` | Across a pool's members, a view is settled once each member it called has settled it, or after 100 ms for one that hasn't. A skipped member gets one view with every key that changed when it's done. Within one member, its watches settle together. | `100 ms` | decided, experimental | target `0.3.0` |
-| `watch.pool-values-frozen` | A pool's hub freezes each watched value once, deeply, when it applies a view. Typed arrays and `DataView` are skipped, and `ArrayBuffer`, `Map`, `Set` and `Date` still change through their methods: a documented gap, with no copy made. |  | decided, experimental | target `0.3.0` |
+| `watch.pool-values-frozen` | A pool's hub freezes each watched value once, deeply, when it applies a view. Plain objects and arrays are frozen, and so are the keys, values and members of a `Map` or `Set`; the `Map` or `Set` itself and any other object are left as they are and can still change: a documented gap, with no copy made. |  | decided, experimental | target `0.3.0` |
 | `watch.dev-values-frozen` | With the kernel's `dev: true`, watched values are frozen in every placement, own workers and the host included. |  | decided, experimental | target `0.3.0` |
 | `watch.pool-busy-idle` | In a pool, each member's `onView` is billed to that member, and the hub's work on a view is split equally among the members whose keys it changed. A view counts as a delivery for the idle rule only for the members it called. |  | decided, experimental | target `0.3.0` |
 | `watch.pool-member-suspend` | A pool member's watches end once its shutdown handlers settle. A stopped member's hub sends `leave`; a suspended member's doesn't, so its `detach` turns its joins into sleeper entries under its own isolate id. The hub's own detach has no `wake`. |  | decided, experimental | target `0.3.0` |
@@ -4806,11 +4806,12 @@ History:
 ### `watch.pool-values-frozen`
 
 - **Related:** `watch.values-not-frozen`, `watch.dev-values-frozen`, `watch.no-clone-per-member`
-- **Why:** Members share one realm, so a value one member changed would show in another member's view.
+- **Why:** A `Map` of objects is a natural shape for keyed state, so the walk goes into `Map` and `Set` entries; the containers stay unfrozen so that frozen still means the value can't change.
 
 History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · Members share one realm, so a value one member changed would show in another member's view.
+- 2026-12-16 · amended · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · A `Map` of objects is a natural shape for keyed state, so the walk goes into `Map` and `Set` entries; the containers stay unfrozen so that frozen still means the value can't change. Before: A pool's hub freezes each watched value once, deeply, when it applies a view. Typed arrays and `DataView` are skipped, and `ArrayBuffer`, `Map`, `Set` and `Date` still change through their methods: a documented gap, with no copy made.
 
 ### `watch.dev-values-frozen`
 
