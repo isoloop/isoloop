@@ -144,11 +144,13 @@ Tasks 2 to 8 and 11 can run alongside M9 Large-file editor task L1. One PR per t
 | --- | --- |
 | `watch.host-shares` | 2 |
 | `watch.snapshot-grace` | 4 |
-| `watch.no-work-on-append`, `watch.wake-from-scratch` | 5 |
-| `watch.settled`, `watch.fixed-constants` | 6 |
+| `watch.wake-from-scratch` | 4, 5 |
+| `watch.no-work-on-append` | 5 |
+| `watch.fixed-constants` (the hub's two constants) | 6 |
 | `watch.burst-rule`, `watch.fixed-constants` (the 16 ms) | 6b |
-| `watch.values-not-frozen` | 7 |
-| `watch.many-watches`, `watch.wide-watch-warning`, `watch.metrics-rows` | 8 |
+| `watch.values-not-frozen` | 7 (dev), 10 (pools) |
+| `watch.settled`, `watch.many-watches`, `watch.wide-watch-warning` | 10 |
+| `watch.metrics-rows` | 11 (the snapshot map's key count), 10 (member watches) |
 
 Task 6b also adds the `built` event to `watch.burst-after-seen`. Each `amended` event carries the statement it replaces as `prev`. `0.3.0`'s version PR checks that none is left.
 
