@@ -17,9 +17,9 @@ Read this when you're checking what Isoloop costs in bytes, or keeping an isolat
 
 | What you import | Minified | Gzipped |
 | --- | --- | --- |
-| A page with `createKernel` | 72.6 KB | 25.5 KB |
-| The same page with `connectDevtools` | 74.2 KB | 26.2 KB |
-| The same page with `createBalancer` | 87.2 KB | 30.5 KB |
+| A page with `createKernel` | 78.3 KB | 27.3 KB |
+| The same page with `connectDevtools` | 79.9 KB | 28.0 KB |
+| The same page with `createBalancer` | 92.9 KB | 32.2 KB |
 | A contracts module (`topic`, `contracts`) | 4.0 KB | 1.7 KB |
 | A React isolate (`defineIsolate`, `useTopic`) | 3.2 KB | 1.7 KB |
 | A Preact isolate (`defineIsolate`, `useTopic`) | 3.5 KB | 1.8 KB |
@@ -27,11 +27,11 @@ Read this when you're checking what Isoloop costs in bytes, or keeping an isolat
 
 | Script, loaded by URL | Minified | Gzipped |
 | --- | --- | --- |
-| The bus worker | 69.8 KB | 23.9 KB |
-| The isolate worker | 52.1 KB | 18.0 KB |
-| The devtools panel | 69.4 KB | 23.8 KB |
+| The bus worker | 75.9 KB | 25.7 KB |
+| The isolate worker | 56.0 KB | 19.4 KB |
+| The devtools panel | 69.9 KB | 24.0 KB |
 
-These are Isoloop `0.3.0-next.1` built with Vite 8.3.8 (Rolldown 1.2.18), minified, with React and Preact left out, on 2026-12-07 ([bench/bundle-size](../../bench/bundle-size/README.md)). Sizes don't depend on the machine. CI checks each one against a budget, so a change that grows one says why.
+These are Isoloop as of 2026-12-16, after `0.3.0-next.4`, built with Vite 8.3.8 (Rolldown 1.2.18), minified, with React and Preact left out ([bench/bundle-size](../../bench/bundle-size/README.md)). Sizes don't depend on the machine. CI checks each one against a budget, so a change that grows one says why.
 
 ## The watch code loads when you first watch
 

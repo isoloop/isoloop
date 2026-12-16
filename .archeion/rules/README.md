@@ -4283,7 +4283,7 @@ Reading the current value per key, beside a stream. Prefix `watch`.
 | `watch.use-topic-unchanged` | `useTopic` stays a stream with the same options and result; `useWatch` sits beside it, with no break and no codemod. |  | active | since `0.2.0` |
 | `watch.null-key` | Records with no key share one key, `null`. On a topic without keys, that key holds the newest value. |  | active, experimental | since `0.2.0` |
 | `watch.key-clears` | A key leaves the view when retention removes its newest record. On a compacted topic a key's newest record stays, so its key stays. On a quiet bus a watcher holds the same value per key as a stream reader that started from `earliest`. |  | active, experimental | since `0.2.0` |
-| `watch.values-not-frozen` | A watcher's values go through the same codec and checks as a delivered record. In a pool they are always frozen deeply, since the members share one realm; elsewhere only with the kernel's `dev: true`. Plain objects and arrays are frozen, and so are those a `Map` or `Set` holds, keys included, so a change throws in strict code; the `Map` or `Set` itself still changes through `set`, `add`, `delete` and `clear`. Typed arrays, `DataView`, `ArrayBuffer`, `Date`, `RegExp` and other objects are left as they are, and so are an `Error` and what its `cause` holds. In an own worker and on the host outside dev nothing is frozen, so treat values as read-only. |  | active, experimental | since `0.2.0` |
+| `watch.values-not-frozen` | A watcher's values go through the same codec and checks as a delivered record. In a pool they are always frozen deeply, since the members share one realm; elsewhere only with the kernel's `dev: true`. Plain objects and arrays are frozen, and so are those a `Map` or `Set` holds, keys included, so a change throws in strict code; the `Map` or `Set` itself still changes through `set`, `add`, `delete` and `clear`. Typed arrays, `DataView`, `ArrayBuffer`, `Date`, `RegExp` and other objects are left as they are, and so is an `Error`, whose `cause` is frozen only if the value also reaches it through a plain object, an array, a `Map` or a `Set`. In an own worker and on the host outside dev nothing is frozen, so treat values as read-only. |  | active, experimental | since `0.2.0` |
 | `watch.bus-watch` | `ctx.bus.watch(topic, onView, { keys? })` calls `onView(view, changed)` with the whole map and the keys added, updated or cleared, and returns `unwatch()`. It has no `from`, no group, no `onGap` and nothing to commit. |  | active, experimental | since `0.2.0` |
 | `watch.use-watch` | `useWatch(topic)` returns the map of current values, empty before the first view; `useWatch(topic, { key })` returns that key's value or `undefined`. It reads through the same external store as `useTopic`, so concurrent renders never tear. |  | active, experimental | since `0.2.0` |
 | `watch.use-watch-shared` | Components that call `useWatch` on one topic and one key, or all with no key, share one watch entry, so a component that mounts later renders the current view at once. |  | active, experimental | since `0.2.0` |
@@ -4300,12 +4300,12 @@ Reading the current value per key, beside a stream. Prefix `watch`.
 | `watch.one-view-in-flight` | At most one view is in flight per watch: the bus sends the next only after the `seen` for the last. | `1 view in flight` | active, experimental | since `0.2.0` |
 | `watch.snapshot-parts` | A watch's first view carries every key it asked for, in parts of at most 512 values sent back to back; every part but the last carries `more`, and `onView` runs once after the last. | `512 values per part` | active, experimental | since `0.2.0` |
 | `watch.snapshot-grace` | The bus drops a topic's snapshot map 5 s after its last watch leaves, or, while a suspended isolate had a watch on the topic, 5 s after the last such isolate wakes or stops, so a remount or a reattach within that time doesn't read the log again. | `5 s` | active, experimental | since `0.2.0` |
-| `watch.fixed-constants` | The watch constants are fixed and internal: one view in flight, 512 values per part, 5 s of grace, 1,000 keys for the warning, 16 ms after a view's `seen` within which the next view is a burst (or one commit interval if that is shorter), and for a pool's hub, 100 ms to wait for a member and 5 s before its keys leave the union. There is no `KernelConfig.bus` setting for them. |  | active, experimental | since `0.2.0` |
+| `watch.fixed-constants` | The watch constants are fixed and internal: one view in flight, 512 values per part, 5 s of grace, 1,000 keys for the warning, 16 ms after a view's `seen` before which the next view is a burst (or one commit interval if that is shorter), and for a pool's hub, 100 ms to wait for a member and 5 s before its keys leave the union. There is no `KernelConfig.bus` setting for them. |  | active, experimental | since `0.2.0` |
 | `watch.settled` | A view is settled when its consumer is done with it: when `onView` returns or its promise settles, or for `useWatch` on the next animation frame after the render commits (16 ms later on a thread with no frame clock). A view several local watches share is settled when all of them are. Across the members of a pool, a view is settled once each member it called has settled it, or after 100 ms for a member that hasn't. |  | active, experimental | since `0.2.0` |
-| `watch.burst-rule` | A view that arrives less than one commit interval after the previous one, or within 16 ms of the previous view's `seen` going out (or one commit interval if that is shorter), gets its `seen` at once; any other view's `seen` rides on the next `commits`, or on a `commits` of its own when none goes out within one interval. |  | active, experimental | since `0.2.0` |
-| `watch.burst-after-seen` | A view that arrives within 16 ms of the previous view's `seen` going out, or within one commit interval if that is shorter, is a burst too, and gets its `seen` at once. The 16 ms is fixed and internal. | `16 ms` | decided, experimental | target `0.3.0` |
+| `watch.burst-rule` | A view that arrives less than one commit interval after the previous one, or less than 16 ms after the previous view's `seen` went out (or less than one commit interval, if that is shorter), gets its `seen` at once; any other view's `seen` rides on the next `commits`, or on a `commits` of its own when none goes out within one interval. |  | active, experimental | since `0.2.0` |
+| `watch.burst-after-seen` | A view that arrives less than 16 ms after the previous view's `seen` went out, or less than one commit interval if that is shorter, is a burst too, and gets its `seen` at once. The 16 ms is fixed and internal. | `16 ms` | decided, experimental | target `0.3.0` |
 | `watch.reattach-have` | After a bus restart, isolates and the host send `watch` again with the versions they hold, and the new bus sends only the keys that differ and clears the rest. For a memory topic it ignores those versions and sends a full snapshot, which resets the view. |  | active, experimental | since `0.2.0` |
-| `watch.wake-from-scratch` | A woken isolate watches from scratch and gets a full snapshot, which the bus builds from the topic's kept snapshot map rather than the whole retained log. A bus restart starts with no map, so the first wake after one still reads the retained log once. A changed key on a watched topic wakes a suspended headless isolate, as a subscription does; a watch with `keys` wakes it only for those keys. |  | active, experimental | since `0.2.0` |
+| `watch.wake-from-scratch` | A woken isolate watches from scratch and gets a full snapshot, which the bus builds from the topic's kept snapshot map rather than the whole retained log. A bus restart starts with no map, so the first snapshot of the topic after a restart reads the retained log once, whichever watch asks for it. A changed key on a watched topic wakes a suspended headless isolate, as a subscription does; a watch with `keys` wakes it only for those keys. |  | active, experimental | since `0.2.0` |
 | `watch.metrics-rows` | The bus metrics have a row per watched topic: the number of watches, live keys, the transport, totals since the bus worker started of the records on the topic and the values sent to watchers, and the key count of the topic's snapshot map while the bus has one, including a map kept for suspended isolates. A pool's hub counts as one watch, and while pool members watch the topic, the row also has the number of their watches. The devtools show the ratio in words, such as "showed 1 of every 40 records on the topic", the map's key count and the member watches. |  | active, experimental | since `0.2.0` |
 | `watch.needs-new-host` | An isolate that uses watches needs a host of the same minor; an older host fails it at start, and there is no fallback over `subscribe`. |  | active, experimental | since `0.2.0` |
 | `watch.kernel-watch` | `kernel.watch(topic, onView, { keys? })` on the host has the same signature as `ctx.bus.watch`, needs no grant, throws without contracts, and settles a view when `onView` returns. |  | active, experimental | since `0.2.0` |
@@ -4386,7 +4386,7 @@ History:
 
 - **Code:** `packages/protocol/src/topics/freeze.ts`, `packages/runtime/src/bus/bus-client.ts`, `packages/host/src/bus/controller.ts`, `packages/runtime/src/bus/hub.ts`
 - **Related:** `watch.current-value`, `watch.pool-values-frozen`, `watch.dev-values-frozen`
-- **Why:** Per the 2026-12-07 decision, pool members share one realm, so a value one member changed would show in another's view: a pool's hub freezes each value once, with or without dev, when it applies a view (points 6 and 40).
+- **Why:** The walk doesn't go into an `Error`, but what its `cause` holds is frozen like any other part of the value when a plain part also points to it (point 40).
 
 History:
 
@@ -4399,6 +4399,7 @@ History:
 - 2026-12-16 · built · [#722](https://github.com/isoloop/isoloop/issues/722) · `deepFreeze` enters each `Map` and `Set` once and freezes what it holds.
 - 2026-12-16 · amended · [ADR 0023 · Semantics](../../docs/adr/0023-watchers.md#semantics) · Per the 2026-12-07 decision, pool members share one realm, so a value one member changed would show in another's view: a pool's hub freezes each value once, with or without dev, when it applies a view (points 6 and 40). Before: A watcher's values go through the same codec and checks as a delivered record. With the kernel's `dev: true`, plain objects and arrays are frozen deeply, and so are those a `Map` or `Set` holds, keys included, so a change throws in strict code; the `Map` or `Set` itself still changes through `set`, `add`, `delete` and `clear`. Typed arrays, `DataView`, `ArrayBuffer`, `Date`, `RegExp` and other objects are left as they are, and so are an `Error` and what its `cause` holds. Outside dev nothing is frozen, so treat values as read-only.
 - 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · A pool's hub deep-freezes every value it applies, with or without dev.
+- 2026-12-16 · clarified · [ADR 0023 · Semantics](../../docs/adr/0023-watchers.md#semantics) · The walk doesn't go into an `Error`, but what its `cause` holds is frozen like any other part of the value when a plain part also points to it (point 40). Before: A watcher's values go through the same codec and checks as a delivered record. In a pool they are always frozen deeply, since the members share one realm; elsewhere only with the kernel's `dev: true`. Plain objects and arrays are frozen, and so are those a `Map` or `Set` holds, keys included, so a change throws in strict code; the `Map` or `Set` itself still changes through `set`, `add`, `delete` and `clear`. Typed arrays, `DataView`, `ArrayBuffer`, `Date`, `RegExp` and other objects are left as they are, and so are an `Error` and what its `cause` holds. In an own worker and on the host outside dev nothing is frozen, so treat values as read-only.
 
 ### `watch.bus-watch`
 
@@ -4606,7 +4607,7 @@ History:
 
 - **Code:** `packages/bus/src/broker/watch.ts`, `packages/protocol/src/topics/watches.ts`
 - **Related:** `watch.one-view-in-flight`, `watch.snapshot-parts`, `watch.snapshot-grace`, `watch.wide-watch-warning`, `watch.pool-deadline`, `watch.pool-join-leave`, `watch.burst-after-seen`
-- **Why:** The burst rule gains a 16 ms window after a view's `seen`, fixed like the others until a measurement asks for a setting (point 22).
+- **Why:** A view exactly 16 ms after the `seen` isn't a burst: the code compares with less than, which "within 16 ms" left open (points 20 and 22).
 
 History:
 
@@ -4617,6 +4618,7 @@ History:
 - 2026-12-07 · built · [#622](https://github.com/isoloop/isoloop/issues/622) · `MEMBER_DEADLINE_MS` and `LEAVE_GRACE_MS` in the shared watch code.
 - 2026-12-16 · amended · [ADR 0023 · In the bus worker](../../docs/adr/0023-watchers.md#in-the-bus-worker) · The burst rule gains a 16 ms window after a view's `seen`, fixed like the others until a measurement asks for a setting (point 22). Before: The watch constants are fixed and internal: one view in flight, 512 values per part, 5 s of grace, 1,000 keys for the warning, and for a pool's hub, 100 ms to wait for a member and 5 s before its keys leave the union. There is no `KernelConfig.bus` setting for them.
 - 2026-12-16 · built · [#719](https://github.com/isoloop/isoloop/issues/719) · `FRAME_MS` in the shared watch code.
+- 2026-12-16 · clarified · [ADR 0023 · In the bus worker](../../docs/adr/0023-watchers.md#in-the-bus-worker) · A view exactly 16 ms after the `seen` isn't a burst: the code compares with less than, which "within 16 ms" left open (points 20 and 22). Before: The watch constants are fixed and internal: one view in flight, 512 values per part, 5 s of grace, 1,000 keys for the warning, 16 ms after a view's `seen` within which the next view is a burst (or one commit interval if that is shorter), and for a pool's hub, 100 ms to wait for a member and 5 s before its keys leave the union. There is no `KernelConfig.bus` setting for them.
 
 ### `watch.settled`
 
@@ -4640,7 +4642,7 @@ History:
 - **Change it:** `KernelConfig.bus.commitIntervalMs`
 - **Code:** `packages/protocol/src/topics/watches.ts`
 - **Related:** `watch.one-view-in-flight`, `watch.no-seen-message`, `watch.burst-after-seen`
-- **Why:** A burst whose second view came one commit interval or more after its first stayed at about one view per interval to its end, and on a port that only watches it always did.
+- **Why:** A view exactly 16 ms after the `seen` isn't a burst: the code compares with less than, which "within 16 ms" left open (points 20 and 22).
 
 History:
 
@@ -4650,18 +4652,20 @@ History:
 - 2026-12-04 · shipped · [v0.2.0](https://github.com/isoloop/isoloop/releases/tag/v0.2.0) · First released in 0.2.0.
 - 2026-12-16 · amended · [ADR 0023 · When seen is sent](../../docs/adr/0023-watchers.md#when-seen-is-sent) · A burst whose second view came one commit interval or more after its first stayed at about one view per interval to its end, and on a port that only watches it always did. Before: A view that arrives less than one commit interval after the previous one gets its `seen` at once; any other view's `seen` rides on the next `commits`, or on a `commits` of its own when none goes out within one interval.
 - 2026-12-16 · built · [#719](https://github.com/isoloop/isoloop/issues/719) · The shared watch code also counts a view within 16 ms of the topic's last `seen` as a burst.
+- 2026-12-16 · clarified · [ADR 0023 · When seen is sent](../../docs/adr/0023-watchers.md#when-seen-is-sent) · A view exactly 16 ms after the `seen` isn't a burst: the code compares with less than, which "within 16 ms" left open (points 20 and 22). Before: A view that arrives less than one commit interval after the previous one, or within 16 ms of the previous view's `seen` going out (or one commit interval if that is shorter), gets its `seen` at once; any other view's `seen` rides on the next `commits`, or on a `commits` of its own when none goes out within one interval.
 
 ### `watch.burst-after-seen`
 
 - **Code:** `packages/protocol/src/topics/watches.ts`
 - **Related:** `watch.burst-rule`, `watch.fixed-constants`, `watch.one-view-in-flight`, `watch.pool-deadline`
-- **Why:** Point 39's "about 10 views a second" for a headless member beside a skipped one was this stuck burst, not the deadline, so that member also gets one view per settled `onView`.
+- **Why:** A view exactly 16 ms after the `seen` isn't a burst: the code compares with less than, which "within 16 ms" left open (points 20 and 22).
 
 History:
 
 - 2026-12-16 · decided · [ADR 0023 · When seen is sent](../../docs/adr/0023-watchers.md#when-seen-is-sent) · A burst whose second view came one commit interval or more after its first stayed at about one view per interval to its end, and on a port that only watches it always did.
 - 2026-12-16 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · Point 39's "about 10 views a second" for a headless member beside a skipped one was this stuck burst, not the deadline, so that member also gets one view per settled `onView`.
 - 2026-12-16 · built · [#719](https://github.com/isoloop/isoloop/issues/719) · The shared watch code notes when each topic's `seen` goes out, so the host's connection, own workers and a pool's hub all get it.
+- 2026-12-16 · clarified · [ADR 0023 · When seen is sent](../../docs/adr/0023-watchers.md#when-seen-is-sent) · A view exactly 16 ms after the `seen` isn't a burst: the code compares with less than, which "within 16 ms" left open (points 20 and 22). Before: A view that arrives within 16 ms of the previous view's `seen` going out, or within one commit interval if that is shorter, is a burst too, and gets its `seen` at once. The 16 ms is fixed and internal.
 
 ### `watch.reattach-have`
 
@@ -4681,7 +4685,7 @@ History:
 
 - **Code:** `packages/bus/src/broker/broker.ts`, `packages/bus/src/broker/watch.ts`, `packages/bus/src/broker/sleepers.ts`
 - **Related:** `watch.w2-pools-wake`, `watch.snapshot-map-kept`, `watch.keyed-wake`
-- **Why:** Waking read the whole retained log again once the grace had passed, and a keyed watch woke its isolate on any record (points 45 and 46).
+- **Why:** Any watch's snapshot builds the topic's map when it has none, not only a wake's (point 45).
 
 History:
 
@@ -4691,6 +4695,7 @@ History:
 - 2026-12-07 · amended · [ADR 0023 · Restart and wake](../../docs/adr/0023-watchers.md#restart-and-wake) · Waking read the whole retained log again once the grace had passed, and a keyed watch woke its isolate on any record (points 45 and 46). Before: A woken isolate watches from scratch and gets a full snapshot. A changed key on a watched topic wakes a suspended headless isolate, as a subscription does.
 - 2026-12-07 · built · [#618](https://github.com/isoloop/isoloop/issues/618) · Snapshot maps kept and caught up for suspended isolates.
 - 2026-12-07 · built · [#624](https://github.com/isoloop/isoloop/issues/624) · A keyed watcher wakes only on its keys.
+- 2026-12-16 · clarified · [ADR 0023 · Restart and wake](../../docs/adr/0023-watchers.md#restart-and-wake) · Any watch's snapshot builds the topic's map when it has none, not only a wake's (point 45). Before: A woken isolate watches from scratch and gets a full snapshot, which the bus builds from the topic's kept snapshot map rather than the whole retained log. A bus restart starts with no map, so the first wake after one still reads the retained log once. A changed key on a watched topic wakes a suspended headless isolate, as a subscription does; a watch with `keys` wakes it only for those keys.
 
 ### `watch.metrics-rows`
 
