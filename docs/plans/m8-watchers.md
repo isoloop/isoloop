@@ -6,7 +6,7 @@
 
 **Depends on:** 0.1 ([M4](m4-devtools-release.md)). `bus.watch` and `useWatch` add to the isolate seam, which [ADR 0019](../adr/0019-versioning-and-releases.md) allows only in a minor. Its phases ship across three minors (the [releases table](roadmap.md#releases)): W1 in `0.2.0`, W2 in `0.3.0` with the other bus work, and W3 in `0.4.0` next to [M5 Shared-memory engine](m5-shared-memory-engine.md).
 
-**Status:** proposed 2026-11-21 in a design exploration; W0 grilled 2026-11-25 (Q1–Q30, yes to all). [ADR 0023](../adr/0023-watchers.md) accepted 2026-11-25; W1 can start. Tasks 2 to 8 merged 2026-11-27 (#475, #476, #478, #480, #481, #486, #485, #487); the gaps they found are settled in the ADR's four 2026-11-27 amendments. Task 10 (the plant probe, isoloop/web#355) and the plant half of task 11 (isoloop/web#360: every record reached its watcher on all three engines, no cost beyond the spread between rounds) merged 2026-11-28 and 2026-11-29. Task 9 (isoloop/web#345) failed the markets WebKit parity test under `placement=one` on CI (isoloop/web#352): `useWatch` settled each view at once, so it rendered about once per record instead of once per frame; fixed in #535 (ADR 0023 points 21 and 22 amended). Task 9 (isoloop/web#345) merged 2026-11-29 on `0.2.0-next.1`, once isoloop/web#352 turned out to be the parity test's settle check (fixed in isoloop/web#365; `main` failed it too). Task 11 measured on bench machine 1 and written up (isoloop/web#360 plant, isoloop/web#367 markets, the post [m8-watchers-w1](../posts/m8-watchers-w1.md)). **W1 delivered 2026-11-30**; it ships with `0.2.0`. See *Done-when check (W1)* below. **W2 grilled 2026-12-07** (Q1–Q24, yes to all; each of the three rounds went through independent review before the maintainer answered): see *Decisions (W2)* and *Tasks (W2)* below, and ADR 0023's 2026-12-07 amendment (points 35 to 48). Task 1, the amendment, accepted 2026-12-07 (#606).
+**Status:** proposed 2026-11-21 in a design exploration; W0 grilled 2026-11-25 (Q1–Q30, yes to all). [ADR 0023](../adr/0023-watchers.md) accepted 2026-11-25; W1 can start. Tasks 2 to 8 merged 2026-11-27 (#475, #476, #478, #480, #481, #486, #485, #487); the gaps they found are settled in the ADR's four 2026-11-27 amendments. Task 10 (the plant probe, isoloop/web#355) and the plant half of task 11 (isoloop/web#360: every record reached its watcher on all three engines, no cost beyond the spread between rounds) merged 2026-11-28 and 2026-11-29. Task 9 (isoloop/web#345) failed the markets WebKit parity test under `placement=one` on CI (isoloop/web#352): `useWatch` settled each view at once, so it rendered about once per record instead of once per frame; fixed in #535 (ADR 0023 points 21 and 22 amended). Task 9 (isoloop/web#345) merged 2026-11-29 on `0.2.0-next.1`, once isoloop/web#352 turned out to be the parity test's settle check (fixed in isoloop/web#365; `main` failed it too). Task 11 measured on bench machine 1 and written up (isoloop/web#360 plant, isoloop/web#367 markets, the post [m8-watchers-w1](../posts/m8-watchers-w1.md)). **W1 delivered 2026-11-30**; it ships with `0.2.0`. See *Done-when check (W1)* below. **W2 grilled 2026-12-07** (Q1–Q24, yes to all; each of the three rounds went through independent review before the maintainer answered): see *Decisions (W2)* and *Tasks (W2)* below, and ADR 0023's 2026-12-07 amendment (points 35 to 48). Task 1, the amendment, accepted 2026-12-07 (#606). **Burst rule grilled 2026-12-16** (Q1–Q6, yes to all), after a burst was found stuck at about 10 views a second while building task 10 (#629, #601): a second ADR 0023 amendment (task 1b, points 20, 22 and 39), accepted 2026-12-16 (#718), then a fix of its own on `main` (task 6b), which lands before task 10. See *Burst rule (W2, 2026-12-16)* below.
 
 ## Phases
 
@@ -105,23 +105,36 @@ Three rounds, Q1–Q24. Each round's recommendations were checked against the co
 14. **Devtools** (Q14, Q16; point 48). `records` and `values` per hub, member watches as their own figure, kept snapshot maps per topic; the wide-watch warning names the member.
 15. **One ADR amendment, reviewed alone** (Q6), and the task table below (Q24). Tasks that change `bootstrap.ts`, `kernel.ts` or the loader start after M9 Large-file editor task L1 (source schemes) merges and reuse its per-worker structure.
 
+## Burst rule (W2, 2026-12-16, grilled; maintainer, yes to all)
+
+Q1–Q6, found while building task 10 (#629): a burst whose second view came one commit interval or more after its first stayed at about one view per interval to its end, and on a port that only watches it always did. [ADR 0023](../adr/0023-watchers.md)'s 2026-12-16 amendment has the measurements.
+
+1. **A view that arrives within one frame (16 ms), or one commit interval if that is shorter, of the previous view's `seen` going out is a burst too** (Q1; points 20 and 22). The fix is in the shared watch code, so the host, own workers and a pool's hub all get it. No wire change. 16 ms joins the fixed constants. Point 39's "about 10 views a second" was the stuck burst; it becomes one view per settled `onView`. Not taken: one commit interval instead of 16 ms, a flag from the bus, and keeping it as it is.
+2. **A visual isolate's `useWatch` keeps pacing on its worker's frames** (Q2; point 21 unchanged). The watchers guide says a visual isolate in a worker renders at its worker's frame rate (task 12). Settling on the page's paint is looked at again only if task 13 shows the extra renders cost something.
+3. **The adapters' pacing test counts its worker's frames** (Q3): renders at most worker frames + 5, and at least half of them, so a stuck burst fails.
+4. **The fix and the new test bound go in one PR on `main`, before task 10** (Q4), closing #601, with `Site impact: update needed` for the W1 post's figures, which were measured before the fix. Task 10 stays on hold until that PR has merged and task 10 is up to date with it, green and verified at its head; then task 10 goes back to the maintainer.
+5. **The amendment first, reviewed alone** (Q5), then the fix.
+6. **Task 13's "before"** (Q6) is the commit before W2's first code PR (the parent of #620's 52ad1f2) with the fix applied for the run, against `main` with the fix; the same commit without the fix is a third column, so the fix's own effect is in the write-up too. The write-up says W1's figures were measured before the fix.
+
 ## Tasks (W2)
 
 | # | Task | Depends on | Waits for M9 L1 | Review |
 | --- | --- | --- | --- | --- |
 | 1 | **ADR 0023 amendment** (points 35 to 48 and the amended points), the rules and this plan | the grilling | no | Maintainer |
+| 1b | **ADR 0023 amendment, the burst rule** (points 20, 22 and 39), the rule `watch.burst-after-seen` and this plan | the 2026-12-16 grilling | no | Maintainer |
 | 2 | **`@isoloop/protocol/watches`:** the watch code moved to an `@internal` subpath export, with the watch-connection helper (call ids, the `seen` timer, point 47); the host's watch connection switches to it. Tests: the existing watch tests pass unchanged | 1 | no | Steward |
 | 3 | **Host lazy load:** `import()` on the first `kernel.watch`, the queue, the retry that serves queued watches, the synchronous throw without contracts; a bundle guard that builds a Vite app with and without `kernel.watch`; the bundle-size page | 2 | no (a small change to `kernel.ts` or `controller.ts`, either order) | Steward |
 | 4 | **Bus, snapshot maps:** caught up on every snapshot use, kept past the grace while a suspended isolate had a watch (a `detach` flag from the host, visual isolates too), a records-read counter for the bench (points 16, 19, 45) | 1 | no | Steward |
 | 5 | **Bus, keyed sleepers:** the `Map<key, Set<isolateId>>` index, wake told the record's key (point 46) | 4 | no | Steward |
 | 6 | **Shared watch code, members:** locals grouped by member, the 100 ms deadline and the merged view, the 5 s leave grace and its commit-interval settle, `delivered` and `onError` per member, the busy and freeze hooks passed in (points 38, 39, 41, 43); the W1 tests pass unchanged for one group | 2 | no | Steward |
+| 6b | **The burst rule fix** (*Burst rule (W2)*, 1, 3 and 4): a view within 16 ms (or one commit interval, if that is shorter) of the previous view's `seen` is a burst, in `packages/protocol/src/topics/watches.ts` and its header comment; the adapters' pacing test bound by its worker's frames; a changeset; closes #601. Tests: a watch-only port's burst isn't stuck, a quiet topic's `seen` still rides on the commits | 1b, 6 | no | Steward |
 | 7 | **Freezing:** the deep-freeze helper (stops at frozen values, skips `ArrayBuffer.isView`); freezing in dev for own workers and the host (point 40) | 1 | no | Steward |
 | 8 | **Bus, hub connections:** the pool and token in `attach`; `join` and `leave`, held joins, a grant check per member, ending a hub watch when its last member leaves, per-member sleeper entries at a member's `detach`; the metrics and the wide-watch warning by member (points 35 to 38, 42, 48) | 4, 5 | no | Steward |
 | 9 | **Host, hub ports:** a port at pool start and its message, the loader hooks at pool start and end, the rebind after a bus restart, the controller's special case and the ports row (points 35, 42, 44) | 8 | yes (`kernel.ts`, `loader.ts`) | Steward |
-| 10 | **Runtime hub:** in `bootstrap.ts` and the bus client, routing members' watches to the hub, the billing hooks, ending a member's watches at shutdown (no `leave` on suspend), freezing on apply (points 35, 40 to 42) | 6, 7, 8, 9 | yes (`bootstrap.ts`) | Steward |
+| 10 | **Runtime hub:** in `bootstrap.ts` and the bus client, routing members' watches to the hub, the billing hooks, ending a member's watches at shutdown (no `leave` on suspend), freezing on apply (points 35, 40 to 42) | 6, 6b, 7, 8, 9 | yes (`bootstrap.ts`) | Steward |
 | 11 | **Devtools:** member watches, the per-hub ratio, kept snapshot maps per topic (point 48) | 8 | no | Steward |
-| 12 | **Tests, bench and guide:** the CI bus bench on records read and the pool tests (*Decisions (W2)*, 7); the watchers guide and `limits.md` (freezing and its gap, the deadline, waking); TSDoc; changesets | 5, 10 | no | Maintainer (guide) |
-| 13 | **Markets on bench machine 1,** before and after, under `placement=one` and `teams`, written up | 10 | no | Maintainer (write-up) |
+| 12 | **Tests, bench and guide:** the CI bus bench on records read and the pool tests (*Decisions (W2)*, 7); the watchers guide and `limits.md` (freezing and its gap, the deadline, waking), and in the guide that a visual isolate in a worker renders at its worker's frame rate (*Burst rule (W2)*, 2); TSDoc; changesets | 5, 10 | no | Maintainer (guide) |
+| 13 | **Markets on bench machine 1,** before and after, under `placement=one` and `teams`, written up. Three columns (*Burst rule (W2)*, 6): the parent of 52ad1f2 with the fix, `main` with the fix, and the parent of 52ad1f2 without the fix; the write-up says W1's figures were measured before the fix | 10, 6b | no | Maintainer (write-up) |
 
 Tasks 2 to 8 and 11 can run alongside M9 Large-file editor task L1. One PR per task; the steward's rows merge on green.
 
@@ -131,12 +144,15 @@ Tasks 2 to 8 and 11 can run alongside M9 Large-file editor task L1. One PR per t
 | --- | --- |
 | `watch.host-shares` | 2 |
 | `watch.snapshot-grace` | 4 |
-| `watch.no-work-on-append`, `watch.wake-from-scratch` | 5 |
-| `watch.settled`, `watch.fixed-constants` | 6 |
-| `watch.values-not-frozen` | 7 |
-| `watch.many-watches`, `watch.wide-watch-warning`, `watch.metrics-rows` | 8 |
+| `watch.wake-from-scratch` | 4, 5 |
+| `watch.no-work-on-append` | 5 |
+| `watch.fixed-constants` (the hub's two constants) | 6 |
+| `watch.burst-rule`, `watch.fixed-constants` (the 16 ms) | 6b |
+| `watch.values-not-frozen` | 7 (dev), 10 (pools) |
+| `watch.settled`, `watch.many-watches`, `watch.wide-watch-warning` | 10 |
+| `watch.metrics-rows` | 11 (the snapshot map's key count), 10 (member watches) |
 
-`0.3.0`'s version PR checks that none is left.
+Task 6b also adds the `built` event to `watch.burst-after-seen`. Each `amended` event carries the statement it replaces as `prev`. `0.3.0`'s version PR checks that none is left.
 
 ## Open risks
 

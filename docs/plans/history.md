@@ -2,6 +2,10 @@
 
 What was decided and shipped, by date, newest first. The order ahead is in the [roadmap](roadmap.md), and each milestone's status in the [plans index](README.md#milestones). Until 2026-11-25 this was one paragraph in the plans index; it was split into dates with its wording kept.
 
+## 2026-12-16
+
+- [M8 Watchers](m8-watchers.md) W2's burst rule was grilled (Q1–Q6, yes to all), after task 10 (#629) found a burst stuck at about 10 views a second: once a burst's second view came one commit interval or more after its first, every later view waited one interval for its `seen`, and on a port that only watches that happened every time. A view that arrives within one frame (16 ms) of the previous view's `seen` going out is now a burst too, and 16 ms joins the fixed constants; point 39's "about 10 views a second" becomes one view per settled `onView`. A visual isolate's `useWatch` keeps pacing on its worker's frames. Written up as ADR 0023's 2026-12-16 amendment (task 1b), accepted the same day (#718); the fix and a pacing test bound by the worker's frames follow in one PR on `main` before task 10 (task 6b), closing #601. Task 13's "before" is the commit before W2's first code PR, with and without the fix.
+
 ## 2026-12-15
 
 - [M9 Large-file editor](m9-large-file-editor.md): the editor takes the plant and markets dashboards' toolbar, layout and colours (web#463): the header's "Build" switch holds the build links and the status bar shows the current build's name only; dark only; the header labels "Build" and "Builds" approved, with "Engine:" and "Editor:" keeping their colons; the Isoloop build's bar carries the Devtools switch; the query box sits above both viewers, which are side by side over 1100 px and stacked at 1100 px and under, with a "Layout" switch in the header, and the file controls are one compact row that shows the Open or the Generate view, picked with a switch (decision 100).
