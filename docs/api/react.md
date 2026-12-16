@@ -201,11 +201,13 @@ The current value per key of `topic`, as a map from key to value. Records with n
 share the key `null`. It starts with the newest retained value of each key, then follows
 the keys that change; when several values arrive for a key between two renders, only the
 newest is shown. A key leaves the map when retention removes its newest record. Treat the
-map and its values as read-only.
+map and its values as read-only: in a pool they are deep-frozen, and with the kernel's
+`dev: true` everywhere, so a change throws in strict code.
 
 Any number of components can watch the same topic, and one that mounts later shows the
 current map at once. The bus sends the next view only once the render showing this one
-has committed, so a component never gets values faster than it draws them. StrictMode's
+has committed and the isolate's worker has drawn its next frame, so a component gets at
+most about one view per frame of its worker. StrictMode's
 extra mount leaves one watch.
 
 ```ts nocheck
