@@ -35,8 +35,8 @@ const EMPTY: ReadonlyMap<string | null, unknown> = new Map<string | null, unknow
  *
  * Any number of components can watch the same topic, and one that mounts later shows the
  * current map at once. The bus sends the next view only once the render showing this one
- * has committed and the isolate's worker has drawn its next frame, so a component gets at
- * most about one view per frame of its worker.
+ * has committed and the isolate's worker has reached its next frame, so a component gets
+ * about one view per frame of its worker at most.
  *
  * @param topic - The topic to watch. The isolate needs a subscribe grant for it.
  * @returns The current value per key: empty until the first view arrives. A bus restart

@@ -205,8 +205,8 @@ map and its values as read-only: in a pool they are deep-frozen, and with the ke
 
 Any number of components can watch the same topic, and one that mounts later shows the
 current map at once. The bus sends the next view only once the render showing this one
-has committed and the isolate's worker has drawn its next frame, so a component gets at
-most about one view per frame of its worker.
+has committed and the isolate's worker has reached its next frame, so a component gets
+about one view per frame of its worker at most.
 
 ```ts nocheck
 function useWatch<Out>(topic: TopicRef<any, Out, any, any>): ReadonlyMap<string | null, Out>;

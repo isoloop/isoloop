@@ -6,7 +6,7 @@ A watcher reads the current value of each key on a topic, not every record, for 
 
 Need history, sums or counts? Use `subscribe`. A sparkline draws every reading, a total adds every one up, and a counter counts every event. A watcher skips the values in between, with no error, so any of these would come out wrong.
 
-A watcher is for code that shows the latest value: a price, a status, a gauge. It gets a snapshot when it starts, then only the keys that changed, and never more views than it can draw. When values arrive faster than a component paints, it skips the ones nobody would see.
+A watcher is for code that shows the latest value: a price, a status, a gauge. It gets a snapshot when it starts, then only the keys that changed, and never more views than it can render. When values arrive faster than a component renders, it skips the ones in between.
 
 | You want to | Use |
 | --- | --- |
@@ -134,10 +134,10 @@ Watches take part in [suspension](supervision.md#suspension-and-resume) as subsc
 ## Limits
 
 - **Values in between are skipped.** A watcher shows the newest value per key. Code that needs every record uses `subscribe`.
-- **The second value after a quiet spell can be late,** by up to one commit interval (`bus.commitIntervalMs`, 100 ms by default). From the third value of a burst on, each view comes once the last one has settled: about one per frame of the isolate's worker for `useWatch`.
+- **The second value after a quiet spell can be late,** by up to one commit interval (`bus.commitIntervalMs`, 100 ms by default). From the third value of a burst on, each view comes once the last one has settled: about one per frame of the isolate's worker for `useWatch`. On a loaded thread or a slow bus worker, a view that arrives 16 ms or more after the last one was confirmed waits up to one commit interval again, so a watcher that is always that slow gets about one view per interval.
 - **An unfiltered watch holds every retained key,** in the bus worker and in the isolate. With the kernel's `dev: true`, the bus warns once in the console when one holds more than 1,000. Pass `keys` to watch only the ones you show.
 - **It needs a 0.2 host.** An isolate built with 0.2 doesn't start on a 0.1 host: it fails with `runtime_too_old`, naming both versions.
-- **The first `kernel.watch` waits for a request.** The page loads the watch code as a chunk of its own the first time it calls `kernel.watch`, so its first watch starts one request later. A page that never calls it doesn't load that code ([bundle size](bundle-size.md)).
+- **The first `kernel.watch` waits for its code to load.** The page loads the watch code as a chunk of its own the first time it calls `kernel.watch`, so its first watch starts once the chunk has loaded. A page that never calls it doesn't load that code ([bundle size](bundle-size.md)).
 - **Changing a watched value throws in a pool,** and anywhere with the kernel's `dev: true`. Code that changes a value in a worker of its own without `dev` works, and throws once the isolate moves into a pool. Some values can still be changed ([read-only values](#watching-in-a-component)), and in a pool a change to one of those shows in the other members.
 - **Freezing takes time on every view** in a pool, and everywhere with `dev: true`. The more objects a value holds, the longer it takes, and that includes the objects in a `Map` or `Set`.
 - **A slow pool member misses views.** A member that takes more than 100 ms on a view is skipped, so it can get fewer views than in a worker of its own. When it's done, it gets one view with every key that changed meanwhile.
