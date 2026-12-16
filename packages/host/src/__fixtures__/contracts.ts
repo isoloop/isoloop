@@ -71,7 +71,7 @@ export const small: Topic<number> = {
 };
 
 /** Object values per key, for the pool hub's freeze (ADR 0023, point 40). */
-export const items: Topic<{ n: number }> = {
+export const items: Topic<{ n: number; m?: Map<string, { y: number }> }> = {
   name: 'items.v1',
   schema: schema((v): v is { n: number } => typeof v === 'object' && v !== null && 'n' in v),
   retention: { kind: 'compacted' },

@@ -1,11 +1,12 @@
 // Pool members' watches through their worker's hub (ADR 0023, points 35 to
-// 44), on the real runtime and bus worker: one bus watch for the pool, each
-// member's own keys, values frozen, a slow member skipped, restarts of a
-// member and of the bus, and a refused member.
+// 44), on the real runtime and bus worker: one bus watch for the pool and one
+// view per change, each member's own keys, values frozen, a slow member
+// skipped, restarts of a member and of the bus, a member moved to another
+// pool, and a refused member.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BusMetrics } from '@isoloop/protocol';
 import list, { items, report } from '../__fixtures__/contracts';
-import { createKernel, type Kernel, type KernelEvents } from '../index';
+import { claimPools, createKernel, type Kernel, type KernelEvents } from '../index';
 
 const worker = (path: string): string =>
   `${new URL(path, import.meta.url).href}?worker_file&type=module`;
@@ -17,6 +18,9 @@ type Seen = {
   entries?: [string | null, number][];
   frozen?: boolean;
   mutateThrew?: boolean;
+  mapFrozen?: boolean;
+  mapMutateThrew?: boolean;
+  mapY?: number;
 };
 
 const kernels: Kernel[] = [];
@@ -76,6 +80,27 @@ describe('pool members’ watches through the hub (ADR 0023, point 35)', () => {
     expect(itemsWatch()?.watches).toBe(1);
   });
 
+  it('builds one view per change for the pool, however many members read it', async () => {
+    const { kernel, log, itemsWatch, valueOf } = setup();
+    const ready = log('isolate:ready');
+    kernel.spawn({ id: 'A', src, grants: ALL, pool: 'p' });
+    kernel.spawn({ id: 'B', src, grants: ALL, pool: 'p' });
+    await vi.waitUntil(() => ready.length === 2, { timeout: 5000 });
+    await vi.waitUntil(() => itemsWatch()?.members === 2, { timeout: 3000 });
+    const before = itemsWatch()?.values ?? 0;
+    for (let n = 1; n <= 3; n++) {
+      // oxlint-disable-next-line no-await-in-loop -- one change per view, so each is counted on its own
+      await kernel.publish(items, { n }, { key: 'k' });
+      // oxlint-disable-next-line no-await-in-loop -- both members read the change before the next
+      await vi.waitUntil(() => valueOf('A', 'k') === n && valueOf('B', 'k') === n, {
+        timeout: 3000,
+      });
+    }
+    // A watch per member would count each value twice.
+    await vi.waitUntil(() => (itemsWatch()?.values ?? 0) - before === 3, { timeout: 3000 });
+    expect(itemsWatch()?.watches).toBe(1);
+  });
+
   it('freezes the values in a pool, so a member can’t change what another reads (point 40)', async () => {
     const { kernel, log, last } = setup();
     const ready = log('isolate:ready');
@@ -93,6 +118,27 @@ describe('pool members’ watches through the hub (ADR 0023, point 35)', () => {
     // B, in A's pool, still reads 7.
     await vi.waitUntil(() => last('B')?.entries?.length === 1, { timeout: 3000 });
     expect(last('B')?.entries).toEqual([['a', 7]]);
+  });
+
+  it('freezes what a `Map` in a value holds, so a member can’t change it for another (point 40)', async () => {
+    const { kernel, log, last } = setup();
+    const ready = log('isolate:ready');
+    kernel.spawn({
+      id: 'A',
+      src,
+      grants: ALL,
+      pool: 'p',
+      config: { keys: ['a'], mutateMap: true },
+    });
+    kernel.spawn({ id: 'B', src, grants: ALL, pool: 'p' });
+    await vi.waitUntil(() => ready.length === 2, { timeout: 5000 });
+    await kernel.publish(items, { n: 1, m: new Map([['x', { y: 1 }]]) }, { key: 'a' });
+    await vi.waitUntil(() => last('A')?.mapFrozen !== undefined, { timeout: 3000 });
+    expect(last('A')).toMatchObject({ mapFrozen: true, mapMutateThrew: true });
+    // A later view gives B the same `a` value: what A tried to change is as it was.
+    await kernel.publish(items, { n: 2 }, { key: 'b' });
+    await vi.waitUntil(() => last('B')?.entries?.length === 2, { timeout: 3000 });
+    expect(last('B')?.mapY).toBe(1);
   });
 
   it('skips a member that doesn’t settle; the others keep getting views (point 39)', async () => {
@@ -145,6 +191,33 @@ describe('pool members’ watches through the hub (ADR 0023, point 35)', () => {
     await vi.waitUntil(() => itemsWatch()?.members === 1, { timeout: 3000 });
     await kernel.publish(items, { n: 3 }, { key: 'k' });
     await vi.waitUntil(() => valueOf('B', 'k') === 3, { timeout: 3000 });
+  });
+
+  it('a member moved to another pool, as the balancer moves it, watches through that pool’s hub', async () => {
+    const { kernel, log, itemsWatch, valueOf, reports } = setup();
+    const { spawn } = claimPools(kernel, 'balancer');
+    const ready = log('isolate:ready');
+    spawn({ id: 'A', src, grants: ALL, pool: 'balancer-1' });
+    spawn({ id: 'B', src, grants: ALL, pool: 'balancer-1' });
+    await vi.waitUntil(() => ready.length === 2, { timeout: 5000 });
+    await vi.waitUntil(() => itemsWatch()?.members === 2, { timeout: 3000 });
+    // The balancer's move: stop the member, then spawn it in the new pool.
+    await kernel.stop('A');
+    spawn({ id: 'A', src, grants: ALL, pool: 'balancer-2' });
+    await vi.waitUntil(() => ready.length === 3, { timeout: 5000 });
+    // One watch per pool's hub, with one member each.
+    await vi.waitUntil(() => itemsWatch()?.watches === 2 && itemsWatch()?.members === 2, {
+      timeout: 3000,
+    });
+    const before = reports.length;
+    await kernel.publish(items, { n: 5 }, { key: 'k' });
+    await vi.waitUntil(
+      () =>
+        reports.slice(before).some((r) => r.id === 'A') &&
+        valueOf('A', 'k') === 5 &&
+        valueOf('B', 'k') === 5,
+      { timeout: 3000 },
+    );
   });
 
   it('after a bus restart, the members join again and read on (point 44)', async () => {
