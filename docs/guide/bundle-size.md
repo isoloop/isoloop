@@ -35,13 +35,14 @@ These are Isoloop `0.3.0-next.4` plus the changes on `main` up to 2026-12-16, bu
 
 ## The watch code loads when you first watch
 
-`kernel.watch` loads its code the first time it's called, as a chunk of its own, so a page that never calls it doesn't load that code. The first and last rows were measured on 2026-12-16 with Isoloop `0.3.0-next.4` plus the changes on `main` up to that day, the middle row on 2026-12-07 with `0.3.0-next.1`, all with Vite 8.3.8, minified and gzipped ([bench/bundle-size](../../bench/bundle-size/README.md)):
+`kernel.watch` loads its code the first time it's called, as a chunk of its own, so a page that never calls it doesn't load that code. Measured on 2026-12-16 with Isoloop `0.3.0-next.4` plus the changes on `main` up to that day, and Vite 8.3.8, minified and gzipped ([bench/bundle-size](../../bench/bundle-size/README.md)):
 
 | What | Minified | Gzipped |
 | --- | --- | --- |
 | A page with `createKernel`, loaded at once | 80,171 B | 27,978 B |
-| The same page in an app that has a dynamic `import()` of its own | 74,411 B | 26,195 B |
 | The watch chunk, fetched on the first `kernel.watch` | 8,007 B | 3,171 B |
+
+An app with a dynamic `import()` of its own loads about the same page: measured on 2026-12-07 with `0.3.0-next.1`, 74,411 B minified against 74,369 B without one (26,195 B against 26,158 B gzipped).
 
 A page that calls `kernel.watch` fetches the chunk once, on the first call, so its first watch starts one request later. If that request fails, the error is logged and the next `kernel.watch` tries again.
 

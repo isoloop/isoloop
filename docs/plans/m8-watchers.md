@@ -122,7 +122,7 @@ Two rounds, found while building task 10 (#629): the freeze walk skipped a `Map`
 
 1. **The walk goes into `Map` and `Set` entries, keys included** (first round, Q4; point 40). The `Map` or `Set` itself still changes through `set`, `add`, `delete` and `clear`, a documented gap. This changes *Decisions (W2)* 6 (Q12) for `Map` and `Set`. Not taken: documenting it with no walk.
 2. **Only plain objects and arrays are frozen** (second round, Q2). `ArrayBuffer`, `Map`, `Set` and `Date` aren't frozen as objects, so `Object.isFrozen` never says yes about a `Map`, `Set`, `Date` or `ArrayBuffer` that can still change; point 40 is corrected. Not taken: freezing them as objects.
-3. **`RegExp` and `Error` are named in the gap** (second round, Q3): a frozen `g` or `y` regex throws on `exec`, an `Error` stays unfrozen and isn't walked, so what its `cause` holds is frozen only if the value also reaches it another way. Not taken: freezing an `Error`, or walking only its `cause`.
+3. **`RegExp` and `Error` are named in the gap** (second round, Q3): a frozen `g` or `y` regex throws on `exec`; an `Error` stays unfrozen and isn't walked, so what its `cause` holds is frozen only if the value also reaches it another way. Not taken: freezing an `Error`, or walking only its `cause`.
 4. **The cost is stated in words** (second round, Q4), in ADR 0023's Consequences: a value that holds a `Map` or `Set` takes longer to freeze, as an array of the same objects already does. No figures and no bench run for it.
 5. **The amendment first, reviewed alone, then the fix on `main` before task 10** (second round, Q1): task 1c, then task 7b. Task 10 picks up the new wording when it takes `main`.
 

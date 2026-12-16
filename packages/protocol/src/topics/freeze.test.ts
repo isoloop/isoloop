@@ -22,7 +22,7 @@ describe('deepFreeze (ADR 0023, point 40)', () => {
     expect(deepFreeze(undefined)).toBe(undefined);
   });
 
-  it('stops at a value that is already frozen', () => {
+  it('stops at a plain object that is already frozen', () => {
     const inner = { n: 1 };
     const frozen = Object.freeze({ inner });
     deepFreeze({ frozen });
