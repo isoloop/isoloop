@@ -1372,7 +1372,7 @@
         "type": "amended",
         "date": "2026-12-16",
         "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
-        "why": "A `Map` of objects is a natural shape for keyed state, so the walk goes into `Map` and `Set` entries; the containers stay unfrozen so that frozen still means the value can't change.",
+        "why": "Members share one realm, and a `Map` of objects is a natural shape for keyed state, so the walk goes into `Map` and `Set` entries; the containers stay unfrozen so that frozen still means the value can't change.",
         "prev": "A pool's hub freezes each watched value once, deeply, when it applies a view. Typed arrays and `DataView` are skipped, and `ArrayBuffer`, `Map`, `Set` and `Date` still change through their methods: a documented gap, with no copy made."
       }
     ]
