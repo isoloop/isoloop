@@ -125,13 +125,14 @@
   },
   {
     "id": "watch.values-not-frozen",
-    "statement": "A watcher's values go through the same codec and checks as a delivered record. With the kernel's `dev: true`, plain objects and arrays are frozen deeply, and so are those a `Map` or `Set` holds, keys included, so a change throws in strict code; the `Map` or `Set` itself still changes through `set`, `add`, `delete` and `clear`. Typed arrays, `DataView`, `ArrayBuffer`, `Date`, `RegExp` and other objects are left as they are, and so are an `Error` and what its `cause` holds. Outside dev nothing is frozen, so treat values as read-only.",
+    "statement": "A watcher's values go through the same codec and checks as a delivered record. In a pool they are always frozen deeply, since the members share one realm; elsewhere only with the kernel's `dev: true`. Plain objects and arrays are frozen, and so are those a `Map` or `Set` holds, keys included, so a change throws in strict code; the `Map` or `Set` itself still changes through `set`, `add`, `delete` and `clear`. Typed arrays, `DataView`, `ArrayBuffer`, `Date`, `RegExp` and other objects are left as they are, and so are an `Error` and what its `cause` holds. In an own worker and on the host outside dev nothing is frozen, so treat values as read-only.",
     "status": "active",
     "experimental": true,
     "code": [
       "packages/protocol/src/topics/freeze.ts",
       "packages/runtime/src/bus/bus-client.ts",
-      "packages/host/src/bus/controller.ts"
+      "packages/host/src/bus/controller.ts",
+      "packages/runtime/src/bus/hub.ts"
     ],
     "keywords": ["trust-boundary"],
     "since": "0.2.0",
@@ -180,6 +181,19 @@
         "date": "2026-12-16",
         "ref": "#722",
         "why": "`deepFreeze` enters each `Map` and `Set` once and freezes what it holds."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-16",
+        "ref": "adr/0023#semantics",
+        "why": "Per the 2026-12-07 decision, pool members share one realm, so a value one member changed would show in another's view: a pool's hub freezes each value once, with or without dev, when it applies a view (points 6 and 40).",
+        "prev": "A watcher's values go through the same codec and checks as a delivered record. With the kernel's `dev: true`, plain objects and arrays are frozen deeply, and so are those a `Map` or `Set` holds, keys included, so a change throws in strict code; the `Map` or `Set` itself still changes through `set`, `add`, `delete` and `clear`. Typed arrays, `DataView`, `ArrayBuffer`, `Date`, `RegExp` and other objects are left as they are, and so are an `Error` and what its `cause` holds. Outside dev nothing is frozen, so treat values as read-only."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-16",
+        "ref": "#629",
+        "why": "A pool's hub deep-freezes every value it applies, with or without dev."
       }
     ]
   },
