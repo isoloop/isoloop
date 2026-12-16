@@ -112,9 +112,9 @@ Q1–Q6, found while building task 10 (#629): a burst whose second view came one
 1. **A view that arrives within one frame (16 ms) of the previous view's `seen` going out is a burst too** (Q1; points 20 and 22). The fix is in the shared watch code, so the host, own workers and a pool's hub all get it. No wire change. 16 ms joins the fixed constants. Point 39's "about 10 views a second" was the stuck burst; it becomes one view per settled `onView`. Not taken: one commit interval instead of 16 ms, a flag from the bus, and keeping it as it is.
 2. **A visual isolate's `useWatch` keeps pacing on its worker's frames** (Q2; point 21 unchanged). The watchers guide says a visual isolate in a worker renders at its worker's frame rate (task 12). Settling on the page's paint is looked at again only if task 13 shows the extra renders cost something.
 3. **The adapters' pacing test counts its worker's frames** (Q3): renders at most worker frames + 5, and at least half of them, so a stuck burst fails.
-4. **The fix and the new test bound go in one PR on `main`, before task 10** (Q4), closing #601, with `Site impact: update needed` for the W1 post's figures, which were measured before the fix. Task 10 stays on hold until that PR has merged and task 10 is up to date with it.
+4. **The fix and the new test bound go in one PR on `main`, before task 10** (Q4), closing #601, with `Site impact: update needed` for the W1 post's figures, which were measured before the fix. Task 10 stays on hold until that PR has merged and task 10 is up to date with it, green and verified at its head; then task 10 goes back to the maintainer.
 5. **The amendment first, reviewed alone** (Q5), then the fix.
-6. **Task 13's "before"** (Q6) is the commit before W2's first code PR (the parent of #620's 52ad1f2) with the fix applied in the bench fork, against `main` with the fix; the same commit without the fix is a third column, so the fix's own effect is in the write-up too. The write-up says W1's figures were measured before the fix.
+6. **Task 13's "before"** (Q6) is the commit before W2's first code PR (the parent of #620's 52ad1f2) with the fix applied for the run, against `main` with the fix; the same commit without the fix is a third column, so the fix's own effect is in the write-up too. The write-up says W1's figures were measured before the fix.
 
 ## Tasks (W2)
 
@@ -133,8 +133,8 @@ Q1–Q6, found while building task 10 (#629): a burst whose second view came one
 | 9 | **Host, hub ports:** a port at pool start and its message, the loader hooks at pool start and end, the rebind after a bus restart, the controller's special case and the ports row (points 35, 42, 44) | 8 | yes (`kernel.ts`, `loader.ts`) | Steward |
 | 10 | **Runtime hub:** in `bootstrap.ts` and the bus client, routing members' watches to the hub, the billing hooks, ending a member's watches at shutdown (no `leave` on suspend), freezing on apply (points 35, 40 to 42) | 6, 6b, 7, 8, 9 | yes (`bootstrap.ts`) | Steward |
 | 11 | **Devtools:** member watches, the per-hub ratio, kept snapshot maps per topic (point 48) | 8 | no | Steward |
-| 12 | **Tests, bench and guide:** the CI bus bench on records read and the pool tests (*Decisions (W2)*, 7); the watchers guide and `limits.md` (freezing and its gap, the deadline, waking); TSDoc; changesets | 5, 10 | no | Maintainer (guide) |
-| 13 | **Markets on bench machine 1,** before and after, under `placement=one` and `teams`, written up | 10 | no | Maintainer (write-up) |
+| 12 | **Tests, bench and guide:** the CI bus bench on records read and the pool tests (*Decisions (W2)*, 7); the watchers guide and `limits.md` (freezing and its gap, the deadline, waking), and in the guide that a visual isolate in a worker renders at its worker's frame rate (*Burst rule (W2)*, 2); TSDoc; changesets | 5, 10 | no | Maintainer (guide) |
+| 13 | **Markets on bench machine 1,** before and after, under `placement=one` and `teams`, written up. Three columns (*Burst rule (W2)*, 6): the parent of 52ad1f2 with the fix, `main` with the fix, and the parent of 52ad1f2 without the fix; the write-up says W1's figures were measured before the fix | 10, 6b | no | Maintainer (write-up) |
 
 Tasks 2 to 8 and 11 can run alongside M9 Large-file editor task L1. One PR per task; the steward's rows merge on green.
 
@@ -150,7 +150,7 @@ Tasks 2 to 8 and 11 can run alongside M9 Large-file editor task L1. One PR per t
 | `watch.values-not-frozen` | 7 |
 | `watch.many-watches`, `watch.wide-watch-warning`, `watch.metrics-rows` | 8 |
 
-Task 6b also adds the `built` event to `watch.burst-after-seen`. Each `amended` event carries the released statement as `prev`. `0.3.0`'s version PR checks that none is left.
+Task 6b also adds the `built` event to `watch.burst-after-seen`. Each `amended` event carries the statement it replaces as `prev`. `0.3.0`'s version PR checks that none is left.
 
 ## Open risks
 

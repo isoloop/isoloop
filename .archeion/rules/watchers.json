@@ -795,8 +795,12 @@
     "status": "decided",
     "experimental": true,
     "values": ["16 ms"],
-    "code": ["packages/protocol/src/topics/watches.ts"],
-    "related": ["watch.burst-rule", "watch.fixed-constants", "watch.one-view-in-flight"],
+    "related": [
+      "watch.burst-rule",
+      "watch.fixed-constants",
+      "watch.one-view-in-flight",
+      "watch.pool-deadline"
+    ],
     "target": "0.3.0",
     "keywords": ["timeouts", "commits", "rendering"],
     "events": [
@@ -1179,7 +1183,7 @@
     "experimental": true,
     "values": ["100 ms"],
     "code": ["packages/protocol/src/topics/watches.ts"],
-    "related": ["watch.settled", "watch.pool-hub"],
+    "related": ["watch.settled", "watch.pool-hub", "watch.burst-after-seen"],
     "target": "0.3.0",
     "keywords": ["pools", "timeouts", "tabs"],
     "events": [
