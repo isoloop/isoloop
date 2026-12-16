@@ -199,7 +199,7 @@
         "type": "clarified",
         "date": "2026-12-16",
         "ref": "adr/0023#semantics",
-        "why": "The walk doesn't go into an `Error`, but what its `cause` holds is frozen like any other part of the value when a plain part also points to it (point 40).",
+        "why": "Pool members share one realm, so a value one member changed would show in another's view; the walk doesn't go into an `Error`, but what its `cause` holds is frozen when the value also reaches it through a plain object, an array, a `Map` or a `Set` (point 40).",
         "prev": "A watcher's values go through the same codec and checks as a delivered record. In a pool they are always frozen deeply, since the members share one realm; elsewhere only with the kernel's `dev: true`. Plain objects and arrays are frozen, and so are those a `Map` or `Set` holds, keys included, so a change throws in strict code; the `Map` or `Set` itself still changes through `set`, `add`, `delete` and `clear`. Typed arrays, `DataView`, `ArrayBuffer`, `Date`, `RegExp` and other objects are left as they are, and so are an `Error` and what its `cause` holds. In an own worker and on the host outside dev nothing is frozen, so treat values as read-only."
       }
     ]
@@ -826,7 +826,7 @@
         "type": "clarified",
         "date": "2026-12-16",
         "ref": "adr/0023#in-the-bus-worker",
-        "why": "A view exactly 16 ms after the `seen` isn't a burst: the code compares with less than, which \"within 16 ms\" left open (points 20 and 22).",
+        "why": "Settings are hard to remove once public, and nothing has measured a need for one; the 16 ms edge is exclusive, as the code compares with less than, which \"within which\" left open (points 20 and 22).",
         "prev": "The watch constants are fixed and internal: one view in flight, 512 values per part, 5 s of grace, 1,000 keys for the warning, 16 ms after a view's `seen` within which the next view is a burst (or one commit interval if that is shorter), and for a pool's hub, 100 ms to wait for a member and 5 s before its keys leave the union. There is no `KernelConfig.bus` setting for them."
       }
     ]
@@ -952,7 +952,7 @@
         "type": "clarified",
         "date": "2026-12-16",
         "ref": "adr/0023#when-seen-is-sent",
-        "why": "A view exactly 16 ms after the `seen` isn't a burst: the code compares with less than, which \"within 16 ms\" left open (points 20 and 22).",
+        "why": "A burst whose second view came one commit interval or more after its first stayed at about one view per interval to its end; the 16 ms edge is exclusive, as the code compares with less than, which \"within 16 ms\" left open (points 20 and 22).",
         "prev": "A view that arrives less than one commit interval after the previous one, or within 16 ms of the previous view's `seen` going out (or one commit interval if that is shorter), gets its `seen` at once; any other view's `seen` rides on the next `commits`, or on a `commits` of its own when none goes out within one interval."
       }
     ]
@@ -994,7 +994,7 @@
         "type": "clarified",
         "date": "2026-12-16",
         "ref": "adr/0023#when-seen-is-sent",
-        "why": "A view exactly 16 ms after the `seen` isn't a burst: the code compares with less than, which \"within 16 ms\" left open (points 20 and 22).",
+        "why": "A burst whose second view came one commit interval or more after its first stayed at about one view per interval to its end; the 16 ms edge is exclusive, as the code compares with less than, which \"within 16 ms\" left open (points 20 and 22).",
         "prev": "A view that arrives within 16 ms of the previous view's `seen` going out, or within one commit interval if that is shorter, is a burst too, and gets its `seen` at once. The 16 ms is fixed and internal."
       }
     ],
@@ -1099,7 +1099,7 @@
         "type": "clarified",
         "date": "2026-12-16",
         "ref": "adr/0023#restart-and-wake",
-        "why": "Any watch's snapshot builds the topic's map when it has none, not only a wake's (point 45).",
+        "why": "Waking read the whole retained log again once the grace had passed, so the bus keeps a snapshot map per topic; after a bus restart there is none, and any watch's snapshot builds it, not only a wake's (point 45).",
         "prev": "A woken isolate watches from scratch and gets a full snapshot, which the bus builds from the topic's kept snapshot map rather than the whole retained log. A bus restart starts with no map, so the first wake after one still reads the retained log once. A changed key on a watched topic wakes a suspended headless isolate, as a subscription does; a watch with `keys` wakes it only for those keys."
       }
     ]
