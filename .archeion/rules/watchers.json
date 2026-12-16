@@ -561,7 +561,7 @@
     "values": ["1 view in flight"],
     "code": ["packages/bus/src/broker/watch.ts"],
     "since": "0.2.0",
-    "related": ["watch.burst-rule"],
+    "related": ["watch.burst-rule", "watch.burst-after-seen"],
     "events": [
       {
         "type": "decided",

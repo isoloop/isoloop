@@ -4553,7 +4553,7 @@ History:
 ### `watch.one-view-in-flight`
 
 - **Code:** `packages/bus/src/broker/watch.ts`
-- **Related:** `watch.burst-rule`
+- **Related:** `watch.burst-rule`, `watch.burst-after-seen`
 - **Why:** A watcher never gets values faster than it uses them.
 
 History:
