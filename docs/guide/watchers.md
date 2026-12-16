@@ -127,8 +127,8 @@ A watch carries on through a bus restart with no code of yours. It tells the new
 Watches take part in [suspension](supervision.md#suspension-and-resume) as subscriptions do, and a woken isolate gets its views from a snapshot.
 
 - **A record wakes a headless isolate** when it's on a topic the isolate watches. A watch with `keys` wakes it only for records on those keys; a watch without `keys` wakes it for any record on the topic. In a pool, a record that wakes one member wakes the whole pool.
-- **A visual isolate** wakes when its surface is visible again, not for records on the topics it watches.
-- **A woken isolate starts in a new worker,** so its watches start again from a snapshot. While an isolate that watched a topic sleeps, the bus keeps track of each key's newest record on it. The snapshot then costs the topic's keys plus the records published since the topic's last snapshot, never more than the retained log, so the cost doesn't grow with the log's length.
+- **A visual isolate** outside a pool wakes when its surface is visible again, not for records on the topics it watches. In a pool, it wakes with the pool.
+- **A woken isolate starts in a new worker,** so its watches start again from a snapshot. While an isolate that watched a topic sleeps, the bus keeps track of each key's newest record on it. The snapshot then costs at most the topic's keys plus the records published since the topic's last snapshot, never more than the retained log, so the cost doesn't grow with the log's length.
 - **After a bus restart,** the new bus has none of that, so the first snapshot of each topic reads its retained log once. A restart also wakes every suspended headless isolate.
 
 ## Limits
