@@ -354,6 +354,8 @@ describe('createWatches with pool members', () => {
 function clocked(s: Setup & { intervalMs?: number } = {}) {
   let clock = 0;
   const flushes: ('now' | 'soon')[] = [];
+  /** Every `seen` that went out, in order. */
+  const seens: { topic: string; vseq: number }[] = [];
   const watches = createWatches({
     send: () => {},
     call: () => Promise.resolve(OK),
@@ -362,7 +364,7 @@ function clocked(s: Setup & { intervalMs?: number } = {}) {
     intervalMs: s.intervalMs ?? INTERVAL,
     flushNow: () => {
       flushes.push('now');
-      watches.takeSeen();
+      seens.push(...watches.takeSeen());
     },
     flushSoon: () => flushes.push('soon'),
     delivered: () => {},
@@ -377,9 +379,15 @@ function clocked(s: Setup & { intervalMs?: number } = {}) {
   /** The pending `seen` goes out at `t` ms. */
   const sendSeen = (t: number): void => {
     clock = t;
-    watches.takeSeen();
+    seens.push(...watches.takeSeen());
   };
-  return { watches, flushes, at, sendSeen };
+  return { watches, flushes, seens, at, sendSeen };
+}
+
+/** A second local watch, on `b`: the union grows, so a new `watch` goes out. */
+async function rewatched(c: ReturnType<typeof clocked>): Promise<void> {
+  c.watches.watch('t', () => {}, { keys: ['b'] });
+  await vi.advanceTimersByTimeAsync(0);
 }
 
 describe('createWatches: the burst rule', () => {
@@ -418,13 +426,84 @@ describe('createWatches: the burst rule', () => {
     expect(flushes).toEqual(['soon', 'soon', 'now']);
   });
 
+  // The edge is strict: less than 16 ms after the `seen` is a burst, 16 ms is not.
+  it.each([
+    [15, 'now'],
+    [15.9, 'now'],
+    [16, 'soon'],
+  ] as const)('a view %s ms after the seen gets its seen %s', async (after, flush) => {
+    const { watches, flushes, at, sendSeen } = clocked();
+    watches.watch('t', () => {});
+    await vi.advanceTimersByTimeAsync(0);
+    await at(0, view(1, { a: 1 }));
+    sendSeen(INTERVAL);
+    // More than one interval after the view before, so only the frame decides.
+    await at(INTERVAL + after, view(2, { a: 2 }));
+    expect(flushes).toEqual(['soon', flush]);
+  });
+
+  it("forgets the last seen on reattach: the new port's first view is no burst", async () => {
+    const { watches, flushes, at, sendSeen } = clocked();
+    watches.watch('t', () => {});
+    await vi.advanceTimersByTimeAsync(0);
+    await at(0, view(1, { a: 1 }));
+    sendSeen(INTERVAL);
+    watches.reattach();
+    await vi.advanceTimersByTimeAsync(0);
+    // 2 ms after the old port's `seen`: a burst had it gone out on this port.
+    await at(INTERVAL + 2, view(1, { a: 2 }));
+    expect(flushes).toEqual(['soon', 'soon']);
+  });
+
+  it('keeps the burst clocks across a rewatch: its first view less than a frame after the seen is a burst', async () => {
+    const c = clocked();
+    c.watches.watch('t', () => {}, { keys: ['a'] });
+    await vi.advanceTimersByTimeAsync(0);
+    await c.at(0, view(1, { a: 1 }));
+    c.sendSeen(INTERVAL);
+    await rewatched(c);
+    // More than one interval after the last view, 2 ms after the `seen`.
+    await c.at(INTERVAL + 2, view(1, { a: 1, b: 1 }));
+    expect(c.flushes).toEqual(['soon', 'now']);
+  });
+
+  it("is no burst when a rewatch's first view comes more than one frame after the seen", async () => {
+    const c = clocked();
+    c.watches.watch('t', () => {}, { keys: ['a'] });
+    await vi.advanceTimersByTimeAsync(0);
+    await c.at(0, view(1, { a: 1 }));
+    c.sendSeen(INTERVAL);
+    await rewatched(c);
+    await c.at(INTERVAL + 17, view(1, { a: 1, b: 1 }));
+    expect(c.flushes).toEqual(['soon', 'soon']);
+  });
+
+  it("counts a rewatch's first view within one interval of the replaced watch's last view as a burst, confirming the new watch", async () => {
+    const c = clocked();
+    c.watches.watch('t', () => {}, { keys: ['a'] });
+    await vi.advanceTimersByTimeAsync(0);
+    await c.at(0, view(1, { a: 1 }));
+    c.sendSeen(INTERVAL);
+    // Not a burst: its `seen` (vseq 2) waits for the commits.
+    await c.at(2 * INTERVAL, view(2, { a: 2 }));
+    await rewatched(c);
+    // 20 ms after the last view, 50 ms after the `seen`.
+    await c.at(2 * INTERVAL + 20, view(1, { a: 2, b: 1 }));
+    expect(c.flushes).toEqual(['soon', 'soon', 'now']);
+    // The replaced watch's vseq 2 was dropped; the `seen` confirms the new watch's view 1.
+    expect(c.seens).toEqual([
+      { topic: 't', vseq: 1 },
+      { topic: 't', vseq: 1 },
+    ]);
+  });
+
   it('caps the frame at the commit interval', async () => {
     const { watches, flushes, at, sendSeen } = clocked({ intervalMs: 10 });
     watches.watch('t', () => {});
     await vi.advanceTimersByTimeAsync(0);
     await at(0, view(1, { a: 1 }));
     sendSeen(10);
-    // 12 ms after the seen: within a frame, but not within the 10 ms interval.
+    // 12 ms after the seen: less than a frame, but not less than the 10 ms interval.
     await at(22, view(2, { a: 2 }));
     sendSeen(32);
     await at(41, view(3, { a: 3 }));

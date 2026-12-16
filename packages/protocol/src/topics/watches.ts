@@ -13,10 +13,11 @@
  * - Once every local `onView` has settled, the view's `seen` goes out: at once
  *   when the view is a burst, otherwise in the next `commits` (points 21 and
  *   22). A view is a burst when it came less than one commit interval after
- *   the one before, or within one frame (`FRAME_MS`, capped at the interval)
- *   of the topic's last `seen` going out: the bus had it waiting for that
- *   `seen`. Without the second test, a burst whose second view came one
- *   interval late stayed at one view per interval to its end.
+ *   the one before, or less than one frame (`FRAME_MS`, 16 ms, or the commit
+ *   interval if that is shorter) after the topic's last `seen` went out: the
+ *   bus had it waiting for that `seen`. A view exactly 16 ms after it isn't
+ *   one. Without the second test, a burst whose second view came one interval
+ *   late stayed at one view per interval to its end.
  * - A change in the union of keys sends a new `watch`, with `have`. The bus
  *   numbers the new watch's views from 1 again, so the topic's `seen` not yet
  *   sent is dropped first, and views of the replaced watch still on their
@@ -78,8 +79,8 @@ export const MEMBER_DEADLINE_MS = 100;
 /** How long a member's keys stay in the union after it leaves. @internal */
 export const LEAVE_GRACE_MS = 5_000;
 /**
- * A view this soon after the topic's last `seen` went out is a burst: the bus
- * had it waiting. One frame; capped at the commit interval.
+ * A view less than this many ms after the topic's last `seen` went out is a
+ * burst: the bus had it waiting. One frame; capped at the commit interval.
  */
 const FRAME_MS = 16;
 
@@ -169,7 +170,8 @@ export type WatchesOptions = {
   onError: (err: unknown, member?: WatchMember) => void;
   /**
    * `KernelConfig.bus.commitIntervalMs`: a view less than this after the one
-   * before is a burst, as is one within a frame of the topic's last `seen`.
+   * before is a burst, as is one less than a frame (16 ms, or this interval
+   * if shorter) after the topic's last `seen` went out.
    */
   intervalMs: number;
   /** Sends pending commits and `seen` now: the burst rule. */
@@ -243,6 +245,9 @@ export function createWatches(o: WatchesOptions): Watches {
     // The new watch numbers its views from 1 again: a `seen` still pending
     // could confirm the wrong one.
     seen.delete(w.topic);
+    // The burst clocks (`lastViewAt`, `seenAt`) belong to the topic on this
+    // port, not to one `watch`: they stay, so a burst keeps its pace while
+    // the keys change. Only `reattach`, a new port, clears them.
     const p: Extract<IsolateToBus, { t: 'watch' }>['p'] = { topic: w.topic };
     if (union) p.keys = [...union];
     if (w.values.size > 0) p.have = [...w.values].map(([k, v]) => [k, v.version]);

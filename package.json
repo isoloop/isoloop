@@ -20,6 +20,7 @@
     "bench:codec": "vitest run --config bench/codec/vitest.config.ts",
     "bench:busy": "vitest run --config bench/busy/vitest.config.ts",
     "bench:bundle": "node bench/bundle-size/bundle-size.ts",
+    "bench:wake": "vitest run --config bench/vitest.config.ts wake/",
     "bench:click-to-paint": "playwright test --config bench/click-to-paint/playwright.config.ts",
     "bench:throughput": "playwright test --config bench/throughput/playwright.config.ts",
     "bench:memory": "playwright test --config bench/memory-per-isolate/playwright.config.ts",

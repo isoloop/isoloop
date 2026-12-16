@@ -197,7 +197,9 @@ jobs:
           retention-days: 7
 
   # Report only (plan m1-kernel, task 13): no threshold yet. The numbers are in
-  # the job log and in the bench-results artifact.
+  # the job log and in the bench-results artifact. One exception, `bench:wake`:
+  # it asserts records read on wake, a count that doesn't depend on the runner
+  # (M8 Watchers W2), and reports the time.
   bench:
     needs: [changes, check]
     if: github.event_name != 'push' && needs.changes.outputs.docs-only != 'true'
@@ -211,6 +213,7 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm bench:wake
       - uses: ./.github/actions/install-browsers
         with:
           browsers: chromium firefox webkit
