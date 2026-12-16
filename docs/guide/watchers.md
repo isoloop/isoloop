@@ -72,7 +72,8 @@ export default defineIsolate(() => (
 ```
 
 - **Many components, one watch.** Every `useWatch` on a topic in one isolate shares one watch on the bus. A component that mounts later shows the current value at once.
-- **About one view per frame.** The bus sends the next view only after the frame that follows the render showing this one. In a burst, a component gets about one view per frame, however fast the records come.
+- **About one view per frame of the isolate's worker.** The bus sends the next view only after the worker's next frame following the render that shows this one. In a burst, a component gets about one view per frame, however fast the records come.
+- **A visual isolate renders at its worker's frame rate,** not at the page's. A worker keeps its frames while the page's main thread is busy, so the isolate can render values that the page paints a frame or more later, or that a newer render replaces before the page paints them.
 - **A render that never commits** never confirms its view, so the bus sends no more to it until it does.
 - **StrictMode's** extra mount leaves one watch.
 - **Treat the map and its values as read-only.** In an isolate with a worker of its own, and on the page with `kernel.watch`, they aren't frozen, to save the time freezing would cost, except with `dev: true` on the kernel: then each value is deep-frozen before `onView` or the component sees it, so a change throws in strict code. In a pool they're always frozen ([in a pool](#in-a-pool)). Only plain objects and arrays are frozen, including the plain objects and arrays a `Map` or `Set` holds, keys included; the `Map` or `Set` itself still changes through `set`, `add`, `delete` and `clear`. Typed arrays, `DataView`, `ArrayBuffer`, `Date`, `RegExp` and other objects inside a value are not frozen, nor is an `Error`, nor what its `cause` holds. They can still change, so treat them as read-only too.
@@ -121,15 +122,26 @@ A watch carries on through a bus restart with no code of yours. It tells the new
 - **A persistent topic** comes back from disk, so usually little changes.
 - **A memory topic** is lost in the restart. Its view comes back empty, and `onView` gets a call with every key it had in `changed`.
 
-A woken isolate starts in a new worker, so its watches start again from a snapshot.
+## While an isolate sleeps
+
+Watches take part in [suspension](supervision.md#suspension-and-resume) as subscriptions do, and a woken isolate gets its views from a snapshot.
+
+- **A record wakes a headless isolate** when it's on a topic the isolate watches. A watch with `keys` wakes it only for records on those keys; a watch without `keys` wakes it for any record on the topic. In a pool, a record that wakes one member wakes the whole pool.
+- **A visual isolate** wakes when its surface is visible again, not for records on the topics it watches.
+- **A woken isolate starts in a new worker,** so its watches start again from a snapshot. While an isolate that watched a topic sleeps, the bus keeps track of each key's newest record on it. The snapshot then costs the topic's keys plus the records published since the topic's last snapshot, never more than the retained log, so the cost doesn't grow with the log's length.
+- **After a bus restart,** the new bus has none of that, so the first snapshot of each topic reads its retained log once. A restart also wakes every suspended headless isolate.
 
 ## Limits
 
 - **Values in between are skipped.** A watcher shows the newest value per key. Code that needs every record uses `subscribe`.
-- **The second value after a quiet spell can be late,** by up to one commit interval (`bus.commitIntervalMs`, 100 ms by default). From the third value of a burst on, views follow the paint rate.
+- **The second value after a quiet spell can be late,** by up to one commit interval (`bus.commitIntervalMs`, 100 ms by default). From the third value of a burst on, each view comes once the last one has settled: about one per frame of the isolate's worker for `useWatch`.
 - **An unfiltered watch holds every retained key,** in the bus worker and in the isolate. With the kernel's `dev: true`, the bus warns once in the console when one holds more than 1,000. Pass `keys` to watch only the ones you show.
 - **It needs a 0.2 host.** An isolate built with 0.2 doesn't start on a 0.1 host: it fails with `runtime_too_old`, naming both versions.
-- **The host page is bigger.** The watch code is in the page's bundle whether or not it calls `kernel.watch` ([bundle size](bundle-size.md)).
+- **The first `kernel.watch` waits for a request.** The page loads the watch code as a chunk of its own the first time it calls `kernel.watch`, so its first watch starts one request later. A page that never calls it doesn't load that code ([bundle size](bundle-size.md)).
+- **Changing a watched value throws in a pool,** and anywhere with the kernel's `dev: true`. Code that changes a value in a worker of its own without `dev` works, and throws once the isolate moves into a pool. Some values can still be changed ([read-only values](#watching-in-a-component)), and in a pool a change to one of those shows in the other members.
+- **Freezing takes time on every view** in a pool, and everywhere with `dev: true`. The more objects a value holds, the longer it takes, and that includes the objects in a `Map` or `Set`.
+- **A slow pool member misses views.** A member that takes more than 100 ms on a view is skipped, so it can get fewer views than in a worker of its own. When it's done, it gets one view with every key that changed meanwhile.
+- **A sleeping isolate's topics use memory in the bus worker:** an entry for each retained key of each topic it watched, for as long as it's suspended.
 - **A hidden page's watched components wait.** Their next view waits for a frame, and a hidden page has none. When the page is shown again, they show the newest values. In a pool, the other members don't wait for them.
 - **Watchers are `@experimental`** and may change before 1.0.
 

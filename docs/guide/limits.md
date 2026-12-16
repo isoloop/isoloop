@@ -125,10 +125,14 @@ The full figures, for every dashboard and placement, are on [Benchmarks](https:/
 A [watcher](watchers.md) (`useWatch`, `ctx.bus.watch`, `kernel.watch`, `@experimental`) shows the newest value per key, and that has costs of its own:
 
 - **Values in between are skipped,** with no error. A sparkline, a sum or a count built on a watcher comes out wrong. Use `subscribe` for those.
-- **The second value after a quiet spell can be late,** by up to one commit interval (100 ms by default). From the third value of a burst on, views follow the paint rate.
+- **The second value after a quiet spell can be late,** by up to one commit interval (100 ms by default). From the third value of a burst on, each view comes once the last one has settled: about one per frame of the isolate's worker for `useWatch`.
 - **An unfiltered watch holds every retained key,** in the bus worker and in the isolate. Retention bounds it, and with `dev: true` the bus warns past 1,000 keys. Pass `keys` to watch fewer.
 - **It needs a 0.2 host.** An isolate built with 0.2 fails on a 0.1 host with `runtime_too_old`, before it runs.
-- **Every page carries the watch code,** whether or not it calls `kernel.watch` ([bundle size](bundle-size.md)).
+- **The first `kernel.watch` waits for a request.** The page loads the watch code as a chunk of its own on the first call, so a page that never calls `kernel.watch` doesn't load it ([bundle size](bundle-size.md)).
+- **In a pool, watched values are frozen,** and everywhere with `dev: true`. Code that changes one throws in strict code, so an isolate that changed a watched value in its own worker breaks when it moves into a pool. Freezing takes time on every view, more for values that hold more objects.
+- **Some values still change in a pool:** typed arrays, `DataView`, `ArrayBuffer`, `Date`, `RegExp`, an `Error`, and a `Map` or `Set` through its own methods. A member that changes one changes it for the other members ([read-only values](watchers.md#watching-in-a-component)).
+- **A slow pool member misses views.** One that takes more than 100 ms on a view is skipped, and gets one view with every key that changed once it's done.
+- **The first wake after a bus restart reads the log.** A woken isolate's snapshot costs the topic's keys plus the records published since the topic's last snapshot, but a restarted bus has kept nothing, so the first snapshot of each topic reads its whole retained log once.
 
 ## Browsers and the first paint
 

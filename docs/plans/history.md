@@ -2,6 +2,10 @@
 
 What was decided and shipped, by date, newest first. The order ahead is in the [roadmap](roadmap.md), and each milestone's status in the [plans index](README.md#milestones). Until 2026-11-25 this was one paragraph in the plans index; it was split into dates with its wording kept.
 
+## 2026-12-17
+
+- [M8 Watchers](m8-watchers.md) W2's tasks 1 to 12 are done: a pool worker watches through one bus connection of its own, with frozen values and a 100 ms deadline per member (#629 the last part); a woken isolate's snapshot no longer reads the whole log; the host loads its watch code on the first `kernel.watch`. In the wake bench (#725), with 100 keys and 1,000 records published while asleep, a wake reads 1,100 records whether the log holds 1k, 10k or 100k, and the first wake after a bus restart reads 2,000 to 101,000. The guide covers freezing, the deadline, waking and a visual isolate's frame rate (PR_NUM). Task 13, markets on bench machine 1, is next; the plan's *Done-when check (W2)* lists each item and the PR that meets it.
+
 ## 2026-12-16
 
 - [M8 Watchers](m8-watchers.md) W2's burst rule was grilled (Q1–Q6, yes to all), after task 10 (#629) found a burst stuck at about 10 views a second: once a burst's second view came one commit interval or more after its first, every later view waited one interval for its `seen`, and on a port that only watches that happened every time. A view that arrives within one frame (16 ms) of the previous view's `seen` going out is now a burst too, and 16 ms joins the fixed constants; point 39's "about 10 views a second" becomes one view per settled `onView`. A visual isolate's `useWatch` keeps pacing on its worker's frames. Written up as ADR 0023's 2026-12-16 amendment (task 1b), accepted the same day (#718); the fix and a pacing test bound by the worker's frames follow in one PR on `main` before task 10 (task 6b), closing #601. Task 13's "before" is the commit before W2's first code PR, with and without the fix.

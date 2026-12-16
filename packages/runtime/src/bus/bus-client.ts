@@ -172,8 +172,11 @@ export interface BusClient {
    * record. Several watches on one topic share one watch on the bus, so
    * each component can have its own. In a pool, the members' watches on a
    * topic share one watch for the pool's worker, and the values are always
-   * deep-frozen, since the members share one realm. Needs the subscribe
-   * grant for the topic; a refused watch is reported as a non-fatal error.
+   * deep-frozen, since the members share one realm. A member whose `onView`
+   * hasn't settled 100 ms after a view is skipped, and once it settles it
+   * gets one view with every key that changed meanwhile. A woken isolate's
+   * watches start again from a snapshot. Needs the subscribe grant for the
+   * topic; a refused watch is reported as a non-fatal error.
    * @param topic The topic, from the contracts.
    * @param onView Called with the whole view and the keys that changed; the
    *   next view waits until it returns or its promise settles.
