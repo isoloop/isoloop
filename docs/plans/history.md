@@ -5,7 +5,8 @@ What was decided and shipped, by date, newest first. The order ahead is in the [
 ## 2026-12-17
 
 - [M8 Watchers](m8-watchers.md) W2 is delivered; it ships with `0.3.0`. Task 13 measured markets on bench machine 1 before and after W2 (isoloop/web#468): with the price tables on one watch per pool worker, half as many values cross to the watchers, and Chromium and Firefox post 65 to 110 fewer messages a second, with no CPU or memory cost beyond the spread; the burst-rule fix on its own takes the price tables from about 15 to about 105 views a second on Chromium, for about 10 percentage points more main-thread CPU.
-- Task 13's results were grilled (Q1–Q7), answered by an independent review's recommendations under the maintainer's approval to finish W2 that way. W2 gets no page-paint settle, and the cost of pacing on the worker's frames is followed up in #732; WebKit's low view rate is #733 and doesn't hold W2; watchers against subscriptions are measured again after W2 as task 13b ([isoloop/web#470](https://github.com/isoloop/web/pull/470)), and the plan records the milestone's markets done-when as met in part until M8 Watchers is marked done. Also filed: #726 and #730.
+- Task 13's results were grilled (Q1–Q7), answered by an independent review's recommendations under the maintainer's approval to finish W2 that way. W2 gets no page-paint settle, and the cost of pacing on the worker's frames is followed up in #732; WebKit's low view rate is #733 and doesn't hold W2; watchers against subscriptions are measured again after W2 as task 13b ([isoloop/web#470](https://github.com/isoloop/web/pull/470)), and the plan records the milestone's markets done-when as met in part until M8 Watchers is marked done.
+- Filed the same day, outside W2's scope: #726 (run the clean-merge test on PRs into `main`) and #730 (the devtools value preview's size in characters).
 
 ## 2026-12-16
 
