@@ -204,7 +204,7 @@
       },
       {
         "type": "built",
-        "date": "2026-12-16",
+        "date": "2026-12-17",
         "ref": "#729",
         "why": "`deepFreeze` also enters a `Map` or `Set` that is already frozen."
       }
