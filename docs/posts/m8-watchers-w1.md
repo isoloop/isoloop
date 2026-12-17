@@ -29,7 +29,7 @@ Markets moved its two price tables and its alert rules to `useWatch` and kept ev
 
 - **The bus carried the same load** on both builds: about 460 records and 413 publishes a second.
 - **The drop is in `deliver`:** about 290 a second fewer. `view` adds 10 to 64 a second, and ports that only watch add about 45 `commits` a second for their `seen`.
-- **These figures predate the burst-rule fix** ([#719](https://github.com/isoloop/isoloop/pull/719)). Without the fix, a burst could be held to about one view per commit interval. With it, markets' price tables get about 105 views a second on Chromium, and `view` and `commits` are each about 70 to 90 a second higher than these builds sent. Measured on bench machine 1 under `placement=one` and `teams`, 2026-12-17 ([isoloop/web#468](https://github.com/isoloop/web/pull/468)).
+- **These figures predate the burst-rule fix** ([#719](https://github.com/isoloop/isoloop/pull/719)). Without the fix, a burst could be held to about one view per commit interval. With it, markets' price tables get about 105 views a second on Chromium, and `view` and `commits` are each about 65 to 90 a second higher than these builds sent. Measured on bench machine 1 under `placement=one` and `teams`, 2026-12-17 ([isoloop/web#468](https://github.com/isoloop/web/pull/468)).
 - **Few values were skipped.** Markets' 80 price keys mostly change between frames, so the views carried 99 to 100 % of the records. What watchers saved here is messages, many values per `view`, not values.
 - **Chromium's renderer CPU leaned about 8 pp lower** at both placements. The spreads reach just above zero, so five rounds can't rule out variation.
 - **Typing, frames and recovery after a block** stayed within the spread.
