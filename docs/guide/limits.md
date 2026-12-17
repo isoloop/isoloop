@@ -126,7 +126,16 @@ A [watcher](watchers.md) (`useWatch`, `ctx.bus.watch`, `kernel.watch`, `@experim
 
 - **Values in between are skipped,** with no error. A sparkline, a sum or a count built on a watcher comes out wrong. Use `subscribe` for those.
 - **The second value after a quiet spell can be late,** by up to one commit interval (100 ms by default). From the third value of a burst on, each view comes once the last one has settled: about one per frame of the isolate's worker for `useWatch`. A watcher on a loaded thread or behind a slow bus worker can drop back to one view per commit interval.
-- **A view per frame is a render per frame.** On the markets dashboard under `placement=one`, the two price tables' watches got about 105 views a second on Chromium, against about 15 in a build that held each burst to one view per commit interval, and the page applied about 104 DOM changes a second instead of about 32. Main-thread CPU went from 12.4 % to 22.2 % (+9.8 percentage points), and renderer CPU, all threads, rose by 14.1 points; under a pool per team, +9.5 and +14.7 points. Typing, late frames and frame time stayed within the spread between rounds. Across both placements, Firefox got 80 to 87 views a second (it reports no CPU figures here), and WebKit 9 to 14 in both builds. Bench machine 1 (x64 CPU, 4 cores capped at 2.0 GHz), Playwright 1.65.0's browsers, isoloop `6c985e0` with and without the per-frame pacing, 2026-12-16 ([results](https://github.com/isoloop/web/blob/a7fd665d852c6ed3bb5419fe9fa6bd4590727982/apps/dashboards/markets/comparison/m8-w2/README.md)). With a pool's members sharing one watch (`6850c30`), main-thread CPU stays at about 22 %.
+- **A view per frame is a render per frame, and that costs CPU.** In a burst, `useWatch` renders about once per frame of its worker, and the page applies each render. On the markets dashboard in Chromium, under `placement=one`:
+
+  | Figure | One view per commit interval | One view per frame |
+  | --- | --- | --- |
+  | Views a second, the two price tables | about 15 | about 105 |
+  | DOM changes the page applies, a second | about 32 | about 104 |
+  | Main-thread CPU | 12.4 % | 22.2 % |
+  | Renderer CPU, all threads | 89.6 % | 102.9 % |
+
+  With a pool per team, main-thread CPU rose by 9.5 points and renderer CPU by 14.7. Typing, late frames and frame time stayed within the spread between rounds. Firefox got 80 to 87 views a second and reports no CPU figures here; WebKit got 9 to 14 in both builds. Once a pool's members share one watch, main-thread CPU stays at about 22 %. Bench machine 1 (x64 CPU, 4 cores capped at 2.0 GHz), Playwright 1.65.0's browsers, 2026-12-16, unreleased builds of isoloop `main` (`6c985e0` with and without the per-frame pacing, and `6850c30` with pools sharing a watch); all figures are in the [results](https://github.com/isoloop/web/blob/a7fd665d852c6ed3bb5419fe9fa6bd4590727982/apps/dashboards/markets/comparison/m8-w2/README.md).
 - **An unfiltered watch holds every retained key,** in the bus worker and in the isolate. Retention bounds it, and with `dev: true` the bus warns past 1,000 keys. Pass `keys` to watch fewer.
 - **It needs a 0.2 host.** An isolate built with 0.2 fails on a 0.1 host with `runtime_too_old`, before it runs.
 - **The first `kernel.watch` waits for its code to load.** The page loads the watch code as a chunk of its own on the first call, so a page that never calls `kernel.watch` doesn't load it ([bundle size](bundle-size.md)).
