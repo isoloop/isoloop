@@ -972,8 +972,9 @@ type OnNavigate = (req: NavigateRequest) => boolean | Promise<boolean>;
 
 Called with each view of a watched topic: `view` holds the current value
 per key the watch reads, `changed` the keys added, updated or cleared since
-the last call. Treat both as read-only; with the kernel's `dev: true` the
-values are frozen deeply, so a change throws in strict code. Only plain
+the last call. Treat both as read-only; with the kernel's `dev: true`, and
+always in a pool, the values are frozen deeply, so a change throws in
+strict code. Only plain
 objects and arrays are frozen, including the plain objects and arrays a
 `Map` or `Set` holds, keys included: the `Map` or `Set` itself still changes
 through `set`, `add`, `delete` and `clear`. Typed arrays, `ArrayBuffer`, `Date`, `RegExp` and other

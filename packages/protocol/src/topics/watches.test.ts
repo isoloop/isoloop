@@ -313,6 +313,78 @@ describe('createWatches with pool members', () => {
     expect(joins).toHaveLength(2);
   });
 
+  it('keeps a member whose join is still pending when another member’s join is refused first', async () => {
+    const accepted = gate();
+    const { watches, errors, watchMsgs } = setup({
+      members: {
+        join: (m) =>
+          m === 'X'
+            ? Promise.resolve<CallResult>({
+                ok: false,
+                error: { code: 'forbidden', message: 'no grant' },
+              })
+            : accepted.p.then(() => OK),
+      },
+    });
+    const calls: Call[] = [];
+    watches.watch('t', recorder('X', calls), undefined, 'X');
+    watches.watch('t', recorder('A', calls), undefined, 'A');
+    // X's refusal comes back while A's join is still on its way.
+    await vi.advanceTimersByTimeAsync(0);
+    expect(errors.map((e) => e.member)).toEqual(['X']);
+    accepted.open();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(watchMsgs()).toHaveLength(1);
+    watches.receive(view(1, { k: 4 }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls.map((c) => c.member)).toEqual(['A']);
+  });
+
+  it('ends a member whose join is still pending: a late acceptance serves nothing and sends leave', async () => {
+    const ok = gate();
+    const left: WatchMember[] = [];
+    const { watches, watchMsgs } = setup({
+      members: {
+        join: () => ok.p.then(() => OK),
+        leave: (m) => left.push(m),
+      },
+    });
+    const calls: Call[] = [];
+    watches.watch('t', recorder('C', calls), undefined, 'C');
+    await vi.advanceTimersByTimeAsync(0);
+    watches.endMember('C', { leave: true });
+    ok.open();
+    await vi.advanceTimersByTimeAsync(0);
+    watches.receive(view(1, { k: 1 }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toEqual([]);
+    expect(watchMsgs()).toHaveLength(0);
+    // The bus accepted a join with nothing behind it: it's taken back.
+    expect(left).toEqual(['C']);
+    expect(watches.watching('C')).toBe(false);
+  });
+
+  it('ends a suspended member whose join is still pending: no leave, and nothing served', async () => {
+    const ok = gate();
+    const left: WatchMember[] = [];
+    const { watches } = setup({
+      members: {
+        join: () => ok.p.then(() => OK),
+        leave: (m) => left.push(m),
+      },
+    });
+    const calls: Call[] = [];
+    watches.watch('t', recorder('C', calls), undefined, 'C');
+    await vi.advanceTimersByTimeAsync(0);
+    watches.endMember('C', { leave: false });
+    ok.open();
+    await vi.advanceTimersByTimeAsync(0);
+    watches.receive(view(1, { k: 1 }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(calls).toEqual([]);
+    expect(left).toEqual([]);
+  });
+
   it('ends a member: a view waiting for it settles at once, and only a stop sends leave', async () => {
     const left: WatchMember[] = [];
     const { watches, flushes } = setup({ members: { leave: (m) => left.push(m) } });

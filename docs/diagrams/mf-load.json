@@ -66,22 +66,22 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 178,
-          "end_line": 190,
+          "line": 211,
+          "end_line": 223,
           "label": "each loader module imported once",
           "anchor": "const loaders = new Map<string, Promise<unknown>>();"
         },
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 193,
-          "end_line": 210,
+          "line": 226,
+          "end_line": 243,
           "label": "load(rest, data) from its default export",
           "anchor": "async function loadThrough(source: InitSource): Promise<unknown> {"
         },
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 245,
-          "end_line": 253,
+          "line": 300,
+          "end_line": 308,
           "label": "a loader that throws fails the load",
           "anchor": "if (init.source) {"
         }

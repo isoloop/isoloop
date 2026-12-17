@@ -177,8 +177,8 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 256,
-          "end_line": 262,
+          "line": 311,
+          "end_line": 317,
           "label": "imports the isolate module",
           "anchor": "mod = await import(/* @vite-ignore */ init.src);"
         }
@@ -243,8 +243,8 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 334,
-          "end_line": 358,
+          "line": 389,
+          "end_line": 413,
           "label": "pool init, built-ins frozen first",
           "anchor": "const name = msg.isolate;"
         },
