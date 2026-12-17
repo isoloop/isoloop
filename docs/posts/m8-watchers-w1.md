@@ -10,6 +10,9 @@ M8 Watchers W1's promise: **a second way to read a topic, for readers that only 
 - **`ctx.bus.watch(topic, onView, { keys? })`** in any isolate, and **`kernel.watch`** with the same signature on the host: `onView(view, changed)` gets the map and the keys that changed since the last call.
 - **Values follow retention.** When retention removes a key's newest record, the key clears from the view. A watcher on a quiet bus holds exactly what a reader replaying the topic from `earliest` ends with, and the property tests check that for random publishes under every retention kind, across a bus restart and a wake.
 - **Pacing that follows the reader.** The bus keeps at most one view in flight per watch and sends the next only once the reader has settled the last. `useWatch` settles a view on the frame after its render commits, so a burst draws about once per frame. `bus.watch` settles when `onView` returns or its promise settles.
+
+  > **Update, 2026-12-17:** a burst could instead be held to about one view per commit interval (100 ms by default). Fixed on `main` in [#719](https://github.com/isoloop/isoloop/pull/719); `0.2` doesn't have the fix.
+
 - **Restart-safe.** After a bus restart, the client watches again with the versions it holds, and the bus sends only what changed. A memory topic lost in the restart resets to empty.
 - **The devtools bus view** shows each watched topic's watches, live keys and the ratio in plain words: "showed 1 of every 40 records on the topic".
 
@@ -26,6 +29,8 @@ Markets moved its two price tables and its alert rules to `useWatch` and kept ev
 | Firefox, own | 3,014 messages/s | 2,755 messages/s | −233/s, −8 % (−382 to −96) |
 | WebKit, own | 2,961 messages/s | 2,693 messages/s | −279/s, −9 % (−436 to −160) |
 | WebKit, one | 2,475 messages/s | 2,177 messages/s | −302/s, −12 % (−335 to −292) |
+
+> **Update, 2026-12-17:** these figures were measured before the burst-rule fix ([#719](https://github.com/isoloop/isoloop/pull/719)), which can change them. Without the fix, a burst could be held to about one view per commit interval. The fix was measured on its own on bench machine 1, 2026-12-16 to 2026-12-17 (UTC): two local builds of `0.3.0-next.1` (`6c985e0`), one with the fix, under `placement=one` and `teams` ([isoloop/web#468](https://github.com/isoloop/web/pull/468)). On Chromium and Firefox, the fix raises `view` and `commits` by about 65 to 90 a second each, and all messages by about 205 to 285 a second. On WebKit, `view` rises by about 1 to 4 a second and all messages stay within the spread. On Chromium, main-thread CPU rises by about 10 pp and renderer CPU by about 14 to 15 pp. That run didn't measure watchers against subscriptions; [isoloop/web#470](https://github.com/isoloop/web/pull/470) did, with the fix, on 2026-12-17: about the same under `own`, and fewer messages under `teams` on every engine and under `one` on Firefox. The drop in messages and the CPU lean below were measured before the fix.
 
 - **The bus carried the same load** on both builds: about 460 records and 413 publishes a second.
 - **The drop is in `deliver`:** about 290 a second fewer. `view` adds 10 to 64 a second, and ports that only watch add about 45 `commits` a second for their `seen`.
