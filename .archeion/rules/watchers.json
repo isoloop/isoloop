@@ -125,7 +125,7 @@
   },
   {
     "id": "watch.values-not-frozen",
-    "statement": "A watcher's values go through the same codec and checks as a delivered record. In a pool they are always frozen deeply, since the members share one realm; elsewhere only with the kernel's `dev: true`. Plain objects and arrays are frozen, and so are those a `Map` or `Set` holds, keys included, so a change throws in strict code; the `Map` or `Set` itself still changes through `set`, `add`, `delete` and `clear`. Typed arrays, `DataView`, `ArrayBuffer`, `Date`, `RegExp` and other objects are left as they are, and so are an `Error` and what its `cause` holds. In an own worker and on the host outside dev nothing is frozen, so treat values as read-only.",
+    "statement": "A watcher's values go through the same codec and checks as a delivered record. In a pool they are always frozen deeply, since the members share one realm; elsewhere only with the kernel's `dev: true`. Plain objects and arrays are frozen, and so are those a `Map` or `Set` holds, keys included, so a change throws in strict code; the `Map` or `Set` itself still changes through `set`, `add`, `delete` and `clear`. Typed arrays, `DataView`, `ArrayBuffer`, `Date`, `RegExp` and other objects are left as they are, and so is an `Error`, whose `cause` is frozen only if the value also reaches it through a plain object, an array, a `Map` or a `Set`. In an own worker and on the host outside dev nothing is frozen, so treat values as read-only.",
     "status": "active",
     "experimental": true,
     "code": [
@@ -194,6 +194,19 @@
         "date": "2026-12-16",
         "ref": "#629",
         "why": "A pool's hub deep-freezes every value it applies, with or without dev."
+      },
+      {
+        "type": "clarified",
+        "date": "2026-12-16",
+        "ref": "adr/0023#semantics",
+        "why": "Freezing costs time on every value, so it's done only in a pool, where members share one realm, and in dev, where a mutation then shows before the isolate moves into a pool; the walk doesn't go into an `Error`, but what its `cause` holds is frozen when the value also reaches it through a plain object, an array, a `Map` or a `Set` (point 40).",
+        "prev": "A watcher's values go through the same codec and checks as a delivered record. In a pool they are always frozen deeply, since the members share one realm; elsewhere only with the kernel's `dev: true`. Plain objects and arrays are frozen, and so are those a `Map` or `Set` holds, keys included, so a change throws in strict code; the `Map` or `Set` itself still changes through `set`, `add`, `delete` and `clear`. Typed arrays, `DataView`, `ArrayBuffer`, `Date`, `RegExp` and other objects are left as they are, and so are an `Error` and what its `cause` holds. In an own worker and on the host outside dev nothing is frozen, so treat values as read-only."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-17",
+        "ref": "#729",
+        "why": "`deepFreeze` also enters a `Map` or `Set` that is already frozen."
       }
     ]
   },
@@ -755,7 +768,7 @@
   },
   {
     "id": "watch.fixed-constants",
-    "statement": "The watch constants are fixed and internal: one view in flight, 512 values per part, 5 s of grace, 1,000 keys for the warning, 16 ms after a view's `seen` within which the next view is a burst (or one commit interval if that is shorter), and for a pool's hub, 100 ms to wait for a member and 5 s before its keys leave the union. There is no `KernelConfig.bus` setting for them.",
+    "statement": "The watch constants are fixed and internal: one view in flight, 512 values per part, 5 s of grace, 1,000 keys for the warning, 16 ms after a view's `seen` before which the next view is a burst (or one commit interval if that is shorter), and for a pool's hub, 100 ms to wait for a member and 5 s before its keys leave the union. There is no `KernelConfig.bus` setting for them.",
     "status": "active",
     "experimental": true,
     "code": ["packages/bus/src/broker/watch.ts", "packages/protocol/src/topics/watches.ts"],
@@ -814,6 +827,13 @@
         "date": "2026-12-16",
         "ref": "#719",
         "why": "`FRAME_MS` in the shared watch code."
+      },
+      {
+        "type": "clarified",
+        "date": "2026-12-16",
+        "ref": "adr/0023#in-the-bus-worker",
+        "why": "Settings are hard to remove once public, and nothing has measured a need for one; the 16 ms edge is exclusive, as the code compares with less than, which \"within which\" left open (points 20 and 22).",
+        "prev": "The watch constants are fixed and internal: one view in flight, 512 values per part, 5 s of grace, 1,000 keys for the warning, 16 ms after a view's `seen` within which the next view is a burst (or one commit interval if that is shorter), and for a pool's hub, 100 ms to wait for a member and 5 s before its keys leave the union. There is no `KernelConfig.bus` setting for them."
       }
     ]
   },
@@ -887,7 +907,7 @@
   },
   {
     "id": "watch.burst-rule",
-    "statement": "A view that arrives less than one commit interval after the previous one, or within 16 ms of the previous view's `seen` going out (or one commit interval if that is shorter), gets its `seen` at once; any other view's `seen` rides on the next `commits`, or on a `commits` of its own when none goes out within one interval.",
+    "statement": "A view that arrives less than one commit interval after the previous one, or less than 16 ms after the previous view's `seen` went out (or less than one commit interval, if that is shorter), gets its `seen` at once; any other view's `seen` rides on the next `commits`, or on a `commits` of its own when none goes out within one interval.",
     "status": "active",
     "experimental": true,
     "knob": "`KernelConfig.bus.commitIntervalMs`",
@@ -933,12 +953,19 @@
         "date": "2026-12-16",
         "ref": "#719",
         "why": "The shared watch code also counts a view within 16 ms of the topic's last `seen` as a burst."
+      },
+      {
+        "type": "clarified",
+        "date": "2026-12-16",
+        "ref": "adr/0023#when-seen-is-sent",
+        "why": "A burst then follows the paint rate, and a slow topic costs one message per view; the 16 ms window keeps a burst whose second view came late from staying at one view per interval. The 16 ms edge is exclusive, as the code compares with less than, which \"within 16 ms\" left open (points 20 and 22).",
+        "prev": "A view that arrives less than one commit interval after the previous one, or within 16 ms of the previous view's `seen` going out (or one commit interval if that is shorter), gets its `seen` at once; any other view's `seen` rides on the next `commits`, or on a `commits` of its own when none goes out within one interval."
       }
     ]
   },
   {
     "id": "watch.burst-after-seen",
-    "statement": "A view that arrives within 16 ms of the previous view's `seen` going out, or within one commit interval if that is shorter, is a burst too, and gets its `seen` at once. The 16 ms is fixed and internal.",
+    "statement": "A view that arrives less than 16 ms after the previous view's `seen` went out, or less than one commit interval if that is shorter, is a burst too, and gets its `seen` at once. The 16 ms is fixed and internal.",
     "status": "decided",
     "experimental": true,
     "values": ["16 ms"],
@@ -968,6 +995,13 @@
         "date": "2026-12-16",
         "ref": "#719",
         "why": "The shared watch code notes when each topic's `seen` goes out, so the host's connection, own workers and a pool's hub all get it."
+      },
+      {
+        "type": "clarified",
+        "date": "2026-12-16",
+        "ref": "adr/0023#when-seen-is-sent",
+        "why": "A burst whose second view came one commit interval or more after its first stayed at about one view per interval to its end; the 16 ms edge is exclusive, as the code compares with less than, which \"within 16 ms\" left open (points 20 and 22).",
+        "prev": "A view that arrives within 16 ms of the previous view's `seen` going out, or within one commit interval if that is shorter, is a burst too, and gets its `seen` at once. The 16 ms is fixed and internal."
       }
     ],
     "code": ["packages/protocol/src/topics/watches.ts"]
@@ -1018,7 +1052,7 @@
   },
   {
     "id": "watch.wake-from-scratch",
-    "statement": "A woken isolate watches from scratch and gets a full snapshot, which the bus builds from the topic's kept snapshot map rather than the whole retained log. A bus restart starts with no map, so the first wake after one still reads the retained log once. A changed key on a watched topic wakes a suspended headless isolate, as a subscription does; a watch with `keys` wakes it only for those keys.",
+    "statement": "A woken isolate watches from scratch and gets a full snapshot, which the bus builds from the topic's kept snapshot map rather than the whole retained log. A bus restart starts with no map, so the first snapshot of the topic after a restart reads the retained log once, whichever watch asks for it. A changed key on a watched topic wakes a suspended headless isolate, as a subscription does; a watch with `keys` wakes it only for those keys.",
     "status": "active",
     "experimental": true,
     "code": [
@@ -1066,6 +1100,13 @@
         "date": "2026-12-07",
         "ref": "#624",
         "why": "A keyed watcher wakes only on its keys."
+      },
+      {
+        "type": "clarified",
+        "date": "2026-12-16",
+        "ref": "adr/0023#restart-and-wake",
+        "why": "Waking read the whole retained log again once the grace had passed, and a keyed watch woke its isolate on any record, so the bus keeps a snapshot map and a key index per topic; after a bus restart there is no map, and any watch's snapshot builds it, not only a wake's (points 45 and 46).",
+        "prev": "A woken isolate watches from scratch and gets a full snapshot, which the bus builds from the topic's kept snapshot map rather than the whole retained log. A bus restart starts with no map, so the first wake after one still reads the retained log once. A changed key on a watched topic wakes a suspended headless isolate, as a subscription does; a watch with `keys` wakes it only for those keys."
       }
     ]
   },

@@ -978,8 +978,10 @@ strict code. Only plain
 objects and arrays are frozen, including the plain objects and arrays a
 `Map` or `Set` holds, keys included: the `Map` or `Set` itself still changes
 through `set`, `add`, `delete` and `clear`. Typed arrays, `ArrayBuffer`, `Date`, `RegExp` and other
-objects are not frozen, nor is an `Error`, nor what its `cause` holds. The
-next view waits until this returns, or until its promise settles.
+objects are not frozen, nor is an `Error`: what its `cause` holds is frozen
+only if the value also reaches it through a plain object, an array, a `Map`
+or a `Set`. The next view waits until this returns, or until its promise
+settles.
 
 ```ts nocheck
 type OnView<Out> = (view: ReadonlyMap<string | null, Out>, changed: ReadonlySet<string | null>) => void | Promise<void>;
