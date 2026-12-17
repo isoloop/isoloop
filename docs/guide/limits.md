@@ -126,6 +126,20 @@ A [watcher](watchers.md) (`useWatch`, `ctx.bus.watch`, `kernel.watch`, `@experim
 
 - **Values in between are skipped,** with no error. A sparkline, a sum or a count built on a watcher comes out wrong. Use `subscribe` for those.
 - **The second value after a quiet spell can be late,** by up to one commit interval (100 ms by default). From the third value of a burst on, each view comes once the last one has settled: about one per frame of the isolate's worker for `useWatch`. A watcher on a loaded thread or behind a slow bus worker can drop back to one view per commit interval.
+- **A view per frame is a render per frame, and that costs CPU.** In a burst, `useWatch` renders about once per frame of its worker, and the page applies each render. On the markets dashboard in Chromium, under `placement=one`, before and after the fix that stops a burst being held at one view per commit interval:
+
+  | Figure | Burst held | One view per frame |
+  | --- | --- | --- |
+  | Views a second, the two price tables | about 15 | about 105 |
+  | DOM changes the page applies, a second | about 32 | about 104 |
+  | Main-thread CPU | 12.4 % | 22.2 % |
+  | Renderer CPU, all threads | 89.6 % | 102.9 % |
+
+  The two columns are medians over 5 rounds. Each round also gives a rise: the figure with one view per frame, minus the figure without. The median of those rises is 9.8 percentage points for main-thread CPU and 14.1 for renderer CPU. For renderer CPU that differs from the gap between the two medians in the table (13.3), because the median of the differences needn't equal the difference of the medians. Under `placement=teams`, a pool per team, the rises are 9.5 and 14.7 percentage points. Typing, late frames and frame time stayed within the spread between rounds.
+
+  Firefox got 87 views a second under `placement=one` and 80 under `teams`, and reports no CPU figures here. WebKit got 9 to 14 views a second in both columns, about one view per commit interval; these runs don't explain why. In the later build, where a pool's members share one watch (`6850c30`), Chromium's main-thread CPU was 22.1 % under `placement=one` and 21.6 % under `teams`, the same level as before the sharing.
+
+  Bench machine 1 (x64 CPU, 4 cores capped at 2.0 GHz), Playwright 1.65.0's browsers, 2026-12-16 to 2026-12-17 UTC, unreleased builds of isoloop `main`: `6c985e0` before and after the fix that stops a burst being held at one view per commit interval, and `6850c30` with pools sharing a watch. All figures are in the [results](https://github.com/isoloop/web/blob/a7fd665d852c6ed3bb5419fe9fa6bd4590727982/apps/dashboards/markets/comparison/m8-w2/README.md).
 - **An unfiltered watch holds every retained key,** in the bus worker and in the isolate. Retention bounds it, and with `dev: true` the bus warns past 1,000 keys. Pass `keys` to watch fewer.
 - **It needs a 0.2 host.** An isolate built with 0.2 fails on a 0.1 host with `runtime_too_old`, before it runs.
 - **The first `kernel.watch` waits for its code to load.** The page loads the watch code as a chunk of its own on the first call, so a page that never calls `kernel.watch` doesn't load it ([bundle size](bundle-size.md)).
