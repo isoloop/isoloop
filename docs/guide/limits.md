@@ -135,7 +135,7 @@ A [watcher](watchers.md) (`useWatch`, `ctx.bus.watch`, `kernel.watch`, `@experim
   | Main-thread CPU | 12.4 % | 22.2 % |
   | Renderer CPU, all threads | 89.6 % | 102.9 % |
 
-  The figures are medians over 5 rounds. Per round, main-thread CPU rose by a median of 9.8 points and renderer CPU by 14.1, so these don't equal the gap between the medians; with a pool per team, by 9.5 and 14.7. Typing, late frames and frame time stayed within the spread between rounds.
+  The figures are medians over 5 rounds. The median of the per-round rises is 9.8 points for main-thread CPU and 14.1 for renderer CPU, so renderer CPU's isn't the gap between its two medians; with a pool per team, 9.5 and 14.7. Typing, late frames and frame time stayed within the spread between rounds.
 
   Firefox got 80 to 87 views a second and reports no CPU figures here; WebKit got 9 to 14 in both builds. Once a pool's members share one watch, main-thread CPU stays at about 22 %.
 
