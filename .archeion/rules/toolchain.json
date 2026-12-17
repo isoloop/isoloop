@@ -1960,7 +1960,7 @@
   },
   {
     "id": "tool.verification-narrow-check",
-    "statement": "Before a code PR into `main` merges at a head later than its verified one, someone other than the author walks the branch's own commits in between (first parents): each is a clean merge of `main` or a date-only commit, judged against its own first parent. On the head being merged, every date the date-only commits set equals the UTC day of the merge, and every check is green; a merge on a later day sets the dates and runs the check again. A PR whose plan or body says events carry the merge day, and that has no date-only commit for that day, doesn't pass. A conflicting merge, in the generated rules README too, or any other commit needs a new verification. Before the merge, a comment on the PR names the verified head, the head being merged, and that the check passed.",
+    "statement": "Before a code PR into `main` merges at a head later than its verified one, someone other than the author walks the branch's own commits in between (first parents): each is a clean merge of `main`, whose second parent is a commit on `main`, or a date-only commit, judged against its own first parent. On the head being merged, every event the plan or body says carries the merge day is dated the UTC day of the merge, and every check is green. The check holds for a merge on that day only: if the merge slips past midnight UTC, the dates are set again and the check runs again. A conflicting merge, in the generated rules README too, or any other commit needs a new verification. Before the merge, a comment on the PR names the verified head, the head being merged, and that the check passed.",
     "status": "active",
     "repo": true,
     "related": [
@@ -1982,6 +1982,13 @@
         "date": "2026-12-16",
         "ref": "#724",
         "why": "In force from the amendment's PR, which put it in `AGENTS.md`, `CONTRIBUTING.md` and the plans README."
+      },
+      {
+        "type": "corrected",
+        "date": "2026-12-16",
+        "ref": "adr/0029#amended-2026-12-16-commits-after-the-verification",
+        "why": "The date test asked for more than the decision, which needs only the right dates on the head being merged, so a PR that merges on the day of its verification needs no date-only commit; the rule also gains the ADR's second-parent and same-day clauses.",
+        "prev": "Before a code PR into `main` merges at a head later than its verified one, someone other than the author walks the branch's own commits in between (first parents): each is a clean merge of `main` or a date-only commit, judged against its own first parent. On the head being merged, every date the date-only commits set equals the UTC day of the merge, and every check is green; a merge on a later day sets the dates and runs the check again. A PR whose plan or body says events carry the merge day, and that has no date-only commit for that day, doesn't pass. A conflicting merge, in the generated rules README too, or any other commit needs a new verification. Before the merge, a comment on the PR names the verified head, the head being merged, and that the check passed."
       }
     ]
   },
