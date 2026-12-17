@@ -527,6 +527,18 @@ describe('createWatches: the burst rule', () => {
     expect(flushes).toEqual(['soon', 'soon']);
   });
 
+  it("forgets the last view on reattach: the new port's first view within one interval of it is no burst", async () => {
+    const { watches, flushes, at } = clocked();
+    watches.watch('t', () => {});
+    await vi.advanceTimersByTimeAsync(0);
+    await at(0, view(1, { a: 1 }));
+    // No `seen` went out: only the last view's time could make the next a burst.
+    watches.reattach();
+    await vi.advanceTimersByTimeAsync(0);
+    await at(INTERVAL / 2, view(1, { a: 2 }));
+    expect(flushes).toEqual(['soon', 'soon']);
+  });
+
   it('keeps the burst clocks across a rewatch: its first view less than a frame after the seen is a burst', async () => {
     const c = clocked();
     c.watches.watch('t', () => {}, { keys: ['a'] });

@@ -22,7 +22,7 @@ describe('deepFreeze (ADR 0023, point 40)', () => {
     expect(deepFreeze(undefined)).toBe(undefined);
   });
 
-  it('stops at a value that is already frozen', () => {
+  it('stops at a plain object that is already frozen', () => {
     const inner = { n: 1 };
     const frozen = Object.freeze({ inner });
     deepFreeze({ frozen });
@@ -81,6 +81,52 @@ describe('deepFreeze (ADR 0023, point 40)', () => {
     expect(Object.isFrozen(inner)).toBe(false);
   });
 
+  it('walks a Map or a Set that is already frozen', () => {
+    const entry = { n: 1 };
+    const member = { n: 2 };
+    const m = Object.freeze(new Map([['a', entry]]));
+    const s = Object.freeze(new Set([member]));
+    deepFreeze({ m, s });
+    expect(Object.isFrozen(entry)).toBe(true);
+    expect(Object.isFrozen(member)).toBe(true);
+  });
+
+  it('walks a Map made not extensible while empty, which counts as frozen', () => {
+    // With no own properties, it counts as frozen once it isn't extensible,
+    // yet `set` still fills it.
+    const late = Object.preventExtensions(new Map<string, { n: number }>());
+    expect(Object.isFrozen(late)).toBe(true);
+    late.set('b', { n: 3 });
+    deepFreeze([late]);
+    expect(Object.isFrozen(late.get('b'))).toBe(true);
+  });
+
+  it("walks a Map's and a Set's own entries, whatever a subclass's iterators return", () => {
+    const decoy = { decoy: true };
+    class OddMap extends Map<unknown, unknown> {
+      override [Symbol.iterator](): MapIterator<[unknown, unknown]> {
+        return new Map<unknown, unknown>().entries();
+      }
+      override entries(): MapIterator<[unknown, unknown]> {
+        return new Map<unknown, unknown>().entries();
+      }
+    }
+    class OddSet extends Set<unknown> {
+      override [Symbol.iterator](): SetIterator<unknown> {
+        return new Set<unknown>([decoy]).values();
+      }
+      override values(): SetIterator<unknown> {
+        return new Set<unknown>([decoy]).values();
+      }
+    }
+    const key = { k: 1 };
+    const value = { v: 1 };
+    const member = { s: 1 };
+    deepFreeze({ m: new OddMap([[key, value]]), s: new OddSet([member]) });
+    for (const x of [key, value, member]) expect(Object.isFrozen(x)).toBe(true);
+    expect(Object.isFrozen(decoy)).toBe(false);
+  });
+
   it('ends on a cycle through a Map or a Set, and on one reached twice', () => {
     const m = new Map<unknown, unknown>();
     m.set(m, m);
@@ -137,5 +183,14 @@ describe('deepFreeze (ADR 0023, point 40)', () => {
     expect(Object.isFrozen(e)).toBe(false);
     expect(Object.isFrozen(cause)).toBe(false);
     expect(Object.isFrozen(cause.reason)).toBe(false);
+  });
+
+  it("freezes what an Error's cause holds when the value also reaches it through a plain part", () => {
+    const cause = { reason: { code: 1 } };
+    const e = new Error('x', { cause });
+    deepFreeze({ e, also: cause });
+    expect(Object.isFrozen(e)).toBe(false);
+    expect(Object.isFrozen(cause)).toBe(true);
+    expect(Object.isFrozen(cause.reason)).toBe(true);
   });
 });
