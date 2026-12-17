@@ -10,6 +10,9 @@ M8 Watchers W1's promise: **a second way to read a topic, for readers that only 
 - **`ctx.bus.watch(topic, onView, { keys? })`** in any isolate, and **`kernel.watch`** with the same signature on the host: `onView(view, changed)` gets the map and the keys that changed since the last call.
 - **Values follow retention.** When retention removes a key's newest record, the key clears from the view. A watcher on a quiet bus holds exactly what a reader replaying the topic from `earliest` ends with, and the property tests check that for random publishes under every retention kind, across a bus restart and a wake.
 - **Pacing that follows the reader.** The bus keeps at most one view in flight per watch and sends the next only once the reader has settled the last. `useWatch` settles a view on the frame after its render commits, so a burst draws about once per frame. `bus.watch` settles when `onView` returns or its promise settles.
+
+  > **Update, 2026-12-17:** a burst could instead be held to about one view per commit interval (100 ms by default). Fixed on `main` in [#719](https://github.com/isoloop/isoloop/pull/719); `0.2` doesn't have the fix.
+
 - **Restart-safe.** After a bus restart, the client watches again with the versions it holds, and the bus sends only what changed. A memory topic lost in the restart resets to empty.
 - **The devtools bus view** shows each watched topic's watches, live keys and the ratio in plain words: "showed 1 of every 40 records on the topic".
 
