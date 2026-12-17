@@ -2,6 +2,11 @@
 
 What was decided and shipped, by date, newest first. The order ahead is in the [roadmap](roadmap.md), and each milestone's status in the [plans index](README.md#milestones). Until 2026-11-25 this was one paragraph in the plans index; it was split into dates with its wording kept.
 
+## 2026-12-17
+
+- [M8 Watchers](m8-watchers.md) W2 is delivered; it ships with `0.3.0`. Task 13 measured markets on bench machine 1 before and after W2 (isoloop/web#468): with the price tables on one watch per pool worker, half as many values cross to the watchers, and Chromium and Firefox post 65 to 110 fewer messages a second, with no CPU or memory cost beyond the spread; the burst-rule fix on its own takes the price tables from about 15 to about 105 views a second on Chromium, for about 10 percentage points more main-thread CPU.
+- Task 13's results were grilled (Q1–Q7), answered by an independent review's recommendations under the maintainer's approval to finish W2 that way. W2 gets no page-paint settle, and the cost of pacing on the worker's frames is followed up in #732; WebKit's low view rate is #733 and doesn't hold W2; watchers against subscriptions are measured again after W2 as task 13b ([isoloop/web#470](https://github.com/isoloop/web/pull/470)), and the plan records the milestone's markets done-when as met in part until M8 Watchers is marked done. Also filed: #726 and #730.
+
 ## 2026-12-16
 
 - [M8 Watchers](m8-watchers.md) W2's tasks 1 to 11 are done: a pool worker watches through one bus connection of its own, with frozen values and a 100 ms deadline per member (#629 the last part); a woken isolate's snapshot no longer reads the whole log; the host loads its watch code on the first `kernel.watch`. In the wake bench (#725), with 100 keys and 1,000 records published while asleep, a wake reads 1,100 records whether the log holds 1k, 10k or 100k, and the first wake after a bus restart reads 2,000 to 101,000. The guide and TSDoc for freezing, the deadline, waking and a visual isolate's frame rate are #728. Task 13, markets on bench machine 1, is next; the plan's *Done-when check (W2)* lists each item and the PR that meets it.
