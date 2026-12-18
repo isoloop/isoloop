@@ -470,11 +470,12 @@
   },
   {
     "id": "agent.restart-wait",
-    "statement": "A request waits in its topic's log, so an isolate that restarts within the timeout gets the call when it resubscribes, and replies.",
+    "statement": "A request waits in its topic's log, so an isolate that restarts within the timeout gets the call when it subscribes again from `committed` or `earliest`, and replies. From `latest`, the default, it gets only requests appended after it subscribes.",
     "status": "active",
     "experimental": true,
+    "code": ["packages/bus/src/broker/broker.ts"],
     "since": "0.1.0",
-    "related": ["agent.agent-timeout", "agent.no-responder"],
+    "related": ["agent.agent-timeout", "agent.no-responder", "bus.offsets-kept"],
     "keywords": ["replay", "requests", "timeouts", "restart"],
     "events": [
       {
@@ -488,6 +489,13 @@
         "date": "2026-11-23",
         "ref": "v0.1.0",
         "why": "First released in 0.1.0."
+      },
+      {
+        "type": "clarified",
+        "date": "2026-12-10",
+        "ref": "adr/0018#5-a-call-waits-for-a-restart-up-to-the-timeout",
+        "why": "A crashed responder answers after its restart instead of failing the call. The request is replayed from the log, so it reaches only a subscription that starts at or before it, and `latest` starts at the head.",
+        "prev": "A request waits in its topic's log, so an isolate that restarts within the timeout gets the call when it resubscribes, and replies."
       }
     ]
   },

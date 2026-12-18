@@ -133,7 +133,7 @@ const reply = await kernel.request(tool.topic, { symbol: 'BTC-USD' }, {
 
 It rejects with a `BusError`:
 - `no_responder` at once when nothing could answer: the topic has no host responder (`kernel.respond`) and no isolate that could answer. An isolate could when it has a subscribe grant for the topic and isn't stopped or `failed`. Passing this check doesn't promise a reply.
-- `timeout` after `timeoutMs`. An isolate that restarts within the timeout still gets the request and can answer it.
+- `timeout` after `timeoutMs`. An isolate that restarts within the timeout gets the request when it subscribes with `from: 'committed'` or `'earliest'`, and can answer it. With the default, `latest`, it gets only requests made after it subscribes again.
 - `aborted` when `signal` aborts.
 - `dropped` at once when the topic's retention removed the request before the bus handed it to any subscriber, as in a burst of more calls than the topic keeps. A request already delivered stays its responder's to answer.
 - `forbidden` for `isoloop.*` topics, and `unknown_topic`, `not_requestable`, `invalid`, `reply_invalid` and `bus_unavailable`, as `bus.request` does.

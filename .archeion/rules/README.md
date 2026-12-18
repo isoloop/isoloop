@@ -3577,7 +3577,7 @@ Tools on topics and the transports that expose them to agents. Prefix `agent`.
 | `agent.request-timeout-default` | `kernel.request`'s `timeoutMs` defaults to the bus's request timeout. | `30 000 ms` | active, experimental | since `0.1.0` |
 | `agent.agent-timeout` | Agent calls time out after `agents.timeoutMs`. Transports pass it from `kernel.tools()`. | `10 000 ms` | active, experimental | since `0.1.0` |
 | `agent.request-via` | A host request record carries `req: { from: 'host', id, via? }`. `via` is one of `'mcp'`, `'webmcp'` or `'builder'`, and any other value rejects with `invalid`. It's a self-declared label for logging and policy, never for authorisation. |  | active, experimental | since `0.1.0` |
-| `agent.restart-wait` | A request waits in its topic's log, so an isolate that restarts within the timeout gets the call when it resubscribes, and replies. |  | active, experimental | since `0.1.0` |
+| `agent.restart-wait` | A request waits in its topic's log, so an isolate that restarts within the timeout gets the call when it subscribes again from `committed` or `earliest`, and replies. From `latest`, the default, it gets only requests appended after it subscribes. |  | active, experimental | since `0.1.0` |
 | `agent.dropped` | When retention removes a request record before the bus delivered it to any subscriber, the bus answers that caller at once with `BusError('dropped')`. It applies to an isolate's `bus.request` too. |  | active | since `0.1.0` |
 | `agent.no-responder` | Before sending a `kernel.request`, the host checks that something could answer: a host responder on the topic, from its `kernel.respond` call until its `off()`, or an isolate whose grants allow subscribing and that isn't `stopped` or `failed`. With none, the call fails at once with `no_responder`. An isolate's own `bus.request` gets no such check. |  | active, experimental | since `0.1.0` |
 | `agent.idempotent-handlers` | A tool handler must check `req.id` before doing its work, because a crash between its side effect and its reply delivers the record again. |  | active, experimental | since `0.1.0` |
@@ -3779,13 +3779,15 @@ History:
 
 ### `agent.restart-wait`
 
-- **Related:** `agent.agent-timeout`, `agent.no-responder`
-- **Why:** A crashed responder answers after its restart instead of failing the call.
+- **Code:** `packages/bus/src/broker/broker.ts`
+- **Related:** `agent.agent-timeout`, `agent.no-responder`, `bus.offsets-kept`
+- **Why:** A crashed responder answers after its restart instead of failing the call. The request is replayed from the log, so it reaches only a subscription that starts at or before it, and `latest` starts at the head.
 
 History:
 
 - 2026-11-17 · decided · [ADR 0018 · 5. A call waits for a restart, up to the timeout](../../docs/adr/0018-tools-for-agents.md#5-a-call-waits-for-a-restart-up-to-the-timeout) · A crashed responder answers after its restart instead of failing the call.
 - 2026-11-23 · shipped · [v0.1.0](https://github.com/isoloop/isoloop/releases/tag/v0.1.0) · First released in 0.1.0.
+- 2026-12-10 · clarified · [ADR 0018 · 5. A call waits for a restart, up to the timeout](../../docs/adr/0018-tools-for-agents.md#5-a-call-waits-for-a-restart-up-to-the-timeout) · A crashed responder answers after its restart instead of failing the call. The request is replayed from the log, so it reaches only a subscription that starts at or before it, and `latest` starts at the head. Before: A request waits in its topic's log, so an isolate that restarts within the timeout gets the call when it resubscribes, and replies.
 
 ### `agent.dropped`
 
