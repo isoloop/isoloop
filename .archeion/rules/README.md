@@ -639,6 +639,7 @@ Topics, publishing, subscribing, requests and how records reach a reader. Prefix
 | `bus.respond-signal` | A `kernel.respond` handler's `signal` aborts on `kernel.destroy()` and when the bus that delivered the request dies, and on nothing else. |  | decided, experimental | target `0.3.0` |
 | `bus.respond-from-latest` | A respond connection subscribes from `latest`, so a request appended before its subscription is in place isn't delivered to it. |  | decided, experimental | target `0.3.0` |
 | `bus.respond-first-commit-gap` | On a persistent requestable topic, if the bus dies before a respond connection's first commit reaches it, the requests already in the log aren't delivered to it again on the new bus. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-host-requests-wait` | While a bus worker is up, the host holds its own `kernel.request` calls on a topic from `kernel.respond` until the bus answers the responder's subscribe, whether it succeeded or failed, or until the responder's `off()`. Then it sends them. A held request's timeout runs from its call. Isolates' requests aren't held. |  | decided, experimental | target `0.3.0` |
 | `bus.reserved-ids` | Isolate ids that start with `isoloop:` belong to the kernel, and `spawn` rejects them. |  | active | since `0.1.0` |
 | `bus.no-main-thread-routing` | We don't route records through a bus bridge on the main thread. |  | rejected |  |
 | `bus.no-broadcast-channel` | We don't carry bus traffic on a `BroadcastChannel`. |  | rejected |  |
@@ -703,7 +704,7 @@ History:
 ### `bus.host-subscriptions`
 
 - **Code:** `packages/host/src/bus/controller.ts`
-- **Related:** `bus.reserved-ids`, `bus.direct-ports`, `bus.respond-own-connection`, `bus.host-responder-counts`
+- **Related:** `bus.reserved-ids`, `bus.direct-ports`, `bus.respond-own-connection`
 - **Why:** The host reads records it asked for over its own port, without a bridge on the main thread for everyone else.
 
 History:
@@ -835,7 +836,7 @@ History:
 
 - **Errors and events:** `no_responder`
 - **Code:** `packages/host/src/kernel/kernel.ts`
-- **Related:** `agent.no-responder`, `bus.host-subscriptions`, `bus.respond-bound-first`
+- **Related:** `agent.no-responder`, `bus.respond-bound-first`
 - **Why:** While the bus restarts, the host's requests are queued and the responder is bound again first, so a request made then is answered.
 
 History:
@@ -985,6 +986,17 @@ History:
 
 - 2026-12-09 · decided · [ADR 0030 · 10. Reading from latest, and the gap before the first commit](../../docs/adr/0030-kernel-respond.md#10-reading-from-latest-and-the-gap-before-the-first-commit) · An accepted limit: a reattached subscription with no commit starts again at `latest`, and closing the window belongs in the broker.
 - 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
+
+### `bus.respond-host-requests-wait`
+
+- **Code:** `packages/host/src/bus/controller.ts`
+- **Related:** `bus.respond-from-latest`, `bus.host-responder-counts`, `bus.respond-host-request-through-bus`
+- **Why:** A request on the control port can reach the bus before the subscribe on the responder's own port, and a responder reading from `latest` would never get it.
+
+History:
+
+- 2026-12-10 · decided · [ADR 0030 · 10. Reading from latest, and the gap before the first commit](../../docs/adr/0030-kernel-respond.md#10-reading-from-latest-and-the-gap-before-the-first-commit) · A request on the control port can reach the bus before the subscribe on the responder's own port, and a responder reading from `latest` would never get it.
+- 2026-12-10 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.reserved-ids`
 
@@ -1628,8 +1640,8 @@ Topic contracts, schemas, grants and versions of a topic. Prefix `con`.
 | `con.validate-on-publish-only` | Records are validated on publish only. Replayed records, records read by late subscribers and records restored from disk aren't validated again. |  | active | since `0.1.0` |
 | `con.unknown-fields` | Unknown fields follow the schema library's own rule; Zod strips them by default. |  | active | since `0.1.0` |
 | `con.contracts-deploy-first` | Contracts deploy before or together with the producers that use them. |  | active | since `0.1.0` |
-| `con.reply-validated` | The broker validates every `reply()` against the topic's `reply` schema and stores nothing. An invalid reply rejects the responder's call, and the caller gets an error at once instead of waiting for its timeout. |  | active | since `0.1.0` |
-| `con.who-replies` | Only an isolate the broker delivered the request to may reply. The first valid reply wins, and later ones reject. |  | active | since `0.1.0` |
+| `con.reply-validated` | The broker validates the reply that settles a request against the topic's `reply` schema and stores nothing. An invalid one rejects the responder's call, and the caller gets `reply_invalid` at once instead of waiting for its timeout. |  | active | since `0.1.0` |
+| `con.who-replies` | Only a connection the broker delivered the request to may reply: an isolate, or the host's responder. The first reply the broker receives and doesn't refuse settles the request, whether or not it passes the `reply` schema, and later ones reject. A refused reply settles nothing: one from a connection the request wasn't delivered to, or one over the topic's `maxRecordBytes`. |  | active | since `0.1.0` |
 | `con.major-in-name` | A topic's name carries its major version (`cart.items.v1`). Within a version a schema only gains optional fields; any other change is a new topic. |  | active | since `0.1.0` |
 | `con.seed` | A topic can start from an older one with `seed: { from, map }`. On the first start where the old topic has data, the new topic holds its publishes and gives its subscribers nothing until the seed completes; other topics start as usual. |  | active | since `0.1.0` |
 | `con.seed-exactly-once` | A seed copies each old record exactly once, keeping its original `ts` and `producer`, and resumes where it stopped after a crash. It runs in the tab that holds the storage lock. |  | active | since `0.1.0` |
@@ -1847,26 +1859,28 @@ History:
 - **Errors and events:** `invalid`, `reply_invalid`
 - **Code:** `packages/bus/src/broker/broker.ts`
 - **Related:** `con.reply-schema`, `con.who-replies`
-- **Why:** Replies need a contract as much as requests.
+- **Why:** Replies need a contract as much as requests. Only the reply that settles the request is checked: later and refused ones are rejected first.
 
 History:
 
 - 2026-11-04 · decided · [ADR 0003 · Request/reply](../../docs/adr/0003-schema-format-standard-schema.md#requestreply) · Replies need a contract as much as requests.
 - 2026-11-05 · built · [#22](https://github.com/isoloop/isoloop/issues/22) · Consumer groups and request/response.
 - 2026-11-23 · shipped · [v0.1.0](https://github.com/isoloop/isoloop/releases/tag/v0.1.0) · First released in 0.1.0.
+- 2026-12-10 · clarified · [ADR 0003 · Request/reply](../../docs/adr/0003-schema-format-standard-schema.md#requestreply) · Replies need a contract as much as requests. Only the reply that settles the request is checked: later and refused ones are rejected first. Before: The broker validates every `reply()` against the topic's `reply` schema and stores nothing. An invalid reply rejects the responder's call, and the caller gets an error at once instead of waiting for its timeout.
 
 ### `con.who-replies`
 
 - **Errors and events:** `already_replied`
 - **Code:** `packages/bus/src/broker/broker.ts`
-- **Related:** `con.reply-validated`
-- **Why:** Responders can't be impersonated.
+- **Related:** `con.reply-validated`, `bus.respond-every-handler-runs`
+- **Why:** Responders can't be impersonated, and a request settles once: an invalid first reply settles it too, so the caller gets `reply_invalid` at once (#676).
 
 History:
 
 - 2026-11-04 · decided · [ADR 0003 · Request/reply](../../docs/adr/0003-schema-format-standard-schema.md#requestreply) · Responders can't be impersonated.
 - 2026-11-05 · built · [#22](https://github.com/isoloop/isoloop/issues/22) · Consumer groups and request/response.
 - 2026-11-23 · shipped · [v0.1.0](https://github.com/isoloop/isoloop/releases/tag/v0.1.0) · First released in 0.1.0.
+- 2026-12-10 · clarified · [ADR 0003 · Request/reply](../../docs/adr/0003-schema-format-standard-schema.md#requestreply) · Responders can't be impersonated, and a request settles once: an invalid first reply settles it too, so the caller gets `reply_invalid` at once (#676). Before: Only an isolate the broker delivered the request to may reply. The first valid reply wins, and later ones reject.
 
 ### `con.major-in-name`
 
