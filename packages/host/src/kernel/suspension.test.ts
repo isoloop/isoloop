@@ -21,6 +21,13 @@ type Report = {
 const until = <T>(fn: () => T, timeout = 4000) => vi.waitUntil(fn, { timeout, interval: 20 });
 const groupConfig = (id: string) => ({ topic: 'count.v1', group: 'g', id });
 
+/** How many records of `value` a report holds. */
+const countOf = (r: Report | undefined, value: number): number =>
+  r?.values.filter((v) => v === value).length ?? 0;
+/** The keys of the records of `value` in a report. */
+const keysOf = (r: Report | undefined, value: number): string[] =>
+  (r?.keys ?? []).filter((_, i) => r?.values[i] === value);
+
 const kernels: Kernel[] = [];
 afterEach(async () => {
   await Promise.all(kernels.splice(0).map((k) => k.destroy()));
@@ -260,5 +267,20 @@ describe('suspension', () => {
     // Y has 20 keys from before; the 20 new ones go to X or Y.
     await until(() => (latest('X')?.keys.length ?? 0) + (latest('Y')?.keys.length ?? 0) === 40);
     expect(latest('X')?.keys.length).toBeGreaterThan(0);
+    // The same keys again: each goes to the member that took it the first time,
+    // so the woken X is back in the group for good, and no record reaches both.
+    for (const key of keys) void kernel.publish(count, 3, { key });
+    const has3 = (id: string): boolean => latest(id)?.values.includes(3) === true;
+    await until(() => has3('X') && has3('Y'));
+    await until(() => countOf(latest('X'), 3) + countOf(latest('Y'), 3) === 20);
+    const x = latest('X');
+    const y = latest('Y');
+    // Nothing from before the sleep is delivered again to the woken X.
+    expect(x?.values).not.toContain(1);
+    const xTwo = keysOf(x, 2);
+    const yTwo = keysOf(y, 2);
+    expect(xTwo.filter((k) => yTwo.includes(k))).toEqual([]);
+    expect(xTwo.length + yTwo.length).toBe(keys.length);
+    expect(new Set([...xTwo, ...yTwo])).toEqual(new Set(keys));
   });
 });
