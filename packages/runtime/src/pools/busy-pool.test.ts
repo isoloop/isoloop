@@ -229,9 +229,9 @@ describe('a stopped pool member (ADR 0015, decision 9)', () => {
         await p.stop('gone');
         const gone = p.ticks('gone');
         const stays = p.ticks('stays');
-        // 25 more runs of the neighbour, on the same worker: about 250 ms of
-        // its timers, many times the gap between the stopped member's runs.
-        await p.until(() => p.ticks('stays') >= stays + 25);
+        // 50 more runs of the neighbour, on the same worker: 500 ms or more of
+        // its 10 ms timers, many times the gap between the stopped member's runs.
+        await p.until(() => p.ticks('stays') >= stays + 50);
         expect(p.ticks('gone')).toBe(gone);
       },
     );
