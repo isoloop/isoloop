@@ -34,7 +34,16 @@ describe('isolate:beat (ADR 0017)', () => {
   it('reports each beat of an own worker, with its lag and busy time', async () => {
     const k = kernel();
     const beats: Beat[] = [];
-    k.on('isolate:beat', (b) => beats.push(b));
+    // The worker beats from its protocol check on, and its isolate reports a
+    // busy time once it runs: from `isolate:ready` on. A beat while the module
+    // still loads carries only `lagMs` (a loaded machine stretches that).
+    let ready = false;
+    k.on('isolate:ready', ({ id }) => {
+      if (id === 'A') ready = true;
+    });
+    k.on('isolate:beat', (b) => {
+      if (ready) beats.push(b);
+    });
     k.spawn({ id: 'A', src: burn, config: { burnMs: 2 } });
     await waitFor(() => beats.filter((b) => b.id === 'A').length >= 5);
     const a = beats.filter((b) => b.id === 'A');
