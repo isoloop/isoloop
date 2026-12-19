@@ -2,6 +2,10 @@
 
 What was decided and shipped, by date, newest first. The order ahead is in the [roadmap](roadmap.md), and each milestone's status in the [plans index](README.md#milestones). Until 2026-11-25 this was one paragraph in the plans index; it was split into dates with its wording kept.
 
+## 2026-12-19
+
+- [M9 Large-file editor](m9-large-file-editor.md): decision 78 is amended after web#476 (closing web#462): the mid-write test passed, but a crash during a block left the output file held, so each output store's first open now waits up to about 5 s and later opens fail at once; a hold that ends within the wait isn't reported. Four follow-ups are filed in isoloop/web: #478 (nothing shows during the wait), #479 (a held first open delays other writer calls under `?engine=main`), #480 (`writer.ts` reuses `isOpenElsewhere`) and #481 (a deterministic end-to-end repro for a kill with an open in flight).
+
 ## 2026-12-17
 
 - [M8 Watchers](m8-watchers.md) W2 is delivered; it ships with `0.3.0`. Task 13 measured markets on bench machine 1 before and after W2 (isoloop/web#468): with the price tables on one watch per pool worker, half as many values cross to the watchers, and Chromium and Firefox post 65 to 110 fewer messages a second, with no CPU or memory cost beyond the spread; the burst-rule fix on its own takes the price tables from about 15 to about 105 views a second on Chromium, for about 10 percentage points more main-thread CPU.
