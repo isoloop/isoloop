@@ -278,6 +278,9 @@ describe('suspension', () => {
     expect(x?.values).not.toContain(1);
     const xTwo = keysOf(x, 2);
     const yTwo = keysOf(y, 2);
+    // Y got batch 1 once, and nothing was replayed to it when X rejoined.
+    expect(keysOf(y, 1)).toEqual(keys);
+    expect(y?.values.length).toBe(keys.length + keysOf(y, 2).length + countOf(y, 3));
     // X is back in the group: it takes some of the batch, and Y keeps some.
     expect(xTwo.length).toBeGreaterThan(0);
     expect(yTwo.length).toBeGreaterThan(0);
