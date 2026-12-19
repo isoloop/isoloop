@@ -225,11 +225,22 @@ describe('suspension', () => {
 
   it('a suspended group member leaves its group and rejoins on resume', async () => {
     const { kernel, latest, state } = setup();
-    kernel.spawn({ id: 'X', src, grants: ALL, suspend: IDLE, config: groupConfig('X') });
+    // X holds keepAwake() until a record on notes.v1: released once to let it
+    // suspend, and held again by the woken instance, so it can't go back to
+    // sleep before the second batch reaches it.
+    kernel.spawn({
+      id: 'X',
+      src,
+      grants: ALL,
+      suspend: IDLE,
+      config: { ...groupConfig('X'), hold: true },
+    });
     kernel.spawn({ id: 'Y', src, grants: ALL, config: groupConfig('Y') });
     await until(() => state('X') === 'running' && state('Y') === 'running');
     await until(() => latest('X') && latest('Y'));
+    await kernel.publish(notes, 'release');
     await until(() => state('X') === 'suspended');
+    const sleptX = latest('X')?.instance;
     const keys = Array.from({ length: 20 }, (_, i) => `k${i}`);
     for (const key of keys) void kernel.publish(count, 1, { key });
     // Y took the whole stream, and X wasn't woken: Y is still in the group.
@@ -237,8 +248,16 @@ describe('suspension', () => {
     expect(state('X')).toBe('suspended');
     await kernel.resume('X');
     await until(() => state('X') === 'running');
-    await until(() => latest('X')?.instance !== undefined);
+    // The woken instance's first report follows its group subscription on the
+    // same bus connection, so once it is seen X has rejoined and the next
+    // records are shared. (A report of the instance that slept doesn't count.)
+    // The woken X holds keepAwake(), so it stays up until the batch arrives.
+    await until(() => {
+      const r = latest('X');
+      return r !== undefined && r.instance !== sleptX;
+    });
     for (const key of keys) void kernel.publish(count, 2, { key });
+    // Y has 20 keys from before; the 20 new ones go to X or Y.
     await until(() => (latest('X')?.keys.length ?? 0) + (latest('Y')?.keys.length ?? 0) === 40);
     expect(latest('X')?.keys.length).toBeGreaterThan(0);
   });
