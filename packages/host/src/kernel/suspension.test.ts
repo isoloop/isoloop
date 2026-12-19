@@ -230,6 +230,7 @@ describe('suspension', () => {
     await until(() => state('X') === 'running' && state('Y') === 'running');
     await until(() => latest('X') && latest('Y'));
     await until(() => state('X') === 'suspended');
+    const sleptX = latest('X')?.instance;
     const keys = Array.from({ length: 20 }, (_, i) => `k${i}`);
     for (const key of keys) void kernel.publish(count, 1, { key });
     // Y took the whole stream, and X wasn't woken: Y is still in the group.
@@ -237,8 +238,15 @@ describe('suspension', () => {
     expect(state('X')).toBe('suspended');
     await kernel.resume('X');
     await until(() => state('X') === 'running');
-    await until(() => latest('X')?.instance !== undefined);
+    // The woken instance's first report follows its group subscription on the
+    // same bus connection, so once it is seen X has rejoined and the next
+    // records are shared. (A report of the instance that slept doesn't count.)
+    await until(() => {
+      const r = latest('X');
+      return r !== undefined && r.instance !== sleptX;
+    });
     for (const key of keys) void kernel.publish(count, 2, { key });
+    // Y has 20 keys from before; the 20 new ones go to X or Y.
     await until(() => (latest('X')?.keys.length ?? 0) + (latest('Y')?.keys.length ?? 0) === 40);
     expect(latest('X')?.keys.length).toBeGreaterThan(0);
   });
