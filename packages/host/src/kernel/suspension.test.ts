@@ -263,24 +263,31 @@ describe('suspension', () => {
       const r = latest('X');
       return r !== undefined && r.instance !== sleptX;
     });
+    // Two more batches over the same keys, in order. Each key goes to one member
+    // (a stable hash over the members), and the same one both times.
     for (const key of keys) void kernel.publish(count, 2, { key });
-    // Y has 20 keys from before; the 20 new ones go to X or Y.
-    await until(() => (latest('X')?.keys.length ?? 0) + (latest('Y')?.keys.length ?? 0) === 40);
-    expect(latest('X')?.keys.length).toBeGreaterThan(0);
-    // The same keys again: each goes to the member that took it the first time,
-    // so the woken X is back in the group for good, and no record reaches both.
     for (const key of keys) void kernel.publish(count, 3, { key });
-    const has3 = (id: string): boolean => latest(id)?.values.includes(3) === true;
-    await until(() => has3('X') && has3('Y'));
-    await until(() => countOf(latest('X'), 3) + countOf(latest('Y'), 3) === 20);
+    // Each member sees its records in order, so once both have a 3 they have
+    // their whole second batch. A member that got too many records still ends
+    // the wait, and the assertions below name the fault.
+    await until(() => countOf(latest('X'), 3) > 0 && countOf(latest('Y'), 3) > 0);
+    await until(() => countOf(latest('X'), 3) + countOf(latest('Y'), 3) >= keys.length);
     const x = latest('X');
     const y = latest('Y');
     // Nothing from before the sleep is delivered again to the woken X.
     expect(x?.values).not.toContain(1);
     const xTwo = keysOf(x, 2);
     const yTwo = keysOf(y, 2);
+    // X is back in the group: it takes some of the batch, and Y keeps some.
+    expect(xTwo.length).toBeGreaterThan(0);
+    expect(yTwo.length).toBeGreaterThan(0);
+    // No record reaches both, and together they are the 20 keys.
     expect(xTwo.filter((k) => yTwo.includes(k))).toEqual([]);
     expect(xTwo.length + yTwo.length).toBe(keys.length);
     expect(new Set([...xTwo, ...yTwo])).toEqual(new Set(keys));
+    expect(countOf(x, 3) + countOf(y, 3)).toBe(keys.length);
+    // Each key goes to the same member again.
+    expect(new Set(keysOf(x, 3))).toEqual(new Set(xTwo));
+    expect(new Set(keysOf(y, 3))).toEqual(new Set(yTwo));
   });
 });
