@@ -147,7 +147,7 @@ function pool() {
   workers.push(worker);
   const ticks = new Map<string, number>();
   const sums = new Map<string, number>();
-  /** The members the last beat reported. */
+  /** The members the last beat reported, since the last `bye`. */
   let reported = new Set<string>();
   const byes = new Map<string, () => void>();
   const waiters = new Set<Waiter>();
@@ -159,7 +159,11 @@ function pool() {
       reported = new Set(Object.keys(d.p.members ?? {}));
       for (const [name, r] of Object.entries(d.p.members ?? {}))
         if (r.busyMs !== undefined) sums.set(name, (sums.get(name) ?? 0) + r.busyMs);
-    } else if (Reflect.get(d, 't') === 'bye') byes.get(String(Reflect.get(d, 'isolate')))?.();
+    } else if (Reflect.get(d, 't') === 'bye') {
+      // A beat before the `bye` may still have reported the member that left.
+      reported = new Set();
+      byes.get(String(Reflect.get(d, 'isolate')))?.();
+    }
     for (const w of waiters) if (w(isBeat(d))) waiters.delete(w);
   });
   return {
@@ -195,7 +199,7 @@ function pool() {
       return bye;
     },
     ticks: (name: string): number => ticks.get(name) ?? 0,
-    /** Whether the last beat reported `name`: it runs. */
+    /** Whether a beat since the last `bye` reported `name`: it runs. */
     reported: (name: string): boolean => reported.has(name),
     /** Waits until `ok` holds, checked after each message from the worker. */
     until: (ok: () => boolean): Promise<void> => until(waiters, ok),
@@ -247,7 +251,9 @@ describe('a stopped pool member (ADR 0015, decision 9)', () => {
     // The same name again, with no work: only its own (near-zero) time counts.
     // No tick: posting one costs time too, which would be billed to it.
     p.init('task', { via: 'interval', burnMs: 0 });
-    // Its `bye` came first, so a beat that reports it reports the new copy.
+    // `reported` was cleared at the old copy's `bye`, which the worker posts
+    // after taking it out of the beat: a beat that reports `task` now
+    // reports the new copy.
     await p.until(() => p.reported('task'));
     await p.reset();
     // 100 runs of the neighbour, on the same 10 ms interval as the old copy:
