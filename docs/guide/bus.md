@@ -467,6 +467,7 @@ If the new bus crashes while it loads, or within 2 s of becoming ready, twice in
 - **Memory topics are lost** on a reload, a discarded tab and a bus restart.
 - **Retention drops records.** A subscription that falls behind, a request that waits too long, and a late reader all miss what retention removed. `onGap` reports it.
 - **A compacted topic keeps keyless records forever.**
+- **A retained record keeps its `Blob` or `File` alive.** The size estimate counts a `Blob` or `File` as a few bytes, whatever its size, so `maxRecordBytes` doesn't bound it. The bus holds the record until retention removes it, so on a topic with wide retention every file published stays in memory until then. On a topic that carries files, use `last-n` with a small `n`: with `{ kind: 'last-n', n: 1 }`, each new file releases the one before. A persistent topic can't carry one: the codec doesn't write a `Blob` or `File`, and `publish` rejects with `not_encodable`.
 - **Order is per topic.** There's no order across topics. In a group, order holds per key while membership is stable.
 - **One subscription per topic per isolate.** A second `subscribe` replaces the first; with `dev: true` the bus warns in the console. `useTopic` shares one subscription, so this applies to `ctx.bus.subscribe`, including one beside a `useTopic` on the same topic.
 - **Values are structured data.** Functions, DOM nodes and class instances don't cross the bus, and the size limit is a rough estimate.
