@@ -11,7 +11,7 @@ A change is done when all six hold:
 3. **Docs** match it, written with the `docs` skill: TSDoc for every public export it touches, and `docs/guide` when behaviour users rely on changes. The API check fails a PR whose published types changed without docs.
 4. **Site impact** closes the PR description: `none`, `update needed`, or `done in web#N`. Site-worthy means a new capability or a behaviour change users see, new or changed measurements, site copy the change makes wrong, or a newly found limitation.
 5. **When Site impact is `update needed`,** open the follow-up in `isoloop/web` right away, using its `publish` skill, while the context is fresh. For a PR into a milestone branch, the web PR stays unmerged until the milestone has landed on `main` and a `next` version from `main` is published.
-6. **A breaking change to a stable API** ships with a codemod in the same PR: a `breaking:` changeset, and before/after fixtures under `packages/cli/src/migrate/<version>/` ([ADR 0019](docs/adr/0019-versioning-and-releases.md), decision 10).
+6. **A breaking change to a stable API** ships with a codemod in the same PR: a `breaking:` changeset, and before/after fixtures under `packages/cli/src/migrate/<version>/` ([ADR 0019](docs/adr/0019-versioning-and-releases.md), decision 10). A removal that ends a deprecation, and whose codemod shipped in an earlier release, needs no new one: its `breaking:` changeset gives the `isoloop migrate` command for that release, and the maintainer labels the PR `codemod-shipped`.
 
 ## Claims and wording
 

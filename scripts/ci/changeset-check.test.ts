@@ -7,6 +7,7 @@ import {
   isBreaking,
   isVersionPr,
   migrationTarget,
+  namedMigrations,
   summaryOf,
   parseNameStatus,
   type ReadPair,
@@ -145,6 +146,106 @@ describe('the codemod gate', () => {
     expect(migrationTarget('1.0.0-next.1', ['release-1.0'])).toBe('1.0');
     expect(migrationTarget('1.0.0', [])).toBe('2.0');
     expect(migrationTarget('2.0.0-next.0', [])).toBe('2.0');
+  });
+});
+
+const text = (summary: string): string => `---\n'@isoloop/runtime': minor\n---\n\n${summary}\n`;
+
+describe('a removal whose codemod shipped in an earlier release', () => {
+  const at = '0.3.0-next.4';
+  const labels = ['codemod-shipped'];
+  const file = '.changeset/old-publish.md';
+  const step = 'packages/cli/src/migrate/0.2/step.ts';
+  const changes: Change[] = [
+    { status: 'A', path: file },
+    { status: 'D', path: 'packages/runtime/src/bus/stamped.ts' },
+  ];
+  const command = '`npx isoloop@latest migrate 0.2 --from 0.1 --write`';
+  const good = text(`breaking: the old shape is removed. Run ${command}.`);
+  const withStep = (pending: string): ReadPair =>
+    repo({ [step]: 'step' }, { [step]: 'step', [file]: pending });
+
+  it('passes with the label, and runs the normal check', () => {
+    expect(decide({ version: at, labels, changes, read: withStep(good) })).toMatchObject({
+      ok: true,
+      run: true,
+    });
+  });
+
+  it('fails without the label, and says which label it needs', () => {
+    const result = decide({ version: at, labels: [], changes, read: withStep(good) });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toContain('no codemod fixtures for 0.3');
+    expect(result.error).toContain('`codemod-shipped`');
+  });
+
+  it('fails when no changeset is breaking:, even with no-changeset', () => {
+    const read = withStep(text(`The old shape is removed. Run ${command}.`));
+    for (const more of [[], ['no-changeset']]) {
+      const result = decide({ version: at, labels: [...labels, ...more], changes, read });
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      expect(result.error).toContain('none of its changesets starts with `breaking:`');
+    }
+  });
+
+  it('fails when the changeset names no release, this one, or a later one', () => {
+    const later = {
+      [step]: 'step',
+      'packages/cli/src/migrate/0.3/step.ts': 'step',
+      'packages/cli/src/migrate/0.10/step.ts': 'step',
+    };
+    for (const run of ['migrate', 'migrate --from 0.1 --write', 'migrate 0.3', 'migrate 0.10']) {
+      const pending = text(`breaking: the old shape is removed. Run \`npx isoloop ${run}\`.`);
+      const read = repo(later, { ...later, [file]: pending });
+      expect(decide({ version: at, labels, changes, read }).ok, run).toBe(false);
+    }
+  });
+
+  it("fails when that release's step isn't on the base, or the PR deletes it", () => {
+    const added = repo({}, { [step]: 'step', [file]: good });
+    const deleted = repo({ [step]: 'step' }, { [file]: good });
+    expect(decide({ version: at, labels, changes, read: added }).ok).toBe(false);
+    expect(decide({ version: at, labels, changes, read: deleted }).ok).toBe(false);
+  });
+
+  it('checks every breaking: changeset', () => {
+    const other = '.changeset/other.md';
+    const both = repo(
+      { [step]: 'step' },
+      { [step]: 'step', [file]: good, [other]: text('breaking: something else.') },
+    );
+    const result = decide({
+      version: at,
+      labels,
+      changes: [...changes, { status: 'A', path: other }],
+      read: both,
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toContain(other);
+    expect(result.error).not.toContain(file);
+  });
+
+  it('still wants one named codemod when the PR also adds fixtures', () => {
+    const other = '.changeset/other.md';
+    const fixture = 'packages/cli/src/migrate/0.3/fixtures/other.before.ts';
+    const more = [...changes, { status: 'A', path: other }, { status: 'A', path: fixture }];
+    const head = { [step]: 'step', [other]: text('breaking: something else.') };
+    const named = repo({ [step]: 'step' }, { ...head, [file]: good });
+    const unnamed = repo({ [step]: 'step' }, { ...head, [file]: text('breaking: removed.') });
+    expect(decide({ version: at, labels, changes: more, read: named }).ok).toBe(true);
+    expect(decide({ version: at, labels, changes: more, read: unnamed }).ok).toBe(false);
+  });
+
+  it('reads the release from the command', () => {
+    expect(namedMigrations(good)).toEqual(['0.2']);
+    expect(namedMigrations('`isoloop migrate 0.2` and `npx isoloop@next migrate 1.0`')).toEqual([
+      '0.2',
+      '1.0',
+    ]);
+    expect(namedMigrations('migrate 0.2')).toEqual([]);
   });
 });
 

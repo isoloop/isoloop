@@ -1100,7 +1100,7 @@
   },
   {
     "id": "ver.codemod-gate",
-    "statement": "A changeset whose summary starts with `breaking:` fails the changeset check unless the PR adds codemod fixtures under `packages/cli/src/migrate/<version>/fixtures/`.",
+    "statement": "A changeset whose summary starts with `breaking:` fails the changeset check unless the PR adds codemod fixtures under `packages/cli/src/migrate/<version>/fixtures/`, or is labelled `codemod-shipped` and names an earlier release's codemod, for a removal that codemod already covers.",
     "status": "active",
     "repo": true,
     "code": ["scripts/ci/changeset-check.ts"],
@@ -1118,6 +1118,13 @@
         "date": "2026-11-26",
         "ref": "#462",
         "why": "`isoloop migrate`, the codemod gate and the parser interface."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-23",
+        "ref": "adr/0019#10-a-breaking-change-ships-with-a-codemod-amended-2026-11-24",
+        "why": "A deprecated shape is removed one minor after its codemod shipped, so there is nothing new to rewrite. The label leaves it to the maintainer to say the earlier step covers it.",
+        "prev": "A changeset whose summary starts with `breaking:` fails the changeset check unless the PR adds codemod fixtures under `packages/cli/src/migrate/<version>/fixtures/`."
       }
     ]
   },
