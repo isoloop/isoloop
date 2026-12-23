@@ -2,9 +2,9 @@
 
 **Goal:** isolates can be written in Vue, Svelte and Solid, as they can in Preact and React today, without changing the `isoloop-dom@1` format.
 
-**Done when:** each of Vue `^3`, Svelte `^5` and Solid `^1` has an adapter that passes the [M3a](m3a-adapters.md) adapter conformance suite on its major, with a DOM usage log, a smoke test and one small example app. No benchmarks and no dashboard ports: a framework port of markets or the plant would measure the framework, not Isoloop.
+**Done when:** each of Vue `^3`, Svelte `^5`, and Solid `^1` and `^2`, has an adapter that passes the [M3a](m3a-adapters.md) adapter conformance suite on each major, with a DOM usage log, a smoke test and one small example app. No benchmarks and no dashboard ports: a framework port of markets or the plant would measure the framework, not Isoloop.
 
-**Depends on:** 0.1 ([M4](m4-devtools-release.md)). The adapters only add packages and members of the DOM subset, so they don't have to land before the API freeze. Comes after [M5 Shared-memory engine](m5-shared-memory-engine.md); its versions are in the [releases table](roadmap.md#releases).
+**Depends on:** 0.1 ([M4](m4-devtools-release.md)). The adapters only add packages and members of the DOM subset, so they don't have to land before the API freeze. Comes after [M17 Sandboxed isolates](m17-sandboxed-isolates.md), so the adapter conformance suite can run each adapter in both tiers; one framework per minor, from `0.6.0` to `0.8.0` (the [releases table](roadmap.md#releases)).
 
 Gets a full task list per epic when it's next to start. Decided in a grilling on 2026-11-16; [ADR 0010](../adr/0010-own-render-bridge.md#amended-2026-11-16-adapters-after-01) records the order and the rules below.
 
@@ -12,12 +12,14 @@ Gets a full task list per epic when it's next to start. Decided in a grilling on
 
 | Epic | Goal | Done when |
 | --- | --- | --- |
-| M6a Vue | A short spike first: Vue's own renderer (`createRenderer` from `@vue/runtime-core`) building on the worker's nodes, against `@vue/runtime-dom` on the DOM subset. Then the adapter on the route that wins | The spike's write-up picks a route; the adapter passes the conformance suite on Vue 3 |
-| M6b DOM group 2 | Our own HTML fragment parser in the worker (`innerHTML`, `insertAdjacentHTML`, `<template>`), plus `cloneNode` and `importNode`, all producing ordinary `isoloop-dom@1` records | Conformance cases for parsing and cloning pass; the host's sanitiser still sees every record |
-| M6c Svelte | The Svelte 5 adapter (runes; Svelte 4 isn't supported) | Conformance suite on Svelte 5 |
-| M6d Solid | The Solid 1 adapter; Solid 2 joins when it ships stable | Conformance suite on Solid 1 |
+| M6a Vue (`0.6.0`) | A short spike first: Vue's own renderer (`createRenderer` from `@vue/runtime-core`) building on the worker's nodes, against `@vue/runtime-dom` on the DOM subset. Then the adapter on the route that wins | The spike's write-up picks a route; the adapter passes the conformance suite on Vue 3 |
+| M6b DOM group 2 (`0.6.0` with Vue if its spike needs it, otherwise `0.7.0`) | Our own HTML fragment parser in the worker (`innerHTML`, `insertAdjacentHTML`, `<template>`), plus `cloneNode` and `importNode`, all producing ordinary `isoloop-dom@1` records | Conformance cases for parsing and cloning pass; the host's sanitiser still sees every record |
+| M6c Svelte (`0.7.0`) | The Svelte 5 adapter (runes; Svelte 4 isn't supported) | Conformance suite on Svelte 5 |
+| M6d Solid (`0.8.0`) | The Solid 1 and Solid 2 adapter (Solid 2.0.0 went stable on 2026-11-17) | Conformance suite on Solid 1 and Solid 2 |
 
-**Order:** M6a's spike and M6b start together. If `createRenderer` works, Vue needs no HTML parsing and is the first adapter; otherwise it waits for M6b like the others. Svelte comes before Solid because more people use it, and Solid reuses the same DOM work.
+**Order:** one adapter per minor, so the easier one doesn't wait for the harder. M6a's spike comes first. If `createRenderer` works, Vue needs no HTML parsing and ships in `0.6.0` without M6b, which then ships with Svelte in `0.7.0`; otherwise M6b ships with Vue. Svelte comes before Solid because more people use it, and Solid reuses the same DOM work.
+
+The `dom.html-parsing` rule keeps target `0.6.0`, since a rule takes one version; if M6b ships with Svelte, it lands in `0.7.0`.
 
 ## Rules
 
