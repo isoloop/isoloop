@@ -169,7 +169,7 @@ More on [isoloop.dev](https://isoloop.dev/#limits).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/roadmap-dark.svg">
-  <img src="docs/assets/roadmap-light.svg" alt="Releases: 0.1, the core (out): kernel, bus and durable log, worker pools, devtools and agent tools. 0.2, watchers (out): current values beside streams. 0.3, bus pacing: fewer messages per record, watchers in pools. 0.4, shared memory and Tauri. 0.5, WebMCP to stable, if WebMCP has shipped by then; otherwise the adapters move up one. 0.6 to 0.8, Vue, Svelte and Solid adapters. 1.0, a stable API. 2.0, beyond the browser: Node, Bun and server-side rendering." width="520">
+  <img src="docs/assets/roadmap-light.svg" alt="Releases: 0.1, the core (out): kernel, bus and durable log, worker pools, devtools and agent tools. 0.2, watchers (out): current values beside streams. 0.3, bus pacing: fewer messages per record, watchers in pools. 0.4, shared memory and sandboxed isolates: an opt-in shared-memory engine, watchers W3, derived topics, and sandboxed isolates (planned: an opt-in tier for code you don't trust). 0.5, Tauri: a Tauri package for desktop apps. 0.6 to 0.8, more adapters: Vue, then Svelte, then Solid, one per minor. 1.0, a stable API. 2.0, beyond the browser: Node, Bun and server-side rendering." width="520">
 </picture>
 
 The order and the reasoning are in the [roadmap](docs/plans/roadmap.md), and each milestone's plan and status are in the [plans index](docs/plans/README.md).
