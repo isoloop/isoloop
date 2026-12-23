@@ -472,7 +472,7 @@
       },
       {
         "type": "clarified",
-        "date": "2026-12-10",
+        "date": "2026-12-23",
         "ref": "adr/0003#requestreply",
         "why": "Replies need a contract as much as requests. Only the reply that settles the request is checked: later and refused ones are rejected first.",
         "prev": "The broker validates every `reply()` against the topic's `reply` schema and stores nothing. An invalid reply rejects the responder's call, and the caller gets an error at once instead of waiting for its timeout."

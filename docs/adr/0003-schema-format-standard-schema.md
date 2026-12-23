@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-03 (accepted 2026-11-04, after grilling)
-- **Clarified:** 2026-12-10, who may reply and which reply settles a request (see [decision 16](#requestreply), #676)
+- **Clarified:** 2026-12-10, who may reply and which reply settles a request, and 2026-12-23, which reply is checked (see [decisions 15 and 16](#requestreply), #676)
 - **Answers:** RFC 0001 open question "Zod only, or JSON Schema?"
 
 ## Context
@@ -83,11 +83,13 @@ Schemas can transform values (defaults, coercion, `.transform()`), and Standard 
 
 15. The broker validates every `reply()` against the topic's `reply` schema and stores nothing (replies don't go through a log). An invalid reply rejects the responder's `reply()` with `invalid`, and the caller immediately gets `reply_invalid` instead of waiting for its timeout.
 
+    *Clarified (2026-12-23):* the broker checks only the reply that settles the request (decision 16), not every one. A later reply and a refused one reject before the check.
+
     Rules: `con.reply-validated`
 
 16. Only an isolate the broker delivered that request record to may reply. That means it holds the subscribe grant, or it's the group member that got the record. The first valid reply wins; later ones reject with `already_replied`.
 
-    *Clarified (2026-12-10):* the host's `kernel.respond` connection may reply too ([ADR 0030](0030-kernel-respond.md#3-the-reply-goes-out-on-the-responders-own-connection)). The first reply the broker receives and doesn't refuse settles the request, whether or not it passes the `reply` schema: a valid one is the answer, an invalid one answers the caller with `reply_invalid` (decision 15), and later ones reject with `already_replied`. Only that first reply is checked against the schema. A refused reply settles nothing: one from a connection the request wasn't delivered to gets `forbidden`, and one over the topic's `maxRecordBytes` gets `too_large` (#676).
+    *Clarified (2026-12-10):* the host's `kernel.respond` connection may reply too ([ADR 0030](0030-kernel-respond.md#3-the-reply-goes-out-on-the-responders-own-connection)). The first reply the broker receives and doesn't refuse settles the request, whether or not it passes the `reply` schema: a valid one is the answer, an invalid one answers the caller with `reply_invalid` (decision 15), and later ones reject with `already_replied`. A refused reply settles nothing: one from a connection the request wasn't delivered to gets `forbidden`, and one over the topic's `maxRecordBytes` gets `too_large` (#676).
 
     Rules: `con.who-replies`
 

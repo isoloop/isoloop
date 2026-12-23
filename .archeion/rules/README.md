@@ -1866,7 +1866,7 @@ History:
 - 2026-11-04 · decided · [ADR 0003 · Request/reply](../../docs/adr/0003-schema-format-standard-schema.md#requestreply) · Replies need a contract as much as requests.
 - 2026-11-05 · built · [#22](https://github.com/isoloop/isoloop/issues/22) · Consumer groups and request/response.
 - 2026-11-23 · shipped · [v0.1.0](https://github.com/isoloop/isoloop/releases/tag/v0.1.0) · First released in 0.1.0.
-- 2026-12-10 · clarified · [ADR 0003 · Request/reply](../../docs/adr/0003-schema-format-standard-schema.md#requestreply) · Replies need a contract as much as requests. Only the reply that settles the request is checked: later and refused ones are rejected first. Before: The broker validates every `reply()` against the topic's `reply` schema and stores nothing. An invalid reply rejects the responder's call, and the caller gets an error at once instead of waiting for its timeout.
+- 2026-12-23 · clarified · [ADR 0003 · Request/reply](../../docs/adr/0003-schema-format-standard-schema.md#requestreply) · Replies need a contract as much as requests. Only the reply that settles the request is checked: later and refused ones are rejected first. Before: The broker validates every `reply()` against the topic's `reply` schema and stores nothing. An invalid reply rejects the responder's call, and the caller gets an error at once instead of waiting for its timeout.
 
 ### `con.who-replies`
 
