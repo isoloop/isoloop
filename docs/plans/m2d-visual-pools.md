@@ -13,7 +13,7 @@
 ## Decisions (grilling, 2026-11-08)
 
 1. **Split from M2c.** Headless pools first (M2c); visual pools here, on top of the same pool mechanics.
-2. **The ADR comes first and goes to the user.** Task 0 drafts the amendment; forks don't approve ADRs. No implementation merges before it's accepted.
+2. **The ADR comes first and goes to the user.** Task 0 drafts the amendment; only the maintainer approves ADRs. No implementation merges before it's accepted.
 3. **Grouping is the app's choice,** declared in the host manifest (ADR 0001). The plant dashboard groups by machine: about 8 widgets per pool.
 4. **Mixed pools are allowed.** A pool can hold headless and visual members together, for example a machine's feed and engines with its widgets (the plant dashboard's `machine` placement). Supervision, budget and grants treat them the same way.
 5. **Same fault story, stated plainly.** A hang in one pooled widget stalls and then restarts its whole pool; other pools and own-worker isolates are unaffected. The demo shows that trade-off rather than hiding it.

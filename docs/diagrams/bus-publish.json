@@ -10,7 +10,7 @@
       "url": "https://github.com/isoloop/isoloop",
       "provider": "github",
       "link_mode": "web",
-      "revision": "1b721eeb3c8f379e966018ebfdc02a5f900c58e0"
+      "revision": "8ad7ec50eeb0266a543bfebf6378a81c292a8b39"
     }
   },
   "stages": [
@@ -78,8 +78,8 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1127,
-          "end_line": 1152,
+          "line": 1129,
+          "end_line": 1154,
           "label": "forbidden, unknown_topic, too_large",
           "anchor": "const system = isSystemTopic(name);"
         }
@@ -96,8 +96,8 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1169,
-          "end_line": 1200,
+          "line": 1171,
+          "end_line": 1202,
           "label": "validate, then drain in order",
           "anchor": "this.#enqueue(name, topic, pending, validate(topic.def.schema, value));"
         }
@@ -114,15 +114,15 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1123,
-          "end_line": 1126,
+          "line": 1125,
+          "end_line": 1128,
           "label": "counted by error code",
           "anchor": "const settle = (r: CallResult): void => {"
         },
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1308,
-          "end_line": 1332,
+          "line": 1310,
+          "end_line": 1334,
           "label": "invalid, not_encodable",
           "anchor": "#check(name: string, r: Validated | undefined, persistent = false): CallResult {"
         }
@@ -139,8 +139,8 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1202,
-          "end_line": 1212,
+          "line": 1204,
+          "end_line": 1214,
           "label": "a re-send gets its old offset",
           "anchor": "#finish(name: string, topic: Topic, p: Pending): void {"
         }
@@ -181,15 +181,15 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1213,
-          "end_line": 1241,
+          "line": 1215,
+          "end_line": 1243,
           "label": "check, quota, append, fan out",
           "anchor": "const checked = this.#check(name, p.result, topic.def.durability === 'persistent');"
         },
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1336,
-          "end_line": 1347,
+          "line": 1338,
+          "end_line": 1349,
           "label": "persistent: ack after flush",
           "anchor": "/** Acknowledged once its batch is on disk (ADR 0007, decision 2). */"
         }
@@ -214,8 +214,8 @@
         },
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1995,
-          "end_line": 2005,
+          "line": 1998,
+          "end_line": 2008,
           "label": "evicted records paged in",
           "anchor": "#pump(sub: Subscription): void {"
         }
@@ -232,8 +232,8 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1970,
-          "end_line": 2014,
+          "line": 1973,
+          "end_line": 2017,
           "label": "deliver under credit",
           "anchor": "#deliver(sub: Subscription, records: BusRecord[], gap?: { from: number; to: number }): number {"
         },
@@ -256,8 +256,8 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 2019,
-          "end_line": 2037,
+          "line": 2022,
+          "end_line": 2040,
           "label": "by key hash or round-robin",
           "anchor": "/** The member a record goes to: by key hash, or round-robin when keyless. */"
         }
@@ -282,8 +282,8 @@
         },
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1841,
-          "end_line": 1857,
+          "line": 1844,
+          "end_line": 1860,
           "label": "commit per subscription",
           "anchor": "#commit("
         }
@@ -385,7 +385,7 @@
         "Every publish gets a result: its offset, or the error.",
         "Publishes an isolate makes together, such as a loop of publish calls, go to the bus as one message, and their results come back together; each still succeeds or fails on its own.",
         "Memory topics answer at append; persistent topics after the batch is on disk.",
-        "Requests append like publishes, with req on the record; the first valid reply comes back as the request's result."
+        "Requests append like publishes, with req on the record; the first reply settles the request and comes back as its result, or as reply_invalid."
       ]
     },
     {

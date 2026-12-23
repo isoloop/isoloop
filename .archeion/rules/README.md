@@ -624,7 +624,7 @@ Topics, publishing, subscribing, requests and how records reach a reader. Prefix
 | `bus.respond-crosses-main-thread` | Records of the topics the host responds to cross the main thread, and only those. |  | decided, experimental | target `0.3.0` |
 | `bus.respond-host-request-through-bus` | A `kernel.request` to a topic the host itself responds to takes the bus's usual path: the record is appended, delivered to the responder's connection and answered there. |  | decided, experimental | target `0.3.0` |
 | `bus.respond-every-handler-runs` | With a host responder and isolate responders on one topic, every responder's handler runs on every request, and the first reply the bus receives settles it, valid or not. |  | decided, experimental | target `0.3.0` |
-| `bus.respond-handler-throws` | A `kernel.respond` handler that throws or rejects is logged with `console.error` and sends no reply, so its caller times out. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-handler-throws` | A `kernel.respond` handler that throws or rejects is logged with `console.error` and sends no reply, so its caller times out. One that fails after its `signal` aborted isn't logged. |  | decided, experimental | target `0.3.0` |
 | `bus.host-responder-counts` | `kernel.request`'s `no_responder` check counts a host responder on the topic, from its `kernel.respond` call until its `off()`, through bus restarts. |  | decided, experimental | target `0.3.0` |
 | `bus.respond-concurrent` | A `kernel.respond` handler starts when its request arrives, so several run at once and their replies go out in any order. |  | decided, experimental | target `0.3.0` |
 | `bus.respond-commit-before-running` | A respond connection commits every request before the oldest one still running, and never that one, so at most 1,000 requests from one bus are delivered to it and not yet settled. | `credit 1,000` | decided, experimental | target `0.3.0` |
@@ -714,6 +714,7 @@ History:
 ### `bus.kernel-respond`
 
 - **Change it:** `kernel.respond`
+- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/bus/controller.ts`
 - **Related:** `bus.respond-handler`, `bus.respond-crosses-main-thread`, `agent.kernel-request`, `tauri.expose-commands`
 - **Old ids:** `tauri.kernel-respond`
 - **Why:** M9 Large-file editor's main-thread engine has to answer `results.page` in `0.3.0`, ahead of M12 Tauri, and the API is generic.
@@ -722,58 +723,70 @@ History:
 
 - 2026-11-18 · proposed · [ADR 0022 · 2. kernel.respond: the host answers requestable topics](../../docs/adr/0022-tauri.md#2-kernelrespond-the-host-answers-requestable-topics) · Tauri's `invoke` needs `window`, and today nothing on the host can answer a request; it also serves other main-thread-only APIs.
 - 2026-12-09 · decided · [ADR 0030 · 1. The call and its handler](../../docs/adr/0030-kernel-respond.md#1-the-call-and-its-handler) · M9 Large-file editor's main-thread engine has to answer `results.page` in `0.3.0`, ahead of M12 Tauri, and the API is generic. Before: `kernel.respond(topic, handler)` lets the host answer a requestable topic, with the topic's schemas, grants, timeouts and `no_responder`. It adds no grant and doesn't change the isolate seam.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-handler`
 
 - **Change it:** `kernel.respond`
+- **Code:** `packages/host/src/kernel/kernel.ts`
 - **Related:** `bus.kernel-respond`, `bus.respond-signal`
 - **Why:** The handler needs `id` to stay idempotent and `via` to refuse or log agent calls, and the usual handler stays one line.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 1. The call and its handler](../../docs/adr/0030-kernel-respond.md#1-the-call-and-its-handler) · The handler needs `id` to stay idempotent and `via` to refuse or log agent calls, and the usual handler stays one line.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-topic-checks`
 
 - **Errors and events:** `forbidden`, `bus_unavailable`, `unknown_topic`, `not_requestable`
+- **Code:** `packages/host/src/kernel/kernel.ts`
 - **Related:** `bus.respond-one-per-topic`, `bus.respond-refuses-agent-tools`, `agent.request-errors`
 - **Why:** Respond is the other half of `request`, so both sides get the same codes, and a mistake shows at the call instead of as callers timing out.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 2. Checks at the call](../../docs/adr/0030-kernel-respond.md#2-checks-at-the-call) · Respond is the other half of `request`, so both sides get the same codes, and a mistake shows at the call instead of as callers timing out.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-one-per-topic`
 
 - **Errors and events:** `invalid`
+- **Code:** `packages/host/src/kernel/kernel.ts`
 - **Related:** `bus.respond-off-frees-topic`
 - **Why:** Two host handlers would both run on every request, and a silent replace would let a library and the app take each other's topic.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 2. Checks at the call](../../docs/adr/0030-kernel-respond.md#2-checks-at-the-call) · Two host handlers would both run on every request, and a silent replace would let a library and the app take each other's topic.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-refuses-agent-tools`
 
 - **Errors and events:** `invalid`
+- **Code:** `packages/host/src/kernel/kernel.ts`
 - **Related:** `agent.no-register-tool-api`, `agent.kernel-tools`
 - **Why:** ADR 0018 rejected a host-side tool handler, because it would run agent calls on the main thread.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 2. Checks at the call](../../docs/adr/0030-kernel-respond.md#2-checks-at-the-call) · ADR 0018 rejected a host-side tool handler, because it would run agent calls on the main thread.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-own-connection`
 
+- **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `bus.host-subscriptions`, `bus.respond-crosses-main-thread`
 - **Why:** The broker already takes a reply from any connection it delivered the request to, so neither the protocol nor the broker changes.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 3. The reply goes out on the responder's own connection](../../docs/adr/0030-kernel-respond.md#3-the-reply-goes-out-on-the-responders-own-connection) · The broker already takes a reply from any connection it delivered the request to, so neither the protocol nor the broker changes.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-crosses-main-thread`
 
+- **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `bus.no-main-thread-routing`, `bus.respond-own-connection`
 - **Old ids:** `tauri.respond-crosses-main-thread`
 - **Why:** It's a host consumer the app asked for, like `kernel.subscribe`, so ADR 0005 holds.
@@ -782,160 +795,196 @@ History:
 
 - 2026-11-18 · proposed · [ADR 0022 · 2. kernel.respond: the host answers requestable topics](../../docs/adr/0022-tauri.md#2-kernelrespond-the-host-answers-requestable-topics) · It's a host consumer the app chose, like `kernel.subscribe`.
 - 2026-12-09 · decided · [ADR 0030 · 3. The reply goes out on the responder's own connection](../../docs/adr/0030-kernel-respond.md#3-the-reply-goes-out-on-the-responders-own-connection) · It's a host consumer the app asked for, like `kernel.subscribe`, so ADR 0005 holds.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-host-request-through-bus`
 
+- **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `agent.kernel-request`
 - **Why:** One path keeps the schema checks, the record in the log for inspection and taps, and timeouts and `via`; a shortcut in the kernel would skip them all.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 4. Requests take the bus's usual path](../../docs/adr/0030-kernel-respond.md#4-requests-take-the-buss-usual-path) · One path keeps the schema checks, the record in the log for inspection and taps, and timeouts and `via`; a shortcut in the kernel would skip them all.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-every-handler-runs`
 
+- **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `bus.respond-one-per-topic`
 - **Why:** No special rule: the host's connection is one more recipient, so the broker doesn't change, and one responder per topic stays the usual case.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 4. Requests take the bus's usual path](../../docs/adr/0030-kernel-respond.md#4-requests-take-the-buss-usual-path) · No special rule: the host's connection is one more recipient, so the broker doesn't change, and one responder per topic stays the usual case.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-handler-throws`
 
-- **Related:** `bus.respond-handler`
-- **Why:** The protocol has no error reply and an isolate's failing handler behaves the same; an app returns a failure as a value its `reply` schema allows.
+- **Code:** `packages/host/src/bus/controller.ts`
+- **Related:** `bus.respond-handler`, `bus.respond-signal`
+- **Why:** After the abort the reply is dropped whatever the handler does, so the log reported nothing the app can act on.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 4. Requests take the bus's usual path](../../docs/adr/0030-kernel-respond.md#4-requests-take-the-buss-usual-path) · The protocol has no error reply and an isolate's failing handler behaves the same; an app returns a failure as a value its `reply` schema allows.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
+- 2026-12-10 · amended · [ADR 0030 · Amended: a failure after the signal aborted isn't logged (2026-12-10)](../../docs/adr/0030-kernel-respond.md#amended-a-failure-after-the-signal-aborted-isnt-logged-2026-12-10) · After the abort the reply is dropped whatever the handler does, so the log reported nothing the app can act on. Before: A `kernel.respond` handler that throws or rejects is logged with `console.error` and sends no reply, so its caller times out.
 
 ### `bus.host-responder-counts`
 
 - **Errors and events:** `no_responder`
+- **Code:** `packages/host/src/kernel/kernel.ts`
 - **Related:** `agent.no-responder`, `bus.host-subscriptions`, `bus.respond-bound-first`
 - **Why:** While the bus restarts, the host's requests are queued and the responder is bound again first, so a request made then is answered.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 5. A host responder counts for no_responder](../../docs/adr/0030-kernel-respond.md#5-a-host-responder-counts-for-no_responder) · While the bus restarts, the host's requests are queued and the responder is bound again first, so a request made then is answered.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-concurrent`
 
+- **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `bus.respond-commit-before-running`
 - **Why:** A slow request shouldn't hold up the ones behind it; unlike an isolate's subscription, which runs one record at a time.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 6. Handlers run at once](../../docs/adr/0030-kernel-respond.md#6-handlers-run-at-once) · A slow request shouldn't hold up the ones behind it; unlike an isolate's subscription, which runs one record at a time.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-commit-before-running`
 
+- **Code:** `packages/host/src/bus/controller.ts`, `packages/host/src/bus/respond.ts`
 - **Related:** `bus.respond-hung-handler`, `bus.combined-commits`
 - **Why:** A commit is a prefix and gives back credit, so committing past a running handler would remove the bound on how many run at once.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 6. Handlers run at once](../../docs/adr/0030-kernel-respond.md#6-handlers-run-at-once) · A commit is a prefix and gives back credit, so committing past a running handler would remove the bound on how many run at once.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-hung-handler`
 
+- **Code:** `packages/host/src/bus/controller.ts`, `packages/host/src/bus/respond.ts`
 - **Related:** `bus.respond-commit-before-running`, `bus.respond-off-no-timer`
 - **Why:** It's the cost of bounding the handlers that run at once; handlers must settle and watch `signal`.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 6. Handlers run at once](../../docs/adr/0030-kernel-respond.md#6-handlers-run-at-once) · It's the cost of bounding the handlers that run at once; handlers must settle and watch `signal`.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-off`
 
+- **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `bus.respond-off-frees-topic`, `bus.respond-off-drops-offsets`, `bus.respond-off-no-timer`
 - **Why:** Callers in flight get the answer they were already owed instead of waiting out their timeout.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 7. Stopping a responder](../../docs/adr/0030-kernel-respond.md#7-stopping-a-responder) · Callers in flight get the answer they were already owed instead of waiting out their timeout.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-off-frees-topic`
 
+- **Code:** `packages/host/src/kernel/kernel.ts`
 - **Related:** `bus.respond-one-per-topic`
 - **Why:** Replacing a responder is `off()` then `respond`, with no wait.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 7. Stopping a responder](../../docs/adr/0030-kernel-respond.md#7-stopping-a-responder) · Replacing a responder is `off()` then `respond`, with no wait.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-off-drops-offsets`
 
+- **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `bus.host-subscriptions`
 - **Why:** The broker refuses a commit after the unsubscribe, and the offsets are dropped at detach as a `kernel.subscribe` connection's are.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 7. Stopping a responder](../../docs/adr/0030-kernel-respond.md#7-stopping-a-responder) · The broker refuses a commit after the unsubscribe, and the offsets are dropped at detach as a `kernel.subscribe` connection's are.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-off-no-timer`
 
+- **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `bus.respond-hung-handler`, `bus.respond-signal`
 - **Why:** A fixed drain time could drop a reply promised to a caller with a longer timeout, and the delivery doesn't carry each request's deadline.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 7. Stopping a responder](../../docs/adr/0030-kernel-respond.md#7-stopping-a-responder) · A fixed drain time could drop a reply promised to a caller with a longer timeout, and the delivery doesn't carry each request's deadline.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-bound-first`
 
+- **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `bus.respond-from-latest`, `bus.respond-old-replies-dropped`
 - **Why:** A request re-sent by the host or an isolate then reaches a responder that reads from `latest`.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 8. Bus restarts](../../docs/adr/0030-kernel-respond.md#8-bus-restarts) · A request re-sent by the host or an isolate then reaches a responder that reads from `latest`.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-old-replies-dropped`
 
+- **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `bus.respond-signal`, `bus.respond-idempotent`
 - **Why:** The broker matches a reply by topic, offset and recipient only, and a memory topic's offsets start again from 0 on a new bus.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 8. Bus restarts](../../docs/adr/0030-kernel-respond.md#8-bus-restarts) · The broker matches a reply by topic, offset and recipient only, and a memory topic's offsets start again from 0 on a new bus.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-idempotent`
 
+- **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `agent.idempotent-handlers`
 - **Why:** The old bus's delivery and the re-sent request both reach the handler; delivery is at least once.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 8. Bus restarts](../../docs/adr/0030-kernel-respond.md#8-bus-restarts) · The old bus's delivery and the re-sent request both reach the handler; delivery is at least once.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-signal`
 
+- **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `bus.respond-handler`, `bus.respond-off-no-timer`
 - **Why:** It aborts exactly when the reply can no longer be delivered; the broker doesn't tell recipients when a caller gives up.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 9. The handler's signal](../../docs/adr/0030-kernel-respond.md#9-the-handlers-signal) · It aborts exactly when the reply can no longer be delivered; the broker doesn't tell recipients when a caller gives up.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-from-latest`
 
+- **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `bus.respond-bound-first`, `bus.respond-first-commit-gap`
 - **Why:** Reading from `earliest` would hand answered and expired requests to the handler again; calling `respond` before spawning isolates that request avoids the gap.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 10. Reading from latest, and the gap before the first commit](../../docs/adr/0030-kernel-respond.md#10-reading-from-latest-and-the-gap-before-the-first-commit) · Reading from `earliest` would hand answered and expired requests to the handler again; calling `respond` before spawning isolates that request avoids the gap.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.respond-first-commit-gap`
 
+- **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `bus.respond-from-latest`
 - **Why:** An accepted limit: a reattached subscription with no commit starts again at `latest`, and closing the window belongs in the broker.
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 10. Reading from latest, and the gap before the first commit](../../docs/adr/0030-kernel-respond.md#10-reading-from-latest-and-the-gap-before-the-first-commit) · An accepted limit: a reattached subscription with no commit starts again at `latest`, and closing the window belongs in the broker.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 
 ### `bus.reserved-ids`
 
@@ -3531,7 +3580,7 @@ Tools on topics and the transports that expose them to agents. Prefix `agent`.
 | `agent.request-via` | A host request record carries `req: { from: 'host', id, via? }`. `via` is one of `'mcp'`, `'webmcp'` or `'builder'`, and any other value rejects with `invalid`. It's a self-declared label for logging and policy, never for authorisation. |  | active, experimental | since `0.1.0` |
 | `agent.restart-wait` | A request waits in its topic's log, so an isolate that restarts within the timeout gets the call when it resubscribes, and replies. |  | active, experimental | since `0.1.0` |
 | `agent.dropped` | When retention removes a request record before the bus delivered it to any subscriber, the bus answers that caller at once with `BusError('dropped')`. It applies to an isolate's `bus.request` too. |  | active | since `0.1.0` |
-| `agent.no-responder` | Before sending a `kernel.request`, the host checks that at least one isolate could answer: its grants allow subscribing and it isn't `stopped` or `failed`. With none, the call fails at once with `no_responder`. An isolate's own `bus.request` gets no such check. |  | active, experimental | since `0.1.0` |
+| `agent.no-responder` | Before sending a `kernel.request`, the host checks that something could answer: a host responder on the topic, from its `kernel.respond` call until its `off()`, or an isolate whose grants allow subscribing and that isn't `stopped` or `failed`. With none, the call fails at once with `no_responder`. An isolate's own `bus.request` gets no such check. |  | active, experimental | since `0.1.0` |
 | `agent.idempotent-handlers` | A tool handler must check `req.id` before doing its work, because a crash between its side effect and its reply delivers the record again. |  | active, experimental | since `0.1.0` |
 | `agent.dev-mcp-entry` | `connectDevMCP(kernel, { url, token })` from `@isoloop/host/dev-mcp` dials the `isoloop mcp` CLI's WebSocket and sends requests with `via: 'mcp'`. | `ws://127.0.0.1:4317` | active, experimental | since `0.1.0` |
 | `agent.dev-mcp-pairing` | The `isoloop mcp` CLI accepts a page only with its token, printed on stderr each run or fixed through `ISOLOOP_MCP_TOKEN`, and only from an `Origin` matching `--origin`. | `--origin http://localhost:*` | active, experimental | since `0.1.0` |
@@ -3757,13 +3806,15 @@ History:
 - **Errors and events:** `no_responder`
 - **Code:** `packages/host/src/kernel/kernel.ts`
 - **Related:** `bus.host-responder-counts`
-- **Why:** Ten seconds of silence when every responder has given up looks like a hang, and the host already knows.
+- **Why:** The host can answer requests itself with `kernel.respond`, so a request it would answer isn't refused.
 
 History:
 
 - 2026-11-17 · decided · [ADR 0018 · 6. no_responder at once](../../docs/adr/0018-tools-for-agents.md#6-no_responder-at-once) · Ten seconds of silence when every responder has given up looks like a hang, and the host already knows.
 - 2026-11-18 · built · [#242](https://github.com/isoloop/isoloop/issues/242) · M4a task 4.
 - 2026-11-23 · shipped · [v0.1.0](https://github.com/isoloop/isoloop/releases/tag/v0.1.0) · First released in 0.1.0.
+- 2026-12-09 · amended · [ADR 0030 · 5. A host responder counts for no_responder](../../docs/adr/0030-kernel-respond.md#5-a-host-responder-counts-for-no_responder) · The host can answer requests itself with `kernel.respond`, so a request it would answer isn't refused. Before: Before sending a `kernel.request`, the host checks that at least one isolate could answer: its grants allow subscribing and it isn't `stopped` or `failed`. With none, the call fails at once with `no_responder`. An isolate's own `bus.request` gets no such check.
+- 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.request` counts host responders.
 
 ### `agent.idempotent-handlers`
 
@@ -4233,39 +4284,40 @@ Reading the current value per key, beside a stream. Prefix `watch`.
 | `watch.use-topic-unchanged` | `useTopic` stays a stream with the same options and result; `useWatch` sits beside it, with no break and no codemod. |  | active | since `0.2.0` |
 | `watch.null-key` | Records with no key share one key, `null`. On a topic without keys, that key holds the newest value. |  | active, experimental | since `0.2.0` |
 | `watch.key-clears` | A key leaves the view when retention removes its newest record. On a compacted topic a key's newest record stays, so its key stays. On a quiet bus a watcher holds the same value per key as a stream reader that started from `earliest`. |  | active, experimental | since `0.2.0` |
-| `watch.values-not-frozen` | A watcher's values go through the same codec and checks as a delivered record, and aren't frozen; treat them as read-only. |  | active, experimental | since `0.2.0` |
+| `watch.values-not-frozen` | A watcher's values go through the same codec and checks as a delivered record. In a pool they are always frozen deeply, since the members share one realm; elsewhere only with the kernel's `dev: true`. Plain objects and arrays are frozen, and so are those a `Map` or `Set` holds, keys included, so a change throws in strict code; the `Map` or `Set` itself still changes through `set`, `add`, `delete` and `clear`. Typed arrays, `DataView`, `ArrayBuffer`, `Date`, `RegExp` and other objects are left as they are, and so is an `Error`, whose `cause` is frozen only if the value also reaches it through a plain object, an array, a `Map` or a `Set`. In an own worker and on the host outside dev nothing is frozen, so treat values as read-only. |  | active, experimental | since `0.2.0` |
 | `watch.bus-watch` | `ctx.bus.watch(topic, onView, { keys? })` calls `onView(view, changed)` with the whole map and the keys added, updated or cleared, and returns `unwatch()`. It has no `from`, no group, no `onGap` and nothing to commit. |  | active, experimental | since `0.2.0` |
 | `watch.use-watch` | `useWatch(topic)` returns the map of current values, empty before the first view; `useWatch(topic, { key })` returns that key's value or `undefined`. It reads through the same external store as `useTopic`, so concurrent renders never tear. |  | active, experimental | since `0.2.0` |
 | `watch.use-watch-shared` | Components that call `useWatch` on one topic and one key, or all with no key, share one watch entry, so a component that mounts later renders the current view at once. |  | active, experimental | since `0.2.0` |
 | `watch.skips-values-docs` | The first line of the TSDoc of `bus.watch` and `useWatch` says a watcher skips values, and the guide opens by sending code that needs history, sums or counts to `subscribe`. |  | active, experimental | since `0.2.0` |
 | `watch.subscribe-grant` | A watch needs the subscribe grant for its topic; a refused watch fails the way a refused `subscribe` does. |  | active, experimental | since `0.2.0` |
-| `watch.many-watches` | An isolate may have any number of watches on a topic; the client runs them over one bus watch per topic per port, with the union of their keys, and each `onView` gets only its own keys. Watches and subscriptions on a topic are independent. |  | active, experimental | since `0.2.0` |
-| `watch.wide-watch-warning` | With the kernel's `dev: true`, the bus warns once in the console when an unfiltered watch holds more than 1,000 keys. | `1,000 keys` | active, experimental | since `0.2.0` |
+| `watch.many-watches` | An isolate may have any number of watches on a topic; the client runs them over one bus watch per topic per port, with the union of their keys, and each `onView` gets only its own keys. In a pool, the members' watches run over one bus watch per topic per worker, on the pool's hub, with the union of the members' keys. Watches and subscriptions on a topic are independent. |  | active, experimental | since `0.2.0` |
+| `watch.wide-watch-warning` | With the kernel's `dev: true`, the bus warns once in the console when an unfiltered watch holds more than 1,000 keys. For a pool's hub, the warning names the members whose watch is unfiltered, not the hub. | `1,000 keys` | active, experimental | since `0.2.0` |
 | `watch.wire-messages` | Watches add `watch`, `view` and `unwatch` messages and a `seen` field on `commits` to the bus port. `PROTOCOL` stays `{ v: 1, min: 1 }`. |  | active, experimental | since `0.2.0` |
 | `watch.new-watch-drops-seen` | Before it sends a new `watch` on a topic, the client drops that topic's unsent `seen`, and the bus ignores a `seen` above the last view number it sent. |  | active, experimental | since `0.2.0` |
 | `watch.replaced-watch-views` | A view that arrives while a newer `watch` on its topic is still unanswered belongs to the replaced watch: its values are applied, but it gets no `seen`. |  | active, experimental | since `0.2.0` |
-| `watch.no-work-on-append` | An append doesn't touch any watch's state; the bus only notes that the topic has news for watches with no view in flight. |  | active, experimental | since `0.2.0` |
+| `watch.no-work-on-append` | An append doesn't touch any watch's state; the bus only notes that the topic has news for watches with no view in flight. On a topic where a suspended isolate's watch has `keys`, the append also does one lookup of the record's key, to wake only the isolates that watch it. |  | active, experimental | since `0.2.0` |
 | `watch.view-built-when-sent` | The bus builds a view when it sends it, reading the log from the watch's last sent offset to the tail and keeping the newest record per watched key. |  | active, experimental | since `0.2.0` |
 | `watch.version-pointers` | For each watch, the bus keeps the version it last sent per key as pointers into the log, with no copied values. They decide clears and reattach. |  | active, experimental | since `0.2.0` |
 | `watch.one-view-in-flight` | At most one view is in flight per watch: the bus sends the next only after the `seen` for the last. | `1 view in flight` | active, experimental | since `0.2.0` |
 | `watch.snapshot-parts` | A watch's first view carries every key it asked for, in parts of at most 512 values sent back to back; every part but the last carries `more`, and `onView` runs once after the last. | `512 values per part` | active, experimental | since `0.2.0` |
 | `watch.snapshot-grace` | The bus drops a topic's snapshot map 5 s after its last watch leaves, or, while a suspended isolate had a watch on the topic, 5 s after the last such isolate wakes or stops, so a remount or a reattach within that time doesn't read the log again. | `5 s` | active, experimental | since `0.2.0` |
-| `watch.fixed-constants` | The watch constants are fixed and internal: one view in flight, 512 values per part, 5 s of grace and 1,000 keys for the warning. There is no `KernelConfig.bus` setting for them. |  | active, experimental | since `0.2.0` |
-| `watch.settled` | A view is settled when its consumer is done with it: when `onView` returns or its promise settles, or for `useWatch` on the next animation frame after the render commits (16 ms later on a thread with no frame clock). A view several local watches share is settled when all of them are. |  | active, experimental | since `0.2.0` |
-| `watch.burst-rule` | A view that arrives less than one commit interval after the previous one gets its `seen` at once; any other view's `seen` rides on the next `commits`, or on a `commits` of its own when none goes out within one interval. |  | active, experimental | since `0.2.0` |
+| `watch.fixed-constants` | The watch constants are fixed and internal: one view in flight, 512 values per part, 5 s of grace, 1,000 keys for the warning, 16 ms after a view's `seen` before which the next view is a burst (or one commit interval if that is shorter), and for a pool's hub, 100 ms to wait for a member and 5 s before its keys leave the union. There is no `KernelConfig.bus` setting for them. |  | active, experimental | since `0.2.0` |
+| `watch.settled` | A view is settled when its consumer is done with it: when `onView` returns or its promise settles, or for `useWatch` on the next animation frame after the render commits (16 ms later on a thread with no frame clock). A view several local watches share is settled when all of them are. Across the members of a pool, a view is settled once each member it called has settled it, or after 100 ms for a member that hasn't. |  | active, experimental | since `0.2.0` |
+| `watch.burst-rule` | A view that arrives less than one commit interval after the previous one, or less than 16 ms after the previous view's `seen` went out (or less than one commit interval, if that is shorter), gets its `seen` at once; any other view's `seen` rides on the next `commits`, or on a `commits` of its own when none goes out within one interval. |  | active, experimental | since `0.2.0` |
+| `watch.burst-after-seen` | A view that arrives less than 16 ms after the previous view's `seen` went out, or less than one commit interval if that is shorter, is a burst too, and gets its `seen` at once. The 16 ms is fixed and internal. | `16 ms` | decided, experimental | target `0.3.0` |
 | `watch.reattach-have` | After a bus restart, isolates and the host send `watch` again with the versions they hold, and the new bus sends only the keys that differ and clears the rest. For a memory topic it ignores those versions and sends a full snapshot, which resets the view. |  | active, experimental | since `0.2.0` |
-| `watch.wake-from-scratch` | A woken isolate watches from scratch and gets a full snapshot. A changed key on a watched topic wakes a suspended headless isolate, as a subscription does. |  | active, experimental | since `0.2.0` |
-| `watch.metrics-rows` | The bus metrics have a row per watched topic: the number of watches, live keys, the transport, and totals since the bus worker started of the records on the topic and the values sent to watchers. The devtools show the ratio in words, such as "showed 1 of every 40 records on the topic". |  | active, experimental | since `0.2.0` |
+| `watch.wake-from-scratch` | A woken isolate watches from scratch and gets a full snapshot, which the bus builds from the topic's kept snapshot map rather than the whole retained log. A bus restart starts with no map, so the first snapshot of the topic after a restart reads the retained log once, whichever watch asks for it. A changed key on a watched topic wakes a suspended headless isolate, as a subscription does; a watch with `keys` wakes it only for those keys. |  | active, experimental | since `0.2.0` |
+| `watch.metrics-rows` | The bus metrics have a row per watched topic: the number of watches, live keys, the transport, totals since the bus worker started of the records on the topic and the values sent to watchers, and the key count of the topic's snapshot map while the bus has one, including a map kept for suspended isolates. A pool's hub counts as one watch, and while pool members watch the topic, the row also has the number of their watches. The devtools show the ratio in words, such as "showed 1 of every 40 records on the topic", the map's key count and the member watches. |  | active, experimental | since `0.2.0` |
 | `watch.needs-new-host` | An isolate that uses watches needs a host of the same minor; an older host fails it at start, and there is no fallback over `subscribe`. |  | active, experimental | since `0.2.0` |
 | `watch.kernel-watch` | `kernel.watch(topic, onView, { keys? })` on the host has the same signature as `ctx.bus.watch`, needs no grant, throws without contracts, and settles a view when `onView` returns. |  | active, experimental | since `0.2.0` |
-| `watch.host-shares` | The host's watches on a topic share one bus watch, run the same watch code as isolates, and are counted in the same watcher rows with no label of their own. |  | active, experimental | since `0.2.0` |
+| `watch.host-shares` | The host's watches on a topic share one bus watch and run the same watch code as isolates, from the `@internal` entry `@isoloop/protocol/watches` with its helper for a watch-only connection. They're counted in the same watcher rows with no label of their own. |  | active, experimental | since `0.2.0` |
 | `watch.w2-pools-wake` | W2 gives a pool one watch per worker, with frozen values handed to its members, and wakes isolates from a kept snapshot map without reading the whole log again; the host loads its watch code on the first `kernel.watch`. |  | decided, experimental | target `0.3.0` |
 | `watch.pool-hub` | Each pool worker has one bus connection of its own for watches, opened when the worker starts. Its members' watches run over it, one bus watch per topic with the union of their keys, and each member gets only its own keys. Own workers and the host have no hub. |  | decided, experimental | target `0.3.0` |
 | `watch.pool-join-token` | A pool member's `attach` names its pool and carries a token for this instance. The hub sends `join` (member, token, topic, keys) for every member's watch and `leave` when it stops; the bus holds a `join` that arrives before its `attach` and ignores one for a detached instance. |  | decided, experimental | target `0.3.0` |
 | `watch.pool-member-grant` | The bus checks each pool member's subscribe grant at its `join`. The hub serves a member only after its join is accepted; a refused join fails with `forbidden` on that member alone. |  | decided, experimental | target `0.3.0` |
 | `watch.pool-join-leave` | A join the hub's union already covers is served from the hub's values with no new bus watch; a join with new keys sends a new `watch` with `have`. The union shrinks 5 s after a member leaves, and the bus ends the hub's watch on a topic when its last member leaves. | `5 s` | decided, experimental | target `0.3.0` |
 | `watch.pool-deadline` | Across a pool's members, a view is settled once each member it called has settled it, or after 100 ms for one that hasn't. A skipped member gets one view with every key that changed when it's done. Within one member, its watches settle together. | `100 ms` | decided, experimental | target `0.3.0` |
-| `watch.pool-values-frozen` | A pool's hub freezes each watched value once, deeply, when it applies a view. Typed arrays and `DataView` are skipped, and `ArrayBuffer`, `Map`, `Set` and `Date` still change through their methods: a documented gap, with no copy made. |  | decided, experimental | target `0.3.0` |
+| `watch.pool-values-frozen` | A pool's hub freezes each watched value once, deeply, when it applies a view. Plain objects and arrays are frozen, and so are the keys, values and members of a `Map` or `Set`; the `Map` or `Set` itself and any other object are left as they are and can still change: a documented gap, with no copy made. |  | decided, experimental | target `0.3.0` |
 | `watch.dev-values-frozen` | With the kernel's `dev: true`, watched values are frozen in every placement, own workers and the host included. |  | decided, experimental | target `0.3.0` |
 | `watch.pool-busy-idle` | In a pool, each member's `onView` is billed to that member, and the hub's work on a view is split equally among the members whose keys it changed. A view counts as a delivery for the idle rule only for the members it called. |  | decided, experimental | target `0.3.0` |
 | `watch.pool-member-suspend` | A pool member's watches end once its shutdown handlers settle. A stopped member's hub sends `leave`; a suspended member's doesn't, so its `detach` turns its joins into sleeper entries under its own isolate id. The hub's own detach has no `wake`. |  | decided, experimental | target `0.3.0` |
@@ -4333,14 +4385,23 @@ History:
 
 ### `watch.values-not-frozen`
 
+- **Code:** `packages/protocol/src/topics/freeze.ts`, `packages/runtime/src/bus/bus-client.ts`, `packages/host/src/bus/controller.ts`, `packages/runtime/src/bus/hub.ts`
 - **Related:** `watch.current-value`, `watch.pool-values-frozen`, `watch.dev-values-frozen`
-- **Why:** Freezing costs time on every value.
+- **Why:** Freezing costs time on every value, so it's done only in a pool, where members share one realm, and in dev, where a mutation then shows before the isolate moves into a pool; the walk doesn't go into an `Error`, but what its `cause` holds is frozen when the value also reaches it through a plain object, an array, a `Map` or a `Set` (point 40).
 
 History:
 
 - 2026-11-25 · decided · [ADR 0023 · Semantics](../../docs/adr/0023-watchers.md#semantics) · Freezing costs time on every value.
 - 2026-11-27 · built · [#476](https://github.com/isoloop/isoloop/issues/476) · Watches in the bus worker.
 - 2026-12-04 · shipped · [v0.2.0](https://github.com/isoloop/isoloop/releases/tag/v0.2.0) · First released in 0.2.0.
+- 2026-12-07 · amended · [ADR 0023 · Semantics](../../docs/adr/0023-watchers.md#semantics) · With dev freezing in every placement, a mutation shows up as an error in dev before the isolate moves into a pool (point 40). Before: A watcher's values go through the same codec and checks as a delivered record, and aren't frozen; treat them as read-only.
+- 2026-12-07 · built · [#619](https://github.com/isoloop/isoloop/issues/619) · The deep-freeze helper, used in dev by the isolate client and the host.
+- 2026-12-16 · amended · [ADR 0023 · Semantics](../../docs/adr/0023-watchers.md#semantics) · With dev freezing in every placement, a mutation shows up in dev before the isolate moves into a pool; the walk also goes into `Map` and `Set` entries, so an object kept in a `Map` can't be changed in place (points 6 and 40). Before: A watcher's values go through the same codec and checks as a delivered record. With the kernel's `dev: true`, plain objects and arrays are frozen deeply, so a change throws in strict code; typed arrays, `DataView`, `ArrayBuffer`, `Map`, `Set`, `Date` and other class instances are left as they are. Outside dev nothing is frozen, so treat values as read-only.
+- 2026-12-16 · built · [#722](https://github.com/isoloop/isoloop/issues/722) · `deepFreeze` enters each `Map` and `Set` once and freezes what it holds.
+- 2026-12-16 · amended · [ADR 0023 · Semantics](../../docs/adr/0023-watchers.md#semantics) · Per the 2026-12-07 decision, pool members share one realm, so a value one member changed would show in another's view: a pool's hub freezes each value once, with or without dev, when it applies a view (points 6 and 40). Before: A watcher's values go through the same codec and checks as a delivered record. With the kernel's `dev: true`, plain objects and arrays are frozen deeply, and so are those a `Map` or `Set` holds, keys included, so a change throws in strict code; the `Map` or `Set` itself still changes through `set`, `add`, `delete` and `clear`. Typed arrays, `DataView`, `ArrayBuffer`, `Date`, `RegExp` and other objects are left as they are, and so are an `Error` and what its `cause` holds. Outside dev nothing is frozen, so treat values as read-only.
+- 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · A pool's hub deep-freezes every value it applies, with or without dev.
+- 2026-12-16 · clarified · [ADR 0023 · Semantics](../../docs/adr/0023-watchers.md#semantics) · Freezing costs time on every value, so it's done only in a pool, where members share one realm, and in dev, where a mutation then shows before the isolate moves into a pool; the walk doesn't go into an `Error`, but what its `cause` holds is frozen when the value also reaches it through a plain object, an array, a `Map` or a `Set` (point 40). Before: A watcher's values go through the same codec and checks as a delivered record. In a pool they are always frozen deeply, since the members share one realm; elsewhere only with the kernel's `dev: true`. Plain objects and arrays are frozen, and so are those a `Map` or `Set` holds, keys included, so a change throws in strict code; the `Map` or `Set` itself still changes through `set`, `add`, `delete` and `clear`. Typed arrays, `DataView`, `ArrayBuffer`, `Date`, `RegExp` and other objects are left as they are, and so are an `Error` and what its `cause` holds. In an own worker and on the host outside dev nothing is frozen, so treat values as read-only.
+- 2026-12-17 · built · [#729](https://github.com/isoloop/isoloop/issues/729) · `deepFreeze` also enters a `Map` or `Set` that is already frozen.
 
 ### `watch.bus-watch`
 
@@ -4403,28 +4464,32 @@ History:
 
 ### `watch.many-watches`
 
-- **Code:** `packages/protocol/src/topics/watches.ts`, `packages/runtime/src/bus/bus-client.ts`
+- **Code:** `packages/protocol/src/topics/watches.ts`, `packages/runtime/src/bus/bus-client.ts`, `packages/runtime/src/bus/hub.ts`
 - **Related:** `watch.use-watch-shared`, `watch.host-shares`, `watch.pool-hub`
-- **Why:** Two components on one topic both get values, which `useTopic` doesn't allow.
+- **Why:** Per the 2026-12-07 decision, a pool's members watch through their worker's hub, so N members on one topic cost one bus watch and one view, not N (points 11 and 35).
 
 History:
 
 - 2026-11-25 · decided · [ADR 0023 · The API](../../docs/adr/0023-watchers.md#the-api) · Two components on one topic both get values, which `useTopic` doesn't allow.
 - 2026-11-27 · built · [#478](https://github.com/isoloop/isoloop/issues/478) · ctx.bus.watch, the current value per key.
 - 2026-12-04 · shipped · [v0.2.0](https://github.com/isoloop/isoloop/releases/tag/v0.2.0) · First released in 0.2.0.
+- 2026-12-16 · amended · [ADR 0023 · The API](../../docs/adr/0023-watchers.md#the-api) · Per the 2026-12-07 decision, a pool's members watch through their worker's hub, so N members on one topic cost one bus watch and one view, not N (points 11 and 35). Before: An isolate may have any number of watches on a topic; the client runs them over one bus watch per topic per port, with the union of their keys, and each `onView` gets only its own keys. Watches and subscriptions on a topic are independent.
+- 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · Pool members' watches go through their worker's hub, one bus watch per topic for the worker.
 
 ### `watch.wide-watch-warning`
 
 - **Change it:** `KernelConfig.dev`
 - **Code:** `packages/bus/src/broker/watch.ts`
 - **Related:** `watch.fixed-constants`
-- **Why:** An unfiltered watch on a wide topic holds an entry for every retained key.
+- **Why:** Per the 2026-12-07 decision, a pool's members watch through one hub, and the hub's name doesn't say which member to fix; each `join` says whether its watch is unfiltered (points 12 and 36).
 
 History:
 
 - 2026-11-25 · decided · [ADR 0023 · The API](../../docs/adr/0023-watchers.md#the-api) · An unfiltered watch on a wide topic holds an entry for every retained key.
 - 2026-11-27 · built · [#476](https://github.com/isoloop/isoloop/issues/476) · Watches in the bus worker.
 - 2026-12-04 · shipped · [v0.2.0](https://github.com/isoloop/isoloop/releases/tag/v0.2.0) · First released in 0.2.0.
+- 2026-12-16 · amended · [ADR 0023 · The API](../../docs/adr/0023-watchers.md#the-api) · Per the 2026-12-07 decision, a pool's members watch through one hub, and the hub's name doesn't say which member to fix; each `join` says whether its watch is unfiltered (points 12 and 36). Before: With the kernel's `dev: true`, the bus warns once in the console when an unfiltered watch holds more than 1,000 keys.
+- 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · The hub's `join` leaves out `keys` for a member's unfiltered watch, so the bus can name that member.
 
 ### `watch.wire-messages`
 
@@ -4465,15 +4530,17 @@ History:
 
 ### `watch.no-work-on-append`
 
-- **Code:** `packages/bus/src/broker/watch.ts`
+- **Code:** `packages/bus/src/broker/watch.ts`, `packages/bus/src/broker/sleepers.ts`
 - **Related:** `watch.view-built-when-sent`, `watch.no-slots-on-append`, `watch.keyed-wake`
-- **Why:** The append path carries every publisher, and a watcher must not slow it.
+- **Why:** A keyed sleeper woke on every record of its topic; one lookup per append lets it wake only for its keys (point 46).
 
 History:
 
 - 2026-11-25 · decided · [ADR 0023 · In the bus worker](../../docs/adr/0023-watchers.md#in-the-bus-worker) · The append path carries every publisher, and a watcher must not slow it.
 - 2026-11-27 · built · [#476](https://github.com/isoloop/isoloop/issues/476) · Watches in the bus worker.
 - 2026-12-04 · shipped · [v0.2.0](https://github.com/isoloop/isoloop/releases/tag/v0.2.0) · First released in 0.2.0.
+- 2026-12-07 · amended · [ADR 0023 · In the bus worker](../../docs/adr/0023-watchers.md#in-the-bus-worker) · A keyed sleeper woke on every record of its topic; one lookup per append lets it wake only for its keys (point 46). Before: An append doesn't touch any watch's state; the bus only notes that the topic has news for watches with no view in flight.
+- 2026-12-07 · built · [#624](https://github.com/isoloop/isoloop/issues/624) · Keyed sleepers indexed by key, and the wake told the record's key.
 
 ### `watch.view-built-when-sent`
 
@@ -4502,7 +4569,7 @@ History:
 ### `watch.one-view-in-flight`
 
 - **Code:** `packages/bus/src/broker/watch.ts`
-- **Related:** `watch.burst-rule`
+- **Related:** `watch.burst-rule`, `watch.burst-after-seen`
 - **Why:** A watcher never gets values faster than it uses them.
 
 History:
@@ -4536,24 +4603,30 @@ History:
 - 2026-11-27 · built · [#476](https://github.com/isoloop/isoloop/issues/476) · Watches in the bus worker.
 - 2026-12-04 · shipped · [v0.2.0](https://github.com/isoloop/isoloop/releases/tag/v0.2.0) · First released in 0.2.0.
 - 2026-12-07 · amended · [ADR 0023 · In the bus worker](../../docs/adr/0023-watchers.md#in-the-bus-worker) · W2 keeps the map for suspended isolates, so waking reads the keys and the records since, not the whole log (point 45). Before: The bus drops a topic's snapshot map 5 s after its last watch leaves, so a remount or a reattach within that time doesn't read the log again.
+- 2026-12-07 · built · [#618](https://github.com/isoloop/isoloop/issues/618) · Snapshot maps kept and caught up for suspended isolates.
 
 ### `watch.fixed-constants`
 
-- **Code:** `packages/bus/src/broker/watch.ts`
-- **Related:** `watch.one-view-in-flight`, `watch.snapshot-parts`, `watch.snapshot-grace`, `watch.wide-watch-warning`, `watch.pool-deadline`, `watch.pool-join-leave`
-- **Why:** Settings are hard to remove once public, and nothing has measured a need.
+- **Code:** `packages/bus/src/broker/watch.ts`, `packages/protocol/src/topics/watches.ts`
+- **Related:** `watch.one-view-in-flight`, `watch.snapshot-parts`, `watch.snapshot-grace`, `watch.wide-watch-warning`, `watch.pool-deadline`, `watch.pool-join-leave`, `watch.burst-after-seen`
+- **Why:** Settings are hard to remove once public, and nothing has measured a need for one; the 16 ms edge is exclusive, as the code compares with less than, which "within which" left open (points 20 and 22).
 
 History:
 
 - 2026-11-25 · decided · [ADR 0023 · In the bus worker](../../docs/adr/0023-watchers.md#in-the-bus-worker) · Settings are hard to remove once public, and nothing has measured a need.
 - 2026-11-27 · built · [#476](https://github.com/isoloop/isoloop/issues/476) · Watches in the bus worker.
 - 2026-12-04 · shipped · [v0.2.0](https://github.com/isoloop/isoloop/releases/tag/v0.2.0) · First released in 0.2.0.
+- 2026-12-07 · amended · [ADR 0023 · In the bus worker](../../docs/adr/0023-watchers.md#in-the-bus-worker) · W2 adds two constants for a pool's hub: the deadline for a slow member and the grace after a member leaves (points 38 and 39). Before: The watch constants are fixed and internal: one view in flight, 512 values per part, 5 s of grace and 1,000 keys for the warning. There is no `KernelConfig.bus` setting for them.
+- 2026-12-07 · built · [#622](https://github.com/isoloop/isoloop/issues/622) · `MEMBER_DEADLINE_MS` and `LEAVE_GRACE_MS` in the shared watch code.
+- 2026-12-16 · amended · [ADR 0023 · In the bus worker](../../docs/adr/0023-watchers.md#in-the-bus-worker) · The burst rule gains a 16 ms window after a view's `seen`, fixed like the others until a measurement asks for a setting (point 22). Before: The watch constants are fixed and internal: one view in flight, 512 values per part, 5 s of grace, 1,000 keys for the warning, and for a pool's hub, 100 ms to wait for a member and 5 s before its keys leave the union. There is no `KernelConfig.bus` setting for them.
+- 2026-12-16 · built · [#719](https://github.com/isoloop/isoloop/issues/719) · `FRAME_MS` in the shared watch code.
+- 2026-12-16 · clarified · [ADR 0023 · In the bus worker](../../docs/adr/0023-watchers.md#in-the-bus-worker) · Settings are hard to remove once public, and nothing has measured a need for one; the 16 ms edge is exclusive, as the code compares with less than, which "within which" left open (points 20 and 22). Before: The watch constants are fixed and internal: one view in flight, 512 values per part, 5 s of grace, 1,000 keys for the warning, 16 ms after a view's `seen` within which the next view is a burst (or one commit interval if that is shorter), and for a pool's hub, 100 ms to wait for a member and 5 s before its keys leave the union. There is no `KernelConfig.bus` setting for them.
 
 ### `watch.settled`
 
-- **Code:** `packages/protocol/src/topics/watches.ts`, `packages/react/src/hooks/watch.ts`, `packages/react/src/hooks/shared-topic.ts`, `packages/preact/src/hooks/shared-topic.ts`
+- **Code:** `packages/protocol/src/topics/watches.ts`, `packages/react/src/hooks/watch.ts`, `packages/react/src/hooks/shared-topic.ts`, `packages/preact/src/hooks/shared-topic.ts`, `packages/runtime/src/bus/hub.ts`
 - **Related:** `watch.burst-rule`, `watch.pool-deadline`
-- **Why:** Settling in the layout effect let a burst reach a component at about one view per record; with every isolate in one worker that starved the others (web#352).
+- **Why:** Per the 2026-12-07 decision, a pool's members share one watch through their worker's hub, and a visual member on a hidden page gets no frames, so without a deadline it would stall the others (points 21 and 39).
 
 History:
 
@@ -4563,13 +4636,15 @@ History:
 - 2026-11-29 · amended · [ADR 0023 · When seen is sent](../../docs/adr/0023-watchers.md#when-seen-is-sent) · Settling in the layout effect let a burst reach a component at about one view per record; with every isolate in one worker that starved the others (web#352). Before: A view is settled when its consumer is done with it: when `onView` returns or its promise settles, or for `useWatch` after the render commits. A view several local watches share is settled when all of them are.
 - 2026-11-29 · built · [#535](https://github.com/isoloop/isoloop/issues/535) · The React and Preact adapters settle a `useWatch` view on the next animation frame after its commit.
 - 2026-12-04 · shipped · [v0.2.0](https://github.com/isoloop/isoloop/releases/tag/v0.2.0) · First released in 0.2.0.
+- 2026-12-16 · amended · [ADR 0023 · When seen is sent](../../docs/adr/0023-watchers.md#when-seen-is-sent) · Per the 2026-12-07 decision, a pool's members share one watch through their worker's hub, and a visual member on a hidden page gets no frames, so without a deadline it would stall the others (points 21 and 39). Before: A view is settled when its consumer is done with it: when `onView` returns or its promise settles, or for `useWatch` on the next animation frame after the render commits (16 ms later on a thread with no frame clock). A view several local watches share is settled when all of them are.
+- 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · A pool's hub settles a view across its members through the shared watch code's member deadline.
 
 ### `watch.burst-rule`
 
 - **Change it:** `KernelConfig.bus.commitIntervalMs`
 - **Code:** `packages/protocol/src/topics/watches.ts`
-- **Related:** `watch.one-view-in-flight`, `watch.no-seen-message`
-- **Why:** A port with watches and no subscriptions sent no `commits`, so its watch stalled after the first view.
+- **Related:** `watch.one-view-in-flight`, `watch.no-seen-message`, `watch.burst-after-seen`
+- **Why:** A burst then follows the paint rate, and a slow topic costs one message per view; the 16 ms window keeps a burst whose second view came late from staying at one view per interval. The 16 ms edge is exclusive, as the code compares with less than, which "within 16 ms" left open (points 20 and 22).
 
 History:
 
@@ -4577,6 +4652,22 @@ History:
 - 2026-11-27 · amended · [ADR 0023 · When seen is sent](../../docs/adr/0023-watchers.md#when-seen-is-sent) · A port with watches and no subscriptions sent no `commits`, so its watch stalled after the first view. Before: Any other view gets its `seen` in the next `commits` the client sends.
 - 2026-11-27 · built · [#478](https://github.com/isoloop/isoloop/issues/478) · ctx.bus.watch, the current value per key.
 - 2026-12-04 · shipped · [v0.2.0](https://github.com/isoloop/isoloop/releases/tag/v0.2.0) · First released in 0.2.0.
+- 2026-12-16 · amended · [ADR 0023 · When seen is sent](../../docs/adr/0023-watchers.md#when-seen-is-sent) · A burst whose second view came one commit interval or more after its first stayed at about one view per interval to its end, and on a port that only watches it always did. Before: A view that arrives less than one commit interval after the previous one gets its `seen` at once; any other view's `seen` rides on the next `commits`, or on a `commits` of its own when none goes out within one interval.
+- 2026-12-16 · built · [#719](https://github.com/isoloop/isoloop/issues/719) · The shared watch code also counts a view within 16 ms of the topic's last `seen` as a burst.
+- 2026-12-16 · clarified · [ADR 0023 · When seen is sent](../../docs/adr/0023-watchers.md#when-seen-is-sent) · A burst then follows the paint rate, and a slow topic costs one message per view; the 16 ms window keeps a burst whose second view came late from staying at one view per interval. The 16 ms edge is exclusive, as the code compares with less than, which "within 16 ms" left open (points 20 and 22). Before: A view that arrives less than one commit interval after the previous one, or within 16 ms of the previous view's `seen` going out (or one commit interval if that is shorter), gets its `seen` at once; any other view's `seen` rides on the next `commits`, or on a `commits` of its own when none goes out within one interval.
+
+### `watch.burst-after-seen`
+
+- **Code:** `packages/protocol/src/topics/watches.ts`
+- **Related:** `watch.burst-rule`, `watch.fixed-constants`, `watch.one-view-in-flight`, `watch.pool-deadline`
+- **Why:** A burst whose second view came one commit interval or more after its first stayed at about one view per interval to its end; the 16 ms edge is exclusive, as the code compares with less than, which "within 16 ms" left open (points 20 and 22).
+
+History:
+
+- 2026-12-16 · decided · [ADR 0023 · When seen is sent](../../docs/adr/0023-watchers.md#when-seen-is-sent) · A burst whose second view came one commit interval or more after its first stayed at about one view per interval to its end, and on a port that only watches it always did.
+- 2026-12-16 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · Point 39's "about 10 views a second" for a headless member beside a skipped one was this stuck burst, not the deadline, so that member also gets one view per settled `onView`.
+- 2026-12-16 · built · [#719](https://github.com/isoloop/isoloop/issues/719) · The shared watch code notes when each topic's `seen` goes out, so the host's connection, own workers and a pool's hub all get it.
+- 2026-12-16 · clarified · [ADR 0023 · When seen is sent](../../docs/adr/0023-watchers.md#when-seen-is-sent) · A burst whose second view came one commit interval or more after its first stayed at about one view per interval to its end; the 16 ms edge is exclusive, as the code compares with less than, which "within 16 ms" left open (points 20 and 22). Before: A view that arrives within 16 ms of the previous view's `seen` going out, or within one commit interval if that is shorter, is a burst too, and gets its `seen` at once. The 16 ms is fixed and internal.
 
 ### `watch.reattach-have`
 
@@ -4594,21 +4685,25 @@ History:
 
 ### `watch.wake-from-scratch`
 
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/broker.ts`, `packages/bus/src/broker/watch.ts`, `packages/bus/src/broker/sleepers.ts`
 - **Related:** `watch.w2-pools-wake`, `watch.snapshot-map-kept`, `watch.keyed-wake`
-- **Why:** Waking starts a new worker, so the client holds nothing; waking from a snapshot without replay is W2.
+- **Why:** Waking read the whole retained log again once the grace had passed, and a keyed watch woke its isolate on any record, so the bus keeps a snapshot map and a key index per topic; after a bus restart there is no map, and any watch's snapshot builds it, not only a wake's (points 45 and 46).
 
 History:
 
 - 2026-11-25 · decided · [ADR 0023 · Restart and wake](../../docs/adr/0023-watchers.md#restart-and-wake) · Waking starts a new worker, so the client holds nothing; waking from a snapshot without replay is W2.
 - 2026-11-27 · built · [#476](https://github.com/isoloop/isoloop/issues/476) · Watches in the bus worker.
 - 2026-12-04 · shipped · [v0.2.0](https://github.com/isoloop/isoloop/releases/tag/v0.2.0) · First released in 0.2.0.
+- 2026-12-07 · amended · [ADR 0023 · Restart and wake](../../docs/adr/0023-watchers.md#restart-and-wake) · Waking read the whole retained log again once the grace had passed, and a keyed watch woke its isolate on any record (points 45 and 46). Before: A woken isolate watches from scratch and gets a full snapshot. A changed key on a watched topic wakes a suspended headless isolate, as a subscription does.
+- 2026-12-07 · built · [#618](https://github.com/isoloop/isoloop/issues/618) · Snapshot maps kept and caught up for suspended isolates.
+- 2026-12-07 · built · [#624](https://github.com/isoloop/isoloop/issues/624) · A keyed watcher wakes only on its keys.
+- 2026-12-16 · clarified · [ADR 0023 · Restart and wake](../../docs/adr/0023-watchers.md#restart-and-wake) · Waking read the whole retained log again once the grace had passed, and a keyed watch woke its isolate on any record, so the bus keeps a snapshot map and a key index per topic; after a bus restart there is no map, and any watch's snapshot builds it, not only a wake's (points 45 and 46). Before: A woken isolate watches from scratch and gets a full snapshot, which the bus builds from the topic's kept snapshot map rather than the whole retained log. A bus restart starts with no map, so the first wake after one still reads the retained log once. A changed key on a watched topic wakes a suspended headless isolate, as a subscription does; a watch with `keys` wakes it only for those keys.
 
 ### `watch.metrics-rows`
 
-- **Code:** `packages/bus/src/server/server.ts`, `packages/devtools/src/index.ts`
+- **Code:** `packages/bus/src/server/server.ts`, `packages/bus/src/broker/watch.ts`, `packages/devtools/src/views/bus-view.tsx`, `packages/devtools/src/views/format.ts`
 - **Related:** `watch.host-shares`, `watch.pool-metrics`
-- **Why:** Counting records per watched key would be work on every append, so the totals come from offsets when the metrics are read.
+- **Why:** Per the 2026-12-07 decision, a pool's hub is one watch for `records` and `values`, so the ratio shows what reached the worker, and the member watches need a figure of their own (point 48).
 
 History:
 
@@ -4616,6 +4711,10 @@ History:
 - 2026-11-27 · amended · [ADR 0023 · Inspection](../../docs/adr/0023-watchers.md#inspection) · Counting records per watched key would be work on every append, so the totals come from offsets when the metrics are read. Before: Records appended and values delivered to watchers, with the ratio "showed 1 of every 40 values".
 - 2026-11-27 · built · [#485](https://github.com/isoloop/isoloop/issues/485) · Watcher rows in the bus metrics and the devtools bus view.
 - 2026-12-04 · shipped · [v0.2.0](https://github.com/isoloop/isoloop/releases/tag/v0.2.0) · First released in 0.2.0.
+- 2026-12-07 · amended · [ADR 0023 · Inspection](../../docs/adr/0023-watchers.md#inspection) · The bus now keeps snapshot maps for suspended isolates, and that memory has to be visible (point 48). Before: The bus metrics have a row per watched topic: the number of watches, live keys, the transport, and totals since the bus worker started of the records on the topic and the values sent to watchers. The devtools show the ratio in words, such as "showed 1 of every 40 records on the topic".
+- 2026-12-07 · built · [#627](https://github.com/isoloop/isoloop/issues/627) · The snapshot map's key count in the topic rows and a column for it in the devtools watcher table.
+- 2026-12-16 · amended · [ADR 0023 · Inspection](../../docs/adr/0023-watchers.md#inspection) · Per the 2026-12-07 decision, a pool's hub is one watch for `records` and `values`, so the ratio shows what reached the worker, and the member watches need a figure of their own (point 48). Before: The bus metrics have a row per watched topic: the number of watches, live keys, the transport, totals since the bus worker started of the records on the topic and the values sent to watchers, and the key count of the topic's snapshot map while the bus has one, including a map kept for suspended isolates. The devtools show the ratio in words, such as "showed 1 of every 40 records on the topic", and the map's key count.
+- 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · Pool members join through their worker's hub, so the member-watch figure is filled in.
 
 ### `watch.needs-new-host`
 
@@ -4641,9 +4740,9 @@ History:
 
 ### `watch.host-shares`
 
-- **Code:** `packages/protocol/src/topics/watches.ts`, `packages/host/src/bus/controller.ts`
+- **Code:** `packages/protocol/src/watches.ts`, `packages/protocol/src/topics/watches.ts`, `packages/protocol/src/topics/watch-connection.ts`, `packages/host/src/bus/controller.ts`
 - **Related:** `watch.kernel-watch`, `watch.many-watches`, `watch.metrics-rows`, `watch.host-lazy`
-- **Why:** Two copies of the watch rules could drift, so the code lives once in `@isoloop/protocol`.
+- **Why:** The watch code moved to an entry of its own, so a bundle that never calls `kernel.watch` can leave it out (point 47).
 
 History:
 
@@ -4651,6 +4750,8 @@ History:
 - 2026-11-27 · amended · [ADR 0023 · The host's watch (amended 2026-11-26)](../../docs/adr/0023-watchers.md#the-hosts-watch-amended-2026-11-26) · Two copies of the watch rules could drift, so the code lives once in `@isoloop/protocol`. Before: Devtools count host watches in the per-topic watcher rows, with an isolate's.
 - 2026-11-27 · built · [#481](https://github.com/isoloop/isoloop/issues/481) · kernel.watch from the host.
 - 2026-12-04 · shipped · [v0.2.0](https://github.com/isoloop/isoloop/releases/tag/v0.2.0) · First released in 0.2.0.
+- 2026-12-07 · amended · [ADR 0023 · The host's watch (amended 2026-11-26)](../../docs/adr/0023-watchers.md#the-hosts-watch-amended-2026-11-26) · The watch code moved to an entry of its own, so a bundle that never calls `kernel.watch` can leave it out (point 47). Before: The host's watches on a topic share one bus watch, run the same watch code as isolates, and are counted in the same watcher rows with no label of their own.
+- 2026-12-07 · built · [#620](https://github.com/isoloop/isoloop/issues/620) · The watch code in `@isoloop/protocol/watches`, with the watch-connection helper the host uses.
 
 ### `watch.w2-pools-wake`
 
@@ -4661,10 +4762,11 @@ History:
 
 - 2026-11-25 · proposed · [ADR 0023 · Not in this ADR](../../docs/adr/0023-watchers.md#not-in-this-adr) · In W1 each pool member watches on its own; W2 is decided before 0.3.0.
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · Grilled with the maintainer (Q1–Q24, yes to all); the parts are points 35 to 48.
+- 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · The last part: pool members watch through their worker's hub. Waking from a kept snapshot map came in #618 and #624, the host's lazy watch code in #620 and #621, and the bus and host sides of the hub in #626 and #628.
 
 ### `watch.pool-hub`
 
-- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`, `packages/host/src/kernel/loader.ts`, `packages/host/src/bus/controller.ts`
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`, `packages/host/src/kernel/loader.ts`, `packages/host/src/bus/controller.ts`, `packages/runtime/src/bus/hub.ts`, `packages/runtime/src/bootstrap.ts`
 - **Related:** `watch.many-watches`, `watch.pool-join-token`, `watch.no-carrier-port`
 - **Why:** N members watching one topic cost N bus watches, N views and N decodes, and views on one member's port would break the ordering the client relies on.
 
@@ -4673,10 +4775,11 @@ History:
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · N members watching one topic cost N bus watches, N views and N decodes, and views on one member's port would break the ordering the client relies on.
 - 2026-12-07 · built · [#626](https://github.com/isoloop/isoloop/issues/626) · The bus side: a hub's `attach` with its pool, and its `watch` accepted only for a topic a member joined.
 - 2026-12-07 · built · [#628](https://github.com/isoloop/isoloop/issues/628) · The host side: the loader opens the pool's hub when its worker starts and sends the port in a `hub` message before the first `init`; own workers get none.
+- 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · The runtime side: a pool member's watches go through its worker's hub, one bus watch per topic for the worker.
 
 ### `watch.pool-join-token`
 
-- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/bus/controller.ts`
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/bus/controller.ts`, `packages/runtime/src/bus/hub.ts`
 - **Related:** `watch.pool-hub`, `watch.pool-member-grant`
 - **Why:** A pool hub adds `join` and `leave` to the bus port, and a member's `attach` gains its pool and a token.
 
@@ -4686,6 +4789,7 @@ History:
 - 2026-12-07 · decided · [ADR 0023 · On the bus port](../../docs/adr/0023-watchers.md#on-the-bus-port) · A pool hub adds `join` and `leave` to the bus port, and a member's `attach` gains its pool and a token.
 - 2026-12-07 · built · [#626](https://github.com/isoloop/isoloop/issues/626) · The bus side: `join` and `leave` name the member instance by token; a join before its `attach` is held, one from a detached instance refused.
 - 2026-12-07 · built · [#628](https://github.com/isoloop/isoloop/issues/628) · The host side: each start of a pool member gets a new token, sent in its `attach` with the pool's name and in its `init`, and kept across a bus restart's reattach.
+- 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · The runtime side: the hub's `join` and `leave` name the member instance by its isolate id and token, and its watches are keyed by the instance.
 
 ### `watch.pool-member-grant`
 
@@ -4700,7 +4804,7 @@ History:
 
 ### `watch.pool-join-leave`
 
-- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`, `packages/protocol/src/topics/watches.ts`, `packages/runtime/src/bus/hub.ts`, `packages/runtime/src/bootstrap.ts`
 - **Related:** `watch.pool-hub`, `watch.reattach-have`
 - **Why:** Balancer moves and quick restarts shouldn't make the hub drop and watch the same keys again, and no views should flow to a hub with no member granted.
 
@@ -4708,26 +4812,32 @@ History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · Balancer moves and quick restarts shouldn't make the hub drop and watch the same keys again, and no views should flow to a hub with no member granted.
 - 2026-12-07 · built · [#626](https://github.com/isoloop/isoloop/issues/626) · The bus side: the hub's watch of a topic ends when its last member leaves or is detached.
+- 2026-12-07 · built · [#622](https://github.com/isoloop/isoloop/issues/622) · The 5 s leave grace, `LEAVE_GRACE_MS`, in the shared watch code.
+- 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · The runtime side: a member's watch is served once its `join` is accepted, and a stopped member's `leave` goes out once its handlers settle.
 
 ### `watch.pool-deadline`
 
-- **Code:** `packages/protocol/src/topics/watches.ts`
-- **Related:** `watch.settled`, `watch.pool-hub`
+- **Code:** `packages/protocol/src/topics/watches.ts`, `packages/runtime/src/bus/hub.ts`
+- **Related:** `watch.settled`, `watch.pool-hub`, `watch.burst-after-seen`
 - **Why:** A visual member on a hidden page gets no frames, so without a deadline it would stall the headless members on the same topic.
 
 History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · A visual member on a hidden page gets no frames, so without a deadline it would stall the headless members on the same topic.
 - 2026-12-07 · built · [#622](https://github.com/isoloop/isoloop/issues/622) · The deadline and the merged view in the shared watch code, which a pool's hub runs for its members.
+- 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · The runtime side: a pool member's views go through the hub's shared watch code, so a member still busy at the deadline is skipped while the others read on.
 
 ### `watch.pool-values-frozen`
 
+- **Code:** `packages/runtime/src/bus/hub.ts`
 - **Related:** `watch.values-not-frozen`, `watch.dev-values-frozen`, `watch.no-clone-per-member`
-- **Why:** Members share one realm, so a value one member changed would show in another member's view.
+- **Why:** Members share one realm, and a `Map` of objects is a natural shape for keyed state, so the walk goes into `Map` and `Set` entries; the containers stay unfrozen so that frozen still means the value can't change.
 
 History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · Members share one realm, so a value one member changed would show in another member's view.
+- 2026-12-16 · amended · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · Members share one realm, and a `Map` of objects is a natural shape for keyed state, so the walk goes into `Map` and `Set` entries; the containers stay unfrozen so that frozen still means the value can't change. Before: A pool's hub freezes each watched value once, deeply, when it applies a view. Typed arrays and `DataView` are skipped, and `ArrayBuffer`, `Map`, `Set` and `Date` still change through their methods: a documented gap, with no copy made.
+- 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · Every value the hub applies is deep-frozen, with or without dev.
 
 ### `watch.dev-values-frozen`
 
@@ -4742,16 +4852,18 @@ History:
 
 ### `watch.pool-busy-idle`
 
+- **Code:** `packages/runtime/src/bus/hub.ts`, `packages/runtime/src/bootstrap.ts`
 - **Related:** `watch.pool-hub`
 - **Why:** Busy time and idleness stay per member, so the balancer and suspension see each member as in its own worker.
 
 History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · Busy time and idleness stay per member, so the balancer and suspension see each member as in its own worker.
+- 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · Applying a view is split among the members whose keys it changed, each member's `onView` runs in its frame, and a view counts as a delivery only for the members it called.
 
 ### `watch.pool-member-suspend`
 
-- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`, `packages/host/src/kernel/loader.ts`
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`, `packages/host/src/kernel/loader.ts`, `packages/runtime/src/bootstrap.ts`
 - **Related:** `watch.wake-from-scratch`, `watch.keyed-wake`
 - **Why:** On suspend each member is detached before the pool's worker ends, so the hub can't carry what its members watched.
 
@@ -4760,19 +4872,22 @@ History:
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · On suspend each member is detached before the pool's worker ends, so the hub can't carry what its members watched.
 - 2026-12-07 · built · [#626](https://github.com/isoloop/isoloop/issues/626) · The bus side: a suspending member's joins become sleeper entries under its own id; a hub's detach is plain.
 - 2026-12-07 · built · [#628](https://github.com/isoloop/isoloop/issues/628) · The host side: the hub is detached plainly when the pool's worker ends; members' detaches keep `wake` and `suspended`.
+- 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · The runtime side: a member suspending sends no `leave`; its watches end in the worker.
 
 ### `watch.pool-member-errors`
 
+- **Code:** `packages/runtime/src/bus/hub.ts`
 - **Related:** `watch.pool-member-grant`
 - **Why:** A member shouldn't see another member's errors.
 
 History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · A member shouldn't see another member's errors.
+- 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · A refused `join` or an `onView` that throws reaches only its member, as a non-fatal error; the hub's own errors reach every member.
 
 ### `watch.pool-reattach`
 
-- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`, `packages/host/src/bus/controller.ts`
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`, `packages/host/src/bus/controller.ts`, `packages/runtime/src/bus/hub.ts`, `packages/runtime/src/bootstrap.ts`
 - **Related:** `watch.reattach-have`, `watch.pool-join-token`
 - **Why:** The new bus has lost the hub's members.
 
@@ -4781,6 +4896,7 @@ History:
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · The new bus has lost the hub's members.
 - 2026-12-07 · built · [#626](https://github.com/isoloop/isoloop/issues/626) · The bus side: a reattached hub's joins are taken before its `watch` with `have`.
 - 2026-12-07 · built · [#628](https://github.com/isoloop/isoloop/issues/628) · The host side: after a bus restart the controller reattaches the hub itself and the pool's worker gets the new port in a `hub` message with `reattach`.
+- 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · The runtime side: the hub binds the new port and sends its members' joins again before each `watch` with `have`.
 
 ### `watch.snapshot-map-kept`
 
@@ -5504,6 +5620,7 @@ Tools, source layout, checks and the repo's own process. Prefix `tool`.
 | `tool.rule-ids-kept` | A PR fails if a rule id or alias on `main` is missing from it. The `no-rules` label doesn't skip this; only `rules-moved` does, for moving rules to another registry. |  | active, repo | in force since [#483](https://github.com/isoloop/isoloop/issues/483) |
 | `tool.rules-lines-from-0026` | Every decision and amendment in an ADR numbered 0026 or higher has a `Rules:` line from the start, set by `rulesLinesFrom` in `.archeion/archeion.json`. Older ADRs are checked once they have `Rules:` lines. | `from ADR 0026` | active, repo | in force since [#483](https://github.com/isoloop/isoloop/issues/483) |
 | `tool.archeion-skill` | The `/archeion` skill is committed in `.agents/skills/archeion/` and `.claude/skills/archeion/`, written by `archeion skill` from the installed Archeion; upgrading Archeion reruns it in the same PR. |  | active, repo | in force since [#538](https://github.com/isoloop/isoloop/issues/538) |
+| `tool.rules-editor-schemas` | Editor hints for the files in `.archeion/` come from the JSON Schemas `@sabbz/archeion` ships in `schema/v1/`, mapped in `.vscode/settings.json`; isoloop keeps no schema of its own, and `archeion check` does the validation. |  | active, repo | in force since [#636](https://github.com/isoloop/isoloop/issues/636) |
 | `tool.rules-same-pr` | Whoever changes an ADR updates its rules in the same PR. The steward treats rules that don't match the ADR as a must-fix. |  | active, repo | in force since [#483](https://github.com/isoloop/isoloop/issues/483) |
 | `tool.rules-ship` | `pnpm rules:ship <version>` runs in the version PR. Each rule whose `target` is that version becomes `active`, with `since` set, a `shipped` event and no `target`. |  | active, repo | in force since [#483](https://github.com/isoloop/isoloop/issues/483) |
 | `tool.rules-backfill` | Rules for the existing ADRs are added one concept per PR, each reviewed by the maintainer. Supervision, Durability and Versioning & releases go first. |  | active, repo | in force since [#483](https://github.com/isoloop/isoloop/issues/483) |
@@ -5574,7 +5691,11 @@ Tools, source layout, checks and the repo's own process. Prefix `tool`.
 | `tool.milestone-ruleset` | Two rulesets cover `milestone/*`. `milestone/*`, with no bypass, requires a PR, blocks force-pushes, requires `main`'s checks (not enforced when a branch is created), and allows squash and merge commits. `milestone/* deletion` only blocks deletion, with an admin bypass. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
 | `tool.ci-push-milestone` | Pushes to `milestone/*` branches run `check` and `cli-node24`, as pushes to `main` do. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
 | `tool.milestone-task-prs` | A task PR into a milestone branch runs every check a PR into `main` runs, has its own changeset, and is squash-merged. Syncs of `main` and a sync's conflict PR merge into the branch with a merge commit instead. The changesets are proofread together in the release round. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
-| `tool.code-pr-verification` | A code PR, into `main` or a milestone branch, merges only after independent verification at its head commit, and merges at that commit (`--match-head-commit`). A sync of `main` into a milestone branch is the exception. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
+| `tool.code-pr-verification` | A code PR, into `main` or a milestone branch, merges only after independent verification at its head commit, and merges at that commit (`--match-head-commit`). A sync of `main` into a milestone branch is the exception. On a code PR into `main`, clean merges of `main` and date-only commits after the verification keep it, once a narrow check passes. Task PRs into a milestone branch, until that case is decided, and backports into `release/0.N` need a new verification for any commit after the verification. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
+| `tool.verification-clean-merge` | On a code PR into `main`, a merge commit of `main` made after the verification keeps it once every check is green on the new head, if the merge is clean: its files are exactly what `git merge-tree` writes for its two parents, with no conflicts and no hand edits. Someone other than the author runs the test. A rebase or a force-push needs a new verification. |  | active, repo | in force since [#724](https://github.com/isoloop/isoloop/issues/724) |
+| `tool.verification-date-only` | On a code PR into `main`, a commit after the verification that changes only the `date` of rules-registry events the PR itself added, and the generated rules README, gets a narrow check instead of a new verification. It sets those dates to the UTC day the PR merges; which events carry that day is for the plan or the PR body to say. |  | active, repo | in force since [#724](https://github.com/isoloop/isoloop/issues/724) |
+| `tool.verification-narrow-check` | Before a code PR into `main` merges at a head later than its verified one, someone other than the author walks the branch's own commits in between (first parents): each is a clean merge of `main`, whose second parent is a commit on `main`, or a date-only commit, judged against its own first parent. On the head being merged, every event the plan or body says carries the merge day is dated the UTC day of the merge, and every check is green. The check holds for a merge on that day only: if the merge slips past midnight UTC, the dates are set again and the check runs again. A conflicting merge, in the generated rules README too, or any other commit needs a new verification. Before the merge, a comment on the PR names the verified head, the head being merged, and that the check passed. |  | active, repo | in force since [#724](https://github.com/isoloop/isoloop/issues/724) |
+| `tool.review-later-head` | On a code PR into `main` that the maintainer reviews, the maintainer's word given at one head covers a later head that differs from it only by clean merges of `main` and date-only commits that passed the narrow check; the PR comment before the merge also names the head the word was given at. Any other commit after the word goes back to the maintainer. This concerns the review of a PR only, not gate 3, tags, releases or `steward-override`. |  | active, repo | in force since [#724](https://github.com/isoloop/isoloop/issues/724) |
 | `tool.milestone-sync` | `main` is merged into each milestone branch daily, and on any day another milestone lands, through a PR with a merge commit, the `no-changeset` label and "Site impact: none", merged on green with no verification of its own. The API check, the rules pairing and the steward recognise a sync from git and don't judge `main`'s changes a second time. A sync with conflicts isn't merged as a sync: `main` is synced up to the last commit that merges cleanly, and the conflict is resolved in a `chore/` PR whose head is the merge of `main` with the resolution, merged with a merge commit. That PR is judged on what differs from git's own merge: the steward reviews it and it needs independent verification. With the maintainer's `sync-resolved` label, the API check asks the PR for nothing, the resolution's own API changes included, so the maintainer reads the resolution for them first. The rules pairing is waived too, unless the resolution touches `docs/adr/` or `.archeion/`. |  | active, repo | in force since [#639](https://github.com/isoloop/isoloop/issues/639) |
 | `tool.milestone-fixes-via-main` | A fix goes to `main` first and reaches milestone branches through the syncs. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
 | `tool.release-round` | Before gate 3, the PR from a milestone branch into `main`, synced with `main`, runs the full CI on its head, every per-PR check, an independent verification of the whole feature, and the benchmark gate when the plan's checklist lists it. A website done-when counts only from a preview of the round's head, or of a commit that differs only outside `packages/`. A milestone's web PRs stay unmerged until the milestone lands on `main` and a `next` version from `main` is published. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
@@ -5642,6 +5763,17 @@ History:
 
 - 2026-11-29 · decided · [ADR 0026 · Amended 2026-11-29: pairing in archeion check, and the skill](../../docs/adr/0026-rules-registry.md#amended-2026-11-29-pairing-in-archeion-check-and-the-skill) · Everyone working on isoloop gets the skill of the Archeion version the repo uses.
 - 2026-11-29 · built · [#538](https://github.com/isoloop/isoloop/issues/538) · In force from the PR that installed it.
+
+### `tool.rules-editor-schemas`
+
+- **Code:** `.vscode/settings.json`
+- **Related:** `tool.rules-own-repo`
+- **Why:** Archeion 0.4.0 ships a schema for each registry file, generated from its own code, so a hand-written copy could only drift.
+
+History:
+
+- 2026-12-08 · decided · [ADR 0026 · Amended 2026-12-08: the registry's schemas come from Archeion](../../docs/adr/0026-rules-registry.md#amended-2026-12-08-the-registrys-schemas-come-from-archeion) · Archeion 0.4.0 ships a schema for each registry file, generated from its own code, so a hand-written copy could only drift.
+- 2026-12-08 · built · [#636](https://github.com/isoloop/isoloop/issues/636) · In force from the PR that dropped `.archeion/rules/schema.json` and mapped the package's schemas.
 
 ### `tool.rules-same-pr`
 
@@ -6390,14 +6522,57 @@ History:
 
 ### `tool.code-pr-verification`
 
-- **Related:** `tool.milestone-task-prs`
-- **Why:** The maintainer accepted ADR 0029 the day it was proposed.
+- **Related:** `tool.milestone-task-prs`, `tool.verification-clean-merge`, `tool.verification-date-only`, `tool.verification-narrow-check`, `tool.review-later-head`
+- **Why:** A PR into `main` is often verified days before it merges, after `main` has moved, and may have to date its rule events by the day it merges.
 
 History:
 
 - 2026-12-08 · proposed · [ADR 0029 · 7. Task pull requests](../../docs/adr/0029-delivery-workflow.md#7-task-pull-requests) · Green checks don't show that the change does what its task asked.
 - 2026-12-08 · decided · [ADR 0029 · 7. Task pull requests](../../docs/adr/0029-delivery-workflow.md#7-task-pull-requests) · The maintainer accepted ADR 0029 the day it was proposed.
 - 2026-12-09 · built · [#637](https://github.com/isoloop/isoloop/issues/637) · In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README.
+- 2026-12-16 · amended · [ADR 0029 · Amended 2026-12-16: commits after the verification](../../docs/adr/0029-delivery-workflow.md#amended-2026-12-16-commits-after-the-verification) · A PR into `main` is often verified days before it merges, after `main` has moved, and may have to date its rule events by the day it merges. Before: A code PR, into `main` or a milestone branch, merges only after independent verification at its head commit, and merges at that commit (`--match-head-commit`). A sync of `main` into a milestone branch is the exception.
+- 2026-12-16 · built · [#724](https://github.com/isoloop/isoloop/issues/724) · In force from the amendment's PR, which put it in `AGENTS.md`, `CONTRIBUTING.md` and the plans README.
+
+### `tool.verification-clean-merge`
+
+- **Related:** `tool.code-pr-verification`, `tool.verification-narrow-check`, `tool.milestone-sync`
+- **Why:** A clean merge adds no change of its own, and every check runs again on the merged head; what it can't rule out, a break without a conflict, has no release round behind it on `main`.
+
+History:
+
+- 2026-12-16 · decided · [ADR 0029 · Amended 2026-12-16: commits after the verification](../../docs/adr/0029-delivery-workflow.md#amended-2026-12-16-commits-after-the-verification) · A clean merge adds no change of its own, and every check runs again on the merged head; what it can't rule out, a break without a conflict, has no release round behind it on `main`.
+- 2026-12-16 · built · [#724](https://github.com/isoloop/isoloop/issues/724) · In force from the amendment's PR, which put it in `AGENTS.md`, `CONTRIBUTING.md` and the plans README.
+
+### `tool.verification-date-only`
+
+- **Related:** `tool.code-pr-verification`, `tool.verification-narrow-check`
+- **Why:** Some rule events can only be dated on the day the PR merges, and a full verification for a change of dates costs a round with nothing to judge.
+
+History:
+
+- 2026-12-16 · decided · [ADR 0029 · Amended 2026-12-16: commits after the verification](../../docs/adr/0029-delivery-workflow.md#amended-2026-12-16-commits-after-the-verification) · Some rule events can only be dated on the day the PR merges, and a full verification for a change of dates costs a round with nothing to judge.
+- 2026-12-16 · built · [#724](https://github.com/isoloop/isoloop/issues/724) · In force from the amendment's PR, which put it in `AGENTS.md`, `CONTRIBUTING.md` and the plans README.
+
+### `tool.verification-narrow-check`
+
+- **Related:** `tool.code-pr-verification`, `tool.verification-clean-merge`, `tool.verification-date-only`, `tool.review-later-head`
+- **Why:** Each commit is judged against its own parent, so merges of `main` and date-only commits can come in any order, and the PR comment lets anyone check the chain afterwards.
+
+History:
+
+- 2026-12-16 · decided · [ADR 0029 · Amended 2026-12-16: commits after the verification](../../docs/adr/0029-delivery-workflow.md#amended-2026-12-16-commits-after-the-verification) · Each commit is judged against its own parent, so merges of `main` and date-only commits can come in any order, and the PR comment lets anyone check the chain afterwards.
+- 2026-12-16 · built · [#724](https://github.com/isoloop/isoloop/issues/724) · In force from the amendment's PR, which put it in `AGENTS.md`, `CONTRIBUTING.md` and the plans README.
+- 2026-12-16 · corrected · [ADR 0029 · Amended 2026-12-16: commits after the verification](../../docs/adr/0029-delivery-workflow.md#amended-2026-12-16-commits-after-the-verification) · The date test asked for more than the decision, which needs only the right dates on the head being merged, so a PR that merges on the day of its verification needs no date-only commit; the rule also gains the ADR's second-parent and same-day clauses. Before: Before a code PR into `main` merges at a head later than its verified one, someone other than the author walks the branch's own commits in between (first parents): each is a clean merge of `main` or a date-only commit, judged against its own first parent. On the head being merged, every date the date-only commits set equals the UTC day of the merge, and every check is green; a merge on a later day sets the dates and runs the check again. A PR whose plan or body says events carry the merge day, and that has no date-only commit for that day, doesn't pass. A conflicting merge, in the generated rules README too, or any other commit needs a new verification. Before the merge, a comment on the PR names the verified head, the head being merged, and that the check passed.
+
+### `tool.review-later-head`
+
+- **Related:** `tool.code-pr-verification`, `tool.verification-narrow-check`
+- **Why:** The maintainer reviews the PR's own changes, which neither kind of commit touches, so a merge-day commit doesn't send the PR back for another review.
+
+History:
+
+- 2026-12-16 · decided · [ADR 0029 · Amended 2026-12-16: commits after the verification](../../docs/adr/0029-delivery-workflow.md#amended-2026-12-16-commits-after-the-verification) · The maintainer reviews the PR's own changes, which neither kind of commit touches, so a merge-day commit doesn't send the PR back for another review.
+- 2026-12-16 · built · [#724](https://github.com/isoloop/isoloop/issues/724) · In force from the amendment's PR, which put it in `AGENTS.md`, `CONTRIBUTING.md` and the plans README.
 
 ### `tool.milestone-sync`
 

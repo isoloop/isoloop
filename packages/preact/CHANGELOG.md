@@ -1,5 +1,17 @@
 # @isoloop/preact
 
+## 0.3.0-next.4
+
+### Patch Changes
+
+- bca2205: The docs for `bus.request`, `useRequest` and `kernel.request` now say that the first reply the bus receives settles the request, valid or not. They said the first valid reply wins, but a reply that fails the `reply` schema settles it too: the caller gets `reply_invalid`, and later replies get `already_replied`.
+- Updated dependencies [6262d3e]
+- Updated dependencies [bca2205]
+- Updated dependencies [91547b3]
+- Updated dependencies [452715e]
+  - @isoloop/protocol@0.3.0-next.4
+  - @isoloop/runtime@0.3.0-next.4
+
 ## 0.3.0-next.3
 
 ### Patch Changes

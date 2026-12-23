@@ -1,5 +1,14 @@
 # @isoloop/devtools
 
+## 0.3.0-next.4
+
+### Patch Changes
+
+- Updated dependencies [6262d3e]
+- Updated dependencies [6262d3e]
+- Updated dependencies [bca2205]
+  - @isoloop/host@0.3.0-next.4
+
 ## 0.3.0-next.3
 
 ### Patch Changes

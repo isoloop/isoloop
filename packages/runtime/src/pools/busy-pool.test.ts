@@ -17,18 +17,51 @@ const src = new URL('../__fixtures__/busy-member.ts', import.meta.url).href;
 type Beat = { t: 'beat'; p: { idle?: IdleReport; members?: Record<string, IdleReport> } };
 const isBeat = (d: unknown): d is Beat =>
   typeof d === 'object' && d !== null && Reflect.get(d, 't') === 'beat';
+type Tick = { t: 'tick'; name: string };
+const isTick = (d: unknown): d is Tick =>
+  typeof d === 'object' &&
+  d !== null &&
+  Reflect.get(d, 't') === 'tick' &&
+  typeof Reflect.get(d, 'name') === 'string';
 
-/** Starts a worker with `members` (by name; `undefined`: an own worker) and sums their busy time. */
+/** Runs after each message from a worker, until it returns true (`beat`: the message was a beat). */
+type Waiter = (beat: boolean) => boolean;
+
+/** Resolves once `done` returns true, checked after each message. */
+function until(waiters: Set<Waiter>, done: Waiter): Promise<void> {
+  return new Promise((resolve) => {
+    waiters.add((beat) => {
+      if (!done(beat)) return false;
+      resolve();
+      return true;
+    });
+  });
+}
+
+/**
+ * Starts a worker with `members` (by name; `undefined`: an own worker) and sums
+ * their busy time. Windows are counted in runs, not milliseconds (#623): a
+ * member whose config has `tick` posts `{ t: 'tick', name }` from each run, and
+ * a loaded machine stretches the timers, so a fixed duration held fewer runs.
+ */
 function start(members: { name: string | undefined; config: unknown }[]) {
   const worker = new Worker(new URL('../bootstrap.ts', import.meta.url), { type: 'module' });
   workers.push(worker);
   const sums = new Map<string, number>();
+  const ticks = new Map<string, number>();
+  /** Members a beat has reported: they run. */
+  const running = new Set<string>();
+  const waiters = new Set<Waiter>();
   worker.addEventListener('message', (e: MessageEvent<unknown>) => {
-    if (!isBeat(e.data)) return;
-    const { idle, members: by } = e.data.p;
-    if (idle?.busyMs !== undefined) sums.set('(own)', (sums.get('(own)') ?? 0) + idle.busyMs);
-    for (const [name, r] of Object.entries(by ?? {}))
-      if (r.busyMs !== undefined) sums.set(name, (sums.get(name) ?? 0) + r.busyMs);
+    const d = e.data;
+    if (isBeat(d)) {
+      const { idle, members: by } = d.p;
+      for (const name of Object.keys(by ?? {})) running.add(name);
+      if (idle?.busyMs !== undefined) sums.set('(own)', (sums.get('(own)') ?? 0) + idle.busyMs);
+      for (const [name, r] of Object.entries(by ?? {}))
+        if (r.busyMs !== undefined) sums.set(name, (sums.get(name) ?? 0) + r.busyMs);
+    } else if (isTick(d)) ticks.set(d.name, (ticks.get(d.name) ?? 0) + 1);
+    for (const w of waiters) if (w(isBeat(d))) waiters.delete(w);
   });
   for (const { name, config } of members) {
     const { port2 } = new MessageChannel();
@@ -50,45 +83,61 @@ function start(members: { name: string | undefined; config: unknown }[]) {
     worker.postMessage(init, [port2]);
   }
   return {
-    /** Sums since the last call. */
-    take(): Map<string, number> {
-      const out = new Map(sums);
-      sums.clear();
-      return out;
+    /**
+     * Waits until `name` has run and a beat has reported every pool member,
+     * then starts the window at the next beat: a beat bills the work done
+     * before it, so from there the sums hold only work whose runs are counted.
+     */
+    async settle(name: string): Promise<void> {
+      await until(
+        waiters,
+        () =>
+          (ticks.get(name) ?? 0) > 0 &&
+          members.every((m) => m.name === undefined || running.has(m.name)),
+      );
+      await until(waiters, (beat) => {
+        if (!beat) return false;
+        sums.clear();
+        ticks.clear();
+        return true;
+      });
+    },
+    /** Waits until `name` has run `runs` times in the window, then for the beat that bills the last run; returns the window's sums. */
+    async sumOver(name: string, runs: number): Promise<Map<string, number>> {
+      await until(waiters, () => (ticks.get(name) ?? 0) >= runs);
+      await until(waiters, (beat) => beat);
+      return new Map(sums);
     },
   };
 }
 
-const wait = (ms: number): Promise<void> =>
-  new Promise((r) => {
-    setTimeout(r, ms);
-  });
+/** Each wait is for a count of runs or beats; the limit only bounds a hang. */
+const limit = { timeout: 30_000 };
 
 describe('busy time in the beat', () => {
   for (const via of ['timeout', 'interval', 'raf', 'port'] as const) {
-    it(`bills a pool member's work from ${via} to it, not its neighbour`, async () => {
+    it(`bills a pool member's work from ${via} to it, not its neighbour`, limit, async () => {
       const w = start([
-        { name: 'heavy', config: { via, burnMs: 3 } },
+        { name: 'heavy', config: { via, burnMs: 3, tick: 'heavy' } },
+        // No tick: posting one costs time too, which would be billed to it.
         { name: 'light', config: { via, burnMs: 0 } },
       ]);
-      await wait(500);
-      w.take();
-      await wait(1500);
-      const sums = w.take();
+      await w.settle('heavy');
+      const sums = await w.sumOver('heavy', 120);
       const heavy = sums.get('heavy') ?? 0;
       const light = sums.get('light') ?? 0;
-      // At least 3 ms per run, every 10 ms or every frame: well over 100 ms in 1.5 s.
+      // 120 runs of at least 3 ms each, the spin's own clock: 360 ms or more,
+      // whatever the load.
       expect(heavy).toBeGreaterThan(100);
       expect(light).toBeLessThan(heavy / 10);
     });
   }
 
-  it("reports an own worker's busy time in idle", async () => {
-    const w = start([{ name: undefined, config: { via: 'interval', burnMs: 3 } }]);
-    await wait(500);
-    w.take();
-    await wait(1000);
-    expect(w.take().get('(own)') ?? 0).toBeGreaterThan(80);
+  it("reports an own worker's busy time in idle", limit, async () => {
+    const w = start([{ name: undefined, config: { via: 'interval', burnMs: 3, tick: 'own' } }]);
+    await w.settle('own');
+    // 40 runs of at least 3 ms each: 120 ms or more.
+    expect((await w.sumOver('own', 40)).get('(own)') ?? 0).toBeGreaterThan(80);
   });
 });
 
@@ -98,18 +147,24 @@ function pool() {
   workers.push(worker);
   const ticks = new Map<string, number>();
   const sums = new Map<string, number>();
+  /** The members the last beat reported, since the last `bye`. */
+  let reported = new Set<string>();
   const byes = new Map<string, () => void>();
+  const waiters = new Set<Waiter>();
   worker.addEventListener('message', (e: MessageEvent<unknown>) => {
     const d = e.data;
     if (typeof d !== 'object' || d === null) return;
-    const t: unknown = Reflect.get(d, 't');
-    if (t === 'tick') {
-      const name = String(Reflect.get(d, 'name'));
-      ticks.set(name, (ticks.get(name) ?? 0) + 1);
-    } else if (isBeat(d)) {
+    if (isTick(d)) ticks.set(d.name, (ticks.get(d.name) ?? 0) + 1);
+    else if (isBeat(d)) {
+      reported = new Set(Object.keys(d.p.members ?? {}));
       for (const [name, r] of Object.entries(d.p.members ?? {}))
         if (r.busyMs !== undefined) sums.set(name, (sums.get(name) ?? 0) + r.busyMs);
-    } else if (t === 'bye') byes.get(String(Reflect.get(d, 'isolate')))?.();
+    } else if (Reflect.get(d, 't') === 'bye') {
+      // A beat before the `bye` may still have reported the member that left.
+      reported = new Set();
+      byes.get(String(Reflect.get(d, 'isolate')))?.();
+    }
+    for (const w of waiters) if (w(isBeat(d))) waiters.delete(w);
   });
   return {
     init(name: string, config: unknown): void {
@@ -144,45 +199,68 @@ function pool() {
       return bye;
     },
     ticks: (name: string): number => ticks.get(name) ?? 0,
-    /** Busy time since the last call. */
-    take(): Map<string, number> {
-      const out = new Map(sums);
-      sums.clear();
-      return out;
+    /** Whether a beat since the last `bye` reported `name`: it runs. */
+    reported: (name: string): boolean => reported.has(name),
+    /** Waits until `ok` holds, checked after each message from the worker. */
+    until: (ok: () => boolean): Promise<void> => until(waiters, ok),
+    /** Waits for the next beat, then clears the busy time: from there the sums hold only later work. */
+    reset: (): Promise<void> =>
+      until(waiters, (beat) => {
+        if (!beat) return false;
+        sums.clear();
+        return true;
+      }),
+    /** Waits for the next beat, which bills the work done before it; returns the busy time since `reset`. */
+    async take(): Promise<Map<string, number>> {
+      await until(waiters, (beat) => beat);
+      return new Map(sums);
     },
   };
 }
 
 describe('a stopped pool member (ADR 0015, decision 9)', () => {
   for (const via of ['timeout', 'interval', 'raf', 'port'] as const) {
-    it(`never runs its ${via} callbacks again, while a neighbour keeps running`, async () => {
-      const p = pool();
-      p.init('gone', { via, burnMs: 1, tick: 'gone' });
-      p.init('stays', { via: 'interval', burnMs: 0, tick: 'stays' });
-      await wait(400);
-      expect(p.ticks('gone')).toBeGreaterThan(5);
-      await p.stop('gone');
-      const gone = p.ticks('gone');
-      const stays = p.ticks('stays');
-      await wait(500);
-      expect(p.ticks('gone')).toBe(gone);
-      expect(p.ticks('stays')).toBeGreaterThan(stays + 10);
-    });
+    // The neighbour's runs are the clock (#623): a loaded machine stretches
+    // timers, so a fixed wait held fewer runs of either.
+    it(
+      `never runs its ${via} callbacks again, while a neighbour keeps running`,
+      limit,
+      async () => {
+        const p = pool();
+        p.init('gone', { via, burnMs: 1, tick: 'gone' });
+        p.init('stays', { via: 'interval', burnMs: 0, tick: 'stays' });
+        await p.until(() => p.ticks('gone') > 5);
+        await p.stop('gone');
+        const gone = p.ticks('gone');
+        const stays = p.ticks('stays');
+        // 50 more runs of the neighbour, on the same worker: 500 ms or more of
+        // its 10 ms timers, many times the gap between the stopped member's runs.
+        await p.until(() => p.ticks('stays') >= stays + 50);
+        expect(p.ticks('gone')).toBe(gone);
+      },
+    );
   }
 
-  it('bills nothing of its old copy to a member restarted under the same name', async () => {
+  it('bills nothing of its old copy to a member restarted under the same name', limit, async () => {
     const p = pool();
-    // A neighbour, as a pool's worker usually has one.
-    p.init('other', { via: 'interval', burnMs: 0 });
-    p.init('task', { via: 'interval', burnMs: 3 });
-    await wait(400);
+    // A neighbour, as a pool's worker usually has one; its runs are the clock.
+    p.init('other', { via: 'interval', burnMs: 0, tick: 'other' });
+    p.init('task', { via: 'interval', burnMs: 3, tick: 'old' });
+    await p.until(() => p.ticks('old') > 5);
     await p.stop('task');
     // The same name again, with no work: only its own (near-zero) time counts.
+    // No tick: posting one costs time too, which would be billed to it.
     p.init('task', { via: 'interval', burnMs: 0 });
-    await wait(400);
-    p.take();
-    await wait(1000);
-    const got = p.take();
+    // `reported` was cleared at the old copy's `bye`, which the worker posts
+    // after taking it out of the beat: a beat that reports `task` now
+    // reports the new copy.
+    await p.until(() => p.reported('task'));
+    await p.reset();
+    // 100 runs of the neighbour, on the same 10 ms interval as the old copy:
+    // were the old copy still running, about as many runs of 3 ms, 300 ms.
+    const from = p.ticks('other');
+    await p.until(() => p.ticks('other') >= from + 100);
+    const got = await p.take();
     // The beat reports it again: it did restart.
     expect(got.has('task')).toBe(true);
     expect(got.get('task') ?? 0).toBeLessThan(30);

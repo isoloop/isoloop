@@ -121,7 +121,8 @@ for a value the bus can't store, `quota_exceeded` when storage is full,
 
 **Experimental.**
 
-A function that sends a request on `topic` and resolves with the first valid reply.
+A function that sends a request on `topic` and resolves with its reply. The first reply
+the bus receives settles the request.
 The function is stable while `topic` is the same.
 
 ```ts nocheck
@@ -200,12 +201,14 @@ The current value per key of `topic`, as a map from key to value. Records with n
 share the key `null`. It starts with the newest retained value of each key, then follows
 the keys that change; when several values arrive for a key between two renders, only the
 newest is shown. A key leaves the map when retention removes its newest record. Treat the
-map and its values as read-only.
+map and its values as read-only: in a pool its values are deep-frozen (and everywhere with
+the kernel's `dev: true`), so changing one throws in strict code; some values stay
+changeable (see the guide).
 
 Any number of components can watch the same topic, and one that mounts later shows the
 current map at once. The bus sends the next view only once the render showing this one
-has committed, so a component never gets values faster than it draws them. StrictMode's
-extra mount leaves one watch.
+has committed and the isolate's worker has reached its next frame, so a component gets
+about one view per frame of its worker at most. StrictMode's extra mount leaves one watch.
 
 ```ts nocheck
 function useWatch<Out>(topic: TopicRef<any, Out, any, any>): ReadonlyMap<string | null, Out>;

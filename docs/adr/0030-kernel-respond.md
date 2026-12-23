@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (2026-12-09), after the planning review of M9 Large-file editor's library rows (Q52, Q66 to Q81, Q85, Q87, Q88, Q92 and Q94, yes to all).
 - **Date:** 2026-12-09
+- **Amended:** 2026-12-10, a handler that fails after its `signal` aborted isn't logged (see [the amendment](#amended-a-failure-after-the-signal-aborted-isnt-logged-2026-12-10)).
 - **Amends:** [ADR 0018](0018-tools-for-agents.md#6-no_responder-at-once), decision 6: a host responder counts for `no_responder` (decision 5 here).
 - **Takes over:** [ADR 0022](0022-tauri.md#2-kernelrespond-the-host-answers-requestable-topics), decision 2, and answers its question 2: `kernel.respond` ships in `0.3.0`, ahead of M12 Tauri, which builds `exposeCommands` on it.
 - **Plan:** [M9 Large-file editor](../plans/m9-large-file-editor.md), decision 70, row L6. Ships in `0.3.0` as `@experimental` ([releases](../plans/roadmap.md#releases)).
@@ -76,7 +77,7 @@ Rules: `bus.respond-own-connection`, `bus.respond-crosses-main-thread`
 
 - **The host's own request to its own responder goes through the bus.** The record is appended with `req: { from: 'host', id, via }`, delivered to the responder's connection and answered there, so the schemas are checked, the record is in the log for inspection and taps, and timeouts and `via` work as for any request. It costs two trips to the bus worker per call.
 - **With several responders on a topic,** a host responder and isolates, every responder's handler runs on every request. The first reply the bus receives settles it, as for any request today: a valid one is the answer, and one that fails the `reply` schema answers the caller with `reply_invalid`. Later replies get `already_replied`. One responder per topic is the usual case, and the guide says what happens with several.
-- **A handler that throws or rejects** is logged with `console.error` and sends nothing. The caller times out, after 30 s by default for `kernel.request`. That's what an isolate's failing handler does today. A handler that can fail returns the failure as a value the `reply` schema allows, such as `{ ok: false, reason }`, and the guide shows it.
+- **A handler that throws or rejects** is logged with `console.error` and sends nothing. One that fails after its `signal` aborted isn't logged (see [the amendment](#amended-a-failure-after-the-signal-aborted-isnt-logged-2026-12-10)). The caller times out, after 30 s by default for `kernel.request`. That's what an isolate's failing handler does today. A handler that can fail returns the failure as a value the `reply` schema allows, such as `{ ok: false, reason }`, and the guide shows it.
 
 Rules: `bus.respond-host-request-through-bus`, `bus.respond-every-handler-runs`, `bus.respond-handler-throws`
 
@@ -135,6 +136,12 @@ Rules: `bus.respond-signal`
 - **The gap before the first commit is an accepted limit.** On a persistent requestable topic, a reattached subscription resumes from its commit only if it committed on the old bus, and from `latest` otherwise. If the bus dies before the respond connection's first commit reaches it, the requests already in the log aren't delivered to it again on the new bus. Their callers re-send them, but a persistent topic doesn't append a re-sent request again, so the responder never gets it and the caller times out. The window runs from `respond` until its first commit is handled, which is at most one commit interval after its first request settles. Closing it belongs in the broker, not in respond. (isoloop#663 is a different fault on the same path: an answer refused after a redelivery.)
 
 Rules: `bus.respond-from-latest`, `bus.respond-first-commit-gap`
+
+### Amended: a failure after the signal aborted isn't logged (2026-12-10)
+
+A handler that throws or rejects once its `signal` has aborted isn't logged. The signal aborts only when the reply can no longer be delivered (decision 9), so the host already drops what the handler returns, and it drops the failure the same way. A handler that passes `signal` to its work rejects on every `kernel.destroy()` and on every bus death, and logging each of those reported nothing the app can act on. The check is the signal, not the error's name: work that was aborted can fail with any error. A failure while the signal is live is logged as before, an `AbortError` from the handler's own controller included.
+
+Rules: `bus.respond-handler-throws`
 
 ## Consequences
 
