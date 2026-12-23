@@ -14,7 +14,7 @@
 
 ## Starting point
 
-The proof of concept is a single HTML file ([artifact "Four loops"](https://claude.ai/artifact/NsiL9uTHmWRFDYqjEbkATH)). Its parts map to the repo like this:
+The proof of concept is a single HTML file (artifact "Four loops"). Its parts map to the repo like this:
 
 | PoC part | Goes to |
 | --- | --- |

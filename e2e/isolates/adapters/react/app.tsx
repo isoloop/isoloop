@@ -4,7 +4,7 @@
  */
 import type { TopicRef } from '@isoloop/protocol';
 import { defineIsolate, useHost, usePublish, useRoute, useTopic, useWatch } from '@isoloop/react';
-import { useRef, useState, version } from 'react';
+import { useEffect, useRef, useState, version } from 'react';
 
 const notes: TopicRef<string> = { name: 'notes.v1', schema: { '~standard': {} } };
 
@@ -32,16 +32,36 @@ function Watched() {
 // Pacing (web#352): watches key `p` and counts the new values it renders, so
 // a burst of records on `p` shows how many views reached the component. (Its
 // parent re-renders on every record through useTopic, so renders alone don't.)
+// `useWatch` settles a view on its own thread's frames, so it also counts the
+// worker's frames from its first value to its newest.
 function Paced() {
   const v = useWatch(notes, { key: 'p' });
   const last = useRef<string | undefined>(undefined);
   const renders = useRef(0);
+  const frames = useRef(0);
+  /** Worker frames at the first value and at the newest. */
+  const span = useRef<{ first: number; last: number } | undefined>(undefined);
+  useEffect(() => {
+    let id = requestAnimationFrame(function tick() {
+      frames.current += 1;
+      id = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(id);
+  }, []);
   if (v !== last.current) {
     last.current = v;
     renders.current += 1;
+    if (v !== undefined) {
+      span.current ??= { first: frames.current, last: frames.current };
+      span.current.last = frames.current;
+    }
   }
   return (
-    <p className="paced" data-renders={renders.current}>
+    <p
+      className="paced"
+      data-renders={renders.current}
+      data-frames={span.current ? span.current.last - span.current.first : 0}
+    >
       {v ?? 'none'}
     </p>
   );

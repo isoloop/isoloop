@@ -169,4 +169,15 @@ describe('the busy ledger', () => {
     busy.end(second);
     expect(busy.of('a').life).toBe(null);
   });
+
+  it("clears a member's unreported busy time when its life ends", () => {
+    const c = clock();
+    const busy = createBusy(c.now);
+    const first = busy.begin('a');
+    busy.run(busy.of('a'), () => c.spend(5), undefined, []);
+    busy.end(first);
+    busy.begin('a');
+    // The old instance's time was never reported; the new one starts at zero.
+    expect(busy.take('a')).toBe(0);
+  });
 });

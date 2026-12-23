@@ -39,8 +39,8 @@
       "sources": [
         {
           "path": "packages/runtime/src/isolate/vanilla.ts",
-          "line": 204,
-          "end_line": 207,
+          "line": 224,
+          "end_line": 227,
           "label": "ctx.root is the render root",
           "anchor": "id: init.isolateId,"
         }

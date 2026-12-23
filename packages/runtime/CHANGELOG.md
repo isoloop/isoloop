@@ -1,5 +1,16 @@
 # @isoloop/runtime
 
+## 0.3.0-next.4
+
+### Patch Changes
+
+- bca2205: The docs for `bus.request`, `useRequest` and `kernel.request` now say that the first reply the bus receives settles the request, valid or not. They said the first valid reply wins, but a reply that fails the `reply` schema settles it too: the caller gets `reply_invalid`, and later replies get `already_replied`.
+- 91547b3: A cross-origin isolate module that loads and then throws while it evaluates no longer crashes with the CORS hint "(a cross-origin isolate needs CORS headers; see docs/guide/hosting.md)" after its error. The hint now follows only a failure to fetch the module, which the browser reports as a `TypeError` worded as a loader error, so the crash message shows the module's own error on its own. When a browser words a failed fetch in a way the runtime doesn't recognise, the crash message gives the browser's error without the hint.
+- 452715e: After a bus restart, an isolate no longer sends the new bus a reply to a record the old bus delivered. Such a reply named its request by offset, and a memory topic numbers its records from 0 again, so it could answer another request delivered to the same isolate at that offset, with no error. The bus client now drops it, both when the old bus never answered it and when a handler makes it after the restart, and `bus.reply` resolves for it with no error. A request delivered again is answered again by its handler.
+- Updated dependencies [6262d3e]
+  - @isoloop/protocol@0.3.0-next.4
+  - @isoloop/dom@0.3.0-next.4
+
 ## 0.3.0-next.3
 
 ### Patch Changes

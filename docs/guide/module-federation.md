@@ -98,7 +98,7 @@ kernel.spawn({ id: 'editor', src: 'mf:editor/Editor.isolate', surface: document.
 - **`entry`** is the URL of the remote's `remoteEntry.js`. A relative one is resolved against the document.
 - **`detail`** for `mf:` is the remote's entry URL, so the devtools panel shows where each isolate's code came from.
 
-A worker makes its federation instance on its first `mf:` load. A pool's members share it, so two members from one remote share one start-up of that remote.
+A worker makes its federation instance on its first `mf:` load. A pool's members share it, so two members from one remote share one start-up of that remote ([diagram: an `mf:` source loads](../diagrams/mf-load.html)).
 
 ## Build a remote
 

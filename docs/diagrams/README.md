@@ -1,8 +1,8 @@
 # Core diagrams
 
-How the Isoloop runtime is put together, for a developer evaluating it. Each diagram is an [Archify](https://github.com/tt-a1i/archify) candidate (`<name>.json`) and its rendered page (`<name>.html`). Both are committed, so nothing here needs Archify to build or view. The site (`isoloop/web`, ADR 0002, decision 6) fetches this folder at a sha on `main` and shows the pages on its "how it works" page.
+How the Isoloop runtime is put together, for a developer evaluating it. Each diagram is an [Archify](https://github.com/tt-a1i/archify) candidate (`<name>.json`) and its rendered page (`<name>.html`). Both are committed, so nothing here needs Archify to build or view. The site (`isoloop/web`, ADR 0002, decision 6) fetches this folder at a sha on `main` and shows diagrams 1 to 8 on its "how it works" page.
 
-Each page was rendered at the commit in its JSON's `meta.repository.revision`, and its cited sources link to the code there: `f825ffb` for the first seven, `9c9b968` for `rendering`. The JSON's citations follow main (below), so their lines can differ from what a page links to until it's rendered again.
+Each page was rendered at the commit in its JSON's `meta.repository.revision`, and its cited sources link to the code there: `f825ffb` for the first seven, `9c9b968` for `rendering`, and `452715e` for `mf-load`. The JSON's citations follow main (below), so their lines can differ from what a page links to until it's rendered again.
 
 | Order | File | What it shows |
 | --- | --- | --- |
@@ -14,6 +14,7 @@ Each page was rendered at the commit in its JSON's `meta.repository.revision`, a
 | 6 | `restart-own-worker` | An own worker crashes and restarts; a subscription with `from: 'committed'` replays from its committed offset |
 | 7 | `restart-pool` | A member restarts alone after its own error, or the whole pool restarts after a worker failure |
 | 8 | `bus-crash-reattach` | The bus worker crashes, a new one starts, and the isolates reattach |
+| 9 | `mf-load` | An `mf:` source loads: the kernel reads the scheme, a worker imports the loader entry and starts its federation instance, and a second pool member reuses both |
 
 Each page takes `?theme=light|dark`, which wins over the viewer's saved choice and the system setting.
 
@@ -24,6 +25,7 @@ Each page takes `?theme=light|dark`, which wins over the viewer's saved choice a
 - **Lifecycle states:** the lifecycle diagram's states are exactly the supervisor's `IsolateState`. The list in the test is a `Record<IsolateState, true>`, so `tsc` fails if a state is added or removed in the code without updating it.
 - **Timings and limits:** the lifecycle and pool-restart labels match `DEFAULT_SUPERVISOR_CONFIG` (blocked after, killed after, restarts within the window). The bus diagram's commit label matches `DEFAULT_COMMIT_INTERVAL_MS`.
 - **Rendering:** the frame budget on the compositor's card and in the "A frame" card matches `DEFAULT_FRAME_BUDGET_MS`, and the "Events back" card lists exactly `FORWARDED_EVENTS`, in order.
+- **mf load:** the shown src reads as a scheme src, its remote and expose labels are what the loader splits it into, and the init fields are exactly InitSource's.
 - **Placement:** the field the placement diagram names is the manifest's `pool`. In the placement and topology diagrams, a pool region is one thread, an own-worker region has one thread per isolate, and each region's isolate count matches its cards.
 - **Sources:** citations follow main. Each one carries `anchor`, the text of its first cited line that occurs once in its file (`anchor_offset` lines into the range when that isn't its first line), and the test fails when that text isn't on its line.
   - **After moving or editing cited code,** run `node docs/diagrams/anchors.ts --fix`. It finds each citation again: a moved file by its name in the same package (ADR 0021 keeps file names on a move), then the anchor's one line in it.
@@ -35,7 +37,7 @@ It doesn't check layout, wording or arrows. When the code changes what a diagram
 
 Archify isn't part of this repo's toolchain. To re-render after editing a JSON:
 
-1. Install the Archify skill or CLI, and set each changed diagram's `meta.repository.revision` to the main commit you render from, so its page links to the lines its citations name.
+1. Install the Archify skill or CLI, and set each changed diagram's `meta.repository.revision` to the main commit you render from, so its page links to the lines its citations name. Archify's schema has no `anchor` or `anchor_offset`, so render from a copy of the JSON without them.
 2. From the repo root, for each changed diagram, run:
 
    ```bash

@@ -59,10 +59,10 @@ M4e has no demo or write-up of its own, unlike the other epics (plans [conventio
    - a line cap (Q21)
    - a custom oxlint plugin (Q14)
 8. **Execution** (Q13, Q24, Q29):
-   - One Opus fork works through the tasks in order.
+   - The tasks are done one at a time, in order.
    - The ADR, this plan, the API check (task 5), bus's internals (task 13) and the guide (task 15) go to the maintainer.
    - The rest merge on green.
-   - The move script is a one-off in the fork and stays out of the repo.
+   - The move script is a one-off and stays out of the repo.
 9. **The release** (Q23): `0.1.0-next.11` once the tasks are done, then the site's pin. With it, the guide joins `docs.json` and the feature proofs move to the new paths.
 
 ## Tasks

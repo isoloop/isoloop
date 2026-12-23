@@ -185,7 +185,7 @@ A migration that `map` can't express (joining topics, calling a server) is a hea
 
 ## Request and reply
 
-Request and reply are `@experimental` in 0.1. A topic with a `reply` schema is **requestable**. The request is an ordinary record on the topic, and the reply goes straight back to the caller, outside the log. `ReplyInputOf` and `ReplyOutputOf` give the reply's two types.
+Request and reply are `@experimental`. A topic with a `reply` schema is **requestable**. The request is an ordinary record on the topic, and the reply goes straight back to the caller, outside the log. `ReplyInputOf` and `ReplyOutputOf` give the reply's two types.
 
 ```ts
 import { defineIsolate } from '@isoloop/runtime';

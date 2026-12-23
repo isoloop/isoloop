@@ -1,5 +1,11 @@
 # @isoloop/protocol
 
+## 0.3.0-next.4
+
+### Patch Changes
+
+- 6262d3e: The `no_responder` doc comment now counts a responder on the host (`kernel.respond` in `@isoloop/host`): the code means the topic has neither a host responder nor a live isolate that could answer it.
+
 ## 0.3.0-next.3
 
 No changes in this release.
