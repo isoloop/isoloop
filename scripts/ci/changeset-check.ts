@@ -133,9 +133,9 @@ export function namedMigrations(text: string): string[] {
 
 /**
  * An error when a pending changeset is `breaking:` and the PR adds no codemod
- * fixtures for it. On a PR labelled `codemod-shipped`, a removal passes without
- * them when its changeset names an earlier release's codemod that the base
- * branch has and the PR keeps.
+ * fixtures for it. On a PR labelled `codemod-shipped`, which holds only the
+ * removal, fixtures don't count: every `breaking:` changeset names an earlier
+ * release's codemod that the base branch has and the PR keeps.
  */
 export function codemodProblem(
   version: string,
@@ -164,8 +164,7 @@ export function codemodProblem(
         return olderRelease(release, target) && step.base !== undefined && step.head !== undefined;
       });
     const uncovered = pending.filter((c) => !covered(c.text)).map((c) => c.path);
-    // With fixtures too, they cover the other breaking changes: one named codemod is enough.
-    if (uncovered.length === 0 || (has && uncovered.length < pending.length)) return undefined;
+    if (uncovered.length === 0) return undefined;
     return (
       `The PR is labelled \`${SHIPPED_LABEL}\`, but ${uncovered.join(', ')} doesn't name a codemod from a release before ${target}. ` +
       `Give the command that runs it, such as \`npx isoloop@latest migrate <version>\`, ` +

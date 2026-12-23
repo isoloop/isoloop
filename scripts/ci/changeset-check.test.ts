@@ -231,18 +231,19 @@ describe('a removal whose codemod shipped in an earlier release', () => {
     expect(result.error).not.toContain(file);
   });
 
-  it('still wants one named codemod when the PR also adds fixtures', () => {
+  it("fails a removal mixed with another breaking change, whose fixtures don't count", () => {
     const other = '.changeset/other.md';
     const fixture = 'packages/cli/src/migrate/0.3/fixtures/other.before.ts';
-    const more = [...changes, { status: 'A', path: other }, { status: 'A', path: fixture }];
-    const head = { [step]: 'step', [other]: changesetWith('breaking: something else.') };
-    const named = repo({ [step]: 'step' }, { ...head, [file]: good });
-    const unnamed = repo(
+    const mixed = [...changes, { status: 'A', path: other }, { status: 'A', path: fixture }];
+    const read = repo(
       { [step]: 'step' },
-      { ...head, [file]: changesetWith('breaking: removed.') },
+      { [step]: 'step', [file]: good, [other]: changesetWith('breaking: something else.') },
     );
-    expect(decide({ version: at, labels, changes: more, read: named }).ok).toBe(true);
-    expect(decide({ version: at, labels, changes: more, read: unnamed }).ok).toBe(false);
+    const result = decide({ version: at, labels, changes: mixed, read });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toContain(other);
+    expect(result.error).not.toContain(file);
   });
 
   it('reads the release from the command', () => {
