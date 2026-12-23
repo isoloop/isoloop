@@ -96,7 +96,7 @@ Rules: `derive.devtools-row`
 ## To grill
 
 1. **M16's release** is [ADR 0025](0025-native-runtimes.md)'s question 1. This ADR runs in the browser and doesn't wait on it. Is that split right, or should the plan format be grilled with ADR 0025, so it fits a native engine from the start?
-2. **M15's slot.** The TypeScript engine needs only the bus. `0.3.0`, `0.4.0` or later?
+2. **M15's slot.** The TypeScript engine needs only the bus. `0.3.0`, `0.4.0` or later? *(Answered 2026-11-30: `0.4.0`, next to M5, in the [releases table](../plans/roadmap.md#releases).)*
 3. **Join in v1?** A join over two topics needs keyed state and a window per side.
 4. **Incremental or windowed recompute** for v1. Incremental aggregation over windows with late records is hard; windowed recompute may be enough.
 5. **Build or wrap the Rust engine:** DataFusion, Polars, DuckDB-wasm or our own. The spike starts with DataFusion. Wrapping one sits behind our own engine interface and conformance suite either way.
