@@ -4,7 +4,7 @@
 
 **Done when:** WebMCP has shipped in at least one engine, `@isoloop/webmcp` matches the shipped API, its tests run on the shipped browser without a flag, and its `@experimental` tag is dropped.
 
-**Depends on:** [M4a](m4a-agents.md), which ships `@isoloop/webmcp` in 0.1. No longer after [M6](m6-adapters.md): it needs nothing from the adapters. Waits for WebMCP to ship; its slot is in the [releases table](roadmap.md#releases).
+**Depends on:** [M4a](m4a-agents.md), which ships `@isoloop/webmcp` in 0.1. No longer after [M6](m6-adapters.md): it needs nothing from the adapters. Waits for WebMCP to ship, so it has no slot: it ships in the first minor from `0.6.0` to `1.0.0` after WebMCP ships in a browser without a flag, and if it hasn't by then, `@isoloop/webmcp` stays `@experimental` through 1.0 (the [releases table](roadmap.md#releases)).
 
 **Changed 2026-11-17:** this was a spike asking whether isolates should expose tools to browser agents through WebMCP. The [grilling](../investigations/ai-enablers.md) moved the tool surface and a first WebMCP transport into 0.1 as M4a, which answers the spike's questions:
 - whether the contract, the opt-in and the request timeout are enough: yes, through ADR 0018;
@@ -27,7 +27,7 @@
 5. **A conformance test against the polyfill:** one browser test file, separate from the unit tests, that installs `@w3c/webmcp-polyfill` once and runs `connectWebMCP` through `getTools()` and `executeTool()`. The unit tests keep their fakes, because the polyfill can't be uninstalled between tests.
 6. **Other engines** as they arrive: following Firefox's prefs was decided on 2026-11-19 (ADR 0018, decision 8) and arrives with isoloop#267 and its `firefox-webmcp` project; then Safari.
 7. **How errors reach the agent:** Chromium shows only "Tool execution failed", with the `BusError` in the page's console; Firefox passes the message on. Follow it until the browsers agree.
-8. **Drop `@experimental`** in the release after WebMCP ships.
+8. **Drop `@experimental`** in the first minor from `0.6.0` to `1.0.0` after WebMCP ships without a flag.
 
 ## Open risks
 

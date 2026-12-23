@@ -5,7 +5,7 @@
     "status": "proposed",
     "experimental": true,
     "related": ["derive.plan-is-data"],
-    "target": "0.3.0",
+    "target": "0.4.0",
     "keywords": ["schemas"],
     "events": [
       {
@@ -21,7 +21,7 @@
     "statement": "A plan is a serialisable tree of operators, not code. v1's operators are filter, map, window, groupBy and aggregate.",
     "status": "proposed",
     "experimental": true,
-    "target": "0.3.0",
+    "target": "0.4.0",
     "events": [
       {
         "type": "proposed",
@@ -37,7 +37,7 @@
     "status": "proposed",
     "experimental": true,
     "related": ["derive.placement"],
-    "target": "0.3.0",
+    "target": "0.4.0",
     "events": [
       {
         "type": "proposed",
@@ -52,7 +52,7 @@
     "statement": "A light derive isolate shares a `derive` pool and a heavy one gets its own worker, set per topic.",
     "status": "proposed",
     "experimental": true,
-    "target": "0.3.0",
+    "target": "0.4.0",
     "keywords": ["own-stack", "placement", "pools"],
     "events": [
       {
@@ -68,7 +68,7 @@
     "statement": "A blocked or crashed derive isolate is restarted by the supervisor and resumes from its committed offset on each source, while the bus and other topics keep running.",
     "status": "proposed",
     "experimental": true,
-    "target": "0.3.0",
+    "target": "0.4.0",
     "keywords": ["replay", "blocked-worker", "commits", "restart"],
     "events": [
       {
@@ -84,7 +84,7 @@
     "statement": "Subscribing to or watching a derived topic needs the subscribe grant on it and on every one of its sources, checked at subscribe time.",
     "status": "proposed",
     "experimental": true,
-    "target": "0.3.0",
+    "target": "0.4.0",
     "keywords": ["grants"],
     "events": [
       {
@@ -101,7 +101,7 @@
     "status": "proposed",
     "experimental": true,
     "related": ["derive.wasm-engine"],
-    "target": "0.3.0",
+    "target": "0.4.0",
     "keywords": ["toolchain"],
     "events": [
       {
@@ -117,7 +117,7 @@
     "statement": "A Rust engine compiled to WASM runs behind the same interface, and ships only if it does better than the TypeScript engine on the M13 benchmark gate.",
     "status": "proposed",
     "experimental": true,
-    "target": "0.3.0",
+    "target": "0.4.0",
     "keywords": ["measurement", "toolchain"],
     "events": [
       {
@@ -133,7 +133,7 @@
     "statement": "Devtools shows a row per derived topic, with its plan, its lag behind each source and its engine, and lists derive isolates as the kernel's.",
     "status": "proposed",
     "experimental": true,
-    "target": "0.3.0",
+    "target": "0.4.0",
     "keywords": ["observability"],
     "events": [
       {
