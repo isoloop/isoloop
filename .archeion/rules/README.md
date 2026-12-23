@@ -830,6 +830,7 @@ History:
 - 2026-12-09 · decided · [ADR 0030 · 4. Requests take the bus's usual path](../../docs/adr/0030-kernel-respond.md#4-requests-take-the-buss-usual-path) · The protocol has no error reply and an isolate's failing handler behaves the same; an app returns a failure as a value its `reply` schema allows.
 - 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 - 2026-12-10 · amended · [ADR 0030 · Amended: a failure after the signal aborted isn't logged (2026-12-10)](../../docs/adr/0030-kernel-respond.md#amended-a-failure-after-the-signal-aborted-isnt-logged-2026-12-10) · After the abort the reply is dropped whatever the handler does, so the log reported nothing the app can act on. Before: A `kernel.respond` handler that throws or rejects is logged with `console.error` and sends no reply, so its caller times out.
+- 2026-12-23 · built · [#745](https://github.com/isoloop/isoloop/issues/745) · The controller checks the handler's `signal` before it logs.
 
 ### `bus.host-responder-counts`
 

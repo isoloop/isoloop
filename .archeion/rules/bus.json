@@ -369,6 +369,12 @@
         "ref": "adr/0030#amended-a-failure-after-the-signal-aborted-isnt-logged-2026-12-10",
         "why": "After the abort the reply is dropped whatever the handler does, so the log reported nothing the app can act on.",
         "prev": "A `kernel.respond` handler that throws or rejects is logged with `console.error` and sends no reply, so its caller times out."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-23",
+        "ref": "#745",
+        "why": "The controller checks the handler's `signal` before it logs."
       }
     ]
   },
