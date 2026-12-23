@@ -13,6 +13,8 @@ const TOPIC = 'respond.page.v1';
 /** The stand-in bus confirms a subscribe to these topics only when a test releases them. */
 const HELD = 'respond.saved.v1';
 const HELD_TOO = 'respond.tool.v1';
+/** The stand-in bus refuses a subscribe to this topic, when a test releases it. */
+const REFUSED = 'respond.refused.v1';
 
 const scriptedBus = URL.createObjectURL(
   new Blob(
@@ -33,6 +35,7 @@ const scriptedBus = URL.createObjectURL(
             const answer = () => port.postMessage({ v: 1, t: 'result', re: d.id, p: { ok: true, value: null } });
             if (d.id === undefined) return;
             if (d.t === 'subscribe' && ${JSON.stringify([HELD, HELD_TOO])}.includes(d.p.topic)) held.push(answer);
+            else if (d.t === 'subscribe' && d.p.topic === ${JSON.stringify(REFUSED)}) held.push(() => port.postMessage({ v: 1, t: 'result', re: d.id, p: { ok: false, error: { code: 'forbidden', message: 'refused: subscribe' } } }));
             else if (d.t === 'reply' && refuse) port.postMessage({ v: 1, t: 'result', re: d.id, p: { ok: false, error: { code: refuse, message: 'refused: ' + refuse } } });
             else if (d.t === 'reply' && holdReplies) held.push(answer);
             else answer();
@@ -567,6 +570,46 @@ describe('BusController.respond', () => {
     await tick();
     expect(requests(HELD)).toBe(2);
     pending.cancel();
+  });
+
+  it('off() before the subscribe is confirmed sends the held requests, once', async () => {
+    const { c, log, release } = await setup();
+    const requests = (): number =>
+      log.filter((l) => l.t === 'request' && l.p?.topic === HELD).length;
+    const off = c.respond(HELD, () => ({ n: 0, by: 'host' }));
+    await vi.waitUntil(() => log.some((l) => l.t === 'subscribe' && l.p?.topic === HELD));
+    void c.request(HELD, undefined, { n: 1 }, { timeoutMs: 5000 }).result;
+    void c.request(HELD, undefined, { n: 2 }, { timeoutMs: 5000 }).result;
+    await tick();
+    expect(requests()).toBe(0);
+    off();
+    await vi.waitUntil(() => requests() === 2);
+    // The bus's late answer to the subscribe sends nothing again.
+    release();
+    await tick();
+    expect(requests()).toBe(2);
+  });
+
+  it('a failed subscribe is logged and sends the held requests', async () => {
+    const { c, log, release } = await setup();
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const requests = (): number =>
+      log.filter((l) => l.t === 'request' && l.p?.topic === REFUSED).length;
+    c.respond(REFUSED, () => ({ n: 0, by: 'host' }));
+    await vi.waitUntil(() => log.some((l) => l.t === 'subscribe' && l.p?.topic === REFUSED));
+    void c.request(REFUSED, undefined, { n: 1 }, { timeoutMs: 5000 }).result;
+    await tick();
+    expect(requests()).toBe(0);
+    expect(error).not.toHaveBeenCalled();
+    release();
+    await vi.waitUntil(() => requests() === 1);
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalledWith(
+      `[isoloop] kernel.respond could not subscribe to ${REFUSED}: refused: subscribe`,
+    );
+    // Nothing waits any more: the next request goes out at once.
+    void c.request(REFUSED, undefined, { n: 2 }, { timeoutMs: 5000 }).result;
+    await vi.waitUntil(() => requests() === 2);
   });
 
   it('after a bus crash, sends none of the commits the old bus never got', async () => {
