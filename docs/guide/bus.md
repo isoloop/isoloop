@@ -17,7 +17,7 @@ To declare topics and schemas, see [contracts and grants](contracts.md). To give
 
 ## Where the bus runs
 
-The kernel starts the bus worker before any isolate. Each isolate gets a `MessageChannel` of its own to it, so records go from an isolate's worker to the bus worker and on to the subscribers' workers without passing through the main thread. The records that do reach the main thread are the host's own: `kernel.publish`, `kernel.subscribe`, `kernel.request` and `kernel.respond`.
+The kernel starts the bus worker before any isolate. Each isolate gets a `MessageChannel` of its own to it, so records go from an isolate's worker to the bus worker and on to the subscribers' workers without passing through the main thread. The records that do reach the main thread are the host's own: `kernel.publish`, `kernel.subscribe`, `kernel.request` and `kernel.respond`. So do the views of a `kernel.watch`: the newest value of each key it watches, built in the bus worker from the topic's records.
 
 The bus worker runs only Isoloop's code, never an isolate's. It checks each publish against the isolate's **grants**, the topic's schema and size limit, and appends the validated output to the topic's log ([diagram: a record through the bus](../diagrams/bus-publish.html)).
 
@@ -252,7 +252,7 @@ export const cart = topic('cart.items.v1', {
 | A page reload or a closed tab | Lost | Kept |
 | A discarded tab | Lost | Kept |
 | When `publish` resolves | At once | Once the record's batch is on disk (batches go out every 5 ms or 256 records) |
-| What a value must be | Anything the schema produces and structured clone accepts | Data the bus's codec can write: no functions, DOM nodes or class instances, or `publish` rejects with `not_encodable` |
+| What a value must be | Anything the schema produces and structured clone accepts | Data the bus's codec can write: plain data, `Date`, `Map`, `Set`, `ArrayBuffer`, typed arrays and `DataView`. `publish` rejects anything else, such as a `Blob`, with `not_encodable` |
 
 On disk, retention and compaction apply as in memory. A persistent topic keeps its recent records in memory, about 8 MiB, and reads older ones back from disk when a subscription needs them, so it can hold more than fits in memory. When the page freezes or goes away, the kernel asks the bus to write what it has pending at once ([hosting](hosting.md#persistent-topics-and-a-discarded-tab)).
 
@@ -270,7 +270,7 @@ A persistent topic that the contracts no longer list stays on disk, reported by 
 
 ## Consumer groups
 
-Consumer groups are `@experimental` in 0.1: `group`, `autoCommit` and `ctx.bus.commit` may change before 1.0.
+Consumer groups are `@experimental`: `group`, `autoCommit` and `ctx.bus.commit` may change before 1.0.
 
 By default every subscribing isolate gets every record. Give subscriptions the same `group` and the topic's records are shared out: each goes to one member.
 
@@ -309,7 +309,7 @@ export default defineIsolate({
 
 ## Request and reply
 
-Request and reply are `@experimental` in 0.1: `ctx.bus.request`, `ctx.bus.reply`, a topic's `reply` schema and `useRequest` may change before 1.0.
+Request and reply are `@experimental`: `ctx.bus.request`, `ctx.bus.reply`, a topic's `reply` schema and `useRequest` may change before 1.0.
 
 A topic with a `reply` schema can be requested. The requester sends a value and waits for one answer. The request is appended to the topic like a publish, with `req` set on the record; the reply goes straight back to the requester and isn't stored in a log.
 
@@ -467,9 +467,10 @@ If the new bus crashes while it loads, or within 2 s of becoming ready, twice in
 - **Memory topics are lost** on a reload, a discarded tab and a bus restart.
 - **Retention drops records.** A subscription that falls behind, a request that waits too long, and a late reader all miss what retention removed. `onGap` reports it.
 - **A compacted topic keeps keyless records forever.**
+- **A retained record keeps its `Blob` or `File` alive.** The size estimate counts a `Blob` or `File` as a few bytes, whatever its size, so `maxRecordBytes` doesn't limit it. The bus holds the record until retention removes it, so on a topic that keeps many records every file published stays in memory until then. On a topic that carries files, use `last-n` with a small `n`: with `{ kind: 'last-n', n: 1 }`, the bus drops the previous file when a new one arrives. A persistent topic can't carry a `Blob` or `File`: the codec doesn't write them, and `publish` rejects with `not_encodable`.
 - **Order is per topic.** There's no order across topics. In a group, order holds per key while membership is stable.
 - **One subscription per topic per isolate.** A second `subscribe` replaces the first; with `dev: true` the bus warns in the console. `useTopic` shares one subscription, so this applies to `ctx.bus.subscribe`, including one beside a `useTopic` on the same topic.
-- **Values are structured data.** Functions, DOM nodes and class instances don't cross the bus, and the size limit is a rough estimate.
+- **Values are structured data.** A value is copied with structured clone on its way to the bus and again to each subscriber. On a memory topic a `Blob`, `File`, `Date`, `Map`, `Set` or typed array arrives as the same type. An instance of your own class arrives as a plain object holding its data, without its class or methods. A function or a DOM node can't be copied, so the bus never receives the record: don't publish one. With `dev: true`, a schema whose output can't be copied rejects the publish with `not_encodable`. A persistent topic is stricter: plain data, `Date`, `Map`, `Set`, `ArrayBuffer`, typed arrays and `DataView` only, and `publish` rejects anything else, a `Blob` or a view on a `SharedArrayBuffer` included, with `not_encodable`. The size limit is a rough estimate.
 - **Records on a busy stream wait up to a window.** About 4 ms in browsers, set by `bus.delivery`; see [how records are grouped into deliveries](#how-records-are-grouped-into-deliveries).
 - **1,000 calls waiting.** Past it, `publish` and `request` reject with `bus_unavailable`; see [publishing many records at once](#publishing-many-records-at-once).
 - **A restart limit.** Past the bus's [restart limit](#when-the-bus-worker-crashes) (by default, a 4th crash unless it ran 60 s or more before one of them), the bus is down for good until the page reloads.

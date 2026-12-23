@@ -96,7 +96,9 @@ for (const [fw, major] of MAJORS)
         const N = 300;
         // Records spaced by a macrotask each, faster than frames: a watcher
         // conflates them, so it should render about once per frame, not once
-        // per record.
+        // per record. Page frames are only reported: useWatch settles views on
+        // its worker's frames, which the fixture counts, and those keep their
+        // rate when the page's main thread is busy.
         const frames = await page.evaluate(async (n) => {
           let ticks = 0;
           let on = true;
@@ -115,12 +117,19 @@ for (const [fw, major] of MAJORS)
           return ticks;
         }, N);
         await expect(el(page, 'paced')).toHaveText(String(N));
-        const renders = Number(await el(page, 'paced').getAttribute('data-renders'));
-        // About one new value per frame the burst spanned, plus a few for the
-        // first and last views; never about one per record.
-        expect(renders, `renders ${renders}, frames ${frames}, records ${N}`).toBeLessThanOrEqual(
-          frames + 5,
-        );
+        // Both come from the render that showed the last value.
+        const paced = el(page, 'paced');
+        const renders = Number(await paced.getAttribute('data-renders'));
+        const workerFrames = Number(await paced.getAttribute('data-frames'));
+        const figures = `renders ${renders}, worker frames ${workerFrames}, page frames ${frames}, records ${N}`;
+        test.info().annotations.push({ type: 'pacing', description: figures });
+        // About one new value per worker frame from the first value to the
+        // last, plus a few for the first and last views; never about one per
+        // record.
+        expect(renders, figures).toBeLessThanOrEqual(workerFrames + 5);
+        // And not one per commit interval: a burst held to that renders a
+        // handful of times over many frames (#601).
+        expect(renders, figures).toBeGreaterThanOrEqual(workerFrames / 2);
       });
 
       test('host-owned inputs keep what the user types', async ({ page }) => {

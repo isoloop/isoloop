@@ -53,6 +53,8 @@ export type Report = {
   /** Offsets delivered per topic, in order, and how many deliveries carried a gap. */
   offsets: Record<string, number[]>;
   gaps: number;
+  /** The last value a watch got, from the watch-pace fixture. */
+  last?: unknown;
 };
 
 export const report: Topic<Report> = {
@@ -68,7 +70,14 @@ export const small: Topic<number> = {
   retention: { kind: 'last-n', n: 3 },
 };
 
-const topics = [count, notes, report, small, saved];
+/** Object values per key, for the pool hub's freeze (ADR 0023, point 40). */
+export const items: Topic<{ n: number; m?: Map<string, { y: number }> }> = {
+  name: 'items.v1',
+  schema: schema((v): v is { n: number } => typeof v === 'object' && v !== null && 'n' in v),
+  retention: { kind: 'compacted' },
+};
+
+const topics = [count, notes, report, small, saved, items];
 
 const list: {
   '~isoloop': 'contracts';

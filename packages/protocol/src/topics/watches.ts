@@ -11,8 +11,13 @@
  *   with `more` are applied and wait, and `onView` runs once, after the part
  *   without it (points 13 and 18).
  * - Once every local `onView` has settled, the view's `seen` goes out: at once
- *   when the view came less than one commit interval after the one before (a
- *   burst), otherwise in the next `commits` (points 21 and 22).
+ *   when the view is a burst, otherwise in the next `commits` (points 21 and
+ *   22). A view is a burst when it came less than one commit interval after
+ *   the one before, or less than one frame (`FRAME_MS`, 16 ms, or the commit
+ *   interval if that is shorter) after the topic's last `seen` went out: the
+ *   bus had it waiting for that `seen`. A view exactly 16 ms after it isn't
+ *   one. Without the second test, a burst whose second view came one interval
+ *   late stayed at one view per interval to its end.
  * - A change in the union of keys sends a new `watch`, with `have`. The bus
  *   numbers the new watch's views from 1 again, so the topic's `seen` not yet
  *   sent is dropped first, and views of the replaced watch still on their
@@ -53,10 +58,17 @@ export type WatchOptions = {
 /**
  * Called with each view of a watched topic: `view` holds the current value
  * per key the watch reads, `changed` the keys added, updated or cleared since
- * the last call. Treat both as read-only; with the kernel's `dev: true` the
- * values are frozen deeply, so a change throws in strict code (typed arrays,
- * `ArrayBuffer`, `Map`, `Set` and `Date` can still change). The next view
- * waits until this returns, or until its promise settles. @experimental
+ * the last call. Treat both as read-only; with the kernel's `dev: true`, and
+ * always in a pool, the values are frozen deeply, so a change throws in
+ * strict code. Only plain
+ * objects and arrays are frozen, including the plain objects and arrays a
+ * `Map` or `Set` holds, keys included: the `Map` or `Set` itself still changes
+ * through `set`, `add`, `delete` and `clear`. Typed arrays, `ArrayBuffer`, `Date`, `RegExp` and other
+ * objects are not frozen, nor is an `Error`: what its `cause` holds is frozen
+ * only if the value also reaches it through a plain object, an array, a `Map`
+ * or a `Set`. The next view waits until this returns, or until its promise
+ * settles.
+ * @experimental
  */
 export type OnView<Out> = (
   view: ReadonlyMap<string | null, Out>,
@@ -73,6 +85,11 @@ export type WatchMember = object | string | number;
 export const MEMBER_DEADLINE_MS = 100;
 /** How long a member's keys stay in the union after it leaves. @internal */
 export const LEAVE_GRACE_MS = 5_000;
+/**
+ * A view less than this many ms after the topic's last `seen` went out is a
+ * burst: the bus had it waiting. One frame; capped at the commit interval.
+ */
+const FRAME_MS = 16;
 
 type Local = {
   keys: ReadonlySet<WatchKey> | undefined;
@@ -131,7 +148,11 @@ type Watched = {
   queue: Item[];
   running: boolean;
   lastViewAt: number | undefined;
+  /** When the topic's last `seen` went out, for the burst rule. */
+  seenAt: number | undefined;
   rewatchQueued: boolean;
+  /** Joins sent and not answered yet: the topic stays while one may still add a local. */
+  pending: number;
 };
 
 /**
@@ -156,7 +177,11 @@ export type WatchesOptions = {
   now: () => number;
   /** An error, with the member it belongs to; no member for the implicit one or the whole connection. */
   onError: (err: unknown, member?: WatchMember) => void;
-  /** `KernelConfig.bus.commitIntervalMs`: a view less than this after the one before is a burst. */
+  /**
+   * `KernelConfig.bus.commitIntervalMs`: a view less than this after the one
+   * before is a burst, as is one less than a frame (16 ms, or this interval
+   * if shorter) after the topic's last `seen` went out.
+   */
   intervalMs: number;
   /** Sends pending commits and `seen` now: the burst rule. */
   flushNow: () => void;
@@ -193,6 +218,8 @@ export type Watches = {
    * (not when it's suspended).
    */
   endMember(member: WatchMember, opts: { leave: boolean }): void;
+  /** Whether a member has a local watch on any topic: an error for the connection as a whole goes to those (point 43). */
+  watching(member: WatchMember): boolean;
   receive(msg: Extract<BusToIsolate, { t: 'view' }>): void;
   /** A bus restart: every topic is watched again on the new port, with `have`. */
   reattach(): void;
@@ -205,6 +232,11 @@ export function createWatches(o: WatchesOptions): Watches {
   const topics = new Map<string, Watched>();
   /** The highest settled view per topic, not yet sent. */
   const seen = new Map<string, number>();
+  /**
+   * Each member's joins not answered yet: ending the member cancels them,
+   * with whether a late acceptance is taken back with `leave`.
+   */
+  const pendingOf = new Map<WatchMember, Set<(leave: boolean) => void>>();
 
   const unionOf = (w: Watched): ReadonlySet<WatchKey> | undefined => {
     const union = new Set<WatchKey>();
@@ -229,6 +261,9 @@ export function createWatches(o: WatchesOptions): Watches {
     // The new watch numbers its views from 1 again: a `seen` still pending
     // could confirm the wrong one.
     seen.delete(w.topic);
+    // The burst clocks (`lastViewAt`, `seenAt`) belong to the topic on this
+    // port, not to one `watch`: they stay, so a burst keeps its pace while
+    // the keys change. Only `reattach`, a new port, clears them.
     const p: Extract<IsolateToBus, { t: 'watch' }>['p'] = { topic: w.topic };
     if (union) p.keys = [...union];
     if (w.values.size > 0) p.have = [...w.values].map(([k, v]) => [k, v.version]);
@@ -430,7 +465,7 @@ export function createWatches(o: WatchesOptions): Watches {
 
   /** The topic has no watch left: it's dropped, and the bus told. */
   const dropTopic = (w: Watched): void => {
-    if (topics.get(w.topic) !== w) return;
+    if (topics.get(w.topic) !== w || w.pending > 0) return;
     topics.delete(w.topic);
     seen.delete(w.topic);
     if (w.gen > 0) o.send({ v: 1, t: 'unwatch', p: { topic: w.topic } });
@@ -501,6 +536,8 @@ export function createWatches(o: WatchesOptions): Watches {
       const mine = w;
       const join = o.members?.join;
       let cancelled = false;
+      /** Cleared when the member ended while suspended: the bus keeps that join. */
+      let leaveIfLate = true;
       const joined = member === undefined ? undefined : mine.joined.get(member);
       const covered =
         joined === ALL ||
@@ -512,17 +549,31 @@ export function createWatches(o: WatchesOptions): Watches {
       } else {
         // Served only once the bus accepts the member's join (point 37).
         const keys = keysOf([...(mine.groups.get(member)?.locals ?? []), local]);
+        mine.pending++;
+        const cancel = (leave: boolean): void => {
+          cancelled = true;
+          leaveIfLate = leave;
+        };
+        let mineNow = pendingOf.get(member);
+        if (!mineNow) pendingOf.set(member, (mineNow = new Set()));
+        mineNow.add(cancel);
+        const pendingSet = mineNow;
         void join(member, topic, keys ? [...keys] : undefined).then((r) => {
+          mine.pending--;
+          pendingSet.delete(cancel);
+          if (pendingSet.size === 0 && pendingOf.get(member) === pendingSet)
+            pendingOf.delete(member);
           if (topics.get(topic) !== mine) return;
           if (!r.ok) {
             if (!cancelled) o.onError(new BusError(r.error), member);
-            if (mine.locals.size === 0 && mine.gen === 0) topics.delete(topic);
+            if (mine.locals.size === 0) dropTopic(mine);
             return;
           }
           if (cancelled) {
-            // Accepted after it ended: the bus holds a join with nothing behind it.
-            if (!mine.groups.has(member)) o.members?.leave?.(member, topic);
-            if (mine.locals.size === 0 && mine.gen === 0) topics.delete(topic);
+            // Accepted after it ended: the bus holds a join with nothing behind
+            // it, taken back unless the member ended suspended (point 42).
+            if (leaveIfLate && !mine.groups.has(member)) o.members?.leave?.(member, topic);
+            if (mine.locals.size === 0) dropTopic(mine);
             return;
           }
           mine.joined.set(member, keys ?? ALL);
@@ -550,7 +601,16 @@ export function createWatches(o: WatchesOptions): Watches {
       };
     },
 
+    watching(member) {
+      for (const w of topics.values())
+        if ((w.groups.get(member)?.locals.size ?? 0) > 0) return true;
+      return false;
+    },
+
     endMember(member, opts) {
+      // Joins still on their way serve nothing once they're answered.
+      for (const cancel of pendingOf.get(member) ?? []) cancel(opts.leave);
+      pendingOf.delete(member);
       for (const w of topics.values()) {
         const g = w.groups.get(member);
         if (g) endGroup(w, g, opts.leave);
@@ -589,7 +649,9 @@ export function createWatches(o: WatchesOptions): Watches {
       }
       w.parts = undefined;
       const burst =
-        o.intervalMs === 0 || (w.lastViewAt !== undefined && t - w.lastViewAt < o.intervalMs);
+        o.intervalMs === 0 ||
+        (w.lastViewAt !== undefined && t - w.lastViewAt < o.intervalMs) ||
+        (w.seenAt !== undefined && t - w.seenAt < Math.min(FRAME_MS, o.intervalMs));
       w.lastViewAt = t;
       if (current) w.snapped = true;
       w.queue.push({ changed, vseq: current ? msg.p.vseq : undefined, burst, gen: w.gen });
@@ -603,6 +665,7 @@ export function createWatches(o: WatchesOptions): Watches {
         w.owed = 0;
         w.parts = undefined;
         w.lastViewAt = undefined;
+        w.seenAt = undefined;
         if (w.locals.size === 0) continue;
         // The new bus has lost the members: their joins go first (point 44).
         const join = o.members?.join;
@@ -622,6 +685,11 @@ export function createWatches(o: WatchesOptions): Watches {
 
     takeSeen() {
       const out = [...seen].map(([topic, vseq]) => ({ topic, vseq }));
+      const at = o.now();
+      for (const topic of seen.keys()) {
+        const w = topics.get(topic);
+        if (w) w.seenAt = at;
+      }
       seen.clear();
       return out;
     },
@@ -645,7 +713,9 @@ function newWatched(topic: string): Watched {
     queue: [],
     running: false,
     lastViewAt: undefined,
+    seenAt: undefined,
     rewatchQueued: false,
+    pending: 0,
   };
 }
 

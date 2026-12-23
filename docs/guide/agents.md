@@ -209,7 +209,7 @@ Both browsers that have WebMCP keep it behind a flag. It's tested under Playwrig
 
 ## Limits
 
-- **All of it is `@experimental` in 0.1.**
+- **All of it is `@experimental`.**
 - **The hints describe; they don't enforce.** `readOnly`, `consequential` and `untrustedContent` are passed to the agent as hints. Nothing in Isoloop stops a call because of them, apart from the dev MCP's `--allow-write` ([above](#in-development-the-dev-mcp)).
 - **Asking the user is the agent's job.** A consequential tool runs on agent input. WebMCP also leaves confirmation to the agent. If a tool must not run without the user's say, the app has to ask in its own UI.
 - **`via` is not a security boundary.** Any code on the main thread can call `kernel.request` with any `via`. It's a label for logging and policy between cooperating code on one page. Don't authorize anything by it.

@@ -118,7 +118,7 @@ Where the page is cross-origin isolated (COOP `same-origin`, with COEP `require-
 
 ## Limits
 
-- **It's `@experimental` in 0.1.**
+- **It's `@experimental`.**
 - **A tap is a sample,** capped per second in fixed windows, and records appended while no bus runs aren't seen ([The Inspector](#the-inspector)).
 - **The controls have no production gate.** Whoever holds an `Inspector`, or an isolate with `inspect`, can restart, kill and block ([Controls](#controls)).
 - **Memory per isolate is Chromium-only,** on cross-origin isolated pages, and the figures are coarse and seconds old ([Memory per isolate](#memory-per-isolate)).
