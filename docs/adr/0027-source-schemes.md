@@ -77,6 +77,8 @@ Rules: `source.mf-esm-only`, `source.mf-errors-name-remote`
 
 `@isoloop/federation` loads remotes into isolates. On the main thread, apps use the federation runtime's own `loadRemote`, as they do without Isoloop.
 
+Clarified 2026-12-23: "isolates only" is about the `mf:` scheme. `createRemoteLoader` (point 9) is exported for code of your own in a worker, and isn't blocked on a page.
+
 Rules: `source.mf-isolates-only`
 
 ### 9. The federation runtime behind our own interface

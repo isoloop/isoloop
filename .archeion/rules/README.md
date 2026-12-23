@@ -6880,7 +6880,7 @@ How an isolate's code is loaded when `src` isn't a URL, and the `mf` scheme for 
 | `source.mf-instance-per-worker` | The `mf` loader creates one federation instance per worker on its first load; a pool's members share it and its shared modules. A restarted isolate on its own worker starts a new one. |  | decided, experimental | target `0.3.0` |
 | `source.mf-esm-only` | The `mf` loader imports a remote's entry and checks that it has `init` and `get`; it refuses a non-ESM entry before the federation runtime uses it, with a message naming the remote and saying to build it with an ESM entry. A `var` entry runs on import, before the refusal. |  | decided, experimental | target `0.3.0` |
 | `source.mf-errors-name-remote` | A failed `mf` load names the remote, the expose and the entry URL. |  | decided, experimental | target `0.3.0` |
-| `source.mf-isolates-only` | `@isoloop/federation` loads remotes into isolates only; on the main thread, apps use the federation runtime's own `loadRemote`. |  | decided, experimental | target `0.3.0` |
+| `source.mf-isolates-only` | The `mf:` scheme loads remotes into isolates only. On the main thread, apps use the federation runtime's own `loadRemote`. |  | decided, experimental | target `0.3.0` |
 | `source.mf-runtime-wrapped` | `@module-federation/runtime` is a pinned dependency of `@isoloop/federation`, wrapped in `createRemoteLoader({ remotes, shared })`, with a conformance suite against a fake remote and real Vite and Rsbuild remotes on three engines that every bump must pass. |  | decided, experimental | target `0.3.0` |
 | `source.not-seam` | Source schemes change the host's config and its `init` to its own bootstrap, not the isolate seam: isolate code doesn't change. |  | decided, experimental | target `0.3.0` |
 | `source.experimental` | `KernelConfig.sources` and `@isoloop/federation` ship in `0.3.0` as `@experimental`. |  | decided, experimental | target `0.3.0` |
@@ -7018,11 +7018,13 @@ History:
 ### `source.mf-isolates-only`
 
 - **Related:** `source.mf-package`
-- **Why:** The runtime already does that.
+- **Why:** `createRemoteLoader` is exported for code of your own in a worker and isn't blocked on a page, so "isolates only" holds for the `mf:` scheme, not the whole package.
 
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 8. Isolates only](../../docs/adr/0027-source-schemes.md#8-isolates-only) · The runtime already does that.
+- 2026-12-07 · built · [#608](https://github.com/isoloop/isoloop/issues/608) · M9 Large-file editor, row L3: `@isoloop/federation`.
+- 2026-12-23 · clarified · [ADR 0027 · 8. Isolates only](../../docs/adr/0027-source-schemes.md#8-isolates-only) · `createRemoteLoader` is exported for code of your own in a worker and isn't blocked on a page, so "isolates only" holds for the `mf:` scheme, not the whole package. Before: `@isoloop/federation` loads remotes into isolates only; on the main thread, apps use the federation runtime's own `loadRemote`.
 
 ### `source.mf-runtime-wrapped`
 

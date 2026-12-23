@@ -319,7 +319,7 @@
   },
   {
     "id": "source.mf-isolates-only",
-    "statement": "`@isoloop/federation` loads remotes into isolates only; on the main thread, apps use the federation runtime's own `loadRemote`.",
+    "statement": "The `mf:` scheme loads remotes into isolates only. On the main thread, apps use the federation runtime's own `loadRemote`.",
     "status": "decided",
     "experimental": true,
     "related": ["source.mf-package"],
@@ -331,6 +331,19 @@
         "date": "2026-12-02",
         "ref": "adr/0027#8-isolates-only",
         "why": "The runtime already does that."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#608",
+        "why": "M9 Large-file editor, row L3: `@isoloop/federation`."
+      },
+      {
+        "type": "clarified",
+        "date": "2026-12-23",
+        "ref": "adr/0027#8-isolates-only",
+        "why": "`createRemoteLoader` is exported for code of your own in a worker and isn't blocked on a page, so \"isolates only\" holds for the `mf:` scheme, not the whole package.",
+        "prev": "`@isoloop/federation` loads remotes into isolates only; on the main thread, apps use the federation runtime's own `loadRemote`."
       }
     ]
   },
