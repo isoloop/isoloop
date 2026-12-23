@@ -1297,9 +1297,9 @@
   {
     "id": "bus.throughput-budget",
     "statement": "The bus throughput budget stays at 50,000 records/s delivered or more (TS engine, 10 subscribers, 200-byte records). It becomes a floor of the benchmark gate once a release meets it on bench machine 1.",
-    "status": "decided",
+    "status": "active",
+    "repo": true,
     "values": ["≥ 50,000 records/s"],
-    "target": "0.3.0",
     "keywords": ["delivery"],
     "events": [
       {
@@ -1313,6 +1313,18 @@
         "date": "2026-12-05",
         "ref": "adr/0028#4-the-throughput-budget-stays-at-50000-recordss",
         "why": "Accepted by the maintainer after reviewing the bench machine 1 figures and the trade-offs (isoloop#586)."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-05",
+        "ref": "#586",
+        "why": "In force from the ADR's PR: the budget is in `bench/gate/budgets.json` since #576 and fails nothing until a release meets it."
+      },
+      {
+        "type": "corrected",
+        "date": "2026-12-23",
+        "ref": "adr/0028#4-the-throughput-budget-stays-at-50000-recordss",
+        "why": "The rule is about the benchmark gate, a check of this repo, so it's a repo rule (ADR 0026) and has no target version."
       }
     ]
   },
