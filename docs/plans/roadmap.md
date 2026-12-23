@@ -2,11 +2,11 @@
 
 What comes after `0.1.0`, in order. Each milestone's status is in the [plans index](README.md#milestones); what was decided and when is in the [history](history.md).
 
-Last changed 2026-12-17, in [history](history.md#2026-12-17).
+Last changed 2026-12-23, in [history](history.md#2026-12-23).
 
 ## Releases
 
-The order from `0.1` to `2.0`, decided in a grilling on 2026-11-24. The order after `0.3.0` was revised to add [M17 Sandboxed isolates](m17-sandboxed-isolates.md): first agreed on 2026-12-06 and confirmed on 2026-12-09. No dates: a minor ships when its milestones meet their done-when. Each milestone that adds to the isolate seam ships in a minor ([ADR 0019](../adr/0019-versioning-and-releases.md)); `0.2.x` carries fixes only, from `release/0.2`.
+The order from `0.1` to `2.0`, decided in a grilling on 2026-11-24. The order after `0.3.0` was revised to add [M17 Sandboxed isolates](m17-sandboxed-isolates.md): first agreed on 2026-12-06 and confirmed on 2026-12-09. No dates: a minor ships when its milestones meet their done-when. Each milestone that adds to the isolate seam ships in a minor ([ADR 0019](../adr/0019-versioning-and-releases.md)); `0.2.x` carries fixes only, from `release/0.2` (the `0.1` line had one patch, [0.1.1](0.1.1-patch.md)).
 
 | Version | Milestones |
 | --- | --- |
@@ -25,9 +25,9 @@ The order from `0.1` to `2.0`, decided in a grilling on 2026-11-24. The order af
 ### Why this order after `0.3.0`
 
 - **Sandboxed isolates before more adapters.** The sandbox changes how an isolate's worker starts and how pools work, so it settles before three more adapters build on it. The adapter conformance suite can then run each new adapter in both tiers.
-- **Tauri after the sandbox.** By `0.5.0`, M5's verdict is known, so M12 reuses M5's Rust segment code or writes its own.
+- **Tauri a minor after M5.** By `0.5.0`, M5's verdict is known, so M12 reuses M5's Rust segment code or writes its own. M17 comes before it in release order only.
 - **One adapter per minor.** A shared minor makes the easier adapter wait for the harder one.
-- **M7 has no slot.** It waits on browsers, not on work, and `@isoloop/webmcp` is outside the isolate seam, so any minor can carry it.
+- **M7 has no slot.** It waits on browsers, not on work, and `@isoloop/webmcp` is outside the isolate seam, so it needs no minor of its own: it joins the first minor from `0.6.0` to `1.0.0` after WebMCP ships without a flag.
 
 ## Order
 

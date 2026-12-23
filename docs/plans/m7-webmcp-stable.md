@@ -27,7 +27,7 @@
 5. **A conformance test against the polyfill:** one browser test file, separate from the unit tests, that installs `@w3c/webmcp-polyfill` once and runs `connectWebMCP` through `getTools()` and `executeTool()`. The unit tests keep their fakes, because the polyfill can't be uninstalled between tests.
 6. **Other engines** as they arrive: following Firefox's prefs was decided on 2026-11-19 (ADR 0018, decision 8) and arrives with isoloop#267 and its `firefox-webmcp` project; then Safari.
 7. **How errors reach the agent:** Chromium shows only "Tool execution failed", with the `BusError` in the page's console; Firefox passes the message on. Follow it until the browsers agree.
-8. **Drop `@experimental`** in the release after WebMCP ships.
+8. **Drop `@experimental`** in the first minor from `0.6.0` to `1.0.0` after WebMCP ships without a flag.
 
 ## Open risks
 
