@@ -4,7 +4,7 @@ What was decided and shipped, by date, newest first. The order ahead is in the [
 
 ## 2026-12-23
 
-- The order after `0.3.0` revised on 2026-12-09 ([below](#2026-12-09)) is now in the [roadmap](roadmap.md#releases), the plans, the rule targets and [ADR 0022](../adr/0022-tauri.md). The roadmap's `0.3.0` row gains the dates M5b Delivery batching and M10 Bus pacing were done, and its patch line reads `0.2.x`, from `release/0.2`.
+- The order after `0.3.0` revised on 2026-12-09 ([below](#2026-12-09)) is now in the [roadmap](roadmap.md#releases), the plans, the rule targets and [ADR 0022](../adr/0022-tauri.md). The roadmap's `0.3.0` row gains the dates M5b Delivery batching and M10 Bus pacing were done, and its patch line reads `0.2.x`, from `release/0.2`. Decided the same day: if M17 Sandboxed isolates moves to `0.5.0`, M12 Tauri stays in `0.5.0`, after it.
 
 ## 2026-12-19
 

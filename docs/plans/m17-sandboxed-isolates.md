@@ -4,13 +4,13 @@
 
 Today an isolate's worker runs on the page's origin, so it can `fetch` with the user's cookies, read and write IndexedDB, the Cache API and OPFS, and use `BroadcastChannel` and `navigator.locks`. The [system design](../design/system-design.md#11-security-posture) (§11) and [RFC 0001](../rfcs/0001-threaded-runtime.md#problem-goals-and-non-goals) plan an iframe tier for code you don't trust, and no milestone covered it before 2026-12-06.
 
-Planned for `0.4.0`, before the next adapters: the sandbox changes how an isolate's worker starts and how pools work, so it settles before [M6 Vue, Svelte and Solid adapters](m6-adapters.md) build on it, and the adapter conformance suite can run each new adapter in both tiers. If M17 isn't ready for `0.4.0`, it moves to `0.5.0`, ahead of [M12 Tauri](m12-tauri.md), and the targets of its rules move with it ([releases table](roadmap.md#releases)). Added on 2026-12-06 and confirmed on 2026-12-09.
+Planned for `0.4.0`, before the next adapters: the sandbox changes how an isolate's worker starts and how pools work, so it settles before [M6 Vue, Svelte and Solid adapters](m6-adapters.md) build on it, and the adapter conformance suite can run each new adapter in both tiers. If M17 isn't ready for `0.4.0`, it moves to `0.5.0`, and the targets of its rules move with it; [M12 Tauri](m12-tauri.md) stays in `0.5.0`, after it ([releases table](roadmap.md#releases)). Added on 2026-12-06 and confirmed on 2026-12-09.
 
 Same-origin isolates stay what they are: not a security boundary, as the README and RFC 0001 say. This milestone adds sandboxed isolates, an opt-in tier for code you don't trust, beside them.
 
 ## Goal
 
-An app can run an isolate whose code it doesn't trust in an opaque-origin sandboxed frame, with its input and output through the bus only, and without changing how first-party isolates run.
+An app can run an isolate whose code it doesn't trust in a sandbox, planned as an opaque-origin sandboxed frame, with its input and output through the bus only, and without changing how first-party isolates run.
 
 **Done when:** set with ADR 0031, when it's grilled.
 
