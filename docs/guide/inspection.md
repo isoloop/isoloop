@@ -51,6 +51,8 @@ The format is versioned and grows by additions only: a reader ignores fields and
 
 Nothing runs for the feed until a reader listens, apart from a ring buffer of the last 200 supervisor and bus events, kept from the kernel's start so a reader that arrives after a crash still sees it. While a reader listens, events go out as they happen, and beats and bus metrics once a second.
 
+A tap or a `records()` read also does work in the bus worker for each record it sends: it writes the preview and goes through the whole value once to add up its `Blob`s and `File`s. That second part takes about as long as the check against `maxRecordBytes` that every publish makes, so it grows with the number of entries in the value, not with the size of the files. A tap's `maxPerSec` limits how often it happens. Records over the cap cost neither.
+
 Measured on the plant dashboard at 5 kHz, feed open against closed, 5 rounds on a dedicated bench machine (a laptop-class x86 CPU, 4 cores at 2.0 GHz, Chromium 158 and Firefox from Playwright 1.65, the library at `ce4dc9a`, the same code as `0.1.0-next.3`; [investigation](../investigations/inspect-feed-cost.md)):
 - **Main-thread CPU:** gaps of −0 pp (−2 to +1) on cross-origin isolated Chromium and +0 pp (0 to +0) on headless Chromium.
 - **CPU, all threads:** +1 pp (−7 to +1) on cross-origin isolated Chromium, where the feed also measured memory; −3 pp (−13 to +7) on headless Chromium.

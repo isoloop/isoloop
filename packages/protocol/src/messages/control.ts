@@ -200,7 +200,8 @@ export type RecordPreview = {
   bytes: number;
   /**
    * The total size of the `Blob`s and `File`s in the value, in bytes, which
-   * `bytes` leaves out. Absent when it's 0.
+   * `bytes` leaves out. Each one is counted once, however often the value
+   * holds it. Absent when it's 0.
    */
   blobBytes?: number;
   /** The value as JSON-like text, at most 2,048 characters. */

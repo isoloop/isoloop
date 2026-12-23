@@ -262,16 +262,21 @@ test.describe('devtools: live record log (M4b task 10)', () => {
   });
 
   test('shows the size of a File in a record beside the estimate', async ({ page }) => {
+    await publish(page, 'feed.v1', 41);
+    const size = page.locator('[data-isoloop-devtools] [data-log-table] th.dt-c-size');
+    const width = await size.evaluate((el) => el.getBoundingClientRect().width);
     // The file is made in the page: Playwright's arguments can't carry one.
     await page.evaluate(async () => {
-      const file = new File([new Uint8Array(3 * 1_048_576)], 'app.log');
+      const file = new File([new Uint8Array(60 * 1_048_576)], 'app.log');
       await window.kernel.publish({ name: 'headless.v1' }, { file });
     });
-    const record = log(page, 'headless.v1').filter({ hasText: 'File(3145728)' });
-    await expect(record).toContainText('28 B + 3.0 MB blob');
+    const record = log(page, 'headless.v1').filter({ hasText: 'File(62914560)' });
+    await expect(record).toContainText('28 B + 60.0 MB blob');
+    // The column already fits it, so the table doesn't move.
+    expect(await size.evaluate((el) => el.getBoundingClientRect().width)).toBe(width);
     await record.click();
     await expect(page.locator('[data-isoloop-devtools] [data-log-detail]')).toContainText(
-      '28 B + 3.0 MB blob',
+      '28 B + 60.0 MB blob',
     );
   });
 

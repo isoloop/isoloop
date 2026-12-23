@@ -94,7 +94,7 @@ The Events tab is the kernel's own history, newest first: isolates changing stat
 ## Messages view
 
 The Messages tab shows the records your app publishes, as they are appended to the bus, newest first, and keeps the last 200. Each row has:
-- the time, topic, offset and key (the Time, Offset and Key columns have a fixed width);
+- the time, topic, offset and key (the Time, Offset, Key and Size columns have a fixed width);
 - the producer;
 - the value's size, as the bus estimates it. The bus counts a `Blob` or `File` as about 8 bytes, so the total size of those in the value follows it: `28 B + 60.0 MB blob`;
 - the value as a coloured one-line preview of its first 240 characters. A `Blob` or `File` shows its size in bytes, such as `File(62914560)`. The panel receives at most the first 2,048 characters of a value, and the Value panel shows those in full.
