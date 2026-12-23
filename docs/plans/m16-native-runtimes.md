@@ -39,7 +39,7 @@ From the 2026-11-25 design chat, not a release decision:
 
 1. M15 with the TypeScript engine, in the browser only.
 2. M5 in `0.4.0`, which gives M15 its Rust/WASM engine.
-3. M12 Tauri, also in `0.4.0`.
+3. M12 Tauri, in `0.5.0`.
 4. This milestone: native derive isolates first, user isolates after.
 
 Each step is useful on its own, and nothing waits on the security boundary until user code runs natively.

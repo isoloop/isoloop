@@ -220,7 +220,7 @@ An adapter is a thin package that boots a framework inside the worker's `isoloop
 | Web Components | Partial | Rendering elements the page defines works; defining custom elements in the worker doesn't ([ADR 0010](../adr/0010-own-render-bridge.md#frameworks-and-versions)) |
 | Preact | Good | Small runtime; first adapter (M3), `^10 \|\| ^11` |
 | React | Good, heavier | The `isoloop-dom` subset covers what `react-dom` uses (smoke test in M3); bigger bundle per isolate; M3, `^18 \|\| ^19` |
-| Solid | Likely good | Fine-grained updates map well to small patches; needs HTML parsing and `cloneNode` in the subset; M6, `^1` |
+| Solid | Likely good | Fine-grained updates map well to small patches; needs HTML parsing and `cloneNode` in the subset; M6, `^1 \|\| ^2` |
 | Svelte | Likely good | Compiled output uses plain DOM calls, plus template cloning (HTML parsing, `cloneNode`); M6, `^5` only |
 | Vue | Uncertain | Runtime DOM renderer probably works; a custom renderer (`createRenderer`) may skip HTML parsing; M6 starts with a spike to pick one, `^3` |
 | Angular | Poor | Assumes a real DOM and browser globals in many places; out of scope for v1 |
