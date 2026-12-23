@@ -14,9 +14,12 @@
  */
 import {
   DEFAULT_COMMIT_INTERVAL_MS,
+  FLOOR,
   MAX_BLOCK_MS,
   PROTOCOL,
+  compareVersions,
   isHostToIsolate,
+  majorMinor,
   type HostToIsolate,
   type IdleReport,
   type InitPayload,
@@ -25,7 +28,6 @@ import {
   type ShutdownReason,
 } from '@isoloop/protocol';
 import { createPoolHub, type HubMember, type PoolHub } from './bus/hub';
-import { applyStamp } from './bus/stamped';
 import { isFetchFailure } from './isolate/load-failure';
 import { busy, installBusy, type Life } from './pools/busy';
 import { freezeBuiltins } from './pools/freeze';
@@ -331,7 +333,6 @@ async function boot(m: Member, init: InitPayload): Promise<void> {
         runtime,
         (ctx) => Reflect.apply(start, main, [ctx]),
         typeof requires === 'string' ? requires : undefined,
-        init.dev === true,
       );
       return;
     }
@@ -339,17 +340,19 @@ async function boot(m: Member, init: InitPayload): Promise<void> {
   fatal(m, `${init.src} has no default export with start(ctx)`);
 }
 
+/** Was the isolate built for a version older than this build still runs (ADR 0012)? */
+const belowFloor = (requires: string | undefined): boolean =>
+  requires !== undefined &&
+  majorMinor(requires) !== undefined &&
+  compareVersions(requires, FLOOR) < 0;
+
 async function startIsolate(
   m: Member,
   runtime: VanillaRuntime,
   start: (ctx: unknown) => unknown,
   /** The definition's `requires` stamp (ADR 0012), reported in `ready` for the host to check. */
   requires: string | undefined,
-  /** `KernelConfig.dev`: warn when the isolate uses a deprecated shape. */
-  dev: boolean,
 ): Promise<void> {
-  // Built before 0.2: its `ctx.bus.publish` keeps 0.1's shape until 0.3 (ADR 0012).
-  applyStamp(runtime.ctx, requires, dev);
   m.receive = (msg) => {
     runtime.receive(msg);
   };
@@ -366,6 +369,9 @@ async function startIsolate(
       ...(Reflect.get(self, Symbol.for('isoloop.worker-entry')) === true ? { entry: true } : {}),
     },
   });
+  // The host refuses this isolate when it reads `ready`. Its `start` must not
+  // run until then: it could publish in a shape this runtime no longer has.
+  if (belowFloor(requires)) return;
   try {
     await busy.run(busy.of(m.name, m.life), start, undefined, [runtime.ctx]);
   } catch (err) {

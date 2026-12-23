@@ -53,7 +53,7 @@ export type LoadOptions = {
   wake?: boolean;
   /** Named pool to join (ADR 0001, ADR 0015). */
   pool?: string;
-  /** `KernelConfig.dev`, for the runtime's deprecation warnings (ADR 0012). */
+  /** `KernelConfig.dev`: the runtime deep-freezes watched values (ADR 0023, point 40). */
   dev?: boolean;
   /**
    * Set when `src` names a source scheme (ADR 0027): `src` goes to the worker

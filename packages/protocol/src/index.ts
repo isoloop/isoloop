@@ -101,7 +101,7 @@ export type {
   TopicShape,
   TypedRecord,
 } from './topics/topics';
-export { compareVersions, majorMinor } from './messages/version';
+export { compareVersions, FLOOR, majorMinor } from './messages/version';
 export {
   JSON_SCHEMA_TARGET,
   UNCHECKED_VENDOR,

@@ -2,17 +2,13 @@
  * The versions this host runs isolates from (ADR 0012, decision 4): an
  * isolate stamped `requires` runs if `FLOOR <= requires <= VERSION`.
  */
-import { compareVersions, majorMinor } from '@isoloop/protocol';
+import { compareVersions, FLOOR, majorMinor } from '@isoloop/protocol';
 import { version } from '../../package.json';
 
 /** This host's Isoloop `major.minor`, from the package version at build time. */
 export const VERSION: string = majorMinor(version) ?? '0.0';
 
-/**
- * The oldest `requires` this host still runs. It moves only when something
- * is removed from or changed in the seam, which takes an ADR (decision 5).
- */
-export const FLOOR = '0.0';
+export { FLOOR };
 
 export type VersionVerdict =
   | { ok: true }

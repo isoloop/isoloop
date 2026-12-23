@@ -34,6 +34,14 @@ describe('[FLOOR, VERSION] (ADR 0012)', () => {
     expect(checkRequires(VERSION)).toEqual({ ok: true });
   });
 
+  it('refuses an isolate built before 0.2 and runs one built with 0.2 (#467)', () => {
+    expect(FLOOR).toBe('0.2');
+    for (const r of ['0.0', '0.1', '0.1.1']) {
+      expect(checkRequires(r), r).toMatchObject({ ok: false, reason: 'isolate_too_old' });
+    }
+    expect(checkRequires('0.2')).toEqual({ ok: true });
+  });
+
   it('deprecated() warns once per member, only in dev', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     createDeprecations(false)('ctx.old');
