@@ -4,6 +4,7 @@ import type {
   BusRecord,
   BusToHost,
   BusToIsolate,
+  BusToTap,
   CallResult,
   Grants,
   HostToBus,
@@ -137,6 +138,36 @@ describe('bus worker', () => {
     expect(result).toMatchObject({ re: 'h1', p: { ok: true } });
     await vi.waitUntil(() => d.records('notes.v1').length === 1);
     expect(d.records('notes.v1')[0]?.producer).toBe('host');
+  });
+
+  it('delivers a Blob and a File on a memory topic, and a tap gives their size', async () => {
+    const bus = startBus(fixture('persistent-contracts'), persistentList.topics.map(topicConfig));
+    const { port1, port2 } = new MessageChannel();
+    const tapped: BusToTap[] = [];
+    port1.addEventListener('message', (e: MessageEvent<BusToTap>) => tapped.push(e.data));
+    port1.start();
+    bus.send({ v: 1, t: 'tap', p: { topics: ['passing.v1'], port: port2 } }, [port2]);
+    const a = bus.attach('A');
+    await a.call('subscribe', { topic: 'passing.v1', from: 'earliest' });
+    const file = new File(['x'.repeat(1_000_000)], 'app.log', { type: 'text/plain' });
+    const value = { file, blob: new Blob(['abc']) };
+    expect(await a.call('publish', { topic: 'passing.v1', value })).toMatchObject({ ok: true });
+    await vi.waitUntil(() => a.records('passing.v1').length === 1 && tapped.length === 1);
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the value published above
+    const got = a.records('passing.v1')[0]?.value as typeof value;
+    expect(got.file).toBeInstanceOf(File);
+    expect([got.file.name, got.file.type, got.file.size]).toEqual([
+      'app.log',
+      'text/plain',
+      1_000_000,
+    ]);
+    expect(got.blob).toBeInstanceOf(Blob);
+    expect(await got.blob.text()).toBe('abc');
+    expect(tapped[0]).toMatchObject({
+      t: 'record',
+      p: { blobBytes: 1_000_003, preview: '{"file":File(1000000),"blob":Blob(3)}' },
+    });
+    port1.close();
   });
 
   it('sends beats and 1 s metrics', async () => {

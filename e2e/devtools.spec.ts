@@ -261,6 +261,20 @@ test.describe('devtools: live record log (M4b task 10)', () => {
     await expect(log(page).filter({ hasText: '777' })).toHaveCount(0);
   });
 
+  test('shows the size of a File in a record beside the estimate', async ({ page }) => {
+    // The file is made in the page: Playwright's arguments can't carry one.
+    await page.evaluate(async () => {
+      const file = new File([new Uint8Array(3 * 1_048_576)], 'app.log');
+      await window.kernel.publish({ name: 'headless.v1' }, { file });
+    });
+    const record = log(page, 'headless.v1').filter({ hasText: 'File(3145728)' });
+    await expect(record).toContainText('28 B + 3.0 MB blob');
+    await record.click();
+    await expect(page.locator('[data-isoloop-devtools] [data-log-detail]')).toContainText(
+      '28 B + 3.0 MB blob',
+    );
+  });
+
   test('keeps logging through a bus restart', async ({ page }) => {
     await publish(page, 'feed.v1', 1);
     await expect(log(page)).toHaveCount(1);

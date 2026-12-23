@@ -45,7 +45,7 @@ Every message is plain, structured-cloneable data, the same for the host's `Insp
 
 The format is versioned and grows by additions only: a reader ignores fields and message types it doesn't know.
 
-**Records** from `tap()` and `records()` are previews: topic, offset, key, time, producer, `req` (the request's id and `via`) when there is one, the value's size in bytes (`bytes`), and the value as text of at most 2,048 characters (`preview`, with `truncated` when it was cut). A tap isn't a consumer: it has no cursor or credit, and isn't in the bus figures. It's opened again after a bus restart; records appended while no bus runs aren't seen.
+**Records** from `tap()` and `records()` are previews: topic, offset, key, time, producer, `req` (the request's id and `via`) when there is one, the value's estimated size in bytes (`bytes`), the total size of the `Blob`s and `File`s in it when there are any (`blobBytes`: `bytes` counts each as about 8 bytes), and the value as text of at most 2,048 characters (`preview`, with `truncated` when it was cut). A tap isn't a consumer: it has no cursor or credit, and isn't in the bus figures. It's opened again after a bus restart; records appended while no bus runs aren't seen.
 
 ## Cost
 
