@@ -29,7 +29,7 @@ export const ERROR_CODES = [
   // kernel.request (ADR 0018)
   /** The caller's `AbortSignal` aborted the request. */
   'aborted',
-  /** No isolate that could answer the request is alive: none has a subscribe grant for it, or all of them are stopped or `failed`. */
+  /** Nothing could answer the request: its topic has no host responder (`kernel.respond`), and no isolate that could answer is alive (none has a subscribe grant for the topic, or all of them are stopped or `failed`). */
   'no_responder',
   /** Retention removed the request before the bus delivered it to any subscriber. */
   'dropped',

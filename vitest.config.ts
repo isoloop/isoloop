@@ -112,6 +112,19 @@ export default defineConfig({
       browser('dom'),
       browser('host'),
       browser('balancer-browser', 'packages/balancer/src/**/*.browser.test.ts'),
+      // Isolates built by @isoloop/vite, with lazy imports (#634): the fixture
+      // app is built and served by the project's global setup, and workers
+      // differ by engine, so it runs in all three.
+      {
+        test: {
+          ...browser('vite-browser', 'packages/vite/src/**/*.browser.test.ts', [
+            'chromium',
+            'firefox',
+            'webkit',
+          ]).test,
+          globalSetup: ['packages/vite/src/__fixtures__/preload/build.ts'],
+        },
+      },
       browser('runtime'),
       // Module Federation remotes in workers differ by engine (the first M9
       // spike), so @isoloop/federation's suite runs in all three, against

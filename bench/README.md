@@ -19,8 +19,9 @@ How the benches in this folder run, and how the benchmark gate uses some of them
 | `pools` | Memory and start-up of 20 headless isolates, as own workers or as one pool, in three engines. See its [README](pools/README.md). | `pnpm bench:pools` |
 | `throughput` | Bus throughput with one publisher and 10 subscribers, in three engines, plus the [M5b matrix](#the-throughput-matrix-m5b) with `BENCH_MATRIX=1`; also the engine and watcher micro-benches. | `pnpm bench:throughput`, `pnpm bench` |
 | `visual-pools` | Widgets in one worker against own workers. See its [README](visual-pools/README.md). | `pnpm bench:visual-pools` |
+| `wake` | Records the bus reads from the log to wake a suspended watcher, with the retained log at 1,000, 10,000 and 100,000 records: a headless sleeper, a keyed sleeper through traffic on other keys, a visual isolate, and the first and next wake after a bus restart. Asserts the counts, reports the time. Node only. | `pnpm bench:wake` |
 
-Every PR runs the `bench` job in `.github/workflows/ci.yml` on GitHub's runners: click-to-paint, throughput, memory, codec and pools. It's report only. It has no threshold, and its numbers are in the job log and the `bench-results` artifact. Those machines change from run to run, so its figures can't be compared between runs. The bundle guard (`pnpm bench:bundle`) runs in the `check` job and does fail.
+Every PR runs the `bench` job in `.github/workflows/ci.yml` on GitHub's runners: wake, click-to-paint, throughput, memory, codec and pools. Apart from wake, it's report only. It has no threshold, and its numbers are in the job log and the `bench-results` artifact. Wake asserts records read, a count that is the same on any machine, and fails the job when one is off; its times are reported only. Those machines change from run to run, so its figures can't be compared between runs. The bundle guard (`pnpm bench:bundle`) runs in the `check` job and does fail.
 
 ## The gate
 
@@ -59,7 +60,7 @@ A local run is for finding out whether a change moves something. Its figures com
 
 ### On bench machine 1
 
-`bench/gate/server-run.sh` does a full run there. The maintainer asks for it ("run the gate on #NNN"); a session does these steps:
+`bench/gate/server-run.sh` does a full run there, on the maintainer's word for that run ("run the gate on #NNN"). The steps:
 
 1. Copy the code of the PR's head to the machine with `git archive` and `scp`, and unpack it. The copy has no `.git`, so pass the two commits yourself.
 2. Run the script with the environment variables below. Anything after the script name goes to `run.ts`.
@@ -147,7 +148,7 @@ node bench/gate/post.ts --pr <number> --baseline bench/baselines/0.2.0.json --cu
 
 ### Accepting a regression
 
-The maintainer accepts a regression in the session that runs the gate, naming the metric and the reason. The session then runs `compare.ts` or `post.ts` again with `--accept "<metric>: <reason>"`. The metric is an id such as `throughput.memory.deliveredPerSec` (every engine) or `id@engine` (one engine). The status becomes `accepted` and the report records "accepted by the maintainer: <reason>". An `--accept` that matches no failing metric is listed in the report as unused. Accepting doesn't change the baseline: baselines move only as described next.
+The maintainer accepts a regression by naming the metric and the reason. `compare.ts` or `post.ts` is then run again with `--accept "<metric>: <reason>"`. The metric is an id such as `throughput.memory.deliveredPerSec` (every engine) or `id@engine` (one engine). The status becomes `accepted` and the report records "accepted by the maintainer: <reason>". An `--accept` that matches no failing metric is listed in the report as unused. Accepting doesn't change the baseline: baselines move only as described next.
 
 ## Baselines
 

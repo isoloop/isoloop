@@ -1,6 +1,6 @@
 # ADR 0021: Source layout and entry points
 
-- **Status:** Accepted (2026-11-21), after grilling (Q1–Q31, yes to all). One change since the grilling, accepted with the ADR: decision 6 budgets the code each library entry runs on import, measured with side effects assumed. It replaces Q17's check that a side-effect-only import leaves 0 B, which `sideEffects: false` makes pass whatever the code does.
+- **Status:** Accepted (2026-11-21), after grilling (Q1–Q31, yes to all). One change since the grilling, accepted with the ADR: decision 6 budgets the code each library entry runs on import, measured with side effects assumed. It replaces Q17's check that a side-effect-only import leaves 0 B, which `sideEffects: false` makes pass whatever the code does. Amended on 2026-12-09 for tests and fixtures (decision 4), from the maintainer's answer that day: starting a real worker was an example of why they may reach another package by a relative path, not a limit, so they may also import its source.
 - **Date:** 2026-11-21
 - **Builds on:** [ADR 0009](0009-toolchain.md) rules 3 to 5 (the `@isoloop/source` condition, the dependency rules, lint rules added by name), [ADR 0011](0011-dom-package.md) decision 5 (dom's four folders), and the API freeze with its check ([M4d](../plans/m4d-release.md), decision F1).
 - **Plan:** [M4e](../plans/m4e-source-layout.md).
@@ -73,7 +73,7 @@ Rules: `tool.no-barrels`
 - **A test sits next to the code it tests.** A scenario test that drives a package through its entry sits in the area it exercises. Host's kernel scenarios (pools, suspension, stop and spawn, grants and the like) live in `src/kernel/`.
 - **`src/__fixtures__/`** holds the files tests load by URL: workers, isolates, contracts modules. There's one per package.
 - **`test/`** at the package root holds helpers that tests import, such as fakes, shared suites and the balancer's simulated kernel. It holds no test files.
-- **Tests and fixtures may use a relative path to reach another package's scripts,** to start a real worker.
+- **Tests and fixtures may use a relative path to reach another package's scripts or source** (amended 2026-12-09), for example to start a real worker, or to build a fixture with another package's plugin when a dependency on that package would make a workspace cycle.
 - **Shipped code never uses a relative path to leave its package.** It imports other packages by name, under the dependency rules of ADR 0009 rule 4.
 
 Rules: `tool.tests-next-to-code`, `tool.no-relative-escape`

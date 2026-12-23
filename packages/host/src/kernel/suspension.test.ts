@@ -21,6 +21,13 @@ type Report = {
 const until = <T>(fn: () => T, timeout = 4000) => vi.waitUntil(fn, { timeout, interval: 20 });
 const groupConfig = (id: string) => ({ topic: 'count.v1', group: 'g', id });
 
+/** How many records of `value` a report holds. */
+const countOf = (r: Report | undefined, value: number): number =>
+  r?.values.filter((v) => v === value).length ?? 0;
+/** The keys of the records of `value` in a report. */
+const keysOf = (r: Report | undefined, value: number): string[] =>
+  (r?.keys ?? []).filter((_, i) => r?.values[i] === value);
+
 const kernels: Kernel[] = [];
 afterEach(async () => {
   await Promise.all(kernels.splice(0).map((k) => k.destroy()));
@@ -225,11 +232,22 @@ describe('suspension', () => {
 
   it('a suspended group member leaves its group and rejoins on resume', async () => {
     const { kernel, latest, state } = setup();
-    kernel.spawn({ id: 'X', src, grants: ALL, suspend: IDLE, config: groupConfig('X') });
+    // X holds keepAwake() until a record on notes.v1: released once to let it
+    // suspend, and held again by the woken instance, so it can't go back to
+    // sleep before the second batch reaches it.
+    kernel.spawn({
+      id: 'X',
+      src,
+      grants: ALL,
+      suspend: IDLE,
+      config: { ...groupConfig('X'), hold: true },
+    });
     kernel.spawn({ id: 'Y', src, grants: ALL, config: groupConfig('Y') });
     await until(() => state('X') === 'running' && state('Y') === 'running');
     await until(() => latest('X') && latest('Y'));
+    await kernel.publish(notes, 'release');
     await until(() => state('X') === 'suspended');
+    const sleptX = latest('X')?.instance;
     const keys = Array.from({ length: 20 }, (_, i) => `k${i}`);
     for (const key of keys) void kernel.publish(count, 1, { key });
     // Y took the whole stream, and X wasn't woken: Y is still in the group.
@@ -237,9 +255,42 @@ describe('suspension', () => {
     expect(state('X')).toBe('suspended');
     await kernel.resume('X');
     await until(() => state('X') === 'running');
-    await until(() => latest('X')?.instance !== undefined);
+    // The woken instance's first report follows its group subscription on the
+    // same bus connection, so once it is seen X has rejoined and the next
+    // records are shared. (A report of the instance that slept doesn't count.)
+    // The woken X holds keepAwake(), so it stays up until the batch arrives.
+    await until(() => {
+      const r = latest('X');
+      return r !== undefined && r.instance !== sleptX;
+    });
+    // Two more batches over the same keys, in order. Each key goes to one member
+    // (a stable hash over the members), and the same one both times.
     for (const key of keys) void kernel.publish(count, 2, { key });
-    await until(() => (latest('X')?.keys.length ?? 0) + (latest('Y')?.keys.length ?? 0) === 40);
-    expect(latest('X')?.keys.length).toBeGreaterThan(0);
+    for (const key of keys) void kernel.publish(count, 3, { key });
+    // Each member sees its records in order, so once both have a 3 they have
+    // their whole second batch. A member that got too many records still ends
+    // the wait, and the assertions below name the fault.
+    await until(() => countOf(latest('X'), 3) > 0 && countOf(latest('Y'), 3) > 0);
+    await until(() => countOf(latest('X'), 3) + countOf(latest('Y'), 3) >= keys.length);
+    const x = latest('X');
+    const y = latest('Y');
+    // Nothing from before the sleep is delivered again to the woken X.
+    expect(x?.values).not.toContain(1);
+    const xTwo = keysOf(x, 2);
+    const yTwo = keysOf(y, 2);
+    // Y got batch 1 once, and nothing was replayed to it when X rejoined.
+    expect(keysOf(y, 1)).toEqual(keys);
+    expect(y?.values.length).toBe(keys.length + keysOf(y, 2).length + countOf(y, 3));
+    // X is back in the group: it takes some of the batch, and Y keeps some.
+    expect(xTwo.length).toBeGreaterThan(0);
+    expect(yTwo.length).toBeGreaterThan(0);
+    // No record reaches both, and together they are the 20 keys.
+    expect(xTwo.filter((k) => yTwo.includes(k))).toEqual([]);
+    expect(xTwo.length + yTwo.length).toBe(keys.length);
+    expect(new Set([...xTwo, ...yTwo])).toEqual(new Set(keys));
+    expect(countOf(x, 3) + countOf(y, 3)).toBe(keys.length);
+    // Each key goes to the same member again.
+    expect(new Set(keysOf(x, 3))).toEqual(new Set(xTwo));
+    expect(new Set(keysOf(y, 3))).toEqual(new Set(yTwo));
   });
 });

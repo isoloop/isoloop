@@ -1,6 +1,6 @@
 # ADR 0029: Delivery workflow
 
-- **Status:** Accepted (2026-12-08, proposed the same day, #637), from a grilling with the maintainer in four rounds.
+- **Status:** Accepted (2026-12-08, proposed the same day, #637), from a grilling with the maintainer in four rounds. Amended 2026-12-16 (#724): commits after the verification of a code PR into `main` (decision 7). The maintainer didn't review this amendment on its own: its four questions were answered by the recommendations of an independent review, under the maintainer's approval, given the same day, to finish M8 Watchers W2 that way. Corrected 2026-12-16 (#727): the amendment's narrow check asked for more than its decision did (the note at the end of the amendment); the correction came from the amendment's review, and the maintainer didn't review it on its own either.
 - **Date:** 2026-12-08
 - **Amends:** [ADR 0009](0009-toolchain.md#amended-2026-11-27-what-runs-when): pushes to `milestone/*` branches run CI like pushes to `main` (decision 6). Records changes to `main`'s ruleset and to a repo setting, which the maintainer makes (*Settings*, below).
 - **Touches:** [ADR 0009](0009-toolchain.md) and [ADR 0019](0019-versioning-and-releases.md), decision 5, only to name the current `release/0.N` branch in place of `release/0.1`. How a milestone branch gets a preview on npm is a separate amendment to ADR 0019, written after this ADR is accepted.
@@ -95,7 +95,7 @@ Rules: `tool.milestone-branch`, `tool.milestone-ruleset`, `tool.ci-push-mileston
 ### 7. Task pull requests
 
 - **Every check runs on a task PR,** as on a PR into `main`: CI, the API check, the changeset check, the rules check, the Site impact check and the steward.
-- **A code PR merges only after independent verification at its head commit,** and it merges at that commit (`--match-head-commit <sha>`). This holds for code PRs into `main` too. A sync of `main` (decision 8) is the exception: its code was verified on `main`. Independent verification means someone other than the author checks, at that commit, that the change does what its task asked.
+- **A code PR merges only after independent verification at its head commit,** and it merges at that commit (`--match-head-commit <sha>`). This holds for code PRs into `main` too. A sync of `main` (decision 8) is the exception: its code was verified on `main`. Independent verification means someone other than the author checks, at that commit, that the change does what its task asked. *(Amended 2026-12-16: on a code PR into `main`, clean merges of `main` and date-only commits after the verification keep it, after a narrow check; see [below](#amended-2026-12-16-commits-after-the-verification).)*
 - **Task PRs are squash-merged into the milestone branch.** Syncs of `main` and a sync's conflict PR (decision 8) merge into it with a merge commit instead.
 - **The maintainer reviews the same task PRs as on `main`:** ADRs, docs-only PRs and new public exports.
 - **Each task PR has its own changeset.** The changesets are proofread together, as one text, in the release round.
@@ -140,7 +140,24 @@ All `0.3` work already started finishes the old way, PR by PR on `main`: M8 Watc
 
 M14 Big-file split is the first milestone on this workflow, taken into `0.3` at the end, after the M9 editor and the M8 W2 bus tasks. A review of how it went follows it, and any amendment it leads to is decided before the next milestone branch is cut.
 
+Clarified 2026-12-09: "the M9 editor" means the library rows of [M9 Large-file editor](../plans/m9-large-file-editor.md#tasks) (the rows numbered L in its task table), not its app rows. The app rows build the example in `isoloop/web`, which is tagged after `0.3.0`, so M14 Big-file split's branch doesn't wait for them. A library row that is a fix doesn't hold the branch either (decision 5).
+
 Rules: `tool.delivery-exempt-0-3`
+
+### Amended 2026-12-16: commits after the verification
+
+A code PR into `main` is often verified days before it merges. By then `main` has usually moved, and a PR that adds rules-registry events may have to date them by the day it merges, which it can only know on that day. Decision 7 as written names one exception, a sync of `main` into a milestone branch, so any other commit after the verification needs a new one. Yet it lets a PR merge at its verified head after `main` has moved, with no check run on the PR and the new `main` together.
+
+- **A clean merge of `main` keeps the verification.** A merge commit of `main` into the PR's branch, made after the verification, keeps it once every check is green on the new head, if the merge is clean: its files are exactly what `git merge-tree` writes for its two parents, with no conflicts and no hand edits, the test a sync gets (decision 8). Someone other than the author runs the test. A rebase or a force-push isn't covered and needs a new verification. A clean merge can't rule out a change on `main` that breaks the PR without a conflict, and no release round stands behind a PR into `main` as one does behind a sync, but every check runs again on the merged head.
+- **A date-only commit gets a narrow check, not a new verification.** It changes nothing but the `date` of rules-registry events the PR itself added, and the generated rules README. It sets those dates to the UTC day the PR merges; which events carry that day is for the plan or the PR body to say.
+- **One narrow check, on the head being merged.** Someone other than the author walks the PR branch's own commits from the verified head to the head being merged (`git log --first-parent`). Each one is either a clean merge of `main`, whose second parent is a commit on `main`, or a date-only commit, judged against its own first parent. On the head being merged, every event the plan or body says carries the merge day is dated the UTC day of the merge, and every check is green. The check holds for a merge on that day only: if the merge slips past midnight UTC, the dates are set again and the check runs again. A merge of `main` that conflicts, in the generated rules README too, isn't clean and needs a new verification, as does any other commit.
+- **The PR merges at the head being merged** (`--match-head-commit <sha>`). Before the merge, a comment on the PR names the verified head, the head being merged, and that the narrow check passed.
+- **The maintainer's word reaches a later head.** On a PR the maintainer reviews, the word given at one head covers a later head that differs from it only by clean merges of `main` and date-only commits that passed the narrow check. The PR comment then also names the head the word was given at. Any other commit after the word goes back to the maintainer. This concerns the review of a PR only, not gate 3, tags, releases or `steward-override`.
+- **Scope.** This covers code PRs into `main` that merge once this amendment is on `main`, whenever they were verified. For task PRs into a milestone branch, how rule events are dated, and whether these exceptions apply, is decided before the first task PR that adds rule events merges into a milestone branch; until then any commit after their verification needs a new one, the sync of decision 8 aside. Backports into `release/0.N` keep the current rule: any commit after their verification needs a new one.
+
+Corrected 2026-12-16: the narrow check first said that every date the date-only commits set equals the UTC day of the merge, and that a PR whose plan or body says events carry the merge day, with no date-only commit for that day, doesn't pass. That asked for more than the decision, which needs only the right dates on the head being merged: a PR that merges on the day of its verification, after a clean merge of `main`, already has them with no date-only commit. The last sentence of the *Scope* point was also made a full sentence, with the same meaning.
+
+Rules: `tool.code-pr-verification`, `tool.verification-clean-merge`, `tool.verification-date-only`, `tool.verification-narrow-check`, `tool.review-later-head`
 
 ## Settings
 

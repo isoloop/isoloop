@@ -30,11 +30,14 @@ const EMPTY: ReadonlyMap<string | null, unknown> = new Map<string | null, unknow
  * share the key `null`. It starts with the newest retained value of each key, then follows
  * the keys that change; when several values arrive for a key between two renders, only the
  * newest is shown. A key leaves the map when retention removes its newest record. Treat the
- * map and its values as read-only.
+ * map and its values as read-only: in a pool its values are deep-frozen (and everywhere with
+ * the kernel's `dev: true`), so changing one throws in strict code; some values stay
+ * changeable (see the guide).
  *
  * Any number of components can watch the same topic, and one that mounts later shows the
  * current map at once. The bus sends the next view only once the render showing this one
- * has committed, so a component never gets values faster than it draws them.
+ * has committed and the isolate's worker has reached its next frame, so a component gets
+ * about one view per frame of its worker at most.
  *
  * @param topic - The topic to watch. The isolate needs a subscribe grant for it.
  * @returns The current value per key: empty until the first view arrives. A bus restart

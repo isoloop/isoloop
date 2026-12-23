@@ -62,7 +62,7 @@ Every public export is covered: in a guide's `exports`, in `referenceOnly`, or (
 A page change spans both repos:
 
 1. **Here:** add, rename or delete `docs/guide/<slug>.md`, and its entry in `map.json`. Fix every relative link that pointed at the old name.
-2. **In `isoloop/web`, in the same session:** add, rename or remove the page's entry in `apps/site/content/docs.json`. The PR here says `Site impact: update needed`. The site's build fails while a fetched guide is missing from `docs.json`, or a listed one is missing from the fetch.
+2. **In `isoloop/web`, right away:** add, rename or remove the page's entry in `apps/site/content/docs.json`. The PR here says `Site impact: update needed`. The site's build fails while a fetched guide is missing from `docs.json`, or a listed one is missing from the fetch.
 3. **The page goes live** when `apps/site/library.lock` is bumped to a published version that has it, and the maintainer tags a `site-v*` release.
 
 There are no redirects before 1.0: a removed page's URL returns the 404 page.
