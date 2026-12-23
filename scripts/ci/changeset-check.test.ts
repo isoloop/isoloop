@@ -149,7 +149,8 @@ describe('the codemod gate', () => {
   });
 });
 
-const text = (summary: string): string => `---\n'@isoloop/runtime': minor\n---\n\n${summary}\n`;
+const changesetWith = (summary: string): string =>
+  `---\n'@isoloop/runtime': minor\n---\n\n${summary}\n`;
 
 describe('a removal whose codemod shipped in an earlier release', () => {
   const at = '0.3.0-next.4';
@@ -161,7 +162,7 @@ describe('a removal whose codemod shipped in an earlier release', () => {
     { status: 'D', path: 'packages/runtime/src/bus/stamped.ts' },
   ];
   const command = '`npx isoloop@latest migrate 0.2 --from 0.1 --write`';
-  const good = text(`breaking: the old shape is removed. Run ${command}.`);
+  const good = changesetWith(`breaking: the old shape is removed. Run ${command}.`);
   const withStep = (pending: string): ReadPair =>
     repo({ [step]: 'step' }, { [step]: 'step', [file]: pending });
 
@@ -181,7 +182,7 @@ describe('a removal whose codemod shipped in an earlier release', () => {
   });
 
   it('fails when no changeset is breaking:, even with no-changeset', () => {
-    const read = withStep(text(`The old shape is removed. Run ${command}.`));
+    const read = withStep(changesetWith(`The old shape is removed. Run ${command}.`));
     for (const more of [[], ['no-changeset']]) {
       const result = decide({ version: at, labels: [...labels, ...more], changes, read });
       expect(result.ok).toBe(false);
@@ -197,7 +198,9 @@ describe('a removal whose codemod shipped in an earlier release', () => {
       'packages/cli/src/migrate/0.10/step.ts': 'step',
     };
     for (const run of ['migrate', 'migrate --from 0.1 --write', 'migrate 0.3', 'migrate 0.10']) {
-      const pending = text(`breaking: the old shape is removed. Run \`npx isoloop ${run}\`.`);
+      const pending = changesetWith(
+        `breaking: the old shape is removed. Run \`npx isoloop ${run}\`.`,
+      );
       const read = repo(later, { ...later, [file]: pending });
       expect(decide({ version: at, labels, changes, read }).ok, run).toBe(false);
     }
@@ -214,7 +217,7 @@ describe('a removal whose codemod shipped in an earlier release', () => {
     const other = '.changeset/other.md';
     const both = repo(
       { [step]: 'step' },
-      { [step]: 'step', [file]: good, [other]: text('breaking: something else.') },
+      { [step]: 'step', [file]: good, [other]: changesetWith('breaking: something else.') },
     );
     const result = decide({
       version: at,
@@ -232,9 +235,12 @@ describe('a removal whose codemod shipped in an earlier release', () => {
     const other = '.changeset/other.md';
     const fixture = 'packages/cli/src/migrate/0.3/fixtures/other.before.ts';
     const more = [...changes, { status: 'A', path: other }, { status: 'A', path: fixture }];
-    const head = { [step]: 'step', [other]: text('breaking: something else.') };
+    const head = { [step]: 'step', [other]: changesetWith('breaking: something else.') };
     const named = repo({ [step]: 'step' }, { ...head, [file]: good });
-    const unnamed = repo({ [step]: 'step' }, { ...head, [file]: text('breaking: removed.') });
+    const unnamed = repo(
+      { [step]: 'step' },
+      { ...head, [file]: changesetWith('breaking: removed.') },
+    );
     expect(decide({ version: at, labels, changes: more, read: named }).ok).toBe(true);
     expect(decide({ version: at, labels, changes: more, read: unnamed }).ok).toBe(false);
   });
