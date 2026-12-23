@@ -1210,6 +1210,7 @@ History:
 
 - 2026-12-05 · proposed · [ADR 0028 · 1. Publishes made in one microtask travel together](../../docs/adr/0028-delivery-batching.md#1-publishes-made-in-one-microtask-travel-together) · Each publish was its own message each way, so a burst of N records cost 2N port messages before any delivery.
 - 2026-12-05 · decided · [ADR 0028 · 1. Publishes made in one microtask travel together](../../docs/adr/0028-delivery-batching.md#1-publishes-made-in-one-microtask-travel-together) · Accepted by the maintainer after reviewing the bench machine 1 figures and the trade-offs (isoloop#586).
+- 2026-12-05 · built · [#589](https://github.com/isoloop/isoloop/issues/589) · M10 Bus pacing, task 2: `publishes` and `results`.
 
 ### `bus.adaptive-delivery`
 
@@ -1221,6 +1222,7 @@ History:
 - 2026-12-05 · proposed · [ADR 0028 · 2. Deliveries wait only when a subscription is busy](../../docs/adr/0028-delivery-batching.md#2-deliveries-wait-only-when-a-subscription-is-busy) · Records arrive one per task, so per-microtask coalescing sent one record per `deliver`; waiting only while busy batches a stream without delaying a lone record.
 - 2026-12-05 · decided · [ADR 0028 · 2. Deliveries wait only when a subscription is busy](../../docs/adr/0028-delivery-batching.md#2-deliveries-wait-only-when-a-subscription-is-busy) · Accepted by the maintainer after reviewing the bench machine 1 figures and the trade-offs (isoloop#586).
 - 2026-12-05 · amended · [ADR 0028 · 5. Amended 2026-12-05: a setting, the real window, a counter and hidden tabs](../../docs/adr/0028-delivery-batching.md#5-amended-2026-12-05-a-setting-the-real-window-a-counter-and-hidden-tabs) · The window is a nested `setTimeout`, which browsers clamp to about 4 ms on a sustained stream; the bench figures were measured that way, so the behaviour is kept and documented. Before: The window was described as 1 ms in all cases.
+- 2026-12-05 · built · [#588](https://github.com/isoloop/isoloop/issues/588) · M10 Bus pacing, task 1: the delivery window and its cap.
 
 ### `bus.batching-same-build`
 
@@ -1231,6 +1233,7 @@ History:
 
 - 2026-12-05 · proposed · [ADR 0028 · 3. No protocol version and no capability check](../../docs/adr/0028-delivery-batching.md#3-no-protocol-version-and-no-capability-check) · An older bus can't meet a newer client in one app, so a version or capability check would never fail.
 - 2026-12-05 · decided · [ADR 0028 · 3. No protocol version and no capability check](../../docs/adr/0028-delivery-batching.md#3-no-protocol-version-and-no-capability-check) · Accepted by the maintainer after reviewing the bench machine 1 figures and the trade-offs (isoloop#586).
+- 2026-12-05 · built · [#589](https://github.com/isoloop/isoloop/issues/589) · M10 Bus pacing, task 2: the new messages leave `PROTOCOL.v` at 1.
 
 ### `bus.throughput-budget`
 
@@ -1249,6 +1252,7 @@ History:
 History:
 
 - 2026-12-05 · decided · [ADR 0028 · 5. Amended 2026-12-05: a setting, the real window, a counter and hidden tabs](../../docs/adr/0028-delivery-batching.md#5-amended-2026-12-05-a-setting-the-real-window-a-counter-and-hidden-tabs) · The maintainer wants pacing visible and changeable; one host-level setting stays out of the isolate seam.
+- 2026-12-05 · built · [#588](https://github.com/isoloop/isoloop/issues/588) · M10 Bus pacing, task 1: `KernelConfig.bus.delivery`.
 
 ### `bus.delivery-counter`
 
@@ -1258,6 +1262,7 @@ History:
 History:
 
 - 2026-12-05 · decided · [ADR 0028 · 5. Amended 2026-12-05: a setting, the real window, a counter and hidden tabs](../../docs/adr/0028-delivery-batching.md#5-amended-2026-12-05-a-setting-the-real-window-a-counter-and-hidden-tabs) · Port messages can only be counted in a Chromium trace; a counter in the bus works on all three engines and shows what batching does.
+- 2026-12-05 · built · [#591](https://github.com/isoloop/isoloop/issues/591) · M10 Bus pacing, task 3: the counter in the bus metrics.
 
 ### `bus.delivery-devtools`
 
@@ -1267,6 +1272,7 @@ History:
 History:
 
 - 2026-12-05 · decided · [ADR 0028 · 5. Amended 2026-12-05: a setting, the real window, a counter and hidden tabs](../../docs/adr/0028-delivery-batching.md#5-amended-2026-12-05-a-setting-the-real-window-a-counter-and-hidden-tabs) · Someone who changes the pacing can track its effect; everyone else sees the panel unchanged.
+- 2026-12-05 · built · [#591](https://github.com/isoloop/isoloop/issues/591) · M10 Bus pacing, task 3: the setting and the two columns in the devtools bus view.
 
 ## Durability
 
@@ -6890,6 +6896,7 @@ How an isolate's code is loaded when `src` isn't a URL, and the `mf` scheme for 
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 1. A src may name a source scheme](../../docs/adr/0027-source-schemes.md#1-a-src-may-name-a-source-scheme) · Module Federation remotes can't be loaded by URL alone; other loaders may need the same.
+- 2026-12-07 · built · [#604](https://github.com/isoloop/isoloop/issues/604) · M9 Large-file editor, row L1: `KernelConfig.sources`.
 
 ### `source.core-generic`
 
@@ -6899,6 +6906,7 @@ History:
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 1. A src may name a source scheme](../../docs/adr/0027-source-schemes.md#1-a-src-may-name-a-source-scheme) · Core shouldn't be tied to one way of loading code.
+- 2026-12-07 · built · [#608](https://github.com/isoloop/isoloop/issues/608) · M9 Large-file editor, row L3: `@isoloop/federation` provides `mf`; core got its generic schemes in #604.
 
 ### `source.scheme-names`
 
@@ -6910,6 +6918,7 @@ History:
 - 2026-12-02 · decided · [ADR 0027 · 2. Scheme names](../../docs/adr/0027-source-schemes.md#2-scheme-names) · Schemes mustn't shadow URLs or Isoloop's own names.
 - 2026-12-07 · amended · [ADR 0027 · 12. Amended 2026-12-07: when a src loads as a URL](../../docs/adr/0027-source-schemes.md#12-amended-2026-12-07-when-a-src-loads-as-a-url) · Registered names are lowercase only and case-sensitive, so `MF:x` is unknown and fails at `spawn`. Before: The rule didn't say whether names are case-sensitive.
 - 2026-12-07 · amended · [ADR 0027 · 14. Amended 2026-12-07: scheme names and shared copies](../../docs/adr/0027-source-schemes.md#14-amended-2026-12-07-scheme-names-and-shared-copies) · A name that starts with a digit or `-` isn't a valid URL scheme; the pattern is checked in `createKernel`, before anything ships. Before: A name was lowercase letters, digits and `-`, in any order.
+- 2026-12-07 · built · [#617](https://github.com/isoloop/isoloop/issues/617) · Names start with a lowercase letter; #604 built the reserved names and the check.
 
 ### `source.unknown-scheme`
 
@@ -6920,6 +6929,7 @@ History:
 
 - 2026-12-02 · decided · [ADR 0027 · 2. Scheme names](../../docs/adr/0027-source-schemes.md#2-scheme-names) · A typo in a scheme should fail at spawn, not as a failed fetch.
 - 2026-12-07 · amended · [ADR 0027 · 12. Amended 2026-12-07: when a src loads as a URL](../../docs/adr/0027-source-schemes.md#12-amended-2026-12-07-when-a-src-loads-as-a-url) · The first implementation (isoloop#604) needed a rule for which `src` values are URLs; this one keeps every `src` that loaded before working, so no codemod. Before: The rule said only that an unregistered scheme that isn't a URL scheme throws.
+- 2026-12-07 · built · [#604](https://github.com/isoloop/isoloop/issues/604) · M9 Large-file editor, row L1: `KernelConfig.sources`.
 
 ### `source.loader-module`
 
@@ -6929,6 +6939,7 @@ History:
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 3. The worker loads through the scheme's loader module](../../docs/adr/0027-source-schemes.md#3-the-worker-loads-through-the-schemes-loader-module) · The work of resolving a remote happens in the worker, where its runtime lives.
+- 2026-12-07 · built · [#604](https://github.com/isoloop/isoloop/issues/604) · M9 Large-file editor, row L1: the bootstrap loads through the scheme's loader module.
 
 ### `source.loader-data-plain`
 
@@ -6938,6 +6949,7 @@ History:
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 3. The worker loads through the scheme's loader module](../../docs/adr/0027-source-schemes.md#3-the-worker-loads-through-the-schemes-loader-module) · It travels in `init` to the worker.
+- 2026-12-07 · built · [#604](https://github.com/isoloop/isoloop/issues/604) · M9 Large-file editor, row L1: `createKernel` checks the data with `structuredClone`.
 
 ### `source.load-failure`
 
@@ -6947,6 +6959,7 @@ History:
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 4. A failed load is the load failure that exists today](../../docs/adr/0027-source-schemes.md#4-a-failed-load-is-the-load-failure-that-exists-today) · Supervision shouldn't depend on how code was loaded.
+- 2026-12-07 · built · [#604](https://github.com/isoloop/isoloop/issues/604) · M9 Large-file editor, row L1: a loader's failure crashes the isolate like a failed import.
 
 ### `source.mf-package`
 
@@ -6956,6 +6969,7 @@ History:
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 5. @isoloop/federation provides the mf scheme](../../docs/adr/0027-source-schemes.md#5-isoloopfederation-provides-the-mf-scheme) · Teams keep their remotes and run one as an isolate by changing one manifest field.
+- 2026-12-07 · built · [#608](https://github.com/isoloop/isoloop/issues/608) · M9 Large-file editor, row L3: `@isoloop/federation`.
 
 ### `source.mf-shared-in-loader`
 
@@ -6967,6 +6981,7 @@ History:
 - 2026-12-02 · decided · [ADR 0027 · 5. @isoloop/federation provides the mf scheme](../../docs/adr/0027-source-schemes.md#5-isoloopfederation-provides-the-mf-scheme) · Config can't carry functions, and without a provider the first remote's own copy is downloaded.
 - 2026-12-07 · amended · [ADR 0027 · 13. Amended 2026-12-07: the ESM check, shared modules, the warning and detail](../../docs/adr/0027-source-schemes.md#13-amended-2026-12-07-the-esm-check-shared-modules-the-warning-and-detail) · Without the app's real version a remote's own copy wins, so a bare import shares nothing; the unprovided-module warning is information, since a duplicated module costs in production too. Before: Shared modules were bare imports (`react: () => import('react')`), and the warning for an unprovided one was dev-only.
 - 2026-12-07 · amended · [ADR 0027 · 14. Amended 2026-12-07: scheme names and shared copies](../../docs/adr/0027-source-schemes.md#14-amended-2026-12-07-scheme-names-and-shared-copies) · A remote's own share config decides singletons, so registering the loader's modules as singletons did nothing; and the range alone isn't the trigger for the loader's copy, its version being equal or newer is. Before: The loader registered its modules as singletons, and its copy won at an equal version.
+- 2026-12-07 · built · [#617](https://github.com/isoloop/isoloop/issues/617) · Tests pin which copy each remote uses and the version it records; #608 built the shared modules and the warnings.
 
 ### `source.mf-instance-per-worker`
 
@@ -6976,6 +6991,7 @@ History:
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 6. One federation instance per worker](../../docs/adr/0027-source-schemes.md#6-one-federation-instance-per-worker) · Shared modules are held once per worker, and a pool shares them.
+- 2026-12-07 · built · [#608](https://github.com/isoloop/isoloop/issues/608) · M9 Large-file editor, row L3: `@isoloop/federation`.
 
 ### `source.mf-esm-only`
 
@@ -6986,6 +7002,7 @@ History:
 
 - 2026-12-02 · decided · [ADR 0027 · 7. ESM entries only, and errors that name the remote](../../docs/adr/0027-source-schemes.md#7-esm-entries-only-and-errors-that-name-the-remote) · A `var` entry fails in a worker with an error that names neither the remote nor the cause.
 - 2026-12-07 · amended · [ADR 0027 · 13. Amended 2026-12-07: the ESM check, shared modules, the warning and detail](../../docs/adr/0027-source-schemes.md#13-amended-2026-12-07-the-esm-check-shared-modules-the-warning-and-detail) · A module's format can't be known without fetching it; the check is made on the imported entry, before the runtime uses it. Before: The rule said the entry is refused before it is loaded.
+- 2026-12-07 · built · [#608](https://github.com/isoloop/isoloop/issues/608) · M9 Large-file editor, row L3: `@isoloop/federation`.
 
 ### `source.mf-errors-name-remote`
 
@@ -6995,6 +7012,7 @@ History:
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 7. ESM entries only, and errors that name the remote](../../docs/adr/0027-source-schemes.md#7-esm-entries-only-and-errors-that-name-the-remote) · The runtime's own error names the bootstrap's URL and `#RUNTIME-008`.
+- 2026-12-07 · built · [#608](https://github.com/isoloop/isoloop/issues/608) · M9 Large-file editor, row L3: `@isoloop/federation`.
 
 ### `source.mf-isolates-only`
 
@@ -7013,6 +7031,7 @@ History:
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 9. The federation runtime behind our own interface](../../docs/adr/0027-source-schemes.md#9-the-federation-runtime-behind-our-own-interface) · We own the stack: a dependency sits behind our own interface with conformance tests.
+- 2026-12-07 · built · [#608](https://github.com/isoloop/isoloop/issues/608) · M9 Large-file editor, row L3: `createRemoteLoader` and its conformance suite.
 
 ### `source.not-seam`
 
@@ -7022,6 +7041,7 @@ History:
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 10. New host API, not a seam change](../../docs/adr/0027-source-schemes.md#10-new-host-api-not-a-seam-change) · The bootstrap ships with the host (ADR 0016, point 6).
+- 2026-12-07 · built · [#604](https://github.com/isoloop/isoloop/issues/604) · M9 Large-file editor, row L1: only the host's config and `init` changed.
 
 ### `source.experimental`
 
@@ -7031,6 +7051,7 @@ History:
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 10. New host API, not a seam change](../../docs/adr/0027-source-schemes.md#10-new-host-api-not-a-seam-change) · New API starts experimental, and the runtime's worker support is recent.
+- 2026-12-07 · built · [#608](https://github.com/isoloop/isoloop/issues/608) · M9 Large-file editor, row L3: the package, marked `@experimental` as `KernelConfig.sources` is since #604.
 
 ### `source.inspect-source`
 
@@ -7040,6 +7061,7 @@ History:
 
 - 2026-12-02 · decided · [ADR 0027 · 11. The inspection feed shows the source](../../docs/adr/0027-source-schemes.md#11-the-inspection-feed-shows-the-source) · Devtools should show where an isolate's code came from.
 - 2026-12-07 · amended · [ADR 0027 · 13. Amended 2026-12-07: the ESM check, shared modules, the warning and detail](../../docs/adr/0027-source-schemes.md#13-amended-2026-12-07-the-esm-check-shared-modules-the-warning-and-detail) · A scheme knows best what to show; the hook runs on the page, where the feed is built. Before: `detail` was fixed: for `mf` the remote's entry URL.
+- 2026-12-07 · built · [#608](https://github.com/isoloop/isoloop/issues/608) · M9 Large-file editor, row L3: the `detail` hook; #607 built the feed's `source` and the devtools row.
 
 ### `source.no-host-resolve`
 
