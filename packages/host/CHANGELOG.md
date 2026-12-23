@@ -1,5 +1,23 @@
 # @isoloop/host
 
+## 0.3.0-next.5
+
+### Minor Changes
+
+- 6850c30: In a pool, members' watches (`ctx.bus.watch` and `useWatch`, `@experimental`) now go through the pool worker's own bus connection instead of each member's port: the bus sends each view once per pool worker, and every member gets only the keys it watches. Values handed to a pool member's `onView` are always deep-frozen, since members share one realm: changing one throws in strict mode. Only plain objects and arrays are frozen, including the plain objects and arrays a `Map` or `Set` holds, keys included; the `Map` or `Set` itself still changes through `set`, `add`, `delete` and `clear`. Typed arrays, `DataView`, `ArrayBuffer`, `Date`, `RegExp` and other objects inside a value are not frozen, nor is an `Error`, whose `cause` is frozen only if the value also reaches it through a plain object, an array, a `Map` or a `Set`. A member whose `onView` hasn't settled within 100 ms is skipped, and gets one view with every key that changed once it settles, so a slow or hidden member doesn't hold the others back. A member's busy time includes its share of applying the views it reads, a view counts as a delivery for suspension only for the members it called, and an error from a member's watch (a refused grant, an `onView` that throws) goes to that member alone. Own workers watch as before.
+
+### Patch Changes
+
+- dd0863a: A burst of records on a watched topic now keeps its pace from start to end (`@experimental` watchers). A view that arrives right after the previous view's `seen` goes out now counts as part of a burst and sends its own `seen` at once. Before, a burst whose second view came one commit interval or more after its first was held to about one view per interval (10 a second with the default 100 ms) until it ended. On a port that only watches, with no subscription beside it, this happened to every burst that followed a quiet spell. Now `ctx.bus.watch` and `kernel.watch` get one view per settled `onView` through the whole burst, and `useWatch` about one per frame of its own thread. Watchers therefore do more work in a burst: more `onView` calls, more messages on the port and, for a visual isolate, more renders. A quiet topic, whose next view comes well after the last `seen` went out, still sends its `seen` with the next commits. A watcher on a loaded thread or behind a slow bus worker can drop back to about one view per interval. WebKit also stayed at about that rate when measured. The figures are in the limits guide (`docs/guide/limits.md`).
+- a5f55fd: Freezing a watched value (`@experimental` watchers; in a pool, or with the kernel's `dev: true`) now also walks a `Map` or `Set` that is already frozen, or that was made not extensible while empty: what it holds is frozen like the rest of the value. Before, the walk stopped there and left its entries unfrozen. The walk reads a `Map`'s or `Set`'s entries with the built-in iterators, so a subclass that overrides its iterator can't change what gets frozen. A plain object or array that is already frozen still stops the walk. The `OnView` docs now also say that an `Error`'s `cause` is frozen when the value reaches it through a plain object, an array, a `Map` or a `Set` as well.
+- 5a7d249: With the kernel's `dev: true`, a watched value's `Map`s and `Set`s are now walked when the value is frozen (`@experimental` watchers): the plain objects and arrays a `Map` or `Set` holds, keys included, are frozen like the rest of the value, so a change to one of them throws in strict code. Before, a `Map` or `Set` and everything in it were left unfrozen. The `Map` or `Set` itself is still not frozen and changes through `set`, `add`, `delete` and `clear`. Typed arrays, `ArrayBuffer`, `Date`, `RegExp` and other objects stay unfrozen, and so does an `Error`, whose `cause` is frozen only if the value also reaches it through a plain object, an array, a `Map` or a `Set`. A value with no `Map` or `Set` in it is frozen as before, and without `dev` only the values watched in a pool are frozen.
+- Updated dependencies [dd0863a]
+- Updated dependencies [a5f55fd]
+- Updated dependencies [5a7d249]
+- Updated dependencies [6850c30]
+  - @isoloop/protocol@0.3.0-next.5
+  - @isoloop/dom@0.3.0-next.5
+
 ## 0.3.0-next.4
 
 ### Minor Changes
