@@ -13,7 +13,7 @@ Isoloop already has most of it:
 
 - **A requestable topic is already a tool in all but name.** A contract with a `reply` schema can be requested. `bus.request()` validates the input, appends a record carrying `req: { from, id }`, and every subscriber gets it. The first valid reply wins, checked against the `reply` schema, and the caller times out after 30 s by default (system design §6).
 
-  *Clarified (2026-12-10):* the first reply settles the request, whether or not it passes the `reply` schema. [ADR 0003, decision 16](0003-schema-format-standard-schema.md#requestreply) has the full rule. No decision in this ADR changes.
+  *Clarified (2026-12-23):* the first reply settles the request, whether or not it passes the `reply` schema. [ADR 0003, decision 16](0003-schema-format-standard-schema.md#requestreply) has the full rule. No decision in this ADR changes.
 
 - **Contracts are Standard Schema**, and ADR 0003 decision 21 already plans JSON Schema through the vendored Standard JSON Schema interface (`~standard.jsonSchema`), `reply` included.
 - **Grants** gate what an isolate may publish and subscribe to, with glob matchers.
@@ -137,7 +137,7 @@ Rules: `agent.request-errors`, `agent.agent-timeout`, `agent.restart-wait`, `age
 
 Before sending any `kernel.request`, agent or not, the host checks for at least one isolate that could answer: its grants allow subscribing to the topic, and its state is anything but `stopped` or `failed` (so `loading`, `running`, `blocked`, `crashed`, `restarting` and `suspended` all count, since each can still answer within the timeout). If there's none (every such isolate has given up with `failed` or was stopped, or none was spawned), the call fails at once with `no_responder` instead of waiting out the timeout. This only reads grants and states the host already has; the bus doesn't change. A positive check doesn't promise that a reply will come, so the timeout still applies. An isolate's own `bus.request` doesn't get this check: that would need the bus to know which isolates could answer, and it's in [would-like](../would-like.md).
 
-**A host responder counts (amended by [ADR 0030](0030-kernel-respond.md#5-a-host-responder-counts-for-no_responder), accepted 2026-12-09).** The check also counts a host responder on the topic, registered with `kernel.respond`, from its `respond` call until its `off()`, through bus restarts. Until that code lands (M9 Large-file editor, row L6), the check counts isolates only, as above.
+**A host responder counts (amended by [ADR 0030](0030-kernel-respond.md#5-a-host-responder-counts-for-no_responder), accepted 2026-12-09).** The check also counts a host responder on the topic, registered with `kernel.respond`, from its `respond` call until its `off()`, through bus restarts. Until that code lands (M9 Large-file editor, row L6), the check counts isolates only, as above. *(Built in 0.3, #678: the check counts a host responder, and `agent.no-responder` says so.)*
 
 Rules: `agent.no-responder`
 

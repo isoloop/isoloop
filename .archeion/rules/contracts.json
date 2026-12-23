@@ -471,6 +471,12 @@
         "why": "First released in 0.1.0."
       },
       {
+        "type": "built",
+        "date": "2026-12-10",
+        "ref": "#696",
+        "why": "With an async `reply` schema too, only the reply that settles the request is checked."
+      },
+      {
         "type": "clarified",
         "date": "2026-12-23",
         "ref": "adr/0003#requestreply",
@@ -508,8 +514,14 @@
         "why": "First released in 0.1.0."
       },
       {
-        "type": "clarified",
+        "type": "built",
         "date": "2026-12-10",
+        "ref": "#696",
+        "why": "With an async `reply` schema too, the first reply received settles the request, not the one whose check finishes first."
+      },
+      {
+        "type": "clarified",
+        "date": "2026-12-23",
         "ref": "adr/0003#requestreply",
         "why": "Responders can't be impersonated, and a request settles once: an invalid first reply settles it too, so the caller gets `reply_invalid` at once (#676).",
         "prev": "Only an isolate the broker delivered the request to may reply. The first valid reply wins, and later ones reject."

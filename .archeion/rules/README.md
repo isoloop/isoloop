@@ -995,8 +995,8 @@ History:
 
 History:
 
-- 2026-12-10 · decided · [ADR 0030 · 10. Reading from latest, and the gap before the first commit](../../docs/adr/0030-kernel-respond.md#10-reading-from-latest-and-the-gap-before-the-first-commit) · A request on the control port can reach the bus before the subscribe on the responder's own port, and a responder reading from `latest` would never get it.
 - 2026-12-10 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
+- 2026-12-23 · decided · [ADR 0030 · 10. Reading from latest, and the gap before the first commit](../../docs/adr/0030-kernel-respond.md#10-reading-from-latest-and-the-gap-before-the-first-commit) · A request on the control port can reach the bus before the subscribe on the responder's own port, and a responder reading from `latest` would never get it.
 
 ### `bus.reserved-ids`
 
@@ -1866,6 +1866,7 @@ History:
 - 2026-11-04 · decided · [ADR 0003 · Request/reply](../../docs/adr/0003-schema-format-standard-schema.md#requestreply) · Replies need a contract as much as requests.
 - 2026-11-05 · built · [#22](https://github.com/isoloop/isoloop/issues/22) · Consumer groups and request/response.
 - 2026-11-23 · shipped · [v0.1.0](https://github.com/isoloop/isoloop/releases/tag/v0.1.0) · First released in 0.1.0.
+- 2026-12-10 · built · [#696](https://github.com/isoloop/isoloop/issues/696) · With an async `reply` schema too, only the reply that settles the request is checked.
 - 2026-12-23 · clarified · [ADR 0003 · Request/reply](../../docs/adr/0003-schema-format-standard-schema.md#requestreply) · Replies need a contract as much as requests. Only the reply that settles the request is checked: later and refused ones are rejected first. Before: The broker validates every `reply()` against the topic's `reply` schema and stores nothing. An invalid reply rejects the responder's call, and the caller gets an error at once instead of waiting for its timeout.
 
 ### `con.who-replies`
@@ -1880,7 +1881,8 @@ History:
 - 2026-11-04 · decided · [ADR 0003 · Request/reply](../../docs/adr/0003-schema-format-standard-schema.md#requestreply) · Responders can't be impersonated.
 - 2026-11-05 · built · [#22](https://github.com/isoloop/isoloop/issues/22) · Consumer groups and request/response.
 - 2026-11-23 · shipped · [v0.1.0](https://github.com/isoloop/isoloop/releases/tag/v0.1.0) · First released in 0.1.0.
-- 2026-12-10 · clarified · [ADR 0003 · Request/reply](../../docs/adr/0003-schema-format-standard-schema.md#requestreply) · Responders can't be impersonated, and a request settles once: an invalid first reply settles it too, so the caller gets `reply_invalid` at once (#676). Before: Only an isolate the broker delivered the request to may reply. The first valid reply wins, and later ones reject.
+- 2026-12-10 · built · [#696](https://github.com/isoloop/isoloop/issues/696) · With an async `reply` schema too, the first reply received settles the request, not the one whose check finishes first.
+- 2026-12-23 · clarified · [ADR 0003 · Request/reply](../../docs/adr/0003-schema-format-standard-schema.md#requestreply) · Responders can't be impersonated, and a request settles once: an invalid first reply settles it too, so the caller gets `reply_invalid` at once (#676). Before: Only an isolate the broker delivered the request to may reply. The first valid reply wins, and later ones reject.
 
 ### `con.major-in-name`
 
