@@ -1,8 +1,8 @@
 import type { Grants } from '@isoloop/protocol';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { connect, flush } from '../../test/memory-port';
-import { Broker } from './broker';
+import { connect, fakeIsolate, flush } from '../../test/memory-port';
+import { Broker, type BrokerOptions } from './broker';
 import { TsEngine } from '../engine/ts-engine';
 import type { SeedEvent } from '@isoloop/protocol';
 import { SEED_BATCH, SEED_DONE, SEED_FROM, SEED_HEAD, SEED_REJECTED } from './seed';
@@ -130,37 +130,61 @@ describe('seeding: state and buffering', () => {
   });
 });
 
-/** A topic of numbers seeding from five records, 0 to 4, that retains `retained`. */
-const nums = (retained: number, schema: AnyTopicDef['schema'] = unchecked<number>()) => {
-  const from = topic('nums.v1', {
-    schema: unchecked<number>(),
-    retention: { kind: 'last-n', n: 100 },
-  });
+const numsOld = topic('nums.v1', {
+  schema: unchecked<number>(),
+  retention: { kind: 'last-n', n: 100 },
+});
+
+/**
+ * `nums.v2` seeding from five records, 0 to 4, and retaining `retained`.
+ * `before` runs ahead of the seed: what an earlier start left.
+ */
+const nums = (
+  retained: number | AnyTopicDef['retention'],
+  o: Pick<Partial<AnyTopicDef>, 'schema'> & { follow?: boolean; more?: AnyTopicDef[] } & Partial<
+      Pick<BrokerOptions, 'timers' | 'delivery' | 'durable' | 'now'>
+    > & { before?: (engine: TsEngine) => void } = {},
+) => {
+  const { schema = unchecked<number>(), follow = false, more = [], before, ...opts } = o;
   const to: AnyTopicDef = topic('nums.v2', {
     schema,
-    retention: { kind: 'last-n', n: retained },
-    seed: { from, map: (v: unknown) => v },
+    reply: unchecked<number>(),
+    retention: typeof retained === 'number' ? { kind: 'last-n', n: retained } : retained,
+    seed: { from: numsOld, map: (v: unknown) => v, follow },
   });
-  const engine = new TsEngine();
-  const broker = new Broker({ contracts: contracts(from, to), engine });
-  for (let i = 0; i < 5; i++) engine.append(from.name, { value: i, ts: i, producer: 'old' });
+  const engine = new TsEngine(opts.now ? { now: opts.now } : {});
+  const broker = new Broker({ contracts: contracts(numsOld, to, ...more), engine, ...opts });
+  for (let i = 0; i < 5; i++)
+    engine.append(numsOld.name, { value: i, ts: i, producer: 'old', key: `k${i}` });
+  before?.(engine);
   const seeded = broker.seed();
   const p = connect(broker, 'P', all);
+  const send = (name: string, ...values: number[]) =>
+    Promise.all(
+      values.map((value) => p.call('publish', { topic: name, value, key: `k${value % 10}` })),
+    );
   return {
     broker,
     engine,
     seeded,
-    join: (id: string, start: string, group?: string) => {
+    join: (id: string, start: string, group?: string, name = to.name) => {
       const iso = connect(broker, id, all);
-      const ask = { topic: to.name, from: start, ...(group ? { group } : {}) };
-      return { iso, sub: iso.call('subscribe', ask), got: () => iso.values(to.name) };
+      const ask = { topic: name, from: start, ...(group ? { group } : {}) };
+      return { iso, sub: iso.call('subscribe', ask), got: () => iso.values(name) };
     },
-    publish: (...values: number[]) =>
-      Promise.all(values.map((value) => p.call('publish', { topic: to.name, value }))),
+    send,
+    publish: (...values: number[]) => send(to.name, ...values),
   };
 };
 const gaps = (iso: ReturnType<typeof connect>) =>
   iso.inbox.flatMap((m) => (m.t === 'deliver' && m.p.gap ? [m.p.gap] : []));
+
+/** An earlier start copied 0 to 2 before it was cut short. */
+const cutShort = (engine: TsEngine): void => {
+  for (let i = 0; i < 3; i++) engine.append('nums.v2', { value: i, ts: i, producer: 'old' });
+  engine.commit('nums.v2', SEED_FROM, 2);
+  engine.commit('nums.v2', SEED_HEAD, 3);
+};
 
 describe('seeding: where a waiting subscriber starts', () => {
   it('from latest: after the history, with every publish that waited, once', async () => {
@@ -218,7 +242,7 @@ describe('seeding: where a waiting subscriber starts', () => {
         },
       },
     };
-    const t = nums(100, slow);
+    const t = nums(100, { schema: slow });
     const a = t.join('A', 'latest');
     const e = t.join('E', 'earliest');
     await Promise.all([t.seeded, t.publish(10, 11, 12)]);
@@ -274,6 +298,153 @@ describe('seeding: where a waiting subscriber starts', () => {
     await Promise.all([t.seeded, t.publish(10, 11, 12, 13, 14, 15, 16)]);
     await vi.waitFor(() => expect(a.got()).toEqual([12, 13, 14, 15, 16]));
     expect(gaps(a.iso)).toEqual([{ from: 5, to: 6 }]);
+  });
+
+  it.each([['earliest'], ['committed']])(
+    'from %s, when more publishes waited than the topic retains: the retained ones, with no gap',
+    async (from) => {
+      const t = nums(5);
+      const a = t.join('A', from);
+      await Promise.all([t.seeded, t.publish(10, 11, 12, 13, 14, 15, 16)]);
+      expect(await a.sub).toEqual({ ok: true, value: { from: 7 } });
+      await vi.waitFor(() => expect(a.got()).toEqual([12, 13, 14, 15, 16]));
+      expect(gaps(a.iso)).toEqual([]);
+    },
+  );
+
+  it.each([
+    ['latest', 'earliest', [10, 11]],
+    ['earliest', 'latest', [0, 1, 2, 3, 4, 10, 11]],
+  ])('a group starts where its first member asked: %s, then %s', async (first, second, want) => {
+    const t = nums(100);
+    const a = t.join('A', first, 'g');
+    const b = t.join('B', second, 'g');
+    await Promise.all([t.seeded, t.publish(10, 11)]);
+    await vi.waitFor(() => expect([...a.got(), ...b.got()]).toHaveLength(want.length));
+    expect(new Set([...a.got(), ...b.got()])).toEqual(new Set(want));
+  });
+
+  it.each([
+    ['latest', 'earliest', [0, 1, 2, 3, 4, 10]],
+    ['earliest', 'latest', [10]],
+  ])(
+    'one connection subscribing twice, %s then %s: the second wins',
+    async (first, second, want) => {
+      const t = nums(100);
+      const a = t.join('A', first);
+      void a.iso.call('subscribe', { topic: 'nums.v2', from: second });
+      await Promise.all([t.seeded, t.publish(10)]);
+      await vi.waitFor(() => expect(a.got()).toEqual(want));
+    },
+  );
+
+  it('a seed that resumes: from latest starts after the whole history, on a reattached connection too', async () => {
+    const t = nums(100, { before: cutShort, durable: () => true });
+    const a = t.join('A', 'latest');
+    const back = fakeIsolate('B');
+    t.broker.attach('B', all, back.port, { reattach: true });
+    void back.call('subscribe', { topic: 'nums.v2', from: 'latest' });
+    await Promise.all([t.seeded, t.publish(10)]);
+    expect(await a.sub).toEqual({ ok: true, value: { from: 5 } });
+    await vi.waitFor(() => expect([a.got(), back.values('nums.v2')]).toEqual([[10], [10]]));
+    expect(t.engine.read('nums.v2', 0, 100).map((r) => r.value)).toEqual([0, 1, 2, 3, 4, 10]);
+  });
+
+  it('a commit wins over latest: a reattached subscriber and a group go on after theirs', async () => {
+    const t = nums(100, {
+      before: (engine) => {
+        cutShort(engine);
+        engine.commit('nums.v2', 'A', 0);
+        engine.commit('nums.v2', 'group:g', 1);
+      },
+      durable: () => true,
+    });
+    const a = fakeIsolate('A');
+    t.broker.attach('A', all, a.port, { reattach: true });
+    void a.call('subscribe', { topic: 'nums.v2', from: 'latest' });
+    const g = t.join('G', 'latest', 'g');
+    await Promise.all([t.seeded, t.publish(10)]);
+    await vi.waitFor(() => expect(a.values('nums.v2')).toEqual([1, 2, 3, 4, 10]));
+    expect(g.got()).toEqual([2, 3, 4, 10]);
+  });
+
+  it.each([[false], [true]])(
+    'sent to the old topic during the seed (follow: %s): copied once, as history',
+    async (follow) => {
+      const t = nums(100, { follow });
+      const a = t.join('A', 'latest');
+      const e = t.join('E', 'earliest');
+      // Before the first copied batch ends, so the seed finds it.
+      const sent = Promise.all([t.send(numsOld.name, 5), t.publish(10)]);
+      await Promise.all([t.seeded, sent]);
+      await vi.waitFor(() => expect(a.got()).toEqual([10]));
+      expect(e.got()).toEqual([0, 1, 2, 3, 4, 5, 10]);
+    },
+  );
+
+  it('a chain: from latest on v3 gets what waited on v3; what waited on v2 is v3’s history', async () => {
+    const v3: AnyTopicDef = topic('nums.v3', {
+      schema: unchecked<number>(),
+      retention: { kind: 'last-n', n: 100 },
+      seed: {
+        // Same name as the topic `nums` builds: a chain is matched by name.
+        from: topic('nums.v2', {
+          schema: unchecked<number>(),
+          retention: { kind: 'last-n', n: 100 },
+        }),
+        map: (v: unknown) => v,
+      },
+    });
+    const t = nums(100, { more: [v3] });
+    const two = t.join('A', 'latest');
+    const three = t.join('B', 'latest', undefined, 'nums.v3');
+    const all3 = t.join('C', 'earliest', undefined, 'nums.v3');
+    await Promise.all([t.seeded, t.publish(10), t.send('nums.v3', 20)]);
+    await vi.waitFor(() => expect([two.got(), three.got()]).toEqual([[10], [20]]));
+    expect(all3.got()).toEqual([0, 1, 2, 3, 4, 10, 20]);
+  });
+
+  it('a compacted topic: from latest gets the publish that replaced a copied key', async () => {
+    const t = nums({ kind: 'compacted' });
+    const a = t.join('A', 'latest');
+    await Promise.all([t.seeded, t.publish(10, 11)]); // keys k0 and k1, as 0 and 1
+    t.broker.compact();
+    await vi.waitFor(() => expect(a.got()).toEqual([10, 11]));
+    expect(gaps(a.iso)).toEqual([]);
+    expect(t.engine.read('nums.v2', 0, 100).map((r) => r.value)).toEqual([2, 3, 4, 10, 11]);
+  });
+
+  it('a time-retention topic: from latest gets the publishes, with no gap for expired history', async () => {
+    const t = nums({ kind: 'time', ms: 1000 }, { now: () => 5000 });
+    const a = t.join('A', 'latest');
+    const sent = t.publish(10, 11);
+    await t.seeded;
+    t.broker.compact(); // the copied records keep their old `ts`
+    await sent;
+    await vi.waitFor(() => expect(a.got()).toEqual([10, 11]));
+    expect(gaps(a.iso)).toEqual([]);
+    expect(t.engine.tail('nums.v2')).toBe(5);
+  });
+
+  it('a request’s timeout runs in the bus from the end of the seed, when it is appended', async () => {
+    const timers: { fn: () => void; ms: number }[] = [];
+    const t = nums(100, {
+      timers: { set: (fn, ms) => void timers.push({ fn, ms }) },
+      delivery: { windowMs: 0 },
+    });
+    const r = t.join('R', 'latest');
+    const caller = connect(t.broker, 'C', all);
+    const ask = { topic: 'nums.v2', value: 10, timeoutMs: 1 };
+    caller.send({ v: 1, t: 'request', id: 'r1', p: ask });
+    await flush();
+    await t.seeded;
+    await vi.waitFor(() => expect(r.got()).toEqual([10]));
+    expect(timers.map((x) => x.ms)).toEqual([1]);
+    for (const x of timers) x.fn();
+    expect(await r.iso.call('reply', { topic: 'nums.v2', offset: 5, value: 1 })).toMatchObject({
+      ok: false,
+      error: { code: 'timeout' },
+    });
   });
 });
 
