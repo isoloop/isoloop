@@ -706,8 +706,9 @@ export class Broker {
 
   /**
    * A seed ended: the topic takes its waiting publishes, then its waiting
-   * subscribes. One from `latest` starts where the seed's copy ends, so it
-   * gets every publish that waited; the others start as they would now.
+   * subscribes. One from `latest` starts where the copied records end, so it
+   * gets every publish that waited (ADR 0003, decision 18). `earliest` and
+   * `committed` start as on any topic, after those publishes are appended.
    */
   #open(name: string, topic: Topic): void {
     const held = topic.seeding ?? [];

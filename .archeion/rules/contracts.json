@@ -552,9 +552,9 @@
   },
   {
     "id": "con.seed",
-    "statement": "A topic can start from an older one with `seed: { from, map }`. On the first start where the old topic has data, the new topic holds its publishes and gives its subscribers nothing until the seed completes; other topics start as usual.",
+    "statement": "A topic can start from an older one with `seed: { from, map }`. On the first start where the old topic has data, the new topic holds its publishes and gives its subscribers nothing until the seed completes; other topics start as usual. The publishes that waited then follow the copied records, and a subscriber that waited from `latest` starts at the first of them.",
     "status": "active",
-    "code": ["packages/bus/src/broker/seed.ts"],
+    "code": ["packages/bus/src/broker/seed.ts", "packages/bus/src/broker/broker.ts"],
     "since": "0.1.0",
     "related": [
       "con.seed-exactly-once",
@@ -582,6 +582,13 @@
         "date": "2026-11-23",
         "ref": "v0.1.0",
         "why": "First released in 0.1.0."
+      },
+      {
+        "type": "clarified",
+        "date": "2026-12-24",
+        "ref": "adr/0003#versioning-and-seeding",
+        "why": "The decision didn't say where a waiting subscriber starts. From `latest` it started after the publishes that waited, so a record sent during a seed never reached it (#767).",
+        "prev": "A topic can start from an older one with `seed: { from, map }`. On the first start where the old topic has data, the new topic holds its publishes and gives its subscribers nothing until the seed completes; other topics start as usual."
       }
     ]
   },
