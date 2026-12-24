@@ -122,6 +122,7 @@ Where the page is cross-origin isolated (COOP `same-origin`, with COEP `require-
 
 - **It's `@experimental`.**
 - **A tap is a sample,** capped per second in fixed windows, and records appended while no bus runs aren't seen ([The Inspector](#the-inspector)).
+- **`blobBytes` counts a file once per place on WebKit.** Elsewhere a `Blob` or `File` a value holds twice is counted once. WebKit gives the bus a separate object for each place, so there it's counted each time.
 - **The controls have no production gate.** Whoever holds an `Inspector`, or an isolate with `inspect`, can restart, kill and block ([Controls](#controls)).
 - **Memory per isolate is Chromium-only,** on cross-origin isolated pages, and the figures are coarse and seconds old ([Memory per isolate](#memory-per-isolate)).
 
