@@ -704,15 +704,20 @@ export class Broker {
     };
   }
 
-  /** A seed ended: the topic takes its waiting publishes, then its waiting subscribes. */
+  /**
+   * A seed ended: the topic takes its waiting publishes, then its waiting
+   * subscribes. One from `latest` starts where the seed's copy ends, so it
+   * gets every publish that waited; the others start as they would now.
+   */
   #open(name: string, topic: Topic): void {
     const held = topic.seeding ?? [];
     topic.seeding = undefined;
+    const latest = this.#engine.head(name);
     this.#drain(name, topic);
     this.#watches.opened(name);
     for (const h of held) {
       if (this.#conns.get(h.conn.isolateId) !== h.conn) continue; // detached meanwhile
-      h.reply(this.#subscribe(h.conn, name, h.from, h.group));
+      h.reply(this.#subscribe(h.conn, name, h.from, h.group, latest));
     }
     if (this.#engine.durable(name)) void this.#engine.flush();
   }
@@ -1714,7 +1719,14 @@ export class Broker {
     );
   }
 
-  #subscribe(conn: Connection, name: string, from: unknown, group: unknown): CallResult {
+  /** `latest` is the offset `from: 'latest'` starts at; without it, the head. */
+  #subscribe(
+    conn: Connection,
+    name: string,
+    from: unknown,
+    group: unknown,
+    latest?: number,
+  ): CallResult {
     if (!isStartPosition(from)) {
       return fail('invalid', 'from must be latest, earliest or committed');
     }
@@ -1754,11 +1766,11 @@ export class Broker {
     };
     conn.subs.set(name, sub);
     if (group === undefined) {
-      sub.cursor = this.#start(name, conn.isolateId, start);
+      sub.cursor = this.#start(name, conn.isolateId, start, latest);
       this.#schedule(sub);
       return { ok: true, value: { from: sub.cursor } };
     }
-    const g = this.#join(sub, group, start);
+    const g = this.#join(sub, group, start, latest);
     return { ok: true, value: { from: g.cursor, group } };
   }
 
@@ -1768,7 +1780,7 @@ export class Broker {
    * only before its first commit (ADR 0016, point 14). A member joining a
    * group that has members takes records from where the group is.
    */
-  #join(sub: Subscription, name: string, from: StartPosition): Group {
+  #join(sub: Subscription, name: string, from: StartPosition, latest?: number): Group {
     const id = `${sub.topic}\u0000${name}`;
     let g = this.#groups.get(id);
     if (!g) {
@@ -1778,7 +1790,7 @@ export class Broker {
         topic: sub.topic,
         name,
         consumer,
-        cursor: this.#start(sub.topic, consumer, committed ? 'committed' : from),
+        cursor: this.#start(sub.topic, consumer, committed ? 'committed' : from, latest),
         members: [],
         rr: 0,
         unacked: [],
@@ -1817,9 +1829,9 @@ export class Broker {
     this.#scheduleGroup(g);
   }
 
-  /** `latest` → head, `earliest` → tail, `committed` → committed + 1, else earliest. */
-  #start(name: string, consumer: string, from: StartPosition): number {
-    if (from === 'latest') return this.#engine.head(name);
+  /** `latest` → the offset given or head, `earliest` → tail, `committed` → committed + 1, else earliest. */
+  #start(name: string, consumer: string, from: StartPosition, latest?: number): number {
+    if (from === 'latest') return latest ?? this.#engine.head(name);
     if (from === 'committed') {
       const c = this.#committed(name, consumer);
       if (c !== undefined) return c + 1;
