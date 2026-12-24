@@ -18,6 +18,11 @@
 // viewer script fills it with the font stylesheet. A page externalized before
 // this rule gets both too.
 //
+// A shape whose colour is a `style="fill: …"` attribute (the lifecycle's start
+// marker) gets a `fill="…"` attribute instead. `style-src 'self'` refuses the
+// style, and the site's build turns it into a class that Export leaves out, so
+// the marker came out black.
+//
 // Run after re-rendering (README.md): node docs/diagrams/externalize.mjs
 // Same approach as isoloop/web apps/dashboards/plant/architecture/externalize.mjs.
 import { createHash } from 'node:crypto';
@@ -44,6 +49,11 @@ export function hoistSvgLinks(html) {
   const missing = [...new Set(hoisted)].filter((link) => !head.includes(link));
   if (missing.length === 0) return out;
   return out.replace('</head>', `${missing.map((link) => `  ${link}\n`).join('')}</head>`);
+}
+
+/** Turns a shape's `style="fill: …"` into a `fill="…"` attribute. */
+export function fillAttributes(html) {
+  return html.replace(SVG, (svg) => svg.replace(/ style="fill: ([^";]+);?"/g, ' fill="$1"'));
 }
 
 const FONTS_BLOCK = '<script type="text/plain" id="archify-fonts"></script>';
@@ -92,7 +102,7 @@ function externalize(dir) {
       moved++;
       return `<link rel="stylesheet" href="./${file}">`;
     });
-    html = hoistSvgLinks(html);
+    html = fillAttributes(hoistSvgLinks(html));
     html = keepFonts(
       html,
       (file) => readFileSync(join(dir, file), 'utf8'),

@@ -139,6 +139,15 @@ describe('core diagrams', () => {
     expect(filled.textContent).toMatch(/url\(["']?data:font\/woff2/);
   });
 
+  // The reveal order (`--step:N`) may stay: without it only the stagger is lost.
+  it.each(NAMES)('%s: no shape is coloured by a style attribute', (name) => {
+    const html = readFileSync(new URL(`${name}.html`, dir), 'utf8');
+    for (const [svg] of html.matchAll(/<svg[\s>][\s\S]*?<\/svg>/g)) {
+      const styles = [...svg.matchAll(/ style="([^"]*)"/g)].map((m) => m[1] ?? '');
+      expect(styles.filter((s) => !/^--step:\d+$/.test(s))).toEqual([]);
+    }
+  });
+
   // Citations follow main: each one's anchor is the text of a line it cites.
   // `node docs/diagrams/anchors.ts --fix` finds a moved one again.
   it("keeps every citation's anchor on its line", () => {

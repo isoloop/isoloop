@@ -31,6 +31,7 @@ Each page takes `?theme=light|dark`, which wins over the viewer's saved choice a
   - **After moving or editing cited code,** run `node docs/diagrams/anchors.ts --fix`. It finds each citation again: a moved file by its name in the same package (ADR 0021 keeps file names on a move), then the anchor's one line in it.
   - **A citation it can't find needs a person:** the cited code changed, so the diagram may need redrawing.
 - **Export's fonts:** each page has the `archify-fonts` element, and its script fills it with the fonts the page links. Without it, Export gives no file.
+- **Colours:** no shape is coloured by a `style` attribute, which `style-src 'self'` refuses.
 
 It doesn't check layout, wording or arrows. When the code changes what a diagram shows, redraw it.
 
@@ -47,7 +48,7 @@ Archify isn't part of this repo's toolchain. To re-render after editing a JSON:
    ```
 
    `<type>` is the JSON's `diagram_type`. If no Chrome is found, set `ARCHIFY_CHROME` to a Chromium executable, for example Playwright's.
-3. Run `node docs/diagrams/externalize.mjs`. It moves each page's inline scripts and styles into the shared `viewer-<hash>.js` and `.css` files, so the pages run under `script-src 'self'` and `style-src 'self'`, as the [hosting guide](../guide/hosting.md)'s policy does, and deletes viewer files no page uses any more. The viewer's Export needs the fonts as text, so it also adds an empty `archify-fonts` data block and a shared script that fills it.
+3. Run `node docs/diagrams/externalize.mjs`. It moves each page's inline scripts and styles into the shared `viewer-<hash>.js` and `.css` files, so the pages run under `script-src 'self'` and `style-src 'self'`, as the [hosting guide](../guide/hosting.md)'s policy does, and deletes viewer files no page uses any more. The viewer's Export needs the fonts as text, so it also adds an empty `archify-fonts` data block and a shared script that fills it. A shape's `style="fill: …"` becomes a `fill` attribute.
 4. Delete the `*.delivery.json`, `*.finalize*.json`, `*.browser-check.json` and review files Archify writes next to each page. They aren't committed.
 
 ## What the pages still need from a policy
