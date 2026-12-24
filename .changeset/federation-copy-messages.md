@@ -1,0 +1,5 @@
+---
+'@isoloop/federation': patch
+---
+
+When a remote brings another version of a shared module the loader provides, the loader's message claims only what it can know. It says that the remote uses the loader's copy, that it didn't take it, or that the loader can't tell, when an earlier or simultaneous load may have taken it. It no longer says that the worker holds two copies, which was often untrue. Which copy a remote uses doesn't change. The Module Federation guide and the API reference say how a copy that's already loaded in a worker decides that, and the guide lists the Vite builds that run two copies (#777).

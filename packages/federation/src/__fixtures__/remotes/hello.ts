@@ -1,5 +1,6 @@
 // The module both real remotes expose as `./Hello.isolate`: an isolate that
-// says which remote it came from, which copy of the shared probe it got, and
+// says which remote it came from, which copy of the shared probe it got (and
+// that copy's own number, so two isolates can tell if they share one), and
 // the loader's messages so far.
 import { token } from 'iso-fixture-probe';
 import { noverToken } from 'iso-fixture-probe/nover';
@@ -42,6 +43,7 @@ export default {
     const lines = Array.isArray(warnings) ? warnings.map(String) : [];
     ctx.root?.append(
       span('src', `${d.remote}|probe=${d.probe}`),
+      span('copy', String(token.copy)),
       span('warnings', lines.filter((m) => !isSub(m) && !isNover(m)).join('\n')),
       span('sub', `sub=${d.sub}`),
       span('sub-warnings', lines.filter(isSub).join('\n')),

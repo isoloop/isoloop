@@ -95,22 +95,22 @@
       "sources": [
         {
           "path": "packages/federation/src/remote/mf-loader.ts",
-          "line": 73,
-          "end_line": 85,
+          "line": 76,
+          "end_line": 88,
           "label": "one loader per worker; add on later loads",
           "anchor": "export function defineMfLoader(o: MfLoaderOptions = {}): MfLoader {"
         },
         {
           "path": "packages/federation/src/remote/remote-loader.ts",
-          "line": 210,
-          "end_line": 246,
+          "line": 219,
+          "end_line": 255,
           "label": "load: errors name remote, expose, entry",
           "anchor": "async load(id) {"
         },
         {
           "path": "packages/federation/src/remote/remote-loader.ts",
-          "line": 168,
-          "end_line": 206,
+          "line": 172,
+          "end_line": 210,
           "label": "what it prints, once per module",
           "anchor": "const tell = ("
         }

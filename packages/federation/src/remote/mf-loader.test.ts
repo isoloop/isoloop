@@ -44,8 +44,10 @@ function kernel(loaderUrl = loader): Kernel {
   return k;
 }
 
-const OLDER = (v: string) =>
-  `it uses its own copy, since the loader's ${v} is older than its own, so this worker holds two`;
+const KEPT = "it didn't take the loader's copy";
+const OLDER = `${KEPT}, which is older than its own`;
+const UNKNOWN = (v: string) =>
+  `the loader can't tell which copy it uses, because another load may have taken the loader's ${v}`;
 const NEWER = (v: string) =>
   `it uses the loader's ${v}, which is newer than its own, whatever range its build asks for`;
 
@@ -162,9 +164,9 @@ describe('isolates from Module Federation remotes', () => {
   // bundler's runtime's choice; the suite pins it, so a bump that changes it
   // fails here.
   it.each([
-    ['vite', '0.9.0', 'own', OLDER('0.9.0')],
+    ['vite', '0.9.0', 'own', OLDER],
     ['vite', '1.1.0', 'loader', NEWER('1.1.0')],
-    ['rsbuild', '0.9.0', 'own', OLDER('0.9.0')],
+    ['rsbuild', '0.9.0', 'own', OLDER],
     ['rsbuild', '1.1.0', 'loader', NEWER('1.1.0')],
     // Above the remote's `requiredVersion` range (^1.0.0): both runtimes still
     // give the remote the loader's copy, since the module is a singleton, and
@@ -252,9 +254,7 @@ describe('isolates from Module Federation remotes', () => {
   // runtimes judge the loader's copy by version and range, and differ.
   // Measured: at 1.0.0 (equal) both take the loader's copy; at 1.1.0 (in
   // range) Rsbuild takes it and Vite keeps its own; at 2.0.0 (out of range)
-  // both keep their own. The message says which copy, with no claim about the
-  // range.
-  const KEPT = 'it uses its own copy, so this worker holds two';
+  // both keep their own. The message makes no claim about the range.
   it.each([
     ['viteNs', '1.0.0', 'loader', undefined],
     ['rsbuildNs', '1.0.0', 'loader', undefined],
@@ -428,7 +428,71 @@ describe('isolates from Module Federation remotes', () => {
     spawn('V', 'mf:vite/Hello.isolate', 'p');
     await until(() => text('V') !== undefined);
     expect(warnings('V')).toContain(
-      `mf: remote "vite" brought "iso-fixture-probe" 1.0.0, and the loader provides 1.1.0; it uses the loader's 1.1.0 if that is equal or newer than its own, whatever range its build asks for`,
+      `mf: remote "vite" brought "iso-fixture-probe" 1.0.0, and the loader provides 1.1.0; ${UNKNOWN('1.1.0')}`,
+    );
+  });
+
+  it("doesn't say a remote uses its own copy when what it loaded doesn't import the module", async () => {
+    const { spawn, shown, text, warnings } = visual(kernel(`${loader}#probe=0.9.0`));
+    spawn('L', 'mf:vite/Lazy.isolate', 'p');
+    await until(() => shown('L', 'lazy') !== undefined);
+    // Lazy.isolate can't show the messages, so another isolate in its worker does.
+    spawn('F', 'mf:vite/Hello.isolate', 'p');
+    await until(() => text('F') !== undefined);
+    expect(warnings('F')).toBe(
+      `mf: remote "vite" brought "iso-fixture-probe" 1.0.0, and the loader provides 0.9.0; ${OLDER}`,
+    );
+  });
+
+  // Two remotes in one pool, one after the other. The `Version` remotes bring
+  // 3.0.0 and the others 1.0.0. `first` is the first remote's own copy. The
+  // remotes' runtimes choose, so a bump that changes a row fails here, and the
+  // guide's "When a copy is already loaded" with it.
+  it.each([
+    // The loader's copy is loaded: a later singleton uses it, though it's older.
+    ['1.0.0', 'vite', 'viteVersion', 'loader'],
+    ['1.0.0', 'rsbuild', 'rsbuildVersion', 'loader'],
+    ['2.0.0', 'vite', 'viteVersion', 'loader'],
+    ['2.0.0', 'rsbuild', 'rsbuildVersion', 'loader'],
+    // A singleton's own copy is loaded: a later singleton uses that one, not
+    // the loader's, though the loader's is equal or newer than its own.
+    ['1.0.0', 'viteVersion', 'vite', 'first'],
+    ['1.0.0', 'rsbuildVersion', 'rsbuild', 'first'],
+    ['2.0.0', 'viteVersion', 'vite', 'first'],
+    ['2.0.0', 'rsbuildVersion', 'rsbuild', 'first'],
+    // It does so though its own is newer, except an Rsbuild remote after a Vite one.
+    ['0.9.0', 'vite', 'viteVersion', 'first'],
+    ['0.9.0', 'rsbuild', 'rsbuildVersion', 'first'],
+    ['0.9.0', 'rsbuild', 'viteVersion', 'first'],
+    ['0.9.0', 'vite', 'rsbuildVersion', 'own'],
+    // Not a singleton: Vite uses the loaded copy, Rsbuild goes by its range.
+    ['2.0.0', 'vite', 'viteNs', 'loader'],
+    ['2.0.0', 'viteVersion', 'viteNs', 'first'],
+    ['2.0.0', 'vite', 'rsbuildNs', 'own'],
+    ['2.0.0', 'rsbuildVersion', 'rsbuildNs', 'own'],
+    // After one that isn't a singleton kept its own, versions decide.
+    ['0.9.0', 'viteNs', 'vite', 'first'],
+    ['2.0.0', 'viteNs', 'vite', 'loader'],
+    ['2.0.0', 'viteNs', 'viteVersion', 'own'],
+  ])('with the loader at %s and %s loaded, %s uses the %s copy', async (mine, a, b, uses) => {
+    const { spawn, shown, text } = visual(kernel(`${loader}#probe=${mine}`));
+    spawn('A', `mf:${a}/Hello.isolate`, 'p');
+    await until(() => text('A') !== undefined);
+    spawn('B', `mf:${b}/Hello.isolate`, 'p');
+    await until(() => text('B') !== undefined);
+    const got = text('B') === `${b}|probe=loader` ? 'loader' : undefined;
+    expect(got ?? (shown('B', 'copy') === shown('A', 'copy') ? 'first' : 'own')).toBe(uses);
+  });
+
+  it("doesn't claim a copy for a remote that loads at the same moment as another", async () => {
+    const { spawn, text, warnings } = visual(kernel(`${loader}#probe=2.0.0`));
+    spawn('A', 'mf:rsbuildNs/Hello.isolate', 'p');
+    spawn('B', 'mf:rsbuild/Hello.isolate', 'p');
+    await until(() => text('A') !== undefined && text('B') !== undefined);
+    // One keeps its own copy and the other takes the loader's.
+    expect([text('A'), text('B')]).toEqual(['rsbuildNs|probe=own', 'rsbuild|probe=loader']);
+    expect(warnings('B')).toBe(
+      `mf: a remote brought "iso-fixture-probe" 1.0.0, and the loader provides 2.0.0; ${UNKNOWN('2.0.0')}`,
     );
   });
 
