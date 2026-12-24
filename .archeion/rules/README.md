@@ -1211,6 +1211,7 @@ History:
 
 - 2026-12-05 · proposed · [ADR 0028 · 1. Publishes made in one microtask travel together](../../docs/adr/0028-delivery-batching.md#1-publishes-made-in-one-microtask-travel-together) · Each publish was its own message each way, so a burst of N records cost 2N port messages before any delivery.
 - 2026-12-05 · decided · [ADR 0028 · 1. Publishes made in one microtask travel together](../../docs/adr/0028-delivery-batching.md#1-publishes-made-in-one-microtask-travel-together) · Accepted by the maintainer after reviewing the bench machine 1 figures and the trade-offs (isoloop#586).
+- 2026-12-05 · built · [#589](https://github.com/isoloop/isoloop/issues/589) · M10 Bus pacing, task 2: `publishes` and `results`.
 
 ### `bus.adaptive-delivery`
 
@@ -1222,6 +1223,7 @@ History:
 - 2026-12-05 · proposed · [ADR 0028 · 2. Deliveries wait only when a subscription is busy](../../docs/adr/0028-delivery-batching.md#2-deliveries-wait-only-when-a-subscription-is-busy) · Records arrive one per task, so per-microtask coalescing sent one record per `deliver`; waiting only while busy batches a stream without delaying a lone record.
 - 2026-12-05 · decided · [ADR 0028 · 2. Deliveries wait only when a subscription is busy](../../docs/adr/0028-delivery-batching.md#2-deliveries-wait-only-when-a-subscription-is-busy) · Accepted by the maintainer after reviewing the bench machine 1 figures and the trade-offs (isoloop#586).
 - 2026-12-05 · amended · [ADR 0028 · 5. Amended 2026-12-05: a setting, the real window, a counter and hidden tabs](../../docs/adr/0028-delivery-batching.md#5-amended-2026-12-05-a-setting-the-real-window-a-counter-and-hidden-tabs) · The window is a nested `setTimeout`, which browsers clamp to about 4 ms on a sustained stream; the bench figures were measured that way, so the behaviour is kept and documented. Before: The window was described as 1 ms in all cases.
+- 2026-12-05 · built · [#588](https://github.com/isoloop/isoloop/issues/588) · M10 Bus pacing, task 1: the delivery window and its cap.
 
 ### `bus.batching-same-build`
 
@@ -1232,6 +1234,7 @@ History:
 
 - 2026-12-05 · proposed · [ADR 0028 · 3. No protocol version and no capability check](../../docs/adr/0028-delivery-batching.md#3-no-protocol-version-and-no-capability-check) · An older bus can't meet a newer client in one app, so a version or capability check would never fail.
 - 2026-12-05 · decided · [ADR 0028 · 3. No protocol version and no capability check](../../docs/adr/0028-delivery-batching.md#3-no-protocol-version-and-no-capability-check) · Accepted by the maintainer after reviewing the bench machine 1 figures and the trade-offs (isoloop#586).
+- 2026-12-05 · built · [#589](https://github.com/isoloop/isoloop/issues/589) · M10 Bus pacing, task 2: the new messages leave `PROTOCOL.v` at 1.
 
 ### `bus.throughput-budget`
 
@@ -1250,6 +1253,7 @@ History:
 History:
 
 - 2026-12-05 · decided · [ADR 0028 · 5. Amended 2026-12-05: a setting, the real window, a counter and hidden tabs](../../docs/adr/0028-delivery-batching.md#5-amended-2026-12-05-a-setting-the-real-window-a-counter-and-hidden-tabs) · The maintainer wants pacing visible and changeable; one host-level setting stays out of the isolate seam.
+- 2026-12-05 · built · [#588](https://github.com/isoloop/isoloop/issues/588) · M10 Bus pacing, task 1: `KernelConfig.bus.delivery`.
 
 ### `bus.delivery-counter`
 
@@ -1259,6 +1263,7 @@ History:
 History:
 
 - 2026-12-05 · decided · [ADR 0028 · 5. Amended 2026-12-05: a setting, the real window, a counter and hidden tabs](../../docs/adr/0028-delivery-batching.md#5-amended-2026-12-05-a-setting-the-real-window-a-counter-and-hidden-tabs) · Port messages can only be counted in a Chromium trace; a counter in the bus works on all three engines and shows what batching does.
+- 2026-12-05 · built · [#591](https://github.com/isoloop/isoloop/issues/591) · M10 Bus pacing, task 3: the counter in the bus metrics.
 
 ### `bus.delivery-devtools`
 
@@ -1268,6 +1273,7 @@ History:
 History:
 
 - 2026-12-05 · decided · [ADR 0028 · 5. Amended 2026-12-05: a setting, the real window, a counter and hidden tabs](../../docs/adr/0028-delivery-batching.md#5-amended-2026-12-05-a-setting-the-real-window-a-counter-and-hidden-tabs) · Someone who changes the pacing can track its effect; everyone else sees the panel unchanged.
+- 2026-12-05 · built · [#591](https://github.com/isoloop/isoloop/issues/591) · M10 Bus pacing, task 3: the setting and the two columns in the devtools bus view.
 
 ## Durability
 
@@ -2304,7 +2310,7 @@ The render bridge: the DOM subset in the worker and what reaches the page. Prefi
 | `dom.majors-in-ci` | CI proves each supported framework major: the catalog pins one exact version per major, the adapter tests and a DOM usage log run once per major, and Dependabot moves each pin within its major. |  | active, repo | in force since [#73](https://github.com/isoloop/isoloop/issues/73) |
 | `dom.vue-adapter` | A Vue `^3` adapter ships after 0.1, in M6 adapters. |  | decided | target `0.6.0` |
 | `dom.svelte-adapter` | A Svelte `^5` adapter (runes; Svelte 4 isn't supported) ships after 0.1, in M6 adapters. |  | decided | target `0.7.0` |
-| `dom.solid-adapter` | A Solid `^1` adapter ships after 0.1, in M6 adapters. |  | decided | target `0.8.0` |
+| `dom.solid-adapter` | A Solid `^1` and `^2` adapter ships after 0.1, in M6 adapters. |  | decided | target `0.8.0` |
 | `dom.html-parsing` | HTML parsing (`innerHTML`, `insertAdjacentHTML`, `<template>`), `cloneNode` and `importNode` are built in the worker in M6, sending ordinary insert records with no format change. |  | decided | target `0.6.0` |
 | `dom.no-worker-custom-elements` | Custom elements and Shadow DOM aren't available in the worker. An isolate can render elements the page defines, which the host creates on the real DOM through the registry. |  | active | since `0.1.0` |
 | `dom.no-angular` | There's no Angular adapter. |  | rejected |  |
@@ -2597,12 +2603,13 @@ History:
 ### `dom.solid-adapter`
 
 - **Related:** `dom.vue-adapter`, `dom.svelte-adapter`, `dom.html-parsing`
-- **Why:** Planned in M6 adapters: it comes after Svelte, with Solid 2 added when it ships stable.
+- **Why:** Solid 2.0.0 went stable on 2026-11-17, so the Solid adapter in M6 covers both majors.
 
 History:
 
 - 2026-11-06 · proposed · [ADR 0010 · Frameworks and versions](../../docs/adr/0010-own-render-bridge.md#frameworks-and-versions) · Solid and Svelte compile markup to HTML strings, so they need HTML parsing and `cloneNode` first.
 - 2026-11-16 · decided · [ADR 0010 · Amended 2026-11-16: adapters after 0.1](../../docs/adr/0010-own-render-bridge.md#amended-2026-11-16-adapters-after-01) · Planned in M6 adapters: it comes after Svelte, with Solid 2 added when it ships stable.
+- 2026-12-09 · amended · [ADR 0010 · Amended 2026-11-16: adapters after 0.1](../../docs/adr/0010-own-render-bridge.md#amended-2026-11-16-adapters-after-01) · Solid 2.0.0 went stable on 2026-11-17, so the Solid adapter in M6 covers both majors. Before: A Solid `^1` adapter ships after 0.1, in M6 adapters.
 
 ### `dom.html-parsing`
 
@@ -6658,15 +6665,15 @@ Topics defined by a plan over other topics. Prefix `derive`.
 
 | Rule | Statement | Values | Status | Version |
 | --- | --- | --- | --- | --- |
-| `derive.plan-on-topic` | `topic()` takes an optional `derive:` plan, built with `@isoloop/derive`'s builder, that names its source topics. The derived topic's schema checks the plan's output like any topic's. |  | proposed, experimental | target `0.3.0` |
-| `derive.plan-is-data` | A plan is a serialisable tree of operators, not code. v1's operators are filter, map, window, groupBy and aggregate. |  | proposed, experimental | target `0.3.0` |
-| `derive.not-in-bus-worker` | Each derived topic is kept by one derive isolate: a headless isolate the kernel spawns and owns, running a fixed engine and no user code. Derivations never run in the bus worker. |  | proposed, experimental | target `0.3.0` |
-| `derive.placement` | A light derive isolate shares a `derive` pool and a heavy one gets its own worker, set per topic. |  | proposed, experimental | target `0.3.0` |
-| `derive.supervised` | A blocked or crashed derive isolate is restarted by the supervisor and resumes from its committed offset on each source, while the bus and other topics keep running. |  | proposed, experimental | target `0.3.0` |
-| `derive.source-grants` | Subscribing to or watching a derived topic needs the subscribe grant on it and on every one of its sources, checked at subscribe time. |  | proposed, experimental | target `0.3.0` |
-| `derive.engine-interface` | The derive isolate runs a plan through one engine interface. A TypeScript reference engine ships first, with an engine conformance suite. |  | proposed, experimental | target `0.3.0` |
-| `derive.wasm-engine` | A Rust engine compiled to WASM runs behind the same interface, and ships only if it does better than the TypeScript engine on the M13 benchmark gate. |  | proposed, experimental | target `0.3.0` |
-| `derive.devtools-row` | Devtools shows a row per derived topic, with its plan, its lag behind each source and its engine, and lists derive isolates as the kernel's. |  | proposed, experimental | target `0.3.0` |
+| `derive.plan-on-topic` | `topic()` takes an optional `derive:` plan, built with `@isoloop/derive`'s builder, that names its source topics. The derived topic's schema checks the plan's output like any topic's. |  | proposed, experimental | target `0.4.0` |
+| `derive.plan-is-data` | A plan is a serialisable tree of operators, not code. v1's operators are filter, map, window, groupBy and aggregate. |  | proposed, experimental | target `0.4.0` |
+| `derive.not-in-bus-worker` | Each derived topic is kept by one derive isolate: a headless isolate the kernel spawns and owns, running a fixed engine and no user code. Derivations never run in the bus worker. |  | proposed, experimental | target `0.4.0` |
+| `derive.placement` | A light derive isolate shares a `derive` pool and a heavy one gets its own worker, set per topic. |  | proposed, experimental | target `0.4.0` |
+| `derive.supervised` | A blocked or crashed derive isolate is restarted by the supervisor and resumes from its committed offset on each source, while the bus and other topics keep running. |  | proposed, experimental | target `0.4.0` |
+| `derive.source-grants` | Subscribing to or watching a derived topic needs the subscribe grant on it and on every one of its sources, checked at subscribe time. |  | proposed, experimental | target `0.4.0` |
+| `derive.engine-interface` | The derive isolate runs a plan through one engine interface. A TypeScript reference engine ships first, with an engine conformance suite. |  | proposed, experimental | target `0.4.0` |
+| `derive.wasm-engine` | A Rust engine compiled to WASM runs behind the same interface, and ships only if it does better than the TypeScript engine on the M13 benchmark gate. |  | proposed, experimental | target `0.4.0` |
+| `derive.devtools-row` | Devtools shows a row per derived topic, with its plan, its lag behind each source and its engine, and lists derive isolates as the kernel's. |  | proposed, experimental | target `0.4.0` |
 
 ### `derive.plan-on-topic`
 
@@ -6794,14 +6801,14 @@ Isoloop inside a Tauri app. Prefix `tauri`.
 
 | Rule | Statement | Values | Status | Version |
 | --- | --- | --- | --- | --- |
-| `tauri.package` | `@isoloop/tauri` is an `@experimental` npm package, with a Rust crate, `isoloop-tauri`, as its Tauri plugin. Both are versioned with the other packages. |  | proposed, experimental | target `0.4.0` |
-| `tauri.expose-commands` | `exposeCommands(kernel, { topic: command })` answers each topic by `invoke`-ing its command. Isoloop's grant on the topic and Tauri's capability on the command both guard each call, and a command not listed can't be reached through the bus. |  | proposed, experimental | target `0.4.0` |
-| `tauri.native-storage` | `TauriStorage` is a third `LogStorage`, `kind: 'native'`, that writes the same `isoloop-codec@1` segment bytes as `OpfsStorage` and passes the same storage conformance suite. |  | proposed, experimental | target `0.4.0` |
-| `tauri.native-group-commit` | The Rust side writes `TauriStorage` segments under the app's data folder with the same group commit as OPFS, so a persistent publish is acked only once it's on disk. | `5 ms`, `256 records` | proposed, experimental | target `0.4.0` |
-| `tauri.native-reads-log` | Native code can read and replay a topic's log without the webview running. It can't write to it. |  | proposed, experimental | target `0.4.0` |
-| `tauri.storage-off-main-thread` | The bus worker reaches `TauriStorage` without going through the main thread, over a transport the M12 spike picks: a custom URI scheme with a token only the bus gets, or Tauri's IPC endpoint. A relay through the host is the fallback only if both fail. |  | proposed, experimental | target `0.4.0` |
-| `tauri.storage-opt-in` | `OpfsStorage` keeps working in Tauri, and an app opts in to `TauriStorage` in its kernel config. |  | proposed, experimental | target `0.4.0` |
-| `tauri.config-helper` | `@isoloop/tauri` ships the `tauri.conf.json` fragment for COOP and COEP and the CSP `connect-src` its storage needs, with a guide that lists each OS webview's support as measured. |  | proposed, experimental | target `0.4.0` |
+| `tauri.package` | `@isoloop/tauri` is an `@experimental` npm package, with a Rust crate, `isoloop-tauri`, as its Tauri plugin. Both are versioned with the other packages. |  | proposed, experimental | target `0.5.0` |
+| `tauri.expose-commands` | `exposeCommands(kernel, { topic: command })` answers each topic by `invoke`-ing its command. Isoloop's grant on the topic and Tauri's capability on the command both guard each call, and a command not listed can't be reached through the bus. |  | proposed, experimental | target `0.5.0` |
+| `tauri.native-storage` | `TauriStorage` is a third `LogStorage`, `kind: 'native'`, that writes the same `isoloop-codec@1` segment bytes as `OpfsStorage` and passes the same storage conformance suite. |  | proposed, experimental | target `0.5.0` |
+| `tauri.native-group-commit` | The Rust side writes `TauriStorage` segments under the app's data folder with the same group commit as OPFS, so a persistent publish is acked only once it's on disk. | `5 ms`, `256 records` | proposed, experimental | target `0.5.0` |
+| `tauri.native-reads-log` | Native code can read and replay a topic's log without the webview running. It can't write to it. |  | proposed, experimental | target `0.5.0` |
+| `tauri.storage-off-main-thread` | The bus worker reaches `TauriStorage` without going through the main thread, over a transport the M12 spike picks: a custom URI scheme with a token only the bus gets, or Tauri's IPC endpoint. A relay through the host is the fallback only if both fail. |  | proposed, experimental | target `0.5.0` |
+| `tauri.storage-opt-in` | `OpfsStorage` keeps working in Tauri, and an app opts in to `TauriStorage` in its kernel config. |  | proposed, experimental | target `0.5.0` |
+| `tauri.config-helper` | `@isoloop/tauri` ships the `tauri.conf.json` fragment for COOP and COEP and the CSP `connect-src` its storage needs, with a guide that lists each OS webview's support as measured. |  | proposed, experimental | target `0.5.0` |
 
 ### `tauri.package`
 
@@ -6891,6 +6898,7 @@ How an isolate's code is loaded when `src` isn't a URL, and the `mf` scheme for 
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 1. A src may name a source scheme](../../docs/adr/0027-source-schemes.md#1-a-src-may-name-a-source-scheme) · Module Federation remotes can't be loaded by URL alone; other loaders may need the same.
+- 2026-12-07 · built · [#604](https://github.com/isoloop/isoloop/issues/604) · M9 Large-file editor, row L1: `KernelConfig.sources`.
 
 ### `source.core-generic`
 
@@ -6900,6 +6908,7 @@ History:
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 1. A src may name a source scheme](../../docs/adr/0027-source-schemes.md#1-a-src-may-name-a-source-scheme) · Core shouldn't be tied to one way of loading code.
+- 2026-12-07 · built · [#608](https://github.com/isoloop/isoloop/issues/608) · M9 Large-file editor, row L3: `@isoloop/federation` provides `mf`; core got its generic schemes in #604.
 
 ### `source.scheme-names`
 
@@ -6911,6 +6920,7 @@ History:
 - 2026-12-02 · decided · [ADR 0027 · 2. Scheme names](../../docs/adr/0027-source-schemes.md#2-scheme-names) · Schemes mustn't shadow URLs or Isoloop's own names.
 - 2026-12-07 · amended · [ADR 0027 · 12. Amended 2026-12-07: when a src loads as a URL](../../docs/adr/0027-source-schemes.md#12-amended-2026-12-07-when-a-src-loads-as-a-url) · Registered names are lowercase only and case-sensitive, so `MF:x` is unknown and fails at `spawn`. Before: The rule didn't say whether names are case-sensitive.
 - 2026-12-07 · amended · [ADR 0027 · 14. Amended 2026-12-07: scheme names and shared copies](../../docs/adr/0027-source-schemes.md#14-amended-2026-12-07-scheme-names-and-shared-copies) · A name that starts with a digit or `-` isn't a valid URL scheme; the pattern is checked in `createKernel`, before anything ships. Before: A name was lowercase letters, digits and `-`, in any order.
+- 2026-12-07 · built · [#617](https://github.com/isoloop/isoloop/issues/617) · Names start with a lowercase letter; #604 built the reserved names and the check.
 
 ### `source.unknown-scheme`
 
@@ -6921,6 +6931,7 @@ History:
 
 - 2026-12-02 · decided · [ADR 0027 · 2. Scheme names](../../docs/adr/0027-source-schemes.md#2-scheme-names) · A typo in a scheme should fail at spawn, not as a failed fetch.
 - 2026-12-07 · amended · [ADR 0027 · 12. Amended 2026-12-07: when a src loads as a URL](../../docs/adr/0027-source-schemes.md#12-amended-2026-12-07-when-a-src-loads-as-a-url) · The first implementation (isoloop#604) needed a rule for which `src` values are URLs; this one keeps every `src` that loaded before working, so no codemod. Before: The rule said only that an unregistered scheme that isn't a URL scheme throws.
+- 2026-12-07 · built · [#604](https://github.com/isoloop/isoloop/issues/604) · M9 Large-file editor, row L1: `KernelConfig.sources`.
 
 ### `source.loader-module`
 
@@ -6930,6 +6941,7 @@ History:
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 3. The worker loads through the scheme's loader module](../../docs/adr/0027-source-schemes.md#3-the-worker-loads-through-the-schemes-loader-module) · The work of resolving a remote happens in the worker, where its runtime lives.
+- 2026-12-07 · built · [#604](https://github.com/isoloop/isoloop/issues/604) · M9 Large-file editor, row L1: the bootstrap loads through the scheme's loader module.
 
 ### `source.loader-data-plain`
 
@@ -6939,6 +6951,7 @@ History:
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 3. The worker loads through the scheme's loader module](../../docs/adr/0027-source-schemes.md#3-the-worker-loads-through-the-schemes-loader-module) · It travels in `init` to the worker.
+- 2026-12-07 · built · [#604](https://github.com/isoloop/isoloop/issues/604) · M9 Large-file editor, row L1: `createKernel` checks the data with `structuredClone`.
 
 ### `source.load-failure`
 
@@ -6948,6 +6961,7 @@ History:
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 4. A failed load is the load failure that exists today](../../docs/adr/0027-source-schemes.md#4-a-failed-load-is-the-load-failure-that-exists-today) · Supervision shouldn't depend on how code was loaded.
+- 2026-12-07 · built · [#604](https://github.com/isoloop/isoloop/issues/604) · M9 Large-file editor, row L1: a loader's failure crashes the isolate like a failed import.
 
 ### `source.mf-package`
 
@@ -6957,6 +6971,7 @@ History:
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 5. @isoloop/federation provides the mf scheme](../../docs/adr/0027-source-schemes.md#5-isoloopfederation-provides-the-mf-scheme) · Teams keep their remotes and run one as an isolate by changing one manifest field.
+- 2026-12-07 · built · [#608](https://github.com/isoloop/isoloop/issues/608) · M9 Large-file editor, row L3: `@isoloop/federation`.
 
 ### `source.mf-shared-in-loader`
 
@@ -6968,6 +6983,7 @@ History:
 - 2026-12-02 · decided · [ADR 0027 · 5. @isoloop/federation provides the mf scheme](../../docs/adr/0027-source-schemes.md#5-isoloopfederation-provides-the-mf-scheme) · Config can't carry functions, and without a provider the first remote's own copy is downloaded.
 - 2026-12-07 · amended · [ADR 0027 · 13. Amended 2026-12-07: the ESM check, shared modules, the warning and detail](../../docs/adr/0027-source-schemes.md#13-amended-2026-12-07-the-esm-check-shared-modules-the-warning-and-detail) · Without the app's real version a remote's own copy wins, so a bare import shares nothing; the unprovided-module warning is information, since a duplicated module costs in production too. Before: Shared modules were bare imports (`react: () => import('react')`), and the warning for an unprovided one was dev-only.
 - 2026-12-07 · amended · [ADR 0027 · 14. Amended 2026-12-07: scheme names and shared copies](../../docs/adr/0027-source-schemes.md#14-amended-2026-12-07-scheme-names-and-shared-copies) · A remote's own share config decides singletons, so registering the loader's modules as singletons did nothing; and the range alone isn't the trigger for the loader's copy, its version being equal or newer is. Before: The loader registered its modules as singletons, and its copy won at an equal version.
+- 2026-12-07 · built · [#617](https://github.com/isoloop/isoloop/issues/617) · Tests pin which copy each remote uses and the version it records; #608 built the shared modules and the warnings.
 
 ### `source.mf-instance-per-worker`
 
@@ -6977,6 +6993,7 @@ History:
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 6. One federation instance per worker](../../docs/adr/0027-source-schemes.md#6-one-federation-instance-per-worker) · Shared modules are held once per worker, and a pool shares them.
+- 2026-12-07 · built · [#608](https://github.com/isoloop/isoloop/issues/608) · M9 Large-file editor, row L3: `@isoloop/federation`.
 
 ### `source.mf-esm-only`
 
@@ -6987,6 +7004,7 @@ History:
 
 - 2026-12-02 · decided · [ADR 0027 · 7. ESM entries only, and errors that name the remote](../../docs/adr/0027-source-schemes.md#7-esm-entries-only-and-errors-that-name-the-remote) · A `var` entry fails in a worker with an error that names neither the remote nor the cause.
 - 2026-12-07 · amended · [ADR 0027 · 13. Amended 2026-12-07: the ESM check, shared modules, the warning and detail](../../docs/adr/0027-source-schemes.md#13-amended-2026-12-07-the-esm-check-shared-modules-the-warning-and-detail) · A module's format can't be known without fetching it; the check is made on the imported entry, before the runtime uses it. Before: The rule said the entry is refused before it is loaded.
+- 2026-12-07 · built · [#608](https://github.com/isoloop/isoloop/issues/608) · M9 Large-file editor, row L3: `@isoloop/federation`.
 
 ### `source.mf-errors-name-remote`
 
@@ -6996,6 +7014,7 @@ History:
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 7. ESM entries only, and errors that name the remote](../../docs/adr/0027-source-schemes.md#7-esm-entries-only-and-errors-that-name-the-remote) · The runtime's own error names the bootstrap's URL and `#RUNTIME-008`.
+- 2026-12-07 · built · [#608](https://github.com/isoloop/isoloop/issues/608) · M9 Large-file editor, row L3: `@isoloop/federation`.
 
 ### `source.mf-isolates-only`
 
@@ -7014,6 +7033,7 @@ History:
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 9. The federation runtime behind our own interface](../../docs/adr/0027-source-schemes.md#9-the-federation-runtime-behind-our-own-interface) · We own the stack: a dependency sits behind our own interface with conformance tests.
+- 2026-12-07 · built · [#608](https://github.com/isoloop/isoloop/issues/608) · M9 Large-file editor, row L3: `createRemoteLoader` and its conformance suite.
 
 ### `source.not-seam`
 
@@ -7023,6 +7043,7 @@ History:
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 10. New host API, not a seam change](../../docs/adr/0027-source-schemes.md#10-new-host-api-not-a-seam-change) · The bootstrap ships with the host (ADR 0016, point 6).
+- 2026-12-07 · built · [#604](https://github.com/isoloop/isoloop/issues/604) · M9 Large-file editor, row L1: only the host's config and `init` changed.
 
 ### `source.experimental`
 
@@ -7032,6 +7053,7 @@ History:
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 10. New host API, not a seam change](../../docs/adr/0027-source-schemes.md#10-new-host-api-not-a-seam-change) · New API starts experimental, and the runtime's worker support is recent.
+- 2026-12-07 · built · [#608](https://github.com/isoloop/isoloop/issues/608) · M9 Large-file editor, row L3: the package, marked `@experimental` as `KernelConfig.sources` is since #604.
 
 ### `source.inspect-source`
 
@@ -7041,6 +7063,7 @@ History:
 
 - 2026-12-02 · decided · [ADR 0027 · 11. The inspection feed shows the source](../../docs/adr/0027-source-schemes.md#11-the-inspection-feed-shows-the-source) · Devtools should show where an isolate's code came from.
 - 2026-12-07 · amended · [ADR 0027 · 13. Amended 2026-12-07: the ESM check, shared modules, the warning and detail](../../docs/adr/0027-source-schemes.md#13-amended-2026-12-07-the-esm-check-shared-modules-the-warning-and-detail) · A scheme knows best what to show; the hook runs on the page, where the feed is built. Before: `detail` was fixed: for `mf` the remote's entry URL.
+- 2026-12-07 · built · [#608](https://github.com/isoloop/isoloop/issues/608) · M9 Large-file editor, row L3: the `detail` hook; #607 built the feed's `source` and the devtools row.
 
 ### `source.no-host-resolve`
 
