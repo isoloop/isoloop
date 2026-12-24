@@ -610,7 +610,7 @@
   },
   {
     "id": "dom.solid-adapter",
-    "statement": "A Solid `^1` adapter ships after 0.1, in M6 adapters.",
+    "statement": "A Solid `^1` and `^2` adapter ships after 0.1, in M6 adapters.",
     "status": "decided",
     "target": "0.8.0",
     "related": ["dom.vue-adapter", "dom.svelte-adapter", "dom.html-parsing"],
@@ -627,6 +627,13 @@
         "date": "2026-11-16",
         "ref": "adr/0010#amended-2026-11-16-adapters-after-01",
         "why": "Planned in M6 adapters: it comes after Svelte, with Solid 2 added when it ships stable."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-09",
+        "ref": "adr/0010#amended-2026-11-16-adapters-after-01",
+        "why": "Solid 2.0.0 went stable on 2026-11-17, so the Solid adapter in M6 covers both majors.",
+        "prev": "A Solid `^1` adapter ships after 0.1, in M6 adapters."
       }
     ]
   },
