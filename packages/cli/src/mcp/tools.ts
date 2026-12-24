@@ -134,7 +134,7 @@ export const BUILTIN_TOOLS: readonly BuiltinTool[] = [
       title: 'Records',
       description:
         `The last records a topic still holds, oldest first (at most ${MAX_RECORDS}): offset, key, time, producer, ` +
-        `request id and via, its estimated size in bytes (bytes) and, when it holds a Blob or File, their total size (blobBytes), and the value as a preview of at most 2 KB. ${UNTRUSTED_SENTENCE}`,
+        `request id and via, the value's estimated size in bytes (bytes), the total size of the Blobs and Files in it when there are any (blobBytes), and the value as a preview of at most 2 KB. ${UNTRUSTED_SENTENCE}`,
       inputSchema: schema(
         {
           topic: TOPIC_ARG,
@@ -168,7 +168,7 @@ export const BUILTIN_TOOLS: readonly BuiltinTool[] = [
         `${MAX_TAP_MS}), stopping early once it has max records (default and at most ${MAX_RECORDS}). The sample is ` +
         `capped at ${TAP_PER_SEC} records a second: skipped is how many the bus left out over that cap (reported once a ` +
         'second, so the last second can be missing), and ms is how long it listened. Each record has its topic, offset, ' +
-        `key, time, producer, request id and via, its estimated size in bytes (bytes) and, when it holds a Blob or File, their total size (blobBytes), and the value as a preview of at most 2 KB. ${UNTRUSTED_SENTENCE}`,
+        `key, time, producer, request id and via, the value's estimated size in bytes (bytes), the total size of the Blobs and Files in it when there are any (blobBytes), and the value as a preview of at most 2 KB. ${UNTRUSTED_SENTENCE}`,
       inputSchema: schema(
         {
           topics: {
