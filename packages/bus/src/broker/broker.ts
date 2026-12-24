@@ -76,7 +76,7 @@ export type BrokerOptions = {
    * (ADR 0003, decision 11). Off in production.
    */
   dev?: boolean;
-  /** Records delivered per `deliver` message. Default 64. */
+  /** Records delivered per `deliver` message, at most. Default 64. */
   batchSize?: number;
   /**
    * Credit per subscription: records delivered and not yet committed before

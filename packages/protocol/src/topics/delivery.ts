@@ -2,8 +2,10 @@
  * Adaptive delivery (ADR 0028, decision 2, amended by decision 5). The broker
  * sends a record at once to a subscription that sent nothing in its current
  * window; once it has sent, records arriving within the window wait for its
- * end, or until `max` are ready, and go out in one `deliver`. Shared by the
- * host, which checks `KernelConfig.bus.delivery`, and the bus worker.
+ * end, or until `max` are ready, and go out together, as far as credit allows.
+ * A `deliver` carries up to 64 records, whatever `max` is, and in a group each
+ * member that gets any has its own. Shared by the host, which checks
+ * `KernelConfig.bus.delivery`, and the bus worker.
  */
 
 /**
@@ -13,7 +15,7 @@
  */
 export const DEFAULT_DELIVERY_WINDOW_MS = 1;
 /**
- * `KernelConfig.bus.delivery.max` when unset: the records per `deliver`.
+ * `KernelConfig.bus.delivery.max` when unset: how many ready records end the wait.
  *
  * @internal
  */
