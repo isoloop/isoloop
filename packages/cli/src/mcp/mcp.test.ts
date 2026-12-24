@@ -18,7 +18,7 @@ import {
   type DevMcpTool,
   type PageToCli,
 } from '@isoloop/protocol';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Io } from '../program/io';
 import { main } from '../program/main';
 import { originMatcher, tokenMatches } from './pairing';
@@ -381,6 +381,7 @@ describe('websocket server', () => {
     ping(20_000);
     await new Promise((r) => setTimeout(r, 100));
     expect(socket.isPaused()).toBe(true);
+    expect(socket.listenerCount('drain')).toBe(1);
     // At most the pongs for what had been read when it paused.
     expect(socket.writableLength).toBeLessThan(1_000_000);
 
@@ -425,6 +426,66 @@ describe('websocket server', () => {
     expect(messages).toHaveLength(1);
     peer.destroy();
     await server.close();
+  });
+
+  it('keeps only the bytes of each fragment, whatever comes between them', async () => {
+    const { server, peer, messages } = await rawPeer();
+    const pong = clientFrame(FIN | 10, Buffer.alloc(125));
+    const between = Buffer.concat(Array.from({ length: 40 }, () => pong));
+    const more = clientFrame(0, Buffer.from('b'));
+    const frames = Buffer.concat([
+      clientFrame(1, Buffer.from('a')),
+      ...Array.from({ length: 98 }, () => [between, more]).flat(),
+      clientFrame(FIN, Buffer.from('c')),
+    ]);
+    const concat = vi.spyOn(Buffer, 'concat');
+    try {
+      peer.write(frames);
+      await until(() => messages.length === 1);
+      const joined = concat.mock.calls.map(([list]) => list).find((list) => list.length === 100);
+      expect(joined?.map((fragment) => fragment.buffer.byteLength)).toEqual(
+        Array.from({ length: 100 }, () => 1),
+      );
+    } finally {
+      concat.mockRestore();
+    }
+    expect(messages).toEqual([`a${'b'.repeat(98)}c`]);
+    peer.destroy();
+    await server.close();
+  });
+
+  it.each([
+    ["the peer's close frame", clientFrame(FIN | 8, Buffer.alloc(0))],
+    ['a frame it refuses', clientFrame(FIN | 2, Buffer.alloc(0))],
+  ])('reads no message after %s, in the same chunk or a later one', async (_, last) => {
+    const { server, peer, socket, messages } = await rawPeer();
+    const decode = vi.spyOn(TextDecoder.prototype, 'decode');
+    try {
+      peer.resume();
+      peer.write(clientFrame(FIN | 1, Buffer.from('before')));
+      peer.write(Buffer.concat([last, clientFrame(FIN | 1, Buffer.from('same chunk'))]));
+      await until(() => peer.readableEnded);
+      peer.write(clientFrame(FIN | 1, Buffer.from('later')));
+      await until(() => socket.bytesRead === peer.bytesWritten);
+      expect(decode).toHaveBeenCalledTimes(1);
+    } finally {
+      decode.mockRestore();
+    }
+    expect(messages).toEqual(['before']);
+    peer.destroy();
+    await server.close();
+  });
+
+  it('waits for a closing peer with one timer, also once the peer answers', async () => {
+    const { server, peer } = await rawPeer();
+    const timers = vi.spyOn(globalThis, 'setTimeout');
+    try {
+      peer.once('data', () => peer.end(clientFrame(FIN | 8, Buffer.alloc(0))));
+      await server.close();
+      expect(timers.mock.calls.filter(([, ms]) => ms === 1_000)).toHaveLength(1);
+    } finally {
+      timers.mockRestore();
+    }
   });
 
   it('close() resolves when a peer sent its close frame but keeps the socket open', async () => {

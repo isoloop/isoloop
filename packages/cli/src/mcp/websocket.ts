@@ -130,7 +130,6 @@ class Connection implements WsConnection {
   #fragments: Buffer[] = [];
   #fragmentBytes = 0;
   #closing = false;
-  #done = false;
   #resolveClosed!: () => void;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #code = 1006;
@@ -141,10 +140,12 @@ class Connection implements WsConnection {
     private readonly socket: Duplex,
   ) {
     this.closed = new Promise((resolve) => (this.#resolveClosed = resolve));
-    socket.on('data', (chunk: Buffer) => this.feed(chunk));
+    socket.on('data', this.#onData);
     socket.on('error', () => socket.destroy());
     socket.on('close', () => this.#finish());
   }
+
+  readonly #onData = (chunk: Buffer): void => this.feed(chunk);
 
   send(text: string): void {
     if (this.#closing) return;
@@ -170,10 +171,8 @@ class Connection implements WsConnection {
   }
 
   feed(chunk: Buffer): void {
-    if (this.#done) return;
     this.#buffer = this.#buffer.length === 0 ? chunk : Buffer.concat([this.#buffer, chunk]);
     for (;;) {
-      if (this.#done) return;
       const frame = this.#parse();
       if (frame === undefined) return;
       this.#handle(frame.fin, frame.opcode, frame.payload);
@@ -206,9 +205,11 @@ class Connection implements WsConnection {
     if (length > MAX_MESSAGE_BYTES) return this.#fail(1009, 'message too big');
     if (b.length < offset + 4 + length) return undefined;
     const mask = b.subarray(offset, offset + 4);
-    const payload = Buffer.from(b.subarray(offset + 4, offset + 4 + length));
-    for (let i = 0; i < payload.length; i++) payload[i] = (payload[i] ?? 0) ^ (mask[i & 3] ?? 0);
-    this.#buffer = b.subarray(offset + 4 + length);
+    const start = offset + 4;
+    // Its own memory, not Node's shared pool: a queued fragment holds only its bytes.
+    const payload = Buffer.allocUnsafeSlow(length);
+    for (let i = 0; i < length; i++) payload[i] = (b[start + i] ?? 0) ^ (mask[i & 3] ?? 0);
+    this.#buffer = b.subarray(start + length);
     return { fin, opcode, payload };
   }
 
@@ -281,11 +282,10 @@ class Connection implements WsConnection {
     return undefined;
   }
 
-  /** Stops parsing, drops what's queued, and ends our side of the socket. */
+  /** Stops parsing, this chunk and later ones, and ends our side of the socket. */
   #end(): void {
-    this.#done = true;
     this.#buffer = Buffer.alloc(0);
-    this.#fragments = [];
+    this.socket.off('data', this.#onData);
     this.#destroyLater();
     this.socket.end();
   }
@@ -318,7 +318,6 @@ class Connection implements WsConnection {
     if (this.#timer !== undefined) clearTimeout(this.#timer);
     if (this.#resolved) return;
     this.#resolved = true;
-    this.#done = true;
     this.onClose?.(this.#code, this.#reason);
     this.#resolveClosed();
   }
