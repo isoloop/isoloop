@@ -533,8 +533,8 @@ export function createBusController(o: BusControllerOptions): BusController {
         ...(o.delivery ? { delivery: o.delivery } : {}),
       },
     } satisfies HostToBus);
-    // Respond connections first, so the requests re-sent below and by
-    // isolates reach them (ADR 0030, decision 8).
+    // Respond connections first, so their subscribes are on the way before the
+    // queue goes out and isolates reconnect (ADR 0030, decision 8).
     for (const [id, r] of responders) if (!r.stopped && r.gen < mine) bindRespond(id, r.gen >= 0);
     // A host request for one of them waits for its subscribe (decision 10).
     for (const q of queue.splice(0))

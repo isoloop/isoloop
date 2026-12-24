@@ -399,7 +399,7 @@
       {
         "type": "corrected",
         "date": "2026-12-24",
-        "ref": "adr/0030#10-reading-from-latest-and-the-gap-before-the-first-commit",
+        "ref": "adr/0030#5-a-host-responder-counts-for-no_responder",
         "why": "Queueing the host's requests and binding the responder first didn't make sure that a request made while the bus restarts is answered: it could reach the new bus before the responder's subscribe (#770). The host now holds it until the bus answers that subscribe."
       }
     ]
@@ -603,7 +603,7 @@
       {
         "type": "corrected",
         "date": "2026-12-24",
-        "ref": "adr/0030#10-reading-from-latest-and-the-gap-before-the-first-commit",
+        "ref": "adr/0030#8-bus-restarts",
         "why": "Being bound first doesn't put the responder's subscribe ahead of a re-sent request, which travels on another port (#770). The host now holds its own requests until the bus answers the subscribe; an isolate's re-sent request isn't held."
       }
     ]
@@ -758,7 +758,7 @@
         "type": "amended",
         "date": "2026-12-24",
         "ref": "adr/0030#10-reading-from-latest-and-the-gap-before-the-first-commit",
-        "why": "A queued or re-sent request went out as soon as the new worker existed, so it could reach the new bus before the subscribe, and its caller timed out (#770).",
+        "why": "A queued or re-sent request sent as soon as the new worker exists can reach the new bus before the subscribe, and its caller can then time out (#770).",
         "prev": "While a bus worker is up, the host holds its own `kernel.request` calls on a topic from `kernel.respond` until the bus answers the responder's subscribe, whether it succeeded or failed, or until the responder's `off()`. Then it sends them. A held request's timeout runs from its call. Isolates' requests aren't held."
       },
       {
