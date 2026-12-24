@@ -3,6 +3,7 @@
 // change to the supervisor, the pool field or a default that isn't redrawn
 // fails here. It doesn't check layout, wording or arrows.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { citations, problemOf } from './anchors.ts';
 import { DEFAULT_COMMIT_INTERVAL_MS } from '../../packages/protocol/src/topics/commits.ts';
@@ -111,6 +112,31 @@ describe('core diagrams', () => {
         expect(svg, `${name}.html has a <link> inside an <svg>`).not.toMatch(/<link[\s>]/);
       }
     }
+  });
+
+  // The viewer's Export reads the fonts as text from #archify-fonts, and gives
+  // no file without it (#760). It can't be a <style>, which `style-src 'self'`
+  // refuses, so a data block holds them, filled by a script (externalize.mjs).
+  it.each(NAMES)('%s: Export finds the fonts the page links', (name) => {
+    const html = readFileSync(new URL(`${name}.html`, dir), 'utf8');
+    expect(html).not.toMatch(/<style[\s>]/);
+    expect(html.match(/<[^>]*\bid="archify-fonts"[^>]*>/g)).toEqual([
+      '<script type="text/plain" id="archify-fonts">',
+    ]);
+
+    const filled = { textContent: '' };
+    const page = { getElementById: (id: string) => (id === 'archify-fonts' ? filled : null) };
+    const scripts = [...html.matchAll(/<script src="\.\/(viewer-[0-9a-f]{10}\.js)" defer>/g)];
+    expect(scripts).toHaveLength(1);
+    runInNewContext(readFileSync(new URL(scripts[0]?.[1] ?? '', dir), 'utf8'), { document: page });
+
+    const linked = [...html.matchAll(/href="\.\/(viewer-[0-9a-f]{10}\.css)"/g)]
+      .map((m) => readFileSync(new URL(m[1] ?? '', dir), 'utf8'))
+      .filter((css) => css.includes('@font-face'));
+    expect(linked).toHaveLength(1);
+    // Compared as booleans: a failed comparison would print 90 KB of fonts.
+    expect(filled.textContent === linked[0]).toBe(true);
+    expect(filled.textContent).toMatch(/url\(["']?data:font\/woff2/);
   });
 
   // Citations follow main: each one's anchor is the text of a line it cites.
