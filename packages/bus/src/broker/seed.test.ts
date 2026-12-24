@@ -130,38 +130,39 @@ describe('seeding: state and buffering', () => {
   });
 });
 
-describe('seeding: where a waiting subscriber starts', () => {
-  const nums = (retained: number, schema: AnyTopicDef['schema'] = unchecked<number>()) => {
-    const from = topic('nums.v1', {
-      schema: unchecked<number>(),
-      retention: { kind: 'last-n', n: 100 },
-    });
-    const to: AnyTopicDef = topic('nums.v2', {
-      schema,
-      retention: { kind: 'last-n', n: retained },
-      seed: { from, map: (v: unknown) => v },
-    });
-    const engine = new TsEngine();
-    const broker = new Broker({ contracts: contracts(from, to), engine });
-    for (let i = 0; i < 5; i++) engine.append(from.name, { value: i, ts: i, producer: 'old' });
-    const seeded = broker.seed();
-    const p = connect(broker, 'P', all);
-    return {
-      broker,
-      engine,
-      seeded,
-      join: (id: string, start: string, group?: string) => {
-        const iso = connect(broker, id, all);
-        const p = { topic: to.name, from: start, ...(group ? { group } : {}) };
-        return { iso, sub: iso.call('subscribe', p), got: () => iso.values(to.name) };
-      },
-      publish: (...values: number[]) =>
-        Promise.all(values.map((value) => p.call('publish', { topic: to.name, value }))),
-    };
+/** A topic of numbers seeding from five records, 0 to 4, that retains `retained`. */
+const nums = (retained: number, schema: AnyTopicDef['schema'] = unchecked<number>()) => {
+  const from = topic('nums.v1', {
+    schema: unchecked<number>(),
+    retention: { kind: 'last-n', n: 100 },
+  });
+  const to: AnyTopicDef = topic('nums.v2', {
+    schema,
+    retention: { kind: 'last-n', n: retained },
+    seed: { from, map: (v: unknown) => v },
+  });
+  const engine = new TsEngine();
+  const broker = new Broker({ contracts: contracts(from, to), engine });
+  for (let i = 0; i < 5; i++) engine.append(from.name, { value: i, ts: i, producer: 'old' });
+  const seeded = broker.seed();
+  const p = connect(broker, 'P', all);
+  return {
+    broker,
+    engine,
+    seeded,
+    join: (id: string, start: string, group?: string) => {
+      const iso = connect(broker, id, all);
+      const ask = { topic: to.name, from: start, ...(group ? { group } : {}) };
+      return { iso, sub: iso.call('subscribe', ask), got: () => iso.values(to.name) };
+    },
+    publish: (...values: number[]) =>
+      Promise.all(values.map((value) => p.call('publish', { topic: to.name, value }))),
   };
-  const gaps = (iso: ReturnType<typeof connect>) =>
-    iso.inbox.flatMap((m) => (m.t === 'deliver' && m.p.gap ? [m.p.gap] : []));
+};
+const gaps = (iso: ReturnType<typeof connect>) =>
+  iso.inbox.flatMap((m) => (m.t === 'deliver' && m.p.gap ? [m.p.gap] : []));
 
+describe('seeding: where a waiting subscriber starts', () => {
   it('from latest: after the history, with every publish that waited, once', async () => {
     const t = nums(100);
     const a = t.join('A', 'latest');
@@ -202,7 +203,8 @@ describe('seeding: where a waiting subscriber starts', () => {
     const a = t.join('A', 'latest', 'g');
     const b = t.join('B', 'latest', 'g');
     await Promise.all([t.seeded, t.publish(10, 11)]);
-    await vi.waitFor(() => expect([...a.got(), ...b.got()].toSorted()).toEqual([10, 11]));
+    await vi.waitFor(() => expect([...a.got(), ...b.got()]).toHaveLength(2));
+    expect(new Set([...a.got(), ...b.got()])).toEqual(new Set([10, 11]));
   });
 
   it('async schemas: from latest gets a publish still validating when the seed ends', async () => {
@@ -272,6 +274,70 @@ describe('seeding: where a waiting subscriber starts', () => {
     await Promise.all([t.seeded, t.publish(10, 11, 12, 13, 14, 15, 16)]);
     await vi.waitFor(() => expect(a.got()).toEqual([12, 13, 14, 15, 16]));
     expect(gaps(a.iso)).toEqual([{ from: 5, to: 6 }]);
+  });
+});
+
+/** A keyed topic that seeds a, b and c. */
+const prices = () => {
+  const from = topic('price.v1', {
+    schema: unchecked<number>(),
+    retention: { kind: 'last-n', n: 100 },
+  });
+  const to = topic('price.v2', {
+    schema: unchecked<number>(),
+    retention: { kind: 'last-n', n: 100 },
+    seed: { from, map: (v: number) => v },
+  });
+  const engine = new TsEngine();
+  const broker = new Broker({ contracts: contracts(from, to), engine });
+  for (const [i, key] of ['a', 'b', 'c'].entries())
+    engine.append(from.name, { key, value: i, ts: i, producer: 'old' });
+  const p = connect(broker, 'P', all);
+  const publish = (key: string, value: number) => p.call('publish', { topic: to.name, key, value });
+  return { broker, name: to.name, publish };
+};
+
+describe('seeding: watches and taps', () => {
+  it('a watch started during the seed gets one snapshot: the history with the waiting publishes over it', async () => {
+    const { broker, name, publish } = prices();
+    const seeded = broker.seed();
+    const w = connect(broker, 'W', all);
+    const views = () => w.inbox.flatMap((m) => (m.t === 'view' ? [m.p] : []));
+    const l = connect(broker, 'L', all);
+    void l.call('subscribe', { topic: name, from: 'latest' });
+    expect(await w.call('watch', { topic: name })).toEqual({ ok: true, value: null });
+    const sent = Promise.all([publish('a', 10), publish('d', 11)]);
+    expect(views()).toEqual([]);
+    await Promise.all([seeded, sent]);
+    await vi.waitFor(() => expect(views()).toHaveLength(1));
+    await flush();
+    expect(views()).toHaveLength(1);
+    const values = views()[0]?.values ?? [];
+    expect(values).toHaveLength(4);
+    expect(Object.fromEntries(values.map((v) => [v.key, v.value]))).toEqual({
+      a: 10,
+      b: 1,
+      c: 2,
+      d: 11,
+    });
+  });
+
+  it('a tap gets each waiting publish once, in order, and none of the copied records', async () => {
+    const { broker, name, publish } = prices();
+    const tapped: [string, number, unknown][] = [];
+    broker.tap([name], (t, rec) => tapped.push([t, rec.offset, rec.value]));
+    const seeded = broker.seed();
+    const l = connect(broker, 'L', all);
+    void l.call('subscribe', { topic: name, from: 'latest' });
+    const sent = Promise.all([publish('a', 10), publish('d', 11)]);
+    expect(tapped).toEqual([]);
+    await Promise.all([seeded, sent]);
+    await publish('a', 12);
+    expect(tapped).toEqual([
+      [name, 3, 10],
+      [name, 4, 11],
+      [name, 5, 12],
+    ]);
   });
 });
 
