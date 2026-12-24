@@ -6,7 +6,7 @@
 import type { InspectRecord } from '@isoloop/protocol';
 import type { JSX } from 'preact';
 import { useState } from 'preact/hooks';
-import { highlight, pretty, recordJson } from './format';
+import { highlight, pretty, recordJson, recordSize } from './format';
 
 type Part = 'value' | 'record';
 
@@ -37,7 +37,7 @@ function Fields(props: { r: InspectRecord }): JSX.Element {
     ['Offset', 'num', String(r.offset)],
     ['Key', r.key === undefined ? '' : 'str', r.key ?? dim('–')],
     ['Producer', '', r.producer],
-    ['Size', 'num', `${r.bytes} B`],
+    ['Size', 'num', recordSize(r)],
     [
       'Request',
       '',
