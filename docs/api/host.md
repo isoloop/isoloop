@@ -483,7 +483,8 @@ type InspectPool = {
 **Experimental.**
 
 One record from a tap or a read: its value cut to a 2 KB preview, with its
-full size.
+estimated size, and in `blobBytes` the total size of the `Blob`s and `File`s
+it holds.
 
 ```ts nocheck
 type InspectRecord = RecordPreview;

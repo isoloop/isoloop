@@ -72,7 +72,7 @@ A control that fails shows its error under the table.
 ## Bus view
 
 The Bus tab shows the bus's state and how many times it has restarted. Once the first metrics have arrived (about once a second), it also has three tabs of its own:
-- **Topics:** records and bytes a second, the head (the next offset to be written), and how many records the topic still retains. Watched topics get a second table, described below.
+- **Topics:** records and bytes a second (a `Blob` or `File` counts as about 8 bytes here, whatever its size), the head (the next offset to be written), and how many records the topic still retains. Watched topics get a second table, described below.
 - **Subscriptions:** each consumer's lag (head minus its cursor), and its credit (records that may still be delivered before its next commit). When you set `KernelConfig.bus.delivery`, a line above the table gives the window and cap, and each row also shows deliveries a second and records per delivery, averaged over the last sample. Without that setting those two columns and the line are hidden; the figures are still in the feed. These columns are experimental.
 - **Rejected publishes:** counts by error code, since the bus worker started. A bus restart starts them again from zero.
 - **Storage:** the origin's storage use, while the bus keeps files.
@@ -96,8 +96,8 @@ The Events tab is the kernel's own history, newest first: isolates changing stat
 The Messages tab shows the records your app publishes, as they are appended to the bus, newest first, and keeps the last 200. Each row has:
 - the time, topic, offset and key (the Time, Offset, Key and Size columns have a fixed width);
 - the producer;
-- the value's size;
-- the value as a coloured one-line preview of its first 240 characters. The panel receives at most the first 2,048 characters of a value, and the Value panel shows those in full.
+- the value's size, as the bus estimates it. The bus counts a `Blob` or `File` as about 8 bytes, so the total size of those in the value follows it: `28 B + 60.0 MB blob`;
+- the value as a coloured one-line preview of its first 240 characters. A `Blob` or `File` shows its size in bytes, such as `File(62914560)`. The panel receives at most the first 2,048 characters of a value, and the Value panel shows those in full.
 
 Click a row, or its chevron, to open it into two panels: **Value** (indented and coloured) and **Record** (the exact time, topic, offset, key, producer, size and the request that produced it, if any). Each has a Copy button; the page does the copying, since the panel's worker has no clipboard.
 
