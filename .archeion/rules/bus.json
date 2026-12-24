@@ -372,7 +372,7 @@
       },
       {
         "type": "built",
-        "date": "2026-12-23",
+        "date": "2026-12-24",
         "ref": "#745",
         "why": "The controller checks the handler's `signal` before it logs."
       }
