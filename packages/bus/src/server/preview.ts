@@ -6,15 +6,16 @@
  * `Date`, typed arrays, and stops writing once it has enough.
  */
 import { PREVIEW_CHARS, type BusRecord, type RecordPreview } from '@isoloop/protocol';
-import { estimateSize } from '../broker/size';
+import { blobBytes, estimateSize } from '../broker/size';
 
-/** Typed arrays and `ArrayBuffer`s show their length, not their contents. */
+/** Typed arrays, `ArrayBuffer`s, `Blob`s and `File`s show their length, not their contents. */
 const binary = (v: object): string | undefined => {
   if (v instanceof ArrayBuffer) return `ArrayBuffer(${v.byteLength})`;
   if (ArrayBuffer.isView(v)) {
     const len = 'length' in v && typeof v.length === 'number' ? v.length : v.byteLength;
     return `${v.constructor.name}(${len})`;
   }
+  if (v instanceof Blob) return `${v.constructor.name}(${v.size})`;
   return undefined;
 };
 
@@ -118,6 +119,12 @@ export function previewText(
 /** A retained record as the inspection feed shows it. */
 export function recordPreview(topic: string, r: BusRecord, bytes?: number): RecordPreview {
   const { text, truncated } = previewText(r.value);
+  let blobs = 0;
+  try {
+    blobs = blobBytes(r.value);
+  } catch {
+    // A getter in the schema's output threw, past the preview's cut: the record still shows.
+  }
   return {
     topic,
     offset: r.offset,
@@ -126,6 +133,7 @@ export function recordPreview(topic: string, r: BusRecord, bytes?: number): Reco
     producer: r.producer,
     ...(r.req === undefined ? {} : { req: r.req }),
     bytes: bytes ?? estimateSize(r.value),
+    ...(blobs === 0 ? {} : { blobBytes: blobs }),
     preview: text,
     truncated,
   };

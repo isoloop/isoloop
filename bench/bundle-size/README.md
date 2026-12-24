@@ -34,7 +34,7 @@ A PR that crosses a budget runs `--record` and says in its description why the s
 <!-- table:start -->
 Recorded 2026-12-09: Isoloop `0.3.0-next.3`, Vite 8.3.8 (Rolldown 1.2.18), minified, with only the framework left out.
 
-The `@isoloop/runtime/bootstrap` and `@isoloop/runtime/worker` rows were measured again on 2026-12-16, with the pool hub (#629), on the same Vite.
+The `@isoloop/runtime/bootstrap` and `@isoloop/runtime/worker` rows were measured again on 2026-12-16, with the pool hub (#629), on the same Vite. The `@isoloop/bus/worker` row was measured again on 2026-12-24, with the size of `Blob`s and `File`s in the inspection feed (#556), on the same Vite.
 
 | Item | Minified | Gzipped | Budget |
 | --- | --- | --- | --- |
@@ -67,7 +67,7 @@ The `@isoloop/runtime/bootstrap` and `@isoloop/runtime/worker` rows were measure
 | app · Preact isolate | 3.5 KB | 1.8 KB | 4.0 KB |
 | app · vanilla isolate | 1.5 KB | 843 B | 2.0 KB |
 | app · host page, watch chunk | 7.4 KB | 2.9 KB | 8.0 KB |
-| script · @isoloop/bus/worker | 75.8 KB | 25.7 KB | 76.0 KB |
+| script · @isoloop/bus/worker | 76.3 KB | 25.8 KB | 80.5 KB |
 | script · @isoloop/devtools/panel | 69.9 KB | 24.0 KB | 73.0 KB |
 | script · @isoloop/runtime/bootstrap | 55.5 KB | 19.2 KB | 58.5 KB |
 | script · @isoloop/runtime/worker | 56.0 KB | 19.3 KB | 59.0 KB |
@@ -80,3 +80,5 @@ The devtools panel row was measured wrong until 2026-12-06 (#592): the bench bui
 The host's watch code became its own chunk on 2026-12-07, at `0.3.0-next.1`. App rows now count the chunks a page loads at once, the entry and what it imports statically; the `host page, watch chunk` row is what a dynamic `import()` loads later. A page that doesn't call `kernel.watch` went from 76,209 B to 74,300 B minified (26,700 B to 26,142 B gzipped), measured the same day against `main`. The new row's budget was added by hand; no other budget was set again. The guard also builds a host page with `kernel.watch` and one without, and fails if the one without carries the string `unwatch` (the wire name of a watch's `unwatch` message, which only the watch code writes) in a chunk it loads at once, or if the one with has no chunk of its own carrying it.
 
 The host page and watch chunk budgets were set again on 2026-12-07, at `0.3.0-next.1`, after #621 and #622 merged without being measured together. #621 moved the watch code into its own chunk and set that row's budget to 4,608 B; #622 added about 3.3 KB to that code and raised the host page budgets while the code was still in the page. The watch chunk now measures 7,559 B minified (2,995 B gzipped), budget 8,192 B. The host page budgets came back down by the rule: `host page` 83,968 B to 78,336 B, `host page with devtools` 85,504 B to 79,872 B, `host page with the balancer` 99,328 B to 94,208 B. The runtime bootstrap and worker budgets #622 raised still follow the rule and stay. No other budget was set again.
+
+The bus worker's budget was set again on 2026-12-24, at `0.3.0-next.5`, when the inspection feed began giving the size of the `Blob`s and `File`s in a record (#556). Against `main` measured the same day, that adds 506 B minified and 131 B gzipped (77,673 B to 78,179 B minified). `main` was 151 B under the old budget. The budget went from 77,824 B to 82,432 B by the rule; no other budget was set again.
