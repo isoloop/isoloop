@@ -6,6 +6,7 @@ What was decided and shipped, by date, newest first. The order ahead is in the [
 
 - [M9 Large-file editor](m9-large-file-editor.md): on GitHub Pages the editor's three build pages carry no meta CSP, like the other example apps, so on the live site the pages and their workers run with no policy. A9's write-up says so, names the policy the measured runs were served under and links the hosting guide (decision 14, row A9).
 - [M9 Large-file editor](m9-large-file-editor.md): decision 78 is amended after web#486 (closing web#450): with the engine on the main thread, a writer worker lost after the parse has finished publishes `failed`, at once if an output page is waiting on it, otherwise when an output page is next asked for or a new plan arrives. The editor shows the stopped parse's message; there is no new `blocked` code and no new page text. A worker that ends with no `error` event isn't noticed where the browser gives the page no Web Locks, or before the worker holds its lock. One follow-up is filed in isoloop/web: #503 (a count query that runs into a lost writer leaves `{"count":0}` as output line 1).
+- [M9 Large-file editor](m9-large-file-editor.md): decision 99 is amended after web#499: A10 publishes the editor's architecture diagrams through the site's diagram build, with the same policy tag as the library's. The plant dashboard's stay as they are, copied with no policy.
 
 ## 2026-12-23
 
