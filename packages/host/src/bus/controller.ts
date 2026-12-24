@@ -842,7 +842,9 @@ export function createBusController(o: BusControllerOptions): BusController {
       settled();
     };
     const failed = (err: unknown): void => {
-      console.error(`[isoloop] kernel.respond handler threw on ${r.topic}`, err);
+      // Once aborted, a failure is dropped as a reply would be (ADR 0030, amended).
+      if (!job.ac.signal.aborted)
+        console.error(`[isoloop] kernel.respond handler threw on ${r.topic}`, err);
       settled();
     };
     let out: unknown;
