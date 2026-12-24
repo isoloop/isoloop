@@ -476,7 +476,7 @@ If the new bus crashes while it loads, or within 2 s of becoming ready, twice in
 - **A restart limit.** Past the bus's [restart limit](#when-the-bus-worker-crashes) (by default, a 4th crash unless it ran 60 s or more before one of them), the bus is down for good until the page reloads.
 - **A `reply` schema check that never finishes holds its request.** The first reply the bus receives settles the request, so a later reply rejects with `already_replied`, and the requester waits for its timeout. Make an async `reply` schema finish, or keep it synchronous.
 - **An isolate's own request doesn't check for a responder.** With nobody answering, it waits for its timeout. Only `kernel.request` fails at once with `no_responder`.
-- **`kernel.respond` misses requests made before it subscribed.** Their callers wait out their timeouts. Call it before spawning the isolates that request its topic. A `kernel.request` made after `respond` isn't missed: the host holds it until the responder has subscribed.
+- **`kernel.respond` misses requests made before it subscribed.** Their callers wait out their timeouts. Call it before spawning the isolates that request its topic. The host's own `kernel.request` made after `respond` waits until the responder has subscribed.
 - **A host responder on a persistent topic can miss requests across a bus crash** that happens before its first commit reaches the bus: the requests already in the log aren't delivered to it again, and their callers wait out their timeouts. The window runs from `respond` until about one commit interval after its first request settles.
 - **One host responder per topic, and none for a topic exposed to agents.**
 
