@@ -642,7 +642,7 @@
         <ul>
           <li>The broker delivers from each subscription&#39;s cursor while it has credit; at 0 it pauses and a commit resumes it.</li>
           <li>Records that expired before delivery arrive as a gap.</li>
-          <li>A subscription that got nothing in its window gets a new record at once. While a stream is busy, records wait for the window to end (1 ms by default, about 4 ms under load) or until 64 are ready, and go out in one deliver; the handler still runs once per record, in order.</li>
+          <li>A subscription that got nothing in its window gets a new record at once. While a stream is busy, records wait for the window to end (1 ms by default, about 4 ms under load) or until 64 are ready, and go out together; the handler still runs once per record, in order.</li>
           <li>Each port sends one commits message with every subscription&#39;s settled offset, at most every commitIntervalMs (100 ms), earlier at half the credit, and awaited on shutdown. A handler that throws stops its subscription&#39;s commits.</li>
         </ul>
       </div>
