@@ -8,7 +8,7 @@ Use a source scheme when a plain URL can't name your isolate's code. Core ships 
 
 Use `mf:` when a team builds parts with Module Federation and you want to run one as an isolate, with the containment, restart and bus an isolate has. The remote's `./Editor.isolate` is an ordinary `defineIsolate` module, so its code doesn't change. The `src` does.
 
-Skip it when the isolate's code is yours and built with the app: a `?isolate` import gives a URL, and a URL needs no scheme ([isolates](isolates.md)). On the main thread, use the federation runtime's own `loadRemote`: `@isoloop/federation` loads remotes into isolates only.
+Skip it when the isolate's code is yours and built with the app: a `?isolate` import gives a URL, and a URL needs no scheme ([isolates](isolates.md)). On the main thread, use the federation runtime's own `loadRemote`: `mf:` loads remotes into isolates only.
 
 `KernelConfig.sources`, `mfSource` and `@isoloop/federation` are **experimental** and may change before 1.0.
 
