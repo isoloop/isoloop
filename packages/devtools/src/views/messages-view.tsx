@@ -5,13 +5,14 @@
  * host reopens it after a bus restart, so the messages carry on. The tap sends
  * at most `MAX_PER_SEC` records a second; the header counts the records it
  * left out since the tab was opened (ADR 0020, decision 6, amended
- * 2026-11-19). Values arrive as 2 KB previews with their full size.
+ * 2026-11-19). Values arrive as 2 KB previews with their estimated size, and
+ * the total size of any `Blob`s and `File`s in them.
  */
 import { useIsolate } from '@isoloop/preact';
 import type { InspectRecord } from '@isoloop/protocol';
 import { Fragment, type JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { highlight, type Part } from './format';
+import { highlight, recordSize, type Part } from './format';
 import { RecordDetail } from './record-detail';
 
 /** The tap's rate cap: the bus's default. */
@@ -171,7 +172,7 @@ export function MessagesView(): JSX.Element {
                         {r.key ?? ''}
                       </td>
                       <td>{r.producer}</td>
-                      <td class="dt-num dt-c-size">{r.bytes} B</td>
+                      <td class="dt-num dt-c-size">{recordSize(r)}</td>
                       <td class="dt-vclip">
                         <code>
                           {r.glance.map((part, i) => (

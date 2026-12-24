@@ -10,16 +10,9 @@
  */
 import type { BusMetrics, InspectBus } from '@isoloop/protocol';
 import type { JSX } from 'preact';
-import { shown, snapshotMap } from './format';
+import { byteSize, shown, snapshotMap } from './format';
 
 const rate = (n: number): string => (n >= 10 ? String(Math.round(n)) : n.toFixed(1));
-
-const bytes = (n: number): string =>
-  n >= 1_048_576
-    ? `${(n / 1_048_576).toFixed(1)} MB`
-    : n >= 1024
-      ? `${(n / 1024).toFixed(1)} KB`
-      : `${Math.round(n)} B`;
 
 function Topics(props: { metrics: BusMetrics }) {
   const { topics } = props.metrics;
@@ -46,7 +39,7 @@ function Topics(props: { metrics: BusMetrics }) {
               <code>{t.topic}</code>
             </td>
             <td class="dt-num">{rate(t.recordsPerSec)}</td>
-            <td class="dt-num">{bytes(t.bytesPerSec)}</td>
+            <td class="dt-num">{byteSize(t.bytesPerSec)}</td>
             <td class="dt-num" data-head={t.head}>
               {t.head}
             </td>
@@ -206,7 +199,9 @@ export function BusView(props: { bus: InspectBus; sub: BusSub }): JSX.Element {
     <div class="dt-view" data-view="bus">
       <p class="dt-muted" style="margin:0 0 4px;" data-bus-state={bus.state}>
         Bus <span class={`dt-state-${bus.state}`}>{bus.state}</span> · {bus.restarts} restarts
-        {m?.storage ? ` · storage ${bytes(m.storage.usage)} of ${bytes(m.storage.quota)}` : ''}
+        {m?.storage
+          ? ` · storage ${byteSize(m.storage.usage)} of ${byteSize(m.storage.quota)}`
+          : ''}
       </p>
       {m ? (
         <>

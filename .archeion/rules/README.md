@@ -639,6 +639,7 @@ Topics, publishing, subscribing, requests and how records reach a reader. Prefix
 | `bus.respond-signal` | A `kernel.respond` handler's `signal` aborts on `kernel.destroy()` and when the bus that delivered the request dies, and on nothing else. |  | decided, experimental | target `0.3.0` |
 | `bus.respond-from-latest` | A respond connection subscribes from `latest`, so a request appended before its subscription is in place isn't delivered to it. |  | decided, experimental | target `0.3.0` |
 | `bus.respond-first-commit-gap` | On a persistent requestable topic, if the bus dies before a respond connection's first commit reaches it, the requests already in the log aren't delivered to it again on the new bus. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-host-requests-wait` | While a bus worker is up, the host holds its own `kernel.request` calls on a topic from `kernel.respond` until the bus answers the responder's subscribe, whether it succeeded or failed, or until the responder's `off()`. Then it sends them. A held request's timeout runs from its call. Isolates' requests aren't held. |  | decided, experimental | target `0.3.0` |
 | `bus.reserved-ids` | Isolate ids that start with `isoloop:` belong to the kernel, and `spawn` rejects them. |  | active | since `0.1.0` |
 | `bus.no-main-thread-routing` | We don't route records through a bus bridge on the main thread. |  | rejected |  |
 | `bus.no-broadcast-channel` | We don't carry bus traffic on a `BroadcastChannel`. |  | rejected |  |
@@ -660,9 +661,9 @@ Topics, publishing, subscribing, requests and how records reach a reader. Prefix
 | `bus.no-port-batching` | Messages sent on one port in one task aren't batched into one message. |  | rejected |  |
 | `bus.no-fire-and-forget-publish` | A `publish` to a memory topic doesn't resolve as soon as it's sent with only failures reported later: it waits for the bus's result, like any publish. |  | rejected |  |
 | `bus.publish-batching` | The bus client sends the publishes an isolate makes in one microtask as one `publishes` message, and the broker answers the records it settles together with one `results` message, one entry per record. A lone publish still goes as `publish`. Each record is validated, appended and answered on its own, in order. | `one microtask` | decided | target `0.3.0` |
-| `bus.adaptive-delivery` | A subscription or consumer group that sent no `deliver` in its current window gets a new record at once. Once it sends one, records arriving within the window wait for its end, or until 64 are ready, and go out in one `deliver`. The window is 1 ms by default; browsers stretch it to about 4 ms on a stream that stays busy. Idle is judged from deliveries, not commits or credit. | `window 1 ms`, `about 4 ms when sustained`, `64 records` | decided | target `0.3.0` |
+| `bus.adaptive-delivery` | A subscription or consumer group that sent no `deliver` in its current window gets a new record at once. Once it sends one, records arriving within the window wait for its end, or until 64 are ready, and go out together. A `deliver` carries up to 64 records, and in a group each member that gets any has its own. The window is 1 ms by default; browsers stretch it to about 4 ms on a stream that stays busy. Idle is judged from deliveries, not commits or credit. | `window 1 ms`, `about 4 ms when sustained`, `64 records` | decided | target `0.3.0` |
 | `bus.batching-same-build` | `publishes` and `results` don't change `PROTOCOL.v`, and neither side checks whether the other knows them: the bus worker and the bus client always come from the host's build. |  | decided | target `0.3.0` |
-| `bus.throughput-budget` | The bus throughput budget stays at 50,000 records/s delivered or more (TS engine, 10 subscribers, 200-byte records). It becomes a floor of the benchmark gate once a release meets it on bench machine 1. | `≥ 50,000 records/s` | decided | target `0.3.0` |
+| `bus.throughput-budget` | The bus throughput budget stays at 50,000 records/s delivered or more (TS engine, 10 subscribers, 200-byte records). It becomes a floor of the benchmark gate once a release meets it on bench machine 1. | `≥ 50,000 records/s` | active, repo | in force since [#586](https://github.com/isoloop/isoloop/issues/586) |
 | `bus.delivery-setting` | `KernelConfig.bus.delivery?: { windowMs?, max? }` sets the adaptive delivery window and cap, defaulting to 1 ms and 64. `windowMs: 0` turns adaptive delivery off. Publish batching has no setting. | `windowMs 1`, `max 64`, `windowMs 0 = off` | decided, experimental | target `0.3.0` |
 | `bus.delivery-counter` | The bus metrics report, per subscription and consumer group, deliveries per second and records per delivery. |  | decided, experimental | target `0.3.0` |
 | `bus.delivery-devtools` | When `KernelConfig.bus.delivery` is set, the devtools bus view shows the window and cap, and deliveries per second and records per delivery for each subscription. When it isn't set, those columns are hidden; the numbers are still in the feed. |  | decided, experimental | target `0.3.0` |
@@ -703,7 +704,7 @@ History:
 ### `bus.host-subscriptions`
 
 - **Code:** `packages/host/src/bus/controller.ts`
-- **Related:** `bus.reserved-ids`, `bus.direct-ports`, `bus.respond-own-connection`, `bus.host-responder-counts`
+- **Related:** `bus.reserved-ids`, `bus.direct-ports`, `bus.respond-own-connection`
 - **Why:** The host reads records it asked for over its own port, without a bridge on the main thread for everyone else.
 
 History:
@@ -836,7 +837,7 @@ History:
 
 - **Errors and events:** `no_responder`
 - **Code:** `packages/host/src/kernel/kernel.ts`
-- **Related:** `agent.no-responder`, `bus.host-subscriptions`, `bus.respond-bound-first`
+- **Related:** `agent.no-responder`, `bus.respond-bound-first`
 - **Why:** While the bus restarts, the host's requests are queued and the responder is bound again first, so a request made then is answered.
 
 History:
@@ -986,6 +987,17 @@ History:
 
 - 2026-12-09 · decided · [ADR 0030 · 10. Reading from latest, and the gap before the first commit](../../docs/adr/0030-kernel-respond.md#10-reading-from-latest-and-the-gap-before-the-first-commit) · An accepted limit: a reattached subscription with no commit starts again at `latest`, and closing the window belongs in the broker.
 - 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
+
+### `bus.respond-host-requests-wait`
+
+- **Code:** `packages/host/src/bus/controller.ts`
+- **Related:** `bus.respond-from-latest`, `bus.host-responder-counts`, `bus.respond-host-request-through-bus`
+- **Why:** A request on the control port can reach the bus before the subscribe on the responder's own port, and a responder reading from `latest` would never get it.
+
+History:
+
+- 2026-12-10 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
+- 2026-12-23 · decided · [ADR 0030 · 10. Reading from latest, and the gap before the first commit](../../docs/adr/0030-kernel-respond.md#10-reading-from-latest-and-the-gap-before-the-first-commit) · A request on the control port can reach the bus before the subscribe on the responder's own port, and a responder reading from `latest` would never get it.
 
 ### `bus.reserved-ids`
 
@@ -1224,6 +1236,7 @@ History:
 - 2026-12-05 · decided · [ADR 0028 · 2. Deliveries wait only when a subscription is busy](../../docs/adr/0028-delivery-batching.md#2-deliveries-wait-only-when-a-subscription-is-busy) · Accepted by the maintainer after reviewing the bench machine 1 figures and the trade-offs (isoloop#586).
 - 2026-12-05 · amended · [ADR 0028 · 5. Amended 2026-12-05: a setting, the real window, a counter and hidden tabs](../../docs/adr/0028-delivery-batching.md#5-amended-2026-12-05-a-setting-the-real-window-a-counter-and-hidden-tabs) · The window is a nested `setTimeout`, which browsers clamp to about 4 ms on a sustained stream; the bench figures were measured that way, so the behaviour is kept and documented. Before: The window was described as 1 ms in all cases.
 - 2026-12-05 · built · [#588](https://github.com/isoloop/isoloop/issues/588) · M10 Bus pacing, task 1: the delivery window and its cap.
+- 2026-12-23 · corrected · [ADR 0028 · 2. Deliveries wait only when a subscription is busy](../../docs/adr/0028-delivery-batching.md#2-deliveries-wait-only-when-a-subscription-is-busy) · The decision says the records go out together. The registry said one `deliver`, which doesn't hold for a group whose records go to several members, or for more than 64 records. Before: A subscription or consumer group that sent no `deliver` in its current window gets a new record at once. Once it sends one, records arriving within the window wait for its end, or until 64 are ready, and go out in one `deliver`. The window is 1 ms by default; browsers stretch it to about 4 ms on a stream that stays busy. Idle is judged from deliveries, not commits or credit.
 
 ### `bus.batching-same-build`
 
@@ -1244,6 +1257,8 @@ History:
 
 - 2026-12-05 · proposed · [ADR 0028 · 4. The throughput budget stays at 50,000 records/s](../../docs/adr/0028-delivery-batching.md#4-the-throughput-budget-stays-at-50000-recordss) · With publish batching and adaptive delivery it's met on all three engines, so it needs no recalibration.
 - 2026-12-05 · decided · [ADR 0028 · 4. The throughput budget stays at 50,000 records/s](../../docs/adr/0028-delivery-batching.md#4-the-throughput-budget-stays-at-50000-recordss) · Accepted by the maintainer after reviewing the bench machine 1 figures and the trade-offs (isoloop#586).
+- 2026-12-05 · built · [#586](https://github.com/isoloop/isoloop/issues/586) · In force from the ADR's PR: the budget is in `bench/gate/budgets.json` since #576 and fails nothing until a release meets it.
+- 2026-12-23 · corrected · [ADR 0028 · 4. The throughput budget stays at 50,000 records/s](../../docs/adr/0028-delivery-batching.md#4-the-throughput-budget-stays-at-50000-recordss) · The rule is about the benchmark gate, a check of this repo, so it's a repo rule (ADR 0026) and has no target version.
 
 ### `bus.delivery-setting`
 
@@ -1635,8 +1650,8 @@ Topic contracts, schemas, grants and versions of a topic. Prefix `con`.
 | `con.validate-on-publish-only` | Records are validated on publish only. Replayed records, records read by late subscribers and records restored from disk aren't validated again. |  | active | since `0.1.0` |
 | `con.unknown-fields` | Unknown fields follow the schema library's own rule; Zod strips them by default. |  | active | since `0.1.0` |
 | `con.contracts-deploy-first` | Contracts deploy before or together with the producers that use them. |  | active | since `0.1.0` |
-| `con.reply-validated` | The broker validates every `reply()` against the topic's `reply` schema and stores nothing. An invalid reply rejects the responder's call, and the caller gets an error at once instead of waiting for its timeout. |  | active | since `0.1.0` |
-| `con.who-replies` | Only an isolate the broker delivered the request to may reply. The first valid reply wins, and later ones reject. |  | active | since `0.1.0` |
+| `con.reply-validated` | The broker validates the reply that settles a request against the topic's `reply` schema and stores nothing. An invalid one rejects the responder's call, and the caller gets `reply_invalid` at once instead of waiting for its timeout. |  | active | since `0.1.0` |
+| `con.who-replies` | Only a connection the broker delivered the request to may reply: an isolate, or the host's responder. The first reply the broker receives and doesn't refuse settles the request, whether or not it passes the `reply` schema, and later ones reject. A refused reply settles nothing: one from a connection the request wasn't delivered to, or one over the topic's `maxRecordBytes`. |  | active | since `0.1.0` |
 | `con.major-in-name` | A topic's name carries its major version (`cart.items.v1`). Within a version a schema only gains optional fields; any other change is a new topic. |  | active | since `0.1.0` |
 | `con.seed` | A topic can start from an older one with `seed: { from, map }`. On the first start where the old topic has data, the new topic holds its publishes and gives its subscribers nothing until the seed completes; other topics start as usual. |  | active | since `0.1.0` |
 | `con.seed-exactly-once` | A seed copies each old record exactly once, keeping its original `ts` and `producer`, and resumes where it stopped after a crash. It runs in the tab that holds the storage lock. |  | active | since `0.1.0` |
@@ -1854,26 +1869,30 @@ History:
 - **Errors and events:** `invalid`, `reply_invalid`
 - **Code:** `packages/bus/src/broker/broker.ts`
 - **Related:** `con.reply-schema`, `con.who-replies`
-- **Why:** Replies need a contract as much as requests.
+- **Why:** Replies need a contract as much as requests. Only the reply that settles the request is checked: later and refused ones are rejected first.
 
 History:
 
 - 2026-11-04 · decided · [ADR 0003 · Request/reply](../../docs/adr/0003-schema-format-standard-schema.md#requestreply) · Replies need a contract as much as requests.
 - 2026-11-05 · built · [#22](https://github.com/isoloop/isoloop/issues/22) · Consumer groups and request/response.
 - 2026-11-23 · shipped · [v0.1.0](https://github.com/isoloop/isoloop/releases/tag/v0.1.0) · First released in 0.1.0.
+- 2026-12-10 · built · [#696](https://github.com/isoloop/isoloop/issues/696) · With an async `reply` schema too, only the reply that settles the request is checked.
+- 2026-12-23 · clarified · [ADR 0003 · Request/reply](../../docs/adr/0003-schema-format-standard-schema.md#requestreply) · Replies need a contract as much as requests. Only the reply that settles the request is checked: later and refused ones are rejected first. Before: The broker validates every `reply()` against the topic's `reply` schema and stores nothing. An invalid reply rejects the responder's call, and the caller gets an error at once instead of waiting for its timeout.
 
 ### `con.who-replies`
 
 - **Errors and events:** `already_replied`
 - **Code:** `packages/bus/src/broker/broker.ts`
-- **Related:** `con.reply-validated`
-- **Why:** Responders can't be impersonated.
+- **Related:** `con.reply-validated`, `bus.respond-every-handler-runs`
+- **Why:** Responders can't be impersonated, and a request settles once: an invalid first reply settles it too, so the caller gets `reply_invalid` at once (#676).
 
 History:
 
 - 2026-11-04 · decided · [ADR 0003 · Request/reply](../../docs/adr/0003-schema-format-standard-schema.md#requestreply) · Responders can't be impersonated.
 - 2026-11-05 · built · [#22](https://github.com/isoloop/isoloop/issues/22) · Consumer groups and request/response.
 - 2026-11-23 · shipped · [v0.1.0](https://github.com/isoloop/isoloop/releases/tag/v0.1.0) · First released in 0.1.0.
+- 2026-12-10 · built · [#696](https://github.com/isoloop/isoloop/issues/696) · With an async `reply` schema too, the first reply received settles the request, not the one whose check finishes first.
+- 2026-12-23 · clarified · [ADR 0003 · Request/reply](../../docs/adr/0003-schema-format-standard-schema.md#requestreply) · Responders can't be impersonated, and a request settles once: an invalid first reply settles it too, so the caller gets `reply_invalid` at once (#676). Before: Only an isolate the broker delivered the request to may reply. The first valid reply wins, and later ones reject.
 
 ### `con.major-in-name`
 
@@ -3585,7 +3604,7 @@ Tools on topics and the transports that expose them to agents. Prefix `agent`.
 | `agent.request-timeout-default` | `kernel.request`'s `timeoutMs` defaults to the bus's request timeout. | `30 000 ms` | active, experimental | since `0.1.0` |
 | `agent.agent-timeout` | Agent calls time out after `agents.timeoutMs`. Transports pass it from `kernel.tools()`. | `10 000 ms` | active, experimental | since `0.1.0` |
 | `agent.request-via` | A host request record carries `req: { from: 'host', id, via? }`. `via` is one of `'mcp'`, `'webmcp'` or `'builder'`, and any other value rejects with `invalid`. It's a self-declared label for logging and policy, never for authorisation. |  | active, experimental | since `0.1.0` |
-| `agent.restart-wait` | A request waits in its topic's log, so an isolate that restarts within the timeout gets the call when it resubscribes, and replies. |  | active, experimental | since `0.1.0` |
+| `agent.restart-wait` | A request waits in its topic's log, so an isolate that restarts within the timeout gets the call when it subscribes again from `committed` or `earliest`, and replies. From `latest`, the default, it gets only requests appended after it subscribes. A consumer group that has committed resumes after its last commit, whatever `from` says. |  | active, experimental | since `0.1.0` |
 | `agent.dropped` | When retention removes a request record before the bus delivered it to any subscriber, the bus answers that caller at once with `BusError('dropped')`. It applies to an isolate's `bus.request` too. |  | active | since `0.1.0` |
 | `agent.no-responder` | Before sending a `kernel.request`, the host checks that something could answer: a host responder on the topic, from its `kernel.respond` call until its `off()`, or an isolate whose grants allow subscribing and that isn't `stopped` or `failed`. With none, the call fails at once with `no_responder`. An isolate's own `bus.request` gets no such check. |  | active, experimental | since `0.1.0` |
 | `agent.idempotent-handlers` | A tool handler must check `req.id` before doing its work, because a crash between its side effect and its reply delivers the record again. |  | active, experimental | since `0.1.0` |
@@ -3787,13 +3806,15 @@ History:
 
 ### `agent.restart-wait`
 
-- **Related:** `agent.agent-timeout`, `agent.no-responder`
-- **Why:** A crashed responder answers after its restart instead of failing the call.
+- **Code:** `packages/bus/src/broker/broker.ts`
+- **Related:** `agent.agent-timeout`, `agent.no-responder`, `bus.offsets-kept`, `bus.group-resume`
+- **Why:** A crashed responder answers after its restart instead of failing the call. The request is replayed from the log, so it reaches only a subscription that starts at or before it, and `latest` starts at the head.
 
 History:
 
 - 2026-11-17 · decided · [ADR 0018 · 5. A call waits for a restart, up to the timeout](../../docs/adr/0018-tools-for-agents.md#5-a-call-waits-for-a-restart-up-to-the-timeout) · A crashed responder answers after its restart instead of failing the call.
 - 2026-11-23 · shipped · [v0.1.0](https://github.com/isoloop/isoloop/releases/tag/v0.1.0) · First released in 0.1.0.
+- 2026-12-23 · clarified · [ADR 0018 · 5. A call waits for a restart, up to the timeout](../../docs/adr/0018-tools-for-agents.md#5-a-call-waits-for-a-restart-up-to-the-timeout) · A crashed responder answers after its restart instead of failing the call. The request is replayed from the log, so it reaches only a subscription that starts at or before it, and `latest` starts at the head. Before: A request waits in its topic's log, so an isolate that restarts within the timeout gets the call when it resubscribes, and replies.
 
 ### `agent.dropped`
 
@@ -6877,11 +6898,11 @@ How an isolate's code is loaded when `src` isn't a URL, and the `mf` scheme for 
 | `source.loader-data-plain` | A scheme's data must survive structured clone, so it carries no functions. |  | decided, experimental | target `0.3.0` |
 | `source.load-failure` | A loader that throws or rejects fails the isolate as a failed `import(src)` does, with the same supervision and no new kernel event; its message names what failed in the scheme's terms. |  | decided, experimental | target `0.3.0` |
 | `source.mf-package` | `@isoloop/federation` provides the `mf` scheme: `mfSource({ loader, remotes })` on the host, `defineMfLoader({ shared })` for the app's worker loader entry, and `src` of the form `mf:<remote>/<expose>`. |  | decided, experimental | target `0.3.0` |
-| `source.mf-shared-in-loader` | The shared modules come from the app's loader entry (`defineMfLoader({ shared })`), built as a worker module, never from config. Each provided module is `{ version, import }`, with the version written by the app; a shared subpath gets the version the remote's bundler records (Vite records the package root's version; Rsbuild records the subpath's own `package.json` version when it has one, and the root's when it has none; a `version` set in the remote's share config overrides it); the loader registers them with the `loaded-first` strategy (no `singleton` option; each remote's own share config decides singleton behaviour), so a remote that shares the module as a singleton uses the loader's copy when its version is equal to or newer than the remote's own bundled copy, and otherwise keeps its own; for a remote that doesn't share the module as a singleton: with the loader's version equal to the remote's, both Vite and Rsbuild take the loader's copy; within the remote's range, Rsbuild takes the loader's copy and Vite keeps its own; above the range, both keep their own; and the loader warns when the share scope holds another version, naming both. A shared module it doesn't provide comes from the first remote that has it, with a warning naming the module and the remote in every build, once per module per worker; a `warn` option redirects or silences it. |  | decided, experimental | target `0.3.0` |
+| `source.mf-shared-in-loader` | The shared modules come from the app's loader entry (`defineMfLoader({ shared })`), built as a worker module, never from config. Each provided module is `{ version, import }`, with the version written by the app; a shared subpath gets the version the remote's bundler records (Vite records the package root's version; Rsbuild records the subpath's own `package.json` version when it has one, and the root's when it has none; a `version` set in the remote's share config overrides it); the loader registers them with the `loaded-first` strategy (no `singleton` option; each remote's own share config decides singleton behaviour), so a remote that shares the module as a singleton uses the loader's copy when its version is equal to or newer than the remote's own bundled copy, and otherwise keeps its own; for a remote that doesn't share the module as a singleton: with the loader's version equal to the remote's, both Vite and Rsbuild take the loader's copy; within the remote's range, Rsbuild takes the loader's copy and Vite keeps its own; above the range, both keep their own; and the loader warns when the share scope holds another version, naming both. A shared module it doesn't provide comes from the first remote that has it, with a warning in every build, once per module per worker, naming the module and the remote (or saying "a remote" when loads overlap); a `warn` option redirects or silences it. |  | decided, experimental | target `0.3.0` |
 | `source.mf-instance-per-worker` | The `mf` loader creates one federation instance per worker on its first load; a pool's members share it and its shared modules. A restarted isolate on its own worker starts a new one. |  | decided, experimental | target `0.3.0` |
 | `source.mf-esm-only` | The `mf` loader imports a remote's entry and checks that it has `init` and `get`; it refuses a non-ESM entry before the federation runtime uses it, with a message naming the remote and saying to build it with an ESM entry. A `var` entry runs on import, before the refusal. |  | decided, experimental | target `0.3.0` |
 | `source.mf-errors-name-remote` | A failed `mf` load names the remote, the expose and the entry URL. |  | decided, experimental | target `0.3.0` |
-| `source.mf-isolates-only` | `@isoloop/federation` loads remotes into isolates only; on the main thread, apps use the federation runtime's own `loadRemote`. |  | decided, experimental | target `0.3.0` |
+| `source.mf-isolates-only` | The `mf:` scheme loads remotes into isolates only. On the main thread, apps use the federation runtime's own `loadRemote`. |  | decided, experimental | target `0.3.0` |
 | `source.mf-runtime-wrapped` | `@module-federation/runtime` is a pinned dependency of `@isoloop/federation`, wrapped in `createRemoteLoader({ remotes, shared })`, with a conformance suite against a fake remote and real Vite and Rsbuild remotes on three engines that every bump must pass. |  | decided, experimental | target `0.3.0` |
 | `source.not-seam` | Source schemes change the host's config and its `init` to its own bootstrap, not the isolate seam: isolate code doesn't change. |  | decided, experimental | target `0.3.0` |
 | `source.experimental` | `KernelConfig.sources` and `@isoloop/federation` ship in `0.3.0` as `@experimental`. |  | decided, experimental | target `0.3.0` |
@@ -6976,7 +6997,7 @@ History:
 ### `source.mf-shared-in-loader`
 
 - **Related:** `source.loader-data-plain`, `source.mf-instance-per-worker`
-- **Why:** A remote's own share config decides singletons, so registering the loader's modules as singletons did nothing; and the range alone isn't the trigger for the loader's copy, its version being equal or newer is.
+- **Why:** When loads overlap, the loader can't tell which remote brought the module.
 
 History:
 
@@ -6984,6 +7005,7 @@ History:
 - 2026-12-07 · amended · [ADR 0027 · 13. Amended 2026-12-07: the ESM check, shared modules, the warning and detail](../../docs/adr/0027-source-schemes.md#13-amended-2026-12-07-the-esm-check-shared-modules-the-warning-and-detail) · Without the app's real version a remote's own copy wins, so a bare import shares nothing; the unprovided-module warning is information, since a duplicated module costs in production too. Before: Shared modules were bare imports (`react: () => import('react')`), and the warning for an unprovided one was dev-only.
 - 2026-12-07 · amended · [ADR 0027 · 14. Amended 2026-12-07: scheme names and shared copies](../../docs/adr/0027-source-schemes.md#14-amended-2026-12-07-scheme-names-and-shared-copies) · A remote's own share config decides singletons, so registering the loader's modules as singletons did nothing; and the range alone isn't the trigger for the loader's copy, its version being equal or newer is. Before: The loader registered its modules as singletons, and its copy won at an equal version.
 - 2026-12-07 · built · [#617](https://github.com/isoloop/isoloop/issues/617) · Tests pin which copy each remote uses and the version it records; #608 built the shared modules and the warnings.
+- 2026-12-23 · clarified · [ADR 0027 · 13. Amended 2026-12-07: the ESM check, shared modules, the warning and detail](../../docs/adr/0027-source-schemes.md#13-amended-2026-12-07-the-esm-check-shared-modules-the-warning-and-detail) · When loads overlap, the loader can't tell which remote brought the module. Before: The shared modules come from the app's loader entry (`defineMfLoader({ shared })`), built as a worker module, never from config. Each provided module is `{ version, import }`, with the version written by the app; a shared subpath gets the version the remote's bundler records (Vite records the package root's version; Rsbuild records the subpath's own `package.json` version when it has one, and the root's when it has none; a `version` set in the remote's share config overrides it); the loader registers them with the `loaded-first` strategy (no `singleton` option; each remote's own share config decides singleton behaviour), so a remote that shares the module as a singleton uses the loader's copy when its version is equal to or newer than the remote's own bundled copy, and otherwise keeps its own; for a remote that doesn't share the module as a singleton: with the loader's version equal to the remote's, both Vite and Rsbuild take the loader's copy; within the remote's range, Rsbuild takes the loader's copy and Vite keeps its own; above the range, both keep their own; and the loader warns when the share scope holds another version, naming both. A shared module it doesn't provide comes from the first remote that has it, with a warning naming the module and the remote in every build, once per module per worker; a `warn` option redirects or silences it.
 
 ### `source.mf-instance-per-worker`
 
@@ -7019,11 +7041,13 @@ History:
 ### `source.mf-isolates-only`
 
 - **Related:** `source.mf-package`
-- **Why:** The runtime already does that.
+- **Why:** `createRemoteLoader` is exported for code of your own in a worker and isn't blocked on a page, so "isolates only" holds for the `mf:` scheme, not the whole package.
 
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 8. Isolates only](../../docs/adr/0027-source-schemes.md#8-isolates-only) · The runtime already does that.
+- 2026-12-07 · built · [#608](https://github.com/isoloop/isoloop/issues/608) · M9 Large-file editor, row L3: `@isoloop/federation`.
+- 2026-12-23 · clarified · [ADR 0027 · 8. Isolates only](../../docs/adr/0027-source-schemes.md#8-isolates-only) · `createRemoteLoader` is exported for code of your own in a worker and isn't blocked on a page, so "isolates only" holds for the `mf:` scheme, not the whole package. Before: `@isoloop/federation` loads remotes into isolates only; on the main thread, apps use the federation runtime's own `loadRemote`.
 
 ### `source.mf-runtime-wrapped`
 
