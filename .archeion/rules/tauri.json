@@ -4,7 +4,7 @@
     "statement": "`@isoloop/tauri` is an `@experimental` npm package, with a Rust crate, `isoloop-tauri`, as its Tauri plugin. Both are versioned with the other packages.",
     "status": "proposed",
     "experimental": true,
-    "target": "0.4.0",
+    "target": "0.5.0",
     "keywords": ["releases"],
     "events": [
       {
@@ -22,7 +22,7 @@
     "experimental": true,
     "knob": "`exposeCommands`",
     "related": ["bus.kernel-respond"],
-    "target": "0.4.0",
+    "target": "0.5.0",
     "keywords": ["grants"],
     "events": [
       {
@@ -39,7 +39,7 @@
     "status": "proposed",
     "experimental": true,
     "related": ["tauri.native-group-commit", "tauri.storage-off-main-thread"],
-    "target": "0.4.0",
+    "target": "0.5.0",
     "keywords": ["durability"],
     "events": [
       {
@@ -56,7 +56,7 @@
     "status": "proposed",
     "experimental": true,
     "values": ["5 ms", "256 records"],
-    "target": "0.4.0",
+    "target": "0.5.0",
     "keywords": ["durability", "commits"],
     "events": [
       {
@@ -72,7 +72,7 @@
     "statement": "Native code can read and replay a topic's log without the webview running. It can't write to it.",
     "status": "proposed",
     "experimental": true,
-    "target": "0.4.0",
+    "target": "0.5.0",
     "keywords": ["replay"],
     "events": [
       {
@@ -88,7 +88,7 @@
     "statement": "The bus worker reaches `TauriStorage` without going through the main thread, over a transport the M12 spike picks: a custom URI scheme with a token only the bus gets, or Tauri's IPC endpoint. A relay through the host is the fallback only if both fail.",
     "status": "proposed",
     "experimental": true,
-    "target": "0.4.0",
+    "target": "0.5.0",
     "keywords": ["main-thread", "trust-boundary"],
     "events": [
       {
@@ -104,7 +104,7 @@
     "statement": "`OpfsStorage` keeps working in Tauri, and an app opts in to `TauriStorage` in its kernel config.",
     "status": "proposed",
     "experimental": true,
-    "target": "0.4.0",
+    "target": "0.5.0",
     "events": [
       {
         "type": "proposed",
@@ -119,7 +119,7 @@
     "statement": "`@isoloop/tauri` ships the `tauri.conf.json` fragment for COOP and COEP and the CSP `connect-src` its storage needs, with a guide that lists each OS webview's support as measured.",
     "status": "proposed",
     "experimental": true,
-    "target": "0.4.0",
+    "target": "0.5.0",
     "keywords": ["measurement"],
     "events": [
       {

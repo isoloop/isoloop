@@ -13,6 +13,12 @@
         "date": "2026-12-02",
         "ref": "adr/0027#1-a-src-may-name-a-source-scheme",
         "why": "Module Federation remotes can't be loaded by URL alone; other loaders may need the same."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#604",
+        "why": "M9 Large-file editor, row L1: `KernelConfig.sources`."
       }
     ]
   },
@@ -30,6 +36,12 @@
         "date": "2026-12-02",
         "ref": "adr/0027#1-a-src-may-name-a-source-scheme",
         "why": "Core shouldn't be tied to one way of loading code."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#608",
+        "why": "M9 Large-file editor, row L3: `@isoloop/federation` provides `mf`; core got its generic schemes in #604."
       }
     ]
   },
@@ -61,6 +73,12 @@
         "ref": "adr/0027#14-amended-2026-12-07-scheme-names-and-shared-copies",
         "why": "A name that starts with a digit or `-` isn't a valid URL scheme; the pattern is checked in `createKernel`, before anything ships.",
         "prev": "A name was lowercase letters, digits and `-`, in any order."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#617",
+        "why": "Names start with a lowercase letter; #604 built the reserved names and the check."
       }
     ]
   },
@@ -85,6 +103,12 @@
         "ref": "adr/0027#12-amended-2026-12-07-when-a-src-loads-as-a-url",
         "why": "The first implementation (isoloop#604) needed a rule for which `src` values are URLs; this one keeps every `src` that loaded before working, so no codemod.",
         "prev": "The rule said only that an unregistered scheme that isn't a URL scheme throws."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#604",
+        "why": "M9 Large-file editor, row L1: `KernelConfig.sources`."
       }
     ]
   },
@@ -102,6 +126,12 @@
         "date": "2026-12-02",
         "ref": "adr/0027#3-the-worker-loads-through-the-schemes-loader-module",
         "why": "The work of resolving a remote happens in the worker, where its runtime lives."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#604",
+        "why": "M9 Large-file editor, row L1: the bootstrap loads through the scheme's loader module."
       }
     ]
   },
@@ -119,6 +149,12 @@
         "date": "2026-12-02",
         "ref": "adr/0027#3-the-worker-loads-through-the-schemes-loader-module",
         "why": "It travels in `init` to the worker."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#604",
+        "why": "M9 Large-file editor, row L1: `createKernel` checks the data with `structuredClone`."
       }
     ]
   },
@@ -136,6 +172,12 @@
         "date": "2026-12-02",
         "ref": "adr/0027#4-a-failed-load-is-the-load-failure-that-exists-today",
         "why": "Supervision shouldn't depend on how code was loaded."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#604",
+        "why": "M9 Large-file editor, row L1: a loader's failure crashes the isolate like a failed import."
       }
     ]
   },
@@ -153,6 +195,12 @@
         "date": "2026-12-02",
         "ref": "adr/0027#5-isoloopfederation-provides-the-mf-scheme",
         "why": "Teams keep their remotes and run one as an isolate by changing one manifest field."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#608",
+        "why": "M9 Large-file editor, row L3: `@isoloop/federation`."
       }
     ]
   },
@@ -184,6 +232,12 @@
         "ref": "adr/0027#14-amended-2026-12-07-scheme-names-and-shared-copies",
         "why": "A remote's own share config decides singletons, so registering the loader's modules as singletons did nothing; and the range alone isn't the trigger for the loader's copy, its version being equal or newer is.",
         "prev": "The loader registered its modules as singletons, and its copy won at an equal version."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#617",
+        "why": "Tests pin which copy each remote uses and the version it records; #608 built the shared modules and the warnings."
       }
     ]
   },
@@ -201,6 +255,12 @@
         "date": "2026-12-02",
         "ref": "adr/0027#6-one-federation-instance-per-worker",
         "why": "Shared modules are held once per worker, and a pool shares them."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#608",
+        "why": "M9 Large-file editor, row L3: `@isoloop/federation`."
       }
     ]
   },
@@ -225,6 +285,12 @@
         "ref": "adr/0027#13-amended-2026-12-07-the-esm-check-shared-modules-the-warning-and-detail",
         "why": "A module's format can't be known without fetching it; the check is made on the imported entry, before the runtime uses it.",
         "prev": "The rule said the entry is refused before it is loaded."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#608",
+        "why": "M9 Large-file editor, row L3: `@isoloop/federation`."
       }
     ]
   },
@@ -242,6 +308,12 @@
         "date": "2026-12-02",
         "ref": "adr/0027#7-esm-entries-only-and-errors-that-name-the-remote",
         "why": "The runtime's own error names the bootstrap's URL and `#RUNTIME-008`."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#608",
+        "why": "M9 Large-file editor, row L3: `@isoloop/federation`."
       }
     ]
   },
@@ -276,6 +348,12 @@
         "date": "2026-12-02",
         "ref": "adr/0027#9-the-federation-runtime-behind-our-own-interface",
         "why": "We own the stack: a dependency sits behind our own interface with conformance tests."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#608",
+        "why": "M9 Large-file editor, row L3: `createRemoteLoader` and its conformance suite."
       }
     ]
   },
@@ -293,6 +371,12 @@
         "date": "2026-12-02",
         "ref": "adr/0027#10-new-host-api-not-a-seam-change",
         "why": "The bootstrap ships with the host (ADR 0016, point 6)."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#604",
+        "why": "M9 Large-file editor, row L1: only the host's config and `init` changed."
       }
     ]
   },
@@ -310,6 +394,12 @@
         "date": "2026-12-02",
         "ref": "adr/0027#10-new-host-api-not-a-seam-change",
         "why": "New API starts experimental, and the runtime's worker support is recent."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#608",
+        "why": "M9 Large-file editor, row L3: the package, marked `@experimental` as `KernelConfig.sources` is since #604."
       }
     ]
   },
@@ -334,6 +424,12 @@
         "ref": "adr/0027#13-amended-2026-12-07-the-esm-check-shared-modules-the-warning-and-detail",
         "why": "A scheme knows best what to show; the hook runs on the page, where the feed is built.",
         "prev": "`detail` was fixed: for `mf` the remote's entry URL."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-07",
+        "ref": "#608",
+        "why": "M9 Large-file editor, row L3: the `detail` hook; #607 built the feed's `source` and the devtools row."
       }
     ]
   },

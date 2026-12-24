@@ -1,8 +1,8 @@
 # ADR 0022: A Tauri package, built in M12
 
-- **Status:** Proposed (2026-11-18), to grill when M12 is next to start (questions at the end). Drafted as 0021 and renumbered on 2026-11-24, since 0021 went to the source layout; moved from M5c to M12 Tauri, in `0.4.0`, the same day.
+- **Status:** Proposed (2026-11-18), to grill when M12 is next to start (questions at the end). Drafted as 0021 and renumbered on 2026-11-24, since 0021 went to the source layout; moved from M5c to M12 Tauri, in `0.4.0`, the same day, and to `0.5.0` on 2026-12-09.
 - **Date:** 2026-11-18
-- **Plan:** [M12 Tauri](../plans/m12-tauri.md), in `0.4.0` beside [M5 Shared-memory engine](../plans/m5-shared-memory-engine.md) ([releases](../plans/roadmap.md#releases)).
+- **Plan:** [M12 Tauri](../plans/m12-tauri.md), in `0.5.0`, a minor after [M5 Shared-memory engine](../plans/m5-shared-memory-engine.md) ([releases](../plans/roadmap.md#releases)).
 - **Touches:** [ADR 0005](0005-bus-topology-message-channels.md) (no record crosses the main thread), [ADR 0007](0007-bus-worker-supervision.md) (durable topics), [ADR 0014](0014-own-codec.md) (the segment bytes), [ADR 0018](0018-tools-for-agents.md) (requestable topics), [ADR 0020](0020-inspection-feed.md) (memory per isolate), [ADR 0021](0021-source-layout-and-entry-points.md) (the new package's layout).
 
 ## Context
@@ -30,7 +30,7 @@ The forces:
 
 ### 1. `@isoloop/tauri`, an `@experimental` package, built in M12
 
-One npm package, plus one Rust crate (`isoloop-tauri`, a Tauri plugin), versioned with the rest under [ADR 0019](0019-versioning-and-releases.md). The package follows ADR 0021's layout. It ships in `0.4.0`, after [M11 Pure kernel core](../plans/m11-pure-kernel-core.md) (a Tauri host is a second shell around the kernel's decisions) and beside M5, so it can reuse M5's Rust code for the segment format (decision 4) and its cross-origin isolated test setup. That's reuse, not a block: if M5's engine doesn't ship, M12 writes the segment code in Rust itself, on the M2b segment layout.
+One npm package, plus one Rust crate (`isoloop-tauri`, a Tauri plugin), versioned with the rest under [ADR 0019](0019-versioning-and-releases.md). The package follows ADR 0021's layout. It ships in `0.5.0`, after [M11 Pure kernel core](../plans/m11-pure-kernel-core.md) (a Tauri host is a second shell around the kernel's decisions) and a minor after M5, so M5's verdict is known: if M5's engine ships, M12 reuses its Rust code for the segment format (decision 4); if it doesn't, M12 writes the segment code in Rust itself, on the M2b segment layout. Either way it reuses M5's cross-origin isolated test setup.
 
 Rules: `tauri.package`
 
@@ -102,12 +102,12 @@ If item 2 fails on any OS, `TauriStorage` is dropped and the package ships decis
 - **The log engine in the Rust core.** Rejected: `LogEngine` is synchronous and sits in the bus worker. Making it async would change the broker's hot path for every app to suit one host.
 - **A Tauri grant** (`tauri: ['read_file']`) checked by the host, with a new host call in the isolate seam. Rejected: requestable topics already give schemas, grants, timeouts and `no_responder`, and a new host call grows the seam for one platform.
 - **Relaying storage writes through the host.** Rejected unless the spike leaves nothing else: every persistent record would cross the main thread twice, which ADR 0005 exists to prevent.
-- **Building it before M5.** Not taken: the segment format in Rust and the cross-origin isolated setup both come with M5, in the same minor, and the 2026-11-24 order puts both in `0.4.0`.
+- **Building it before M5.** Not taken: the segment format in Rust and the cross-origin isolated setup both come with M5, in `0.4.0`, and the order revised on 2026-12-09 puts M12 a minor later, in `0.5.0`.
 - **Electron too.** Not now: Electron ships Chromium, so Isoloop runs there unchanged and in full. If anyone asks, the same `kernel.respond` approach covers its IPC.
 
 ## To grill
 
-1. **Placement.** M12 in `0.4.0`, alongside M5, with its own segment code if M5's engine doesn't ship. Or after M5's verdict, in a later minor?
+1. **Placement.** M12 in `0.4.0`, alongside M5, with its own segment code if M5's engine doesn't ship. Or after M5's verdict, in a later minor? *(Answered 2026-12-09: `0.5.0`, after M5's verdict, in the [releases table](../plans/roadmap.md#releases).)*
 2. **Respond API.** 0.1 shipped without it. `kernel.respond` in an earlier minor, ahead of M12, since it's generic and cheap and outside the seam? Or with M12? *(Answered 2026-12-09: in `0.3.0`, ahead of M12, in [ADR 0030](0030-kernel-respond.md).)*
 3. **Many windows.** One bus shared across a Tauri app's windows, with the Rust core as broker, is the feature a browser can't match. In this ADR, or deferred to [would-like](../would-like.md)?
 4. **Rust writes.** Native code publishing to a topic, not only reading it. Deferred (it needs the broker's validation and offsets on the Rust side)?

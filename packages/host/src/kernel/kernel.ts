@@ -623,7 +623,7 @@ export interface Kernel {
    *   which aborts when the reply can no longer be delivered: when
    *   `kernel.destroy()` ends the bus, after the isolates have stopped, or when
    *   the bus worker that delivered the request dies. It doesn't abort when the caller times out or aborts, nor on
-   *   `off()`.
+   *   `off()`. A handler that fails after `signal` aborted isn't logged.
    * @returns `off()`: the responder takes no new requests from then on, and
    *   the topic is free for a new `respond` at once. Handlers already
    *   running still send their replies. Calling it again does nothing.
