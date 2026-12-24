@@ -112,7 +112,7 @@ function key(e: ScopeEntry): string {
 /**
  * A loader for Module Federation remotes over `@module-federation/runtime`,
  * with one federation instance. `defineMfLoader` makes one per worker; use
- * this directly to load remotes outside an isolate's `src`.
+ * this directly to load remotes from code of your own in a worker.
  *
  * @param o The remotes, the shared modules, and where its messages go.
  * @returns The loader.

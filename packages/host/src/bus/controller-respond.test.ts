@@ -652,44 +652,47 @@ describe('BusController.respond', () => {
     pending.cancel();
   });
 
-  it('off() before the subscribe is confirmed sends the held requests, once', async () => {
+  it('off() before the subscribe is confirmed sends the held requests in order, once', async () => {
     const { c, log, release } = await setup();
-    const requests = (): number =>
-      log.filter((l) => l.t === 'request' && l.p?.topic === HELD).length;
+    const sent = (): unknown[] =>
+      log.filter((l) => l.t === 'request' && l.p?.topic === HELD).map((l) => l.p?.value);
     const off = c.respond(HELD, () => ({ n: 0, by: 'host' }));
     await vi.waitUntil(() => log.some((l) => l.t === 'subscribe' && l.p?.topic === HELD));
     void c.request(HELD, undefined, { n: 1 }, { timeoutMs: 5000 }).result;
     void c.request(HELD, undefined, { n: 2 }, { timeoutMs: 5000 }).result;
     await tick();
-    expect(requests()).toBe(0);
+    expect(sent()).toEqual([]);
     off();
-    await vi.waitUntil(() => requests() === 2);
+    await vi.waitUntil(() => sent().length === 2);
+    expect(sent()).toEqual([{ n: 1 }, { n: 2 }]);
     // The bus's late answer to the subscribe sends nothing again.
     release();
     await tick();
-    expect(requests()).toBe(2);
+    expect(sent()).toHaveLength(2);
   });
 
-  it('a failed subscribe is logged and sends the held requests', async () => {
+  it('a failed subscribe is logged and sends the held requests in order', async () => {
     const { c, log, release } = await setup();
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const requests = (): number =>
-      log.filter((l) => l.t === 'request' && l.p?.topic === REFUSED).length;
+    const sent = (): unknown[] =>
+      log.filter((l) => l.t === 'request' && l.p?.topic === REFUSED).map((l) => l.p?.value);
     c.respond(REFUSED, () => ({ n: 0, by: 'host' }));
     await vi.waitUntil(() => log.some((l) => l.t === 'subscribe' && l.p?.topic === REFUSED));
     void c.request(REFUSED, undefined, { n: 1 }, { timeoutMs: 5000 }).result;
+    void c.request(REFUSED, undefined, { n: 2 }, { timeoutMs: 5000 }).result;
     await tick();
-    expect(requests()).toBe(0);
+    expect(sent()).toEqual([]);
     expect(error).not.toHaveBeenCalled();
     release();
-    await vi.waitUntil(() => requests() === 1);
+    await vi.waitUntil(() => sent().length === 2);
+    expect(sent()).toEqual([{ n: 1 }, { n: 2 }]);
     expect(error).toHaveBeenCalledTimes(1);
     expect(error).toHaveBeenCalledWith(
       `[isoloop] kernel.respond could not subscribe to ${REFUSED}: refused: subscribe`,
     );
     // Nothing waits any more: the next request goes out at once.
-    void c.request(REFUSED, undefined, { n: 2 }, { timeoutMs: 5000 }).result;
-    await vi.waitUntil(() => requests() === 2);
+    void c.request(REFUSED, undefined, { n: 3 }, { timeoutMs: 5000 }).result;
+    await vi.waitUntil(() => sent().length === 3);
   });
 
   it('after a bus crash, sends none of the commits the old bus never got', async () => {
