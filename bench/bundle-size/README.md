@@ -34,7 +34,7 @@ A PR that crosses a budget runs `--record` and says in its description why the s
 <!-- table:start -->
 Recorded 2026-12-09: Isoloop `0.3.0-next.3`, Vite 8.3.8 (Rolldown 1.2.18), minified, with only the framework left out.
 
-The `@isoloop/runtime/bootstrap` and `@isoloop/runtime/worker` rows were measured again on 2026-12-16, with the pool hub (#629), on the same Vite. The `@isoloop/bus/worker` row was measured again on 2026-12-23, with the size of `Blob`s and `File`s in the inspection feed (#556), on the same Vite.
+The `@isoloop/runtime/bootstrap` and `@isoloop/runtime/worker` rows were measured again on 2026-12-16, with the pool hub (#629), on the same Vite. The `@isoloop/bus/worker` row was measured again on 2026-12-24, with the size of `Blob`s and `File`s in the inspection feed (#556), on the same Vite.
 
 | Item | Minified | Gzipped | Budget |
 | --- | --- | --- | --- |
@@ -81,4 +81,4 @@ The host's watch code became its own chunk on 2026-12-07, at `0.3.0-next.1`. App
 
 The host page and watch chunk budgets were set again on 2026-12-07, at `0.3.0-next.1`, after #621 and #622 merged without being measured together. #621 moved the watch code into its own chunk and set that row's budget to 4,608 B; #622 added about 3.3 KB to that code and raised the host page budgets while the code was still in the page. The watch chunk now measures 7,559 B minified (2,995 B gzipped), budget 8,192 B. The host page budgets came back down by the rule: `host page` 83,968 B to 78,336 B, `host page with devtools` 85,504 B to 79,872 B, `host page with the balancer` 99,328 B to 94,208 B. The runtime bootstrap and worker budgets #622 raised still follow the rule and stay. No other budget was set again.
 
-The bus worker's budget was set again on 2026-12-23, at `0.3.0-next.4`, when the inspection feed began giving the size of the `Blob`s and `File`s in a record (#556). Against `main` measured the same day, that adds 491 B minified and 122 B gzipped (77,673 B to 78,164 B minified). `main` was 151 B under the old budget. The budget went from 77,824 B to 82,432 B by the rule; no other budget was set again.
+The bus worker's budget was set again on 2026-12-24, at `0.3.0-next.5`, when the inspection feed began giving the size of the `Blob`s and `File`s in a record (#556). Against `main` measured the same day, that adds 506 B minified and 131 B gzipped (77,673 B to 78,179 B minified). `main` was 151 B under the old budget. The budget went from 77,824 B to 82,432 B by the rule; no other budget was set again.

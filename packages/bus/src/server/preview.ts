@@ -119,7 +119,12 @@ export function previewText(
 /** A retained record as the inspection feed shows it. */
 export function recordPreview(topic: string, r: BusRecord, bytes?: number): RecordPreview {
   const { text, truncated } = previewText(r.value);
-  const blobs = blobBytes(r.value);
+  let blobs = 0;
+  try {
+    blobs = blobBytes(r.value);
+  } catch {
+    // A getter in the schema's output threw, past the preview's cut: the record still shows.
+  }
   return {
     topic,
     offset: r.offset,

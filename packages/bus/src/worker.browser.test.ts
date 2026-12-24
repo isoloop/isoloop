@@ -11,6 +11,7 @@ import type {
   TopicConfig,
 } from '@isoloop/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { server } from 'vitest/browser';
 import list from './__fixtures__/contracts';
 import persistentList from './__fixtures__/persistent-contracts';
 import { topicConfig } from './contracts/topic';
@@ -167,6 +168,28 @@ describe('bus worker', () => {
       t: 'record',
       p: { blobBytes: 1_000_003, preview: '{"file":File(1000000),"blob":Blob(3)}' },
     });
+    port1.close();
+  });
+
+  // Pins each engine, so a change in WebKit's structured clone shows up here:
+  // then WebKit's figure becomes 1,000, and `blobBytes`' TSDoc loses its note.
+  it('counts a File held twice once, and in WebKit once per place', async () => {
+    const bus = startBus(fixture('persistent-contracts'), persistentList.topics.map(topicConfig));
+    const { port1, port2 } = new MessageChannel();
+    const tapped: BusToTap[] = [];
+    port1.addEventListener('message', (e: MessageEvent<BusToTap>) => tapped.push(e.data));
+    port1.start();
+    bus.send({ v: 1, t: 'tap', p: { topics: ['passing.v1'], port: port2 } }, [port2]);
+    const a = bus.attach('A');
+    const file = new File(['x'.repeat(1000)], 'app.log');
+    const value = { a: file, b: file };
+    expect(await a.call('publish', { topic: 'passing.v1', value })).toMatchObject({ ok: true });
+    await vi.waitUntil(() => tapped.length === 1);
+    const blobBytes = server.browser === 'webkit' ? 2000 : 1000;
+    expect(tapped[0]).toMatchObject({ t: 'record', p: { blobBytes } });
+    bus.send({ v: 1, t: 'read', id: 'r', p: { topic: 'passing.v1', last: 1 } });
+    const read = await vi.waitUntil(() => bus.got.find((m) => m.t === 'result' && m.re === 'r'));
+    expect(read.p).toMatchObject({ ok: true, value: [{ blobBytes }] });
     port1.close();
   });
 

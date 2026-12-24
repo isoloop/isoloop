@@ -144,6 +144,33 @@ describe('tap', () => {
     expect(row?.bytes).toBe((withFile?.bytes ?? 0) + (without?.bytes ?? 0));
   });
 
+  it('sends a record whose value throws past the cut of the preview, without blobBytes', async () => {
+    // Only a schema's output can hold a getter: structured clone turns it into data.
+    const value = {
+      text: 'x'.repeat(PREVIEW_CHARS),
+      file: new File(['abc'], 'a.txt'),
+      get late(): never {
+        throw new Error('no');
+      },
+    };
+    const lazy = topic('lazy.v1', {
+      schema: z.string().transform(() => value),
+      retention: { kind: 'last-n', n: 10 },
+    });
+    const broker = new Broker({
+      contracts: contracts(lazy),
+      engine: new TsEngine(),
+      now: () => 5,
+      systemTopics: [],
+    });
+    const t = fakePort();
+    openTap(broker, { topics: ['*'], port: t.port, every: never });
+    expect(await broker.publish(host, 'lazy.v1', undefined, 'go')).toMatchObject({ ok: true });
+    const [r] = records(t.got);
+    expect(r).toMatchObject({ topic: 'lazy.v1', offset: 0, truncated: true });
+    expect(r).not.toHaveProperty('blobBytes');
+  });
+
   it('sends at most maxPerSec a second, and reports the rest as skipped', async () => {
     const broker = setup();
     const t = fakePort();

@@ -64,8 +64,10 @@ export function estimateSize(value: unknown, limit: number = Infinity): number {
 
 /**
  * The content bytes of every `Blob` and `File` in a value, which
- * `estimateSize` leaves out. Each one counts once, however often the value
- * holds it. Walks the whole value, so it's only for the inspection feed.
+ * `estimateSize` leaves out. Each object counts once. WebKit's structured clone
+ * makes a new `Blob` for each place a value holds the same one, and nothing
+ * tells such copies from different files of one size, so there it counts once
+ * per place. Walks the whole value, so it's only for the inspection feed.
  *
  * @internal
  */

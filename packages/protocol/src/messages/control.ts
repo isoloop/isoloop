@@ -200,8 +200,10 @@ export type RecordPreview = {
   bytes: number;
   /**
    * The total size of the `Blob`s and `File`s in the value, in bytes, which
-   * `bytes` leaves out. Each one is counted once, however often the value
-   * holds it. Absent when it's 0.
+   * `bytes` leaves out. Each `Blob` or `File` object is counted once. WebKit
+   * gives the bus a separate object for each place a value holds the same
+   * file, so there it's counted once per place. Absent when it's 0, or when
+   * reading the value throws.
    */
   blobBytes?: number;
   /** The value as JSON-like text, at most 2,048 characters. */
