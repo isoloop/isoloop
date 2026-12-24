@@ -14,7 +14,7 @@ import { connect, flush } from '../../test/memory-port';
 import list from '../__fixtures__/contracts';
 import { Broker } from '../broker/broker';
 import { TsEngine } from '../engine/ts-engine';
-import { previewText } from './preview';
+import { previewText, recordPreview } from './preview';
 import { serve } from './server';
 import { openTap, type TapPort } from './tap';
 import { contracts, topic, topicConfig, unchecked } from '../contracts/topic';
@@ -81,6 +81,9 @@ describe('previewText', () => {
     expect(previewText(new Map([['k', [1, 2]]])).text).toBe('Map{"k"=>[1,2]}');
     expect(previewText(new Set([1])).text).toBe('Set[1]');
     expect(previewText(new Uint8Array(1024)).text).toBe('Uint8Array(1024)');
+    expect(previewText({ f: new File(['abc'], 'a.txt'), b: new Blob(['ab']) }).text).toBe(
+      '{"f":File(3),"b":Blob(2)}',
+    );
     expect(previewText(new Date(0)).text).toBe('1970-01-01T00:00:00.000Z');
     expect(previewText([NaN, Infinity]).text).toBe('[NaN,Infinity]');
   });
@@ -117,6 +120,55 @@ describe('tap', () => {
     expect(first?.bytes).toBeGreaterThan(0);
     expect(second).toMatchObject({ topic: 'prices.v1', key: 'BTC', preview: '42' });
     expect(rest).toEqual([]);
+  });
+
+  it('gives the size of the Blobs and Files in a value, in the tap and in a read', async () => {
+    const broker = setup();
+    const t = fakePort();
+    openTap(broker, { topics: ['notes.v1'], port: t.port, every: never });
+    const file = new File(['x'.repeat(300_000)], 'app.log');
+    // Past the preview's cut, so the size can't come from the preview's walk.
+    const value = { text: 'x'.repeat(PREVIEW_CHARS), file };
+    // Over the default maxRecordBytes, and accepted: the limit counts a handle.
+    expect(await broker.publish(host, 'notes.v1', undefined, value)).toMatchObject({ ok: true });
+    await broker.publish(host, 'notes.v1', undefined, { text: 'no file' });
+    const [withFile, without] = records(t.got);
+    expect(withFile).toMatchObject({ blobBytes: 300_000, truncated: true });
+    expect(withFile?.bytes).toBeLessThan(5000);
+    expect(without).not.toHaveProperty('blobBytes');
+    const read = await broker.read('notes.v1', 2);
+    const previews = read.ok ? read.records.map((r) => recordPreview('notes.v1', r)) : [];
+    expect(previews.map((r) => r.blobBytes)).toEqual([300_000, undefined]);
+    // The byte rates count what they did.
+    const row = broker.stats().topics.find((x) => x.topic === 'notes.v1');
+    expect(row?.bytes).toBe((withFile?.bytes ?? 0) + (without?.bytes ?? 0));
+  });
+
+  it('sends a record whose value throws past the cut of the preview, without blobBytes', async () => {
+    // Only a schema's output can hold a getter: structured clone turns it into data.
+    const value = {
+      text: 'x'.repeat(PREVIEW_CHARS),
+      file: new File(['abc'], 'a.txt'),
+      get late(): never {
+        throw new Error('no');
+      },
+    };
+    const lazy = topic('lazy.v1', {
+      schema: z.string().transform(() => value),
+      retention: { kind: 'last-n', n: 10 },
+    });
+    const broker = new Broker({
+      contracts: contracts(lazy),
+      engine: new TsEngine(),
+      now: () => 5,
+      systemTopics: [],
+    });
+    const t = fakePort();
+    openTap(broker, { topics: ['*'], port: t.port, every: never });
+    expect(await broker.publish(host, 'lazy.v1', undefined, 'go')).toMatchObject({ ok: true });
+    const [r] = records(t.got);
+    expect(r).toMatchObject({ topic: 'lazy.v1', offset: 0, truncated: true });
+    expect(r).not.toHaveProperty('blobBytes');
   });
 
   it('sends at most maxPerSec a second, and reports the rest as skipped', async () => {
