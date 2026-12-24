@@ -140,7 +140,7 @@ export default defineIsolate({
 });
 ```
 
-- **Previews.** A record's value comes as text of at most 2,048 characters, with its full size in `bytes` and `truncated` when it was cut.
+- **Previews.** A record's value comes as text of at most 2,048 characters, with `truncated` when it was cut. `bytes` is the value's estimated size, which counts a `Blob` or `File` as about 8 bytes, and `blobBytes` is the total size of the `Blob`s and `File`s in it, when there are any.
 - **A sample.** At most `maxPerSec` records a second (default 50) arrive. `onSkipped` gets each count of records the bus left out over that, at most once a second, so your tool can tell a quiet topic from one over the cap. The devtools Messages tab shows it as `50/s cap · N skipped`.
 - **After a bus restart** the host opens the tap again. Records appended while no bus runs aren't seen.
 - **End it when you're done.** `tap` and `on` return the function that stops them. The panel's Messages tab taps only while it is open.

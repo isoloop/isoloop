@@ -45,11 +45,13 @@ Every message is plain, structured-cloneable data, the same for the host's `Insp
 
 The format is versioned and grows by additions only: a reader ignores fields and message types it doesn't know.
 
-**Records** from `tap()` and `records()` are previews: topic, offset, key, time, producer, `req` (the request's id and `via`) when there is one, the value's size in bytes (`bytes`), and the value as text of at most 2,048 characters (`preview`, with `truncated` when it was cut). A tap isn't a consumer: it has no cursor or credit, and isn't in the bus figures. It's opened again after a bus restart; records appended while no bus runs aren't seen.
+**Records** from `tap()` and `records()` are previews: topic, offset, key, time, producer, `req` (the request's id and `via`) when there is one, the value's estimated size in bytes (`bytes`), the total size of the `Blob`s and `File`s in it when there are any (`blobBytes`: `bytes` counts each as about 8 bytes), and the value as text of at most 2,048 characters (`preview`, with `truncated` when it was cut). A tap isn't a consumer: it has no cursor or credit, and isn't in the bus figures. It's opened again after a bus restart; records appended while no bus runs aren't seen.
 
 ## Cost
 
 Nothing runs for the feed until a reader listens, apart from a ring buffer of the last 200 supervisor and bus events, kept from the kernel's start so a reader that arrives after a crash still sees it. While a reader listens, events go out as they happen, and beats and bus metrics once a second.
+
+A tap or a `records()` read also does work in the bus worker for each record it sends: it writes the preview, which stops at 2,048 characters, and goes through the whole value once to add up its `Blob`s and `File`s. That pass visits every entry of the value, as the check against `maxRecordBytes` does for a record it accepts, so its work grows with the number of entries in the value, not with the size of the files. The check runs on the value as it was published and the pass on the schema's output, so `maxRecordBytes` doesn't limit the pass where a schema's output is larger than its input. A tap's `maxPerSec` limits how often this happens, and a read sends at most 100 records. Records over the cap cost neither.
 
 Measured on the plant dashboard at 5 kHz, feed open against closed, 5 rounds on a dedicated bench machine (a laptop-class x86 CPU, 4 cores at 2.0 GHz, Chromium 158 and Firefox from Playwright 1.65, the library at `ce4dc9a`, the same code as `0.1.0-next.3`; [investigation](../investigations/inspect-feed-cost.md)):
 - **Main-thread CPU:** gaps of −0 pp (−2 to +1) on cross-origin isolated Chromium and +0 pp (0 to +0) on headless Chromium.
