@@ -5,6 +5,9 @@
  * - the opening handshake, with a hook to refuse a request (the Origin check);
  * - text messages, fragmented or not, checked as UTF-8;
  * - ping → pong, and the closing handshake;
+ * - a limit on what one connection can queue: the bytes and fragments of a
+ *   message, and the pongs a peer hasn't read (it stops reading until they
+ *   are sent);
  * - no extensions (no permessage-deflate), no subprotocols, no binary
  *   messages (closed with 1003).
  *
@@ -19,7 +22,14 @@ const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 /** A message bigger than this closes the connection with 1009. */
 const MAX_MESSAGE_BYTES = 16 * 1024 * 1024;
 
-/** How long a closing connection waits for the peer's close frame. */
+/**
+ * A message in more fragments than this closes the connection with 1009.
+ * Browsers send a message of `MAX_MESSAGE_BYTES` in far fewer (Chromium in
+ * 129, Firefox and WebKit in one).
+ */
+const MAX_FRAGMENTS = 4_096;
+
+/** How long a closing connection waits for the peer to end it. */
 const CLOSE_WAIT_MS = 1_000;
 
 /** One open connection. */
@@ -151,10 +161,16 @@ class Connection implements WsConnection {
     payload.writeUInt16BE(code, 0);
     r.copy(payload, 2);
     this.#write(OPCODE.close, payload);
-    this.#timer = setTimeout(() => this.socket.destroy(), CLOSE_WAIT_MS);
+    this.#destroyLater();
+  }
+
+  /** Ends the socket after `CLOSE_WAIT_MS` if the peer hasn't by then. */
+  #destroyLater(): void {
+    this.#timer ??= setTimeout(() => this.socket.destroy(), CLOSE_WAIT_MS);
   }
 
   feed(chunk: Buffer): void {
+    if (this.#done) return;
     this.#buffer = this.#buffer.length === 0 ? chunk : Buffer.concat([this.#buffer, chunk]);
     for (;;) {
       if (this.#done) return;
@@ -203,7 +219,7 @@ class Connection implements WsConnection {
         return;
       }
       if (opcode === OPCODE.ping) {
-        if (!this.#closing) this.#write(OPCODE.pong, payload);
+        this.#pong(payload);
       } else if (opcode === OPCODE.close) {
         const code = payload.length >= 2 ? payload.readUInt16BE(0) : 1005;
         const reason = payload.length > 2 ? payload.subarray(2).toString('utf8') : '';
@@ -213,7 +229,8 @@ class Connection implements WsConnection {
           this.#reason = reason;
           this.#write(OPCODE.close, payload.subarray(0, 2));
         }
-        this.socket.end();
+        // Nothing follows a close frame.
+        this.#end();
       } else if (opcode !== OPCODE.pong) {
         this.#fail(1002, 'unknown opcode');
       }
@@ -239,7 +256,7 @@ class Connection implements WsConnection {
     }
     this.#fragments.push(payload);
     this.#fragmentBytes += payload.length;
-    if (this.#fragmentBytes > MAX_MESSAGE_BYTES) {
+    if (this.#fragmentBytes > MAX_MESSAGE_BYTES || this.#fragments.length > MAX_FRAGMENTS) {
       this.#fail(1009, 'message too big');
       return;
     }
@@ -259,14 +276,29 @@ class Connection implements WsConnection {
 
   #fail(code: number, reason: string): undefined {
     this.close(code, reason);
-    this.#buffer = Buffer.alloc(0);
-    this.#done = true;
     // A protocol error: no need to wait for the peer's close frame.
-    this.socket.end();
+    this.#end();
     return undefined;
   }
 
-  #write(opcode: number, payload: Buffer): void {
+  /** Stops parsing, drops what's queued, and ends our side of the socket. */
+  #end(): void {
+    this.#done = true;
+    this.#buffer = Buffer.alloc(0);
+    this.#fragments = [];
+    this.#destroyLater();
+    this.socket.end();
+  }
+
+  /** Answers a ping. While the peer isn't reading its pongs, stops reading from it. */
+  #pong(payload: Buffer): void {
+    if (this.#closing || this.#write(OPCODE.pong, payload) || this.socket.isPaused()) return;
+    this.socket.pause();
+    this.socket.once('drain', () => this.socket.resume());
+  }
+
+  /** Writes a frame. False when the socket is holding it back, until its `drain`. */
+  #write(opcode: number, payload: Buffer): boolean {
     const n = payload.length;
     const header = n < 126 ? Buffer.alloc(2) : n < 0x10000 ? Buffer.alloc(4) : Buffer.alloc(10);
     header[0] = 0x80 | opcode;
@@ -278,8 +310,8 @@ class Connection implements WsConnection {
       header[1] = 127;
       header.writeBigUInt64BE(BigInt(n), 2);
     }
-    if (!this.socket.writable) return;
-    this.socket.write(Buffer.concat([header, payload]));
+    if (!this.socket.writable) return true;
+    return this.socket.write(Buffer.concat([header, payload]));
   }
 
   #finish(): void {

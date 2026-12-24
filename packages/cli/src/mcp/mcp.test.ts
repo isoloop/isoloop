@@ -2,6 +2,8 @@
  * `isoloop mcp`, run in-process: the official MCP SDK client on its stdio
  * side (conformance), Node's own WebSocket client (undici) as the pages.
  */
+import type { IncomingMessage } from 'node:http';
+import { connect } from 'node:net';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { ReadBuffer, serializeMessage } from '@modelcontextprotocol/sdk/shared/stdio.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
@@ -270,6 +272,43 @@ describe('stdio framing', () => {
   });
 });
 
+const FIN = 0x80;
+
+/** A client's frame: `b0` is FIN and the opcode; masked with zeros, up to 125 bytes. */
+const clientFrame = (b0: number, payload: Buffer): Buffer =>
+  Buffer.concat([Buffer.from([b0, 0x80 | payload.length]), Buffer.alloc(4), payload]);
+
+/**
+ * A server and one connection to it over a plain socket, which can do what a
+ * WebSocket client doesn't let a test do: stop reading, choose the fragments,
+ * and keep its side open after the close frame. `socket` is the server's end.
+ */
+async function rawPeer() {
+  const messages: string[] = [];
+  const closes: number[] = [];
+  let request: IncomingMessage | undefined;
+  const server = await listenWs({
+    host: '127.0.0.1',
+    port: 0,
+    accept: () => true,
+    onConnection: (c) => {
+      request = c.request;
+      c.onMessage = (text) => messages.push(text);
+      c.onClose = (code) => closes.push(code);
+    },
+  });
+  const peer = connect({ host: '127.0.0.1', port: server.port, allowHalfOpen: true });
+  peer.on('error', () => {});
+  const upgraded = new Promise((r) => peer.once('data', r));
+  peer.write(
+    'GET / HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' +
+      'Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n',
+  );
+  await upgraded;
+  if (request === undefined) throw new Error('no connection');
+  return { server, peer, socket: request.socket, messages, closes };
+}
+
 describe('websocket server', () => {
   it("speaks to Node's WebSocket client: text both ways, big and fragmented-size messages, close codes", async () => {
     const server = await listenWs({
@@ -321,6 +360,84 @@ describe('websocket server', () => {
     await until(() => failed);
     expect(res?.status ?? 403).not.toBe(101);
     await server.close();
+  });
+
+  it('stops reading while its pongs wait for the peer, then sends every one in order', async () => {
+    const { server, peer, socket } = await rawPeer();
+    peer.pause();
+    let sent = 0;
+    const ping = (count: number): void => {
+      const frames = Array.from({ length: count }, () => {
+        const id = Buffer.alloc(125);
+        id.writeUInt32BE(sent++);
+        return clientFrame(FIN | 9, id);
+      });
+      peer.write(Buffer.concat(frames));
+    };
+    await until(() => {
+      if (!socket.isPaused()) ping(1_000);
+      return socket.isPaused();
+    }, 10_000);
+    ping(20_000);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(socket.isPaused()).toBe(true);
+    // At most the pongs for what had been read when it paused.
+    expect(socket.writableLength).toBeLessThan(1_000_000);
+
+    const PONG_BYTES = 2 + 125;
+    let rest: Buffer = Buffer.alloc(0);
+    let pongs = 0;
+    let inOrder = true;
+    peer.on('data', (d: Buffer) => {
+      rest = Buffer.concat([rest, d]);
+      let at = 0;
+      for (; rest.length - at >= PONG_BYTES; at += PONG_BYTES) {
+        if (rest[at] !== (FIN | 10) || rest.readUInt32BE(at + 2) !== pongs) inOrder = false;
+        pongs++;
+      }
+      rest = rest.subarray(at);
+    });
+    peer.resume();
+    await until(() => pongs === sent, 10_000);
+    expect(inOrder).toBe(true);
+    expect(socket.isPaused()).toBe(false);
+    peer.destroy();
+    await server.close();
+  }, 25_000);
+
+  it('takes a message in 4,096 fragments, and closes with 1009 on one more', async () => {
+    const { server, peer, messages } = await rawPeer();
+    const received: Buffer[] = [];
+    peer.on('data', (d: Buffer) => received.push(d));
+    const more = clientFrame(0, Buffer.alloc(0));
+    const first = clientFrame(1, Buffer.from('hi'));
+    const fragments = (count: number): Buffer =>
+      Buffer.concat([first, ...Array.from({ length: count - 1 }, () => more)]);
+    peer.write(fragments(4_095));
+    peer.write(clientFrame(FIN, Buffer.from('!')));
+    await until(() => messages.length === 1);
+    expect(messages).toEqual(['hi!']);
+    peer.write(fragments(4_097));
+    await until(() => Buffer.concat(received).length >= 4);
+    const close = Buffer.concat(received);
+    expect(close[0]).toBe(FIN | 8);
+    expect(close.readUInt16BE(2)).toBe(1009);
+    expect(messages).toHaveLength(1);
+    peer.destroy();
+    await server.close();
+  });
+
+  it('close() resolves when a peer sent its close frame but keeps the socket open', async () => {
+    const { server, peer, closes } = await rawPeer();
+    peer.resume();
+    const code = Buffer.alloc(2);
+    code.writeUInt16BE(1000);
+    peer.write(clientFrame(FIN | 8, code));
+    await until(() => peer.readableEnded);
+    expect(peer.writable).toBe(true);
+    await server.close();
+    expect(closes).toEqual([1000]);
+    peer.destroy();
   });
 });
 
@@ -437,6 +554,15 @@ describe('isoloop mcp', () => {
     const { tools } = await mcp.client.listTools();
     expect(appTools(tools)).toEqual(['isoloop_pages']);
     expect(mcp.err()).toContain('wrong token');
+  });
+
+  it("logs a refused page's URL without control characters, cut to 200", async () => {
+    const mcp = await startMcp();
+    const url = `http://localhost:5173/\n\u001b[31m\u009b${'x'.repeat(500)}`;
+    const p = await page(mcp.port, { token: 'wrong', url });
+    await until(() => p.closeCode() !== undefined);
+    const shown = `http://localhost:5173/[31m${'x'.repeat(500)}`.slice(0, 200);
+    expect(mcp.err()).toContain(`refused a page at ${shown}: wrong token\n`);
   });
 
   it('refuses a page from another origin, or with none', async () => {
