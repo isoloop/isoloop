@@ -85,6 +85,21 @@ export function highlight(text: string): Part[] {
   return parts;
 }
 
+/** Bytes in B, KB or MB. */
+export const byteSize = (n: number): string =>
+  n >= 1_048_576
+    ? `${(n / 1_048_576).toFixed(1)} MB`
+    : n >= 1024
+      ? `${(n / 1024).toFixed(1)} KB`
+      : `${Math.round(n)} B`;
+
+/**
+ * A record's size: the bus's estimate, then the bytes of the `Blob`s and
+ * `File`s in it, which the estimate leaves out: "28 B + 60.0 MB blob".
+ */
+export const recordSize = (r: { bytes: number; blobBytes?: number }): string =>
+  r.blobBytes ? `${r.bytes} B + ${byteSize(r.blobBytes)} blob` : `${r.bytes} B`;
+
 /** What a record is besides its value, as indented JSON (for the Record panel's Copy). */
 export function recordJson(r: {
   topic: string;
@@ -93,6 +108,7 @@ export function recordJson(r: {
   ts: number;
   producer: string;
   bytes: number;
+  blobBytes?: number;
   truncated: boolean;
   req?: { from: string; id: string; via?: string };
 }): string {
@@ -105,6 +121,7 @@ export function recordJson(r: {
       ts: r.ts,
       producer: r.producer,
       bytes: r.bytes,
+      ...(r.blobBytes === undefined ? {} : { blobBytes: r.blobBytes }),
       truncated: r.truncated,
       ...(r.req === undefined ? {} : { req: r.req }),
     },

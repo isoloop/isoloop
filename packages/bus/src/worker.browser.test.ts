@@ -4,12 +4,14 @@ import type {
   BusRecord,
   BusToHost,
   BusToIsolate,
+  BusToTap,
   CallResult,
   Grants,
   HostToBus,
   TopicConfig,
 } from '@isoloop/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { server } from 'vitest/browser';
 import list from './__fixtures__/contracts';
 import persistentList from './__fixtures__/persistent-contracts';
 import { topicConfig } from './contracts/topic';
@@ -137,6 +139,58 @@ describe('bus worker', () => {
     expect(result).toMatchObject({ re: 'h1', p: { ok: true } });
     await vi.waitUntil(() => d.records('notes.v1').length === 1);
     expect(d.records('notes.v1')[0]?.producer).toBe('host');
+  });
+
+  it('delivers a Blob and a File on a memory topic, and a tap gives their size', async () => {
+    const bus = startBus(fixture('persistent-contracts'), persistentList.topics.map(topicConfig));
+    const { port1, port2 } = new MessageChannel();
+    const tapped: BusToTap[] = [];
+    port1.addEventListener('message', (e: MessageEvent<BusToTap>) => tapped.push(e.data));
+    port1.start();
+    bus.send({ v: 1, t: 'tap', p: { topics: ['passing.v1'], port: port2 } }, [port2]);
+    const a = bus.attach('A');
+    await a.call('subscribe', { topic: 'passing.v1', from: 'earliest' });
+    const file = new File(['x'.repeat(1_000_000)], 'app.log', { type: 'text/plain' });
+    const value = { file, blob: new Blob(['abc']) };
+    expect(await a.call('publish', { topic: 'passing.v1', value })).toMatchObject({ ok: true });
+    await vi.waitUntil(() => a.records('passing.v1').length === 1 && tapped.length === 1);
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the value published above
+    const got = a.records('passing.v1')[0]?.value as typeof value;
+    expect(got.file).toBeInstanceOf(File);
+    expect([got.file.name, got.file.type, got.file.size]).toEqual([
+      'app.log',
+      'text/plain',
+      1_000_000,
+    ]);
+    expect(got.blob).toBeInstanceOf(Blob);
+    expect(await got.blob.text()).toBe('abc');
+    expect(tapped[0]).toMatchObject({
+      t: 'record',
+      p: { blobBytes: 1_000_003, preview: '{"file":File(1000000),"blob":Blob(3)}' },
+    });
+    port1.close();
+  });
+
+  // Pins each engine, so a change in WebKit's structured clone shows up here:
+  // then WebKit's figure becomes 1,000, and `blobBytes`' TSDoc loses its note.
+  it('counts a File held twice once, and in WebKit once per place', async () => {
+    const bus = startBus(fixture('persistent-contracts'), persistentList.topics.map(topicConfig));
+    const { port1, port2 } = new MessageChannel();
+    const tapped: BusToTap[] = [];
+    port1.addEventListener('message', (e: MessageEvent<BusToTap>) => tapped.push(e.data));
+    port1.start();
+    bus.send({ v: 1, t: 'tap', p: { topics: ['passing.v1'], port: port2 } }, [port2]);
+    const a = bus.attach('A');
+    const file = new File(['x'.repeat(1000)], 'app.log');
+    const value = { a: file, b: file };
+    expect(await a.call('publish', { topic: 'passing.v1', value })).toMatchObject({ ok: true });
+    await vi.waitUntil(() => tapped.length === 1);
+    const blobBytes = server.browser === 'webkit' ? 2000 : 1000;
+    expect(tapped[0]).toMatchObject({ t: 'record', p: { blobBytes } });
+    bus.send({ v: 1, t: 'read', id: 'r', p: { topic: 'passing.v1', last: 1 } });
+    const read = await vi.waitUntil(() => bus.got.find((m) => m.t === 'result' && m.re === 'r'));
+    expect(read.p).toMatchObject({ ok: true, value: [{ blobBytes }] });
+    port1.close();
   });
 
   it('sends beats and 1 s metrics', async () => {
