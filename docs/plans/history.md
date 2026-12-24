@@ -2,6 +2,11 @@
 
 What was decided and shipped, by date, newest first. The order ahead is in the [roadmap](roadmap.md), and each milestone's status in the [plans index](README.md#milestones). Until 2026-11-25 this was one paragraph in the plans index; it was split into dates with its wording kept.
 
+## 2026-12-24
+
+- [M9 Large-file editor](m9-large-file-editor.md): on GitHub Pages the editor's three build pages carry no meta CSP, like the other example apps, so on the live site the pages and their workers run with no policy. A9's write-up says so, names the policy the measured runs were served under and links the hosting guide (decision 14, row A9).
+- [M9 Large-file editor](m9-large-file-editor.md): decision 78 is amended after web#486 (closing web#450): with the engine on the main thread, a writer worker lost after the parse has finished publishes `failed`, at once if an output page is waiting on it, otherwise when an output page is next asked for or a new plan arrives. The editor shows the stopped parse's message; there is no new `blocked` code and no new page text. A worker that ends with no `error` event isn't noticed where the browser gives the page no Web Locks, or before the worker holds its lock. One follow-up is filed in isoloop/web: #503 (a count query that runs into a lost writer leaves `{"count":0}` as output line 1).
+
 ## 2026-12-23
 
 - The order after `0.3.0` revised on 2026-12-09 ([below](#2026-12-09)) is now in the [roadmap](roadmap.md#releases), the plans, the rule targets and [ADR 0022](../adr/0022-tauri.md). The roadmap's `0.3.0` row gains the dates M5b Delivery batching and M10 Bus pacing were done, and its patch line reads `0.2.x`, from `release/0.2`. Decided the same day: if M17 Sandboxed isolates moves to `0.5.0`, M12 Tauri stays in `0.5.0`, after it.

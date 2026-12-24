@@ -104,7 +104,7 @@ type MfSourceOptions = {
 
 A loader for Module Federation remotes over `@module-federation/runtime`,
 with one federation instance. `defineMfLoader` makes one per worker; use
-this directly to load remotes outside an isolate's `src`.
+this directly to load remotes from code of your own in a worker.
 
 ```ts nocheck
 function createRemoteLoader(o: RemoteLoaderOptions): RemoteLoader;
