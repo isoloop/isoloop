@@ -13,6 +13,8 @@ const TOPIC = 'respond.page.v1';
 /** The stand-in bus confirms a subscribe to these topics only when a test releases them. */
 const HELD = 'respond.saved.v1';
 const HELD_TOO = 'respond.tool.v1';
+/** The stand-in bus refuses a subscribe to this topic, when a test releases it. */
+const REFUSED = 'respond.refused.v1';
 
 const scriptedBus = URL.createObjectURL(
   new Blob(
@@ -33,6 +35,7 @@ const scriptedBus = URL.createObjectURL(
             const answer = () => port.postMessage({ v: 1, t: 'result', re: d.id, p: { ok: true, value: null } });
             if (d.id === undefined) return;
             if (d.t === 'subscribe' && ${JSON.stringify([HELD, HELD_TOO])}.includes(d.p.topic)) held.push(answer);
+            else if (d.t === 'subscribe' && d.p.topic === ${JSON.stringify(REFUSED)}) held.push(() => port.postMessage({ v: 1, t: 'result', re: d.id, p: { ok: false, error: { code: 'forbidden', message: 'refused: subscribe' } } }));
             else if (d.t === 'reply' && refuse) port.postMessage({ v: 1, t: 'result', re: d.id, p: { ok: false, error: { code: refuse, message: 'refused: ' + refuse } } });
             else if (d.t === 'reply' && holdReplies) held.push(answer);
             else answer();
@@ -151,6 +154,10 @@ function gate() {
   });
   return { promise, open };
 }
+
+/** The handler failures `kernel.respond` logged. */
+const handlerLogs = (error: { mock: { calls: unknown[][] } }): string[] =>
+  error.mock.calls.map((call) => String(call[0])).filter((m) => m.includes('handler threw'));
 
 describe('BusController.respond', () => {
   it('subscribes from latest on a connection of its own that may publish nothing', async () => {
@@ -529,6 +536,77 @@ describe('BusController.respond', () => {
     expect(signal?.aborted).toBe(true);
   });
 
+  it("a handler that rejects after a bus crash aborted its signal isn't logged, whatever the error", async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { c, deliver, connId, ready } = await setup();
+    let runs = 0;
+    let failed = 0;
+    c.respond(TOPIC, async (r, signal) => {
+      runs++;
+      await new Promise((resolve) => signal.addEventListener('abort', resolve));
+      failed++;
+      // One fails with the signal's own reason, one with an error of its own.
+      throw r.offset === 0 ? signal.reason : new Error('engine stopped');
+    });
+    deliver(await connId(), 1, [req(0), req(1)]);
+    await vi.waitUntil(() => runs === 2);
+    c.crash();
+    await vi.waitUntil(() => failed === 2 && ready() === 2);
+    await tick();
+    expect(handlerLogs(error)).toEqual([]);
+  });
+
+  it("a handler that rejects after destroy() aborted its signal isn't logged", async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { c, deliver, connId } = await setup();
+    let runs = 0;
+    let failed = 0;
+    c.respond(TOPIC, async (_r, signal) => {
+      runs++;
+      await new Promise((resolve) => signal.addEventListener('abort', resolve));
+      failed++;
+      throw signal.reason;
+    });
+    deliver(await connId(), 1, [req(0)]);
+    await vi.waitUntil(() => runs === 1);
+    c.destroy();
+    await vi.waitUntil(() => failed === 1);
+    await tick();
+    expect(handlerLogs(error)).toEqual([]);
+  });
+
+  it("a handler that throws at once after its signal aborted isn't logged", async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { c, deliver, connId } = await setup();
+    let aborted: boolean | undefined;
+    c.respond(TOPIC, (_r, signal) => {
+      c.destroy();
+      aborted = signal.aborted;
+      throw new Error('after destroy');
+    });
+    deliver(await connId(), 1, [req(0)]);
+    await vi.waitUntil(() => aborted !== undefined);
+    await tick();
+    expect(aborted).toBe(true);
+    expect(handlerLogs(error)).toEqual([]);
+  });
+
+  it("an AbortError from the handler's own controller is logged while its signal is live", async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { c, deliver, connId } = await setup();
+    const signals: AbortSignal[] = [];
+    c.respond(TOPIC, async (_r, signal) => {
+      signals.push(signal);
+      const own = new AbortController();
+      own.abort();
+      own.signal.throwIfAborted();
+    });
+    deliver(await connId(), 1, [req(0)]);
+    await vi.waitUntil(() => handlerLogs(error).length === 1);
+    expect(signals.map((s) => s.aborted)).toEqual([false]);
+    expect(error.mock.calls[0]?.[1]).toMatchObject({ name: 'AbortError' });
+  });
+
   it("a host request on the topic is sent only after the subscribe is confirmed; a request on another topic isn't held; an aborted held request is never sent; a held request is re-sent after a bus crash", async () => {
     const { c, log, release, ready } = await setup();
     c.respond(HELD, () => ({ n: 0, by: 'host' }));
@@ -567,6 +645,46 @@ describe('BusController.respond', () => {
     await tick();
     expect(requests(HELD)).toBe(2);
     pending.cancel();
+  });
+
+  it('off() before the subscribe is confirmed sends the held requests, once', async () => {
+    const { c, log, release } = await setup();
+    const requests = (): number =>
+      log.filter((l) => l.t === 'request' && l.p?.topic === HELD).length;
+    const off = c.respond(HELD, () => ({ n: 0, by: 'host' }));
+    await vi.waitUntil(() => log.some((l) => l.t === 'subscribe' && l.p?.topic === HELD));
+    void c.request(HELD, undefined, { n: 1 }, { timeoutMs: 5000 }).result;
+    void c.request(HELD, undefined, { n: 2 }, { timeoutMs: 5000 }).result;
+    await tick();
+    expect(requests()).toBe(0);
+    off();
+    await vi.waitUntil(() => requests() === 2);
+    // The bus's late answer to the subscribe sends nothing again.
+    release();
+    await tick();
+    expect(requests()).toBe(2);
+  });
+
+  it('a failed subscribe is logged and sends the held requests', async () => {
+    const { c, log, release } = await setup();
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const requests = (): number =>
+      log.filter((l) => l.t === 'request' && l.p?.topic === REFUSED).length;
+    c.respond(REFUSED, () => ({ n: 0, by: 'host' }));
+    await vi.waitUntil(() => log.some((l) => l.t === 'subscribe' && l.p?.topic === REFUSED));
+    void c.request(REFUSED, undefined, { n: 1 }, { timeoutMs: 5000 }).result;
+    await tick();
+    expect(requests()).toBe(0);
+    expect(error).not.toHaveBeenCalled();
+    release();
+    await vi.waitUntil(() => requests() === 1);
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(error).toHaveBeenCalledWith(
+      `[isoloop] kernel.respond could not subscribe to ${REFUSED}: refused: subscribe`,
+    );
+    // Nothing waits any more: the next request goes out at once.
+    void c.request(REFUSED, undefined, { n: 2 }, { timeoutMs: 5000 }).result;
+    await vi.waitUntil(() => requests() === 2);
   });
 
   it('after a bus crash, sends none of the commits the old bus never got', async () => {

@@ -399,7 +399,7 @@ const off = kernel.respond(clipboardText, async () => {
 - **Records cross the main thread** for the topics the host responds to, and only those.
 - **`off()`** stops new requests at once, and the topic is free for a new `respond`. Handlers already running still send their replies, and the responder's bus connection closes after the last one. A request already on its way to the responder when you call `off()` isn't answered by it, and its caller waits out its timeout.
 - **A handler that calls `off()` or `kernel.destroy()` before its first `await`,** or crashes the bus, starts none of the requests that arrived with it in the same delivery. After an `await`, the handlers of that delivery have already started. Requests that arrive while `kernel.destroy()` waits for the isolates to stop still reach the handler. A reply it sends before the isolates have stopped usually reaches the caller, but one sent shortly before they stop can be lost, and that caller times out.
-- **`signal`** aborts when the reply can no longer be delivered: when `kernel.destroy()` ends the bus, after the isolates have stopped, or when the bus worker that delivered the request dies. It doesn't abort on `off()`, nor when the caller times out or aborts. Pass it to the work the handler starts.
+- **`signal`** aborts when the reply can no longer be delivered: when `kernel.destroy()` ends the bus, after the isolates have stopped, or when the bus worker that delivered the request dies. It doesn't abort on `off()`, nor when the caller times out or aborts. Pass it to the work the handler starts. A handler that fails after `signal` aborted isn't logged.
 
 ## Handlers must be idempotent
 

@@ -73,8 +73,8 @@
         },
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 974,
-          "end_line": 982,
+          "line": 976,
+          "end_line": 984,
           "label": "detach keeps offsets",
           "anchor": "detach(isolateId, opts = {}) {"
         }

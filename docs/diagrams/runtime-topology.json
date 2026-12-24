@@ -160,8 +160,8 @@
       "sources": [
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 1072,
-          "end_line": 1074,
+          "line": 1074,
+          "end_line": 1076,
           "label": "kernel.subscribe's own port",
           "anchor": "subscribe(sub) {"
         }
