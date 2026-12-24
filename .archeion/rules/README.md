@@ -1001,6 +1001,7 @@ History:
 - 2026-12-10 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 - 2026-12-23 · decided · [ADR 0030 · 10. Reading from latest, and the gap before the first commit](../../docs/adr/0030-kernel-respond.md#10-reading-from-latest-and-the-gap-before-the-first-commit) · A request on the control port can reach the bus before the subscribe on the responder's own port, and a responder reading from `latest` would never get it.
 - 2026-12-24 · amended · [ADR 0030 · 10. Reading from latest, and the gap before the first commit](../../docs/adr/0030-kernel-respond.md#10-reading-from-latest-and-the-gap-before-the-first-commit) · A queued or re-sent request went out as soon as the new worker existed, so it could reach the new bus before the subscribe, and its caller timed out (#770). Before: While a bus worker is up, the host holds its own `kernel.request` calls on a topic from `kernel.respond` until the bus answers the responder's subscribe, whether it succeeded or failed, or until the responder's `off()`. Then it sends them. A held request's timeout runs from its call. Isolates' requests aren't held.
+- 2026-12-24 · built · [#772](https://github.com/isoloop/isoloop/issues/772) · The host holds queued and re-sent requests too.
 
 ### `bus.reserved-ids`
 
