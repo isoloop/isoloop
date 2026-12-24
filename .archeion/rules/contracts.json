@@ -587,7 +587,7 @@
         "type": "clarified",
         "date": "2026-12-24",
         "ref": "adr/0003#versioning-and-seeding",
-        "why": "The decision didn't say where a waiting subscriber starts. From `latest` it started after the publishes that waited, so a record sent during a seed never reached it (#767).",
+        "why": "History comes before new records. A subscriber that waited from `latest` gets the publishes that waited with it. The decision didn't say where it starts, and it started after them (#767).",
         "prev": "A topic can start from an older one with `seed: { from, map }`. On the first start where the old topic has data, the new topic holds its publishes and gives its subscribers nothing until the seed completes; other topics start as usual."
       },
       {

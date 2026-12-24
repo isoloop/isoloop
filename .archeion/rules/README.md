@@ -1908,14 +1908,14 @@ History:
 
 - **Code:** `packages/bus/src/broker/seed.ts`, `packages/bus/src/broker/broker.ts`
 - **Related:** `con.seed-exactly-once`, `con.seed-map-sync`, `con.seed-rejects`, `con.seed-follow`, `con.major-in-name`
-- **Why:** The decision didn't say where a waiting subscriber starts. From `latest` it started after the publishes that waited, so a record sent during a seed never reached it (#767).
+- **Why:** History comes before new records. A subscriber that waited from `latest` gets the publishes that waited with it. The decision didn't say where it starts, and it started after them (#767).
 
 History:
 
 - 2026-11-04 · decided · [ADR 0003 · Versioning and seeding](../../docs/adr/0003-schema-format-standard-schema.md#versioning-and-seeding) · A breaking change costs a new topic name, but the bus moves the data, and history always comes before new records.
 - 2026-11-07 · built · [#113](https://github.com/isoloop/isoloop/issues/113) · Seeding, a topic starts from an older one.
 - 2026-11-23 · shipped · [v0.1.0](https://github.com/isoloop/isoloop/releases/tag/v0.1.0) · First released in 0.1.0.
-- 2026-12-24 · clarified · [ADR 0003 · Versioning and seeding](../../docs/adr/0003-schema-format-standard-schema.md#versioning-and-seeding) · The decision didn't say where a waiting subscriber starts. From `latest` it started after the publishes that waited, so a record sent during a seed never reached it (#767). Before: A topic can start from an older one with `seed: { from, map }`. On the first start where the old topic has data, the new topic holds its publishes and gives its subscribers nothing until the seed completes; other topics start as usual.
+- 2026-12-24 · clarified · [ADR 0003 · Versioning and seeding](../../docs/adr/0003-schema-format-standard-schema.md#versioning-and-seeding) · History comes before new records. A subscriber that waited from `latest` gets the publishes that waited with it. The decision didn't say where it starts, and it started after them (#767). Before: A topic can start from an older one with `seed: { from, map }`. On the first start where the old topic has data, the new topic holds its publishes and gives its subscribers nothing until the seed completes; other topics start as usual.
 - 2026-12-24 · built · [#773](https://github.com/isoloop/isoloop/issues/773) · A `latest` subscriber that waited for a seed starts where the copied records end.
 
 ### `con.seed-exactly-once`
