@@ -1100,7 +1100,7 @@
   },
   {
     "id": "ver.codemod-gate",
-    "statement": "A changeset whose summary starts with `breaking:` fails the changeset check unless the PR adds codemod fixtures under `packages/cli/src/migrate/<version>/fixtures/`. A removal that an earlier release's codemod already covers passes without them when its changeset names that release's `isoloop migrate` command and the maintainer has labelled the PR `codemod-shipped`.",
+    "statement": "A changeset whose summary starts with `breaking:` fails the changeset check unless the PR adds codemod fixtures under `packages/cli/src/migrate/<version>/fixtures/`. A removal that an earlier release's codemod, still in the CLI, already covers passes without fixtures, but only in a PR of its own with no other breaking change: its changeset names that release's `isoloop migrate` command, and the maintainer, after checking the coverage, labels the PR `codemod-shipped`.",
     "status": "active",
     "repo": true,
     "code": ["scripts/ci/changeset-check.ts"],

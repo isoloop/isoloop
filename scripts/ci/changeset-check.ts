@@ -118,11 +118,19 @@ export function migrationTarget(version: string, labels: string[]): string {
   return major === 0 ? `0.${minor + 1}` : `${major + 1}.0`;
 }
 
-/** Is release `a` (`major.minor`) older than release `b`? */
-function olderRelease(a: string, b: string): boolean {
-  const [am = 0, an = 0] = a.split('.').map(Number);
-  const [bm = 0, bn = 0] = b.split('.').map(Number);
-  return am < bm || (am === bm && an < bn);
+/**
+ * Is `release` (`major.minor`) out when the packages are at `version`? Told
+ * from the version alone, never from a label: at `0.3.0-next.5`, 0.2 is out
+ * and 0.3 isn't; at `0.3.0` or `0.3.1-next.0`, 0.3 is.
+ */
+export function isReleased(release: string, version: string): boolean {
+  const m = /^(\d+)\.(\d+)\.(\d+)(-.+)?$/.exec(version);
+  if (!m) return false;
+  const [major = 0, minor = 0] = release.split('.').map(Number);
+  const [atMajor, atMinor] = [Number(m[1]), Number(m[2])];
+  if (major !== atMajor) return major < atMajor;
+  if (minor !== atMinor) return minor < atMinor;
+  return m[4] === undefined || Number(m[3]) > 0;
 }
 
 /** The releases whose codemod a changeset tells users to run: `isoloop migrate 0.2` gives `0.2`. */
@@ -161,12 +169,12 @@ export function codemodProblem(
     const covered = (text: string): boolean =>
       namedMigrations(text).some((release) => {
         const step = read(`${MIGRATE_DIR}/${release}/step.ts`);
-        return olderRelease(release, target) && step.base !== undefined && step.head !== undefined;
+        return isReleased(release, version) && step.base !== undefined && step.head !== undefined;
       });
     const uncovered = pending.filter((c) => !covered(c.text)).map((c) => c.path);
     if (uncovered.length === 0) return undefined;
     return (
-      `The PR is labelled \`${SHIPPED_LABEL}\`, but ${uncovered.join(', ')} doesn't name a codemod from a release before ${target}. ` +
+      `The PR is labelled \`${SHIPPED_LABEL}\`, but ${uncovered.join(', ')} doesn't name a codemod from an earlier release (the packages are at ${version}). ` +
       `Give the command that runs it, such as \`npx isoloop@latest migrate <version>\`, ` +
       `for a release whose ${MIGRATE_DIR}/<version>/step.ts is on the base branch and still on the PR.`
     );
