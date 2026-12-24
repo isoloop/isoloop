@@ -553,7 +553,8 @@ export interface Kernel {
    * record with `req: { from: 'host', id, via }` and resolves with its reply.
    * The first reply the bus receives settles the request. Works on any
    * requestable topic, exposed to agents or not. An isolate that restarts
-   * within the timeout still gets the request and can answer it.
+   * within the timeout gets the request when it subscribes with
+   * `from: 'committed'` or `'earliest'`, and can answer it.
    * @param topic A topic with a `reply` schema.
    * @param value The request's value, checked against the topic's schema.
    * @param opts The key, the timeout, an abort signal and the `via` label.
@@ -623,7 +624,7 @@ export interface Kernel {
    *   which aborts when the reply can no longer be delivered: when
    *   `kernel.destroy()` ends the bus, after the isolates have stopped, or when
    *   the bus worker that delivered the request dies. It doesn't abort when the caller times out or aborts, nor on
-   *   `off()`.
+   *   `off()`. A handler that fails after `signal` aborted isn't logged.
    * @returns `off()`: the responder takes no new requests from then on, and
    *   the topic is free for a new `respond` at once. Handlers already
    *   running still send their replies. Calling it again does nothing.
