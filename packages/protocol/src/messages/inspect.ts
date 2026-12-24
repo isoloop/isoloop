@@ -211,7 +211,8 @@ export const INSPECT_MEMORY_MS = 5_000;
 
 /**
  * One record from a tap or a read: its value cut to a 2 KB preview, with its
- * full size.
+ * estimated size, and in `blobBytes` the total size of the `Blob`s and `File`s
+ * it holds.
  * @experimental
  */
 export type InspectRecord = RecordPreview;
