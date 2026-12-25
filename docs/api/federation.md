@@ -202,7 +202,7 @@ type MfLoaderOptions = {
 
 | Field | Description |
 | --- | --- |
-| `shared?` | The modules the loader provides to every remote, so remotes in a worker can use one copy. A React isolate needs `react`, `react-dom`, `react-dom/client` and `react/jsx-runtime`; a Preact one `preact`, `preact/hooks` and `preact/jsx-runtime`. A remote's own share config decides whether it takes the loader's copy: for the first remote loaded in a worker, one that shares a module as a singleton uses it at an equal or newer version than its own. Once the loader's copy is loaded, a later singleton remote uses it whatever its version. Default: none. |
+| `shared?` | The modules the loader provides to every remote, so remotes in a worker can use one copy. A React isolate needs `react`, `react-dom`, `react-dom/client` and `react/jsx-runtime`; a Preact one `preact`, `preact/hooks` and `preact/jsx-runtime`. A remote's own share config decides whether it takes the loader's copy. The first remote loaded in a worker, when it shares a module as a singleton, takes it when the loader's version is equal to or newer than its own. A later remote can get a copy that's already loaded in the worker, whatever the versions. Default: none. |
 | `warn?` | Gets a message, once per module in a worker, when a remote brings a shared module that `shared` doesn't list, or another version of one it does. It says whether the remote took the loader's copy, when the loader can tell. Default `console.warn`. |
 
 ### `MfRemote`
@@ -256,14 +256,13 @@ type RemoteLoaderOptions = {
 **Experimental.**
 
 One module the loader entry hands to the remotes in place of their own
-copies. The loader registers it as a singleton, which decides nothing for
-the remotes: each remote's own share config does. The first remote loaded in
-a worker, when it shares the module as a singleton, uses the loader's at an
-equal or newer version than its own. One that doesn't takes it at an equal
-version with either bundler, at a newer version inside its range with Rsbuild
-only, and keeps its own above its range. Once the loader's copy is loaded, a
-later singleton remote uses it whatever its version. After a remote loaded
-its own copy, a later one may use that one.
+copies. Each remote's own share config decides whether the remote takes it.
+The first remote loaded in a worker, when it shares the module as a
+singleton, takes it when the loader's version is equal to or newer than its
+own. One that doesn't share it as a singleton takes it at an equal version
+with either bundler, at a newer version inside its range with Rsbuild only,
+and keeps its own above its range. A later remote can get a copy that's
+already loaded in the worker, whatever the versions.
 
 ```ts nocheck
 type SharedModule = {

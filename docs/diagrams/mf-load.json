@@ -102,15 +102,15 @@
         },
         {
           "path": "packages/federation/src/remote/remote-loader.ts",
-          "line": 219,
-          "end_line": 255,
+          "line": 218,
+          "end_line": 252,
           "label": "load: errors name remote, expose, entry",
           "anchor": "async load(id) {"
         },
         {
           "path": "packages/federation/src/remote/remote-loader.ts",
-          "line": 172,
-          "end_line": 210,
+          "line": 171,
+          "end_line": 214,
           "label": "what it prints, once per module",
           "anchor": "const tell = ("
         }

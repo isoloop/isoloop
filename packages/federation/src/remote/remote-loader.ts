@@ -11,14 +11,13 @@ import { checkRemotes, splitId, type MfRemotes } from './remotes';
 
 /**
  * One module the loader entry hands to the remotes in place of their own
- * copies. The loader registers it as a singleton, which decides nothing for
- * the remotes: each remote's own share config does. The first remote loaded in
- * a worker, when it shares the module as a singleton, uses the loader's at an
- * equal or newer version than its own. One that doesn't takes it at an equal
- * version with either bundler, at a newer version inside its range with Rsbuild
- * only, and keeps its own above its range. Once the loader's copy is loaded, a
- * later singleton remote uses it whatever its version. After a remote loaded
- * its own copy, a later one may use that one.
+ * copies. Each remote's own share config decides whether the remote takes it.
+ * The first remote loaded in a worker, when it shares the module as a
+ * singleton, takes it when the loader's version is equal to or newer than its
+ * own. One that doesn't share it as a singleton takes it at an equal version
+ * with either bundler, at a newer version inside its range with Rsbuild only,
+ * and keeps its own above its range. A later remote can get a copy that's
+ * already loaded in the worker, whatever the versions.
  * @experimental
  */
 export type SharedModule = {

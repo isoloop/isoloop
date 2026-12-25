@@ -159,7 +159,7 @@ List in `shared` each module the loader provides that the remote imports, so the
 
 ## Shared modules
 
-The loader imports a module it provides when the first remote in the worker takes it, and every remote that takes it gets that one copy. Without it, the first remote that has the module brings its own, and the page downloads it from that remote.
+The loader calls a module's `import` the first time a remote in the worker takes it, and every remote that takes it gets that one copy. A module the loader doesn't provide comes from the first remote that has it, and the page downloads it from that remote.
 
 Each entry in `shared` is `{ version, import }`. `import` loads the module, such as `() => import('preact')`. `version` is the version the remotes' builds read for that module, so read it from the package's own `package.json`: `import { version } from 'preact/package.json'`. With a made-up version that's lower than the remote's, a remote's own copy wins; a singleton remote takes the loader's copy at any higher version, so a made-up version can hide a real mismatch.
 
@@ -202,15 +202,16 @@ When versions differ, the remote's own share config decides whether it takes the
 
 In a [pool](pools.md), or with `createRemoteLoader`, a later remote in the same worker can get a copy that's already loaded there:
 
-- **The loader's copy is loaded.** A later singleton remote uses it, even when its own is newer. So does a Vite remote that doesn't share the module as a singleton. An Rsbuild one goes by its range, as in the table.
+- **The loader's copy is loaded.** A later singleton remote uses it, even when its own is newer.
 - **A singleton remote's own copy is loaded.** A later singleton remote uses that copy, even when the loader's is equal to or newer than its own. The exception is an Rsbuild remote after a Vite one: when its own copy is newer than the Vite remote's, it uses its own.
+- **A later remote that isn't a singleton.** Built with Vite, it uses the loaded copy in both cases, even outside its range. Built with Rsbuild, it goes by its range, as in the table.
 - **In other cases there's no simple rule.** After a remote that doesn't share the module as a singleton kept its own copy, the versions and the bundlers decide. When two remotes load at the same moment, the result can vary between runs.
 
 So a remote can run on an older version than it was built with, or on another remote's copy, and the order your isolates start in can change which.
 
 ### How many copies a worker holds
 
-A worker holds the copies that its remotes loaded. When its only remote keeps its own copy, that's one: the loader's isn't imported, unless your loader entry also imports the module statically. When one remote takes the loader's copy and another keeps its own, it's two.
+When a worker's only remote keeps its own copy, the worker holds one: the loader's isn't imported, unless your loader entry also imports the module statically. When one remote takes the loader's copy and another keeps its own, it holds two.
 
 Some remotes built with `@module-federation/vite` (measured on 1.25.3 to 1.26.2) run their own copy even when they use the loader's, also at equal versions, so the worker holds two. The loader can't see this, and prints nothing about it. It happens when the remote's build has one of these:
 
