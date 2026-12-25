@@ -4337,7 +4337,7 @@ Reading the current value per key, beside a stream. Prefix `watch`.
 | `watch.snapshot-parts` | A watch's first view carries every key it asked for, in parts of at most 512 values sent back to back; every part but the last carries `more`, and `onView` runs once after the last. | `512 values per part` | active, experimental | since `0.2.0` |
 | `watch.snapshot-grace` | The bus drops a topic's snapshot map 5 s after its last watch leaves, or, while a suspended isolate had a watch on the topic, 5 s after the last such isolate wakes or stops, so a remount or a reattach within that time doesn't read the log again. | `5 s` | active, experimental | since `0.2.0` |
 | `watch.fixed-constants` | The watch constants are fixed and internal: one view in flight, 512 values per part, 5 s of grace, 1,000 keys for the warning, 16 ms after a view's `seen` before which the next view is a burst (or one commit interval if that is shorter), and for a pool's hub, 100 ms to wait for a member and 5 s before its keys leave the union. There is no `KernelConfig.bus` setting for them. |  | active, experimental | since `0.2.0` |
-| `watch.settled` | A view is settled when its consumer is done with it: when `onView` returns or its promise settles, or for `useWatch` on the next animation frame after the render commits (16 ms later on a thread with no frame clock). A view several local watches share is settled when all of them are. Across the members of a pool, a view is settled once each member it called has settled it, or after 100 ms for a member that hasn't. |  | active, experimental | since `0.2.0` |
+| `watch.settled` | A view is settled when its consumer is done with it: when `onView` returns or its promise settles, or for `useWatch` on the next animation frame after the render commits (16 ms later on a thread with no frame clock). A view several local watches share is settled when all of them are. Across the members of a pool, a view is settled once each member it called has settled it, or after 100 ms for a member still waiting, for a promise or for a frame. |  | active, experimental | since `0.2.0` |
 | `watch.burst-rule` | A view that arrives less than one commit interval after the previous one, or less than 16 ms after the previous view's `seen` went out (or less than one commit interval, if that is shorter), gets its `seen` at once; any other view's `seen` rides on the next `commits`, or on a `commits` of its own when none goes out within one interval. |  | active, experimental | since `0.2.0` |
 | `watch.burst-after-seen` | A view that arrives less than 16 ms after the previous view's `seen` went out, or less than one commit interval if that is shorter, is a burst too, and gets its `seen` at once. The 16 ms is fixed and internal. | `16 ms` | decided, experimental | target `0.3.0` |
 | `watch.reattach-have` | After a bus restart, isolates and the host send `watch` again with the versions they hold, and the new bus sends only the keys that differ and clears the rest. For a memory topic it ignores those versions and sends a full snapshot, which resets the view. |  | active, experimental | since `0.2.0` |
@@ -4351,7 +4351,7 @@ Reading the current value per key, beside a stream. Prefix `watch`.
 | `watch.pool-join-token` | A pool member's `attach` names its pool and carries a token for this instance. The hub sends `join` (member, token, topic, keys) for every member's watch and `leave` when it stops; the bus holds a `join` that arrives before its `attach` and ignores one for a detached instance. |  | decided, experimental | target `0.3.0` |
 | `watch.pool-member-grant` | The bus checks each pool member's subscribe grant at its `join`. The hub serves a member only after its join is accepted; a refused join fails with `forbidden` on that member alone. |  | decided, experimental | target `0.3.0` |
 | `watch.pool-join-leave` | A join the hub's union already covers is served from the hub's values with no new bus watch; a join with new keys sends a new `watch` with `have`. The union shrinks 5 s after a member leaves, and the bus ends the hub's watch on a topic when its last member leaves. | `5 s` | decided, experimental | target `0.3.0` |
-| `watch.pool-deadline` | Across a pool's members, a view is settled once each member it called has settled it, or after 100 ms for one that hasn't. A skipped member gets one view with every key that changed when it's done. Within one member, its watches settle together. | `100 ms` | decided, experimental | target `0.3.0` |
+| `watch.pool-deadline` | Across a pool's members, a view is settled once each member it called has settled it, or after 100 ms for one still waiting, for a promise or for a frame. A skipped member gets one view with every key that changed when it's done. An `onView` that keeps the thread busy isn't skipped: the view is settled when it returns. Within one member, its watches settle together. | `100 ms` | decided, experimental | target `0.3.0` |
 | `watch.pool-values-frozen` | A pool's hub freezes each watched value once, deeply, when it applies a view. Plain objects and arrays are frozen, and so are the keys, values and members of a `Map` or `Set`; the `Map` or `Set` itself and any other object are left as they are and can still change: a documented gap, with no copy made. |  | decided, experimental | target `0.3.0` |
 | `watch.dev-values-frozen` | With the kernel's `dev: true`, watched values are frozen in every placement, own workers and the host included. |  | decided, experimental | target `0.3.0` |
 | `watch.pool-busy-idle` | In a pool, each member's `onView` is billed to that member, and the hub's work on a view is split equally among the members whose keys it changed. A view counts as a delivery for the idle rule only for the members it called. |  | decided, experimental | target `0.3.0` |
@@ -4661,7 +4661,7 @@ History:
 
 - **Code:** `packages/protocol/src/topics/watches.ts`, `packages/react/src/hooks/watch.ts`, `packages/react/src/hooks/shared-topic.ts`, `packages/preact/src/hooks/shared-topic.ts`, `packages/runtime/src/bus/hub.ts`
 - **Related:** `watch.burst-rule`, `watch.pool-deadline`
-- **Why:** Per the 2026-12-07 decision, a pool's members share one watch through their worker's hub, and a visual member on a hidden page gets no frames, so without a deadline it would stall the others (points 21 and 39).
+- **Why:** The deadline is a timer in the pool's worker, so it ends a wait and can't interrupt an `onView` that is running.
 
 History:
 
@@ -4673,6 +4673,7 @@ History:
 - 2026-12-04 · shipped · [v0.2.0](https://github.com/isoloop/isoloop/releases/tag/v0.2.0) · First released in 0.2.0.
 - 2026-12-16 · amended · [ADR 0023 · When seen is sent](../../docs/adr/0023-watchers.md#when-seen-is-sent) · Per the 2026-12-07 decision, a pool's members share one watch through their worker's hub, and a visual member on a hidden page gets no frames, so without a deadline it would stall the others (points 21 and 39). Before: A view is settled when its consumer is done with it: when `onView` returns or its promise settles, or for `useWatch` on the next animation frame after the render commits (16 ms later on a thread with no frame clock). A view several local watches share is settled when all of them are.
 - 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · A pool's hub settles a view across its members through the shared watch code's member deadline.
+- 2026-12-25 · clarified · [ADR 0023 · When seen is sent](../../docs/adr/0023-watchers.md#when-seen-is-sent) · The deadline is a timer in the pool's worker, so it ends a wait and can't interrupt an `onView` that is running. Before: A view is settled when its consumer is done with it: when `onView` returns or its promise settles, or for `useWatch` on the next animation frame after the render commits (16 ms later on a thread with no frame clock). A view several local watches share is settled when all of them are. Across the members of a pool, a view is settled once each member it called has settled it, or after 100 ms for a member that hasn't.
 
 ### `watch.burst-rule`
 
@@ -4854,13 +4855,14 @@ History:
 
 - **Code:** `packages/protocol/src/topics/watches.ts`, `packages/runtime/src/bus/hub.ts`
 - **Related:** `watch.settled`, `watch.pool-hub`, `watch.burst-after-seen`
-- **Why:** A visual member on a hidden page gets no frames, so without a deadline it would stall the headless members on the same topic.
+- **Why:** A visual member on a hidden page gets no frames, so without a deadline it would stall the headless members on the same topic. The deadline is a timer in the pool's worker, so it ends a wait and can't interrupt an `onView` that is running.
 
 History:
 
 - 2026-12-07 · decided · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · A visual member on a hidden page gets no frames, so without a deadline it would stall the headless members on the same topic.
 - 2026-12-07 · built · [#622](https://github.com/isoloop/isoloop/issues/622) · The deadline and the merged view in the shared watch code, which a pool's hub runs for its members.
 - 2026-12-16 · built · [#629](https://github.com/isoloop/isoloop/issues/629) · The runtime side: a pool member's views go through the hub's shared watch code, so a member still busy at the deadline is skipped while the others read on.
+- 2026-12-25 · clarified · [ADR 0023 · Pools and wake (amended 2026-12-07)](../../docs/adr/0023-watchers.md#pools-and-wake-amended-2026-12-07) · A visual member on a hidden page gets no frames, so without a deadline it would stall the headless members on the same topic. The deadline is a timer in the pool's worker, so it ends a wait and can't interrupt an `onView` that is running. Before: Across a pool's members, a view is settled once each member it called has settled it, or after 100 ms for one that hasn't. A skipped member gets one view with every key that changed when it's done. Within one member, its watches settle together.
 
 ### `watch.pool-values-frozen`
 

@@ -839,7 +839,7 @@
   },
   {
     "id": "watch.settled",
-    "statement": "A view is settled when its consumer is done with it: when `onView` returns or its promise settles, or for `useWatch` on the next animation frame after the render commits (16 ms later on a thread with no frame clock). A view several local watches share is settled when all of them are. Across the members of a pool, a view is settled once each member it called has settled it, or after 100 ms for a member that hasn't.",
+    "statement": "A view is settled when its consumer is done with it: when `onView` returns or its promise settles, or for `useWatch` on the next animation frame after the render commits (16 ms later on a thread with no frame clock). A view several local watches share is settled when all of them are. Across the members of a pool, a view is settled once each member it called has settled it, or after 100 ms for a member still waiting, for a promise or for a frame.",
     "status": "active",
     "experimental": true,
     "code": [
@@ -902,6 +902,13 @@
         "date": "2026-12-16",
         "ref": "#629",
         "why": "A pool's hub settles a view across its members through the shared watch code's member deadline."
+      },
+      {
+        "type": "clarified",
+        "date": "2026-12-25",
+        "ref": "adr/0023#when-seen-is-sent",
+        "why": "The deadline is a timer in the pool's worker, so it ends a wait and can't interrupt an `onView` that is running.",
+        "prev": "A view is settled when its consumer is done with it: when `onView` returns or its promise settles, or for `useWatch` on the next animation frame after the render commits (16 ms later on a thread with no frame clock). A view several local watches share is settled when all of them are. Across the members of a pool, a view is settled once each member it called has settled it, or after 100 ms for a member that hasn't."
       }
     ]
   },
@@ -1484,7 +1491,7 @@
   },
   {
     "id": "watch.pool-deadline",
-    "statement": "Across a pool's members, a view is settled once each member it called has settled it, or after 100 ms for one that hasn't. A skipped member gets one view with every key that changed when it's done. Within one member, its watches settle together.",
+    "statement": "Across a pool's members, a view is settled once each member it called has settled it, or after 100 ms for one still waiting, for a promise or for a frame. A skipped member gets one view with every key that changed when it's done. An `onView` that keeps the thread busy isn't skipped: the view is settled when it returns. Within one member, its watches settle together.",
     "status": "decided",
     "experimental": true,
     "values": ["100 ms"],
@@ -1510,6 +1517,13 @@
         "date": "2026-12-16",
         "ref": "#629",
         "why": "The runtime side: a pool member's views go through the hub's shared watch code, so a member still busy at the deadline is skipped while the others read on."
+      },
+      {
+        "type": "clarified",
+        "date": "2026-12-25",
+        "ref": "adr/0023#pools-and-wake-amended-2026-12-07",
+        "why": "A visual member on a hidden page gets no frames, so without a deadline it would stall the headless members on the same topic. The deadline is a timer in the pool's worker, so it ends a wait and can't interrupt an `onView` that is running.",
+        "prev": "Across a pool's members, a view is settled once each member it called has settled it, or after 100 ms for one that hasn't. A skipped member gets one view with every key that changed when it's done. Within one member, its watches settle together."
       }
     ]
   },
