@@ -1135,7 +1135,7 @@
       },
       {
         "type": "built",
-        "date": "2026-12-24",
+        "date": "2026-12-25",
         "ref": "#749",
         "why": "The `codemod-shipped` label path in the changeset check."
       }

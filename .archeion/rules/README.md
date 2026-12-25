@@ -5588,7 +5588,7 @@ History:
 - 2026-11-24 · decided · [ADR 0019 · 10. A breaking change ships with a codemod (amended 2026-11-24)](../../docs/adr/0019-versioning-and-releases.md#10-a-breaking-change-ships-with-a-codemod-amended-2026-11-24) · The rule holds only if CI holds a breaking change to it.
 - 2026-11-26 · built · [#462](https://github.com/isoloop/isoloop/issues/462) · `isoloop migrate`, the codemod gate and the parser interface.
 - 2026-12-24 · amended · [ADR 0019 · 10. A breaking change ships with a codemod (amended 2026-11-24)](../../docs/adr/0019-versioning-and-releases.md#10-a-breaking-change-ships-with-a-codemod-amended-2026-11-24) · A deprecated shape is removed a minor or more after its codemod shipped, so the removal has nothing new to rewrite. The label leaves it to the maintainer to say the earlier step covers it. Before: A changeset whose summary starts with `breaking:` fails the changeset check unless the PR adds codemod fixtures under `packages/cli/src/migrate/<version>/fixtures/`.
-- 2026-12-24 · built · [#749](https://github.com/isoloop/isoloop/issues/749) · The `codemod-shipped` label path in the changeset check.
+- 2026-12-25 · built · [#749](https://github.com/isoloop/isoloop/issues/749) · The `codemod-shipped` label path in the changeset check.
 
 ### `ver.migrate-command`
 
