@@ -2,6 +2,10 @@
 
 What was decided and shipped, by date, newest first. The order ahead is in the [roadmap](roadmap.md), and each milestone's status in the [plans index](README.md#milestones). Until 2026-11-25 this was one paragraph in the plans index; it was split into dates with its wording kept.
 
+## 2026-12-25
+
+- [M9 Large-file editor](m9-large-file-editor.md): decisions 78 and 79 are amended after web#510 (closing web#508): after a stop, an aggregate that hadn't read the whole file shows no lines, under the heading "Lines not shown". Progress records carry `aggregate: true`, and output pages a second code, `incomplete_aggregate`. Two follow-ups are filed in isoloop/web: #520 (a finished count can leave an empty row) and #526 (a count in view stays partial when the engine stops for good).
+
 ## 2026-12-24
 
 - [M9 Large-file editor](m9-large-file-editor.md): on GitHub Pages the editor's three build pages carry no meta CSP, like the other example apps, so on the live site the pages and their workers run with no policy. A9's write-up says so, names the policy the measured runs were served under and links the hosting guide (decision 14, row A9).
