@@ -7022,12 +7022,13 @@ History:
 ### `source.mf-instance-per-worker`
 
 - **Related:** `source.mf-shared-in-loader`
-- **Why:** Shared modules are held once per worker, and a pool shares them.
+- **Why:** A pool's members can share one copy of a shared module, but a remote can use its own, so a worker can hold more than one (#777).
 
 History:
 
 - 2026-12-02 · decided · [ADR 0027 · 6. One federation instance per worker](../../docs/adr/0027-source-schemes.md#6-one-federation-instance-per-worker) · Shared modules are held once per worker, and a pool shares them.
 - 2026-12-07 · built · [#608](https://github.com/isoloop/isoloop/issues/608) · M9 Large-file editor, row L3: `@isoloop/federation`.
+- 2026-12-25 · amended · [ADR 0027 · 15. Amended 2026-12-25: load order, and what the messages claim](../../docs/adr/0027-source-schemes.md#15-amended-2026-12-25-load-order-and-what-the-messages-claim) · A pool's members can share one copy of a shared module, but a remote can use its own, so a worker can hold more than one (#777). Before: Shared modules are held once per worker, and a pool shares them.
 
 ### `source.mf-esm-only`
 

@@ -225,9 +225,9 @@ The loader prints a message with `console.warn`, once per module. Pass `warn` to
 - **A module the loader doesn't provide.** `mf: the loader doesn't provide "react", shared by "editor"; add it to defineMfLoader's shared`. Add the module to `shared`.
 - **Another version of a module it does provide.** `mf: the loader provides "preact" 10.30.0, but "editor" shares 10.29.1`. Bring the two versions in step.
 
-The name is the `name` in the remote's own federation config, which can differ from its name in `remotes`. The version is the one its build recorded. The message names the builds that have started in the worker by then, whoever loaded them: a remote that another remote loaded, one whose load failed, and one that another loader in the worker loaded. A remote that shares the module with `import: false` brings no copy, so it isn't named. A remote built without the federation runtime has no name to read, so the message can only call it "a remote".
+The name is the `name` in the remote's own federation config, which can differ from its name in `remotes`. The version is the one its build recorded. The message names the builds that have started in the worker by then, whoever loaded them: a remote that another remote loaded, one whose load failed, and one that another loader in the worker loaded. A remote that shares the module with `import: false` brings no copy, so it isn't named. A remote built without the federation runtime has no name to read, so the message can only call it "a remote", and can leave it out, for example when another build shares the same version or when only another loader loaded it.
 
-The message doesn't say which copy a remote uses: see [which copy a remote uses](#which-copy-a-remote-uses). Each loader prints once per module. So a remote that starts after the message isn't named until the ones it names are in step, and a worker with a second loader, from `createRemoteLoader`, can get a message from each.
+The message doesn't say which copy a remote uses: see [which copy a remote uses](#which-copy-a-remote-uses). Each loader prints once per module. So a remote that starts after the message isn't in it, and the message of a restarted worker, or of the next run, can name other remotes. A worker with a second loader, from `createRemoteLoader`, can get a message from each.
 
 ## The Content Security Policy
 

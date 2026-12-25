@@ -281,6 +281,13 @@
         "date": "2026-12-07",
         "ref": "#608",
         "why": "M9 Large-file editor, row L3: `@isoloop/federation`."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-25",
+        "ref": "adr/0027#15-amended-2026-12-25-load-order-and-what-the-messages-claim",
+        "why": "A pool's members can share one copy of a shared module, but a remote can use its own, so a worker can hold more than one (#777).",
+        "prev": "Shared modules are held once per worker, and a pool shares them."
       }
     ]
   },
