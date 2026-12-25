@@ -48,7 +48,8 @@ export type Federation = {
   /**
    * The build names of the remotes that the runtime recorded as using the
    * loader's copy of `pkg`. A remote's own runtime writes it, once it has the
-   * copy, so a remote built without one is never listed.
+   * copy, so a remote built without one is never listed. Two remotes built
+   * with one name can't be told apart.
    */
   usersOf(pkg: string): ReadonlySet<string>;
 };

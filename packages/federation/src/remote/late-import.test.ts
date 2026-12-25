@@ -51,7 +51,7 @@ it.each(['viteNs', 'rsbuildNs'])(
 );
 
 // The runtime records who uses a copy, and that is how the loader knows here.
-// A runtime bump that stops recording it fails here.
+// A bump of the runtime or of a build plugin that stops recording it fails here.
 it.each(['vite', 'rsbuild'])("says %s uses the loader's copy after another load", async (name) => {
   const { got, said } = await after(name, () => Promise.resolve());
   expect(got).toMatchObject({ probe: 'loader' });

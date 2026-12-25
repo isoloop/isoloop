@@ -230,7 +230,7 @@ The loader prints a message with `console.warn`, once per module in each worker.
   - Any other remote that didn't take it: `it didn't take the loader's copy`.
   - Another load may have taken the loader's copy, because it came earlier or ran at the same moment: `the loader can't tell which copy it uses, because another load may have taken the loader's 10.30.0`.
 
-  A remote that didn't take the loader's copy uses its own or one that another remote loaded. If the code it has loaded doesn't import the module, it uses none yet: a later `import()` can still take the loader's.
+  A remote that didn't take the loader's copy uses its own or one that another remote loaded. If the code it has loaded hasn't imported the module yet, it uses none: a later `import()` can still take the loader's copy.
 
   Bring the two versions in step.
 

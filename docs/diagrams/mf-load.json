@@ -124,23 +124,23 @@
       "sources": [
         {
           "path": "packages/federation/src/remote/federation.ts",
-          "line": 85,
-          "end_line": 94,
+          "line": 86,
+          "end_line": 95,
           "label": "the instance, shared modules loaded-first",
           "anchor": "shareStrategy: 'loaded-first',",
           "anchor_offset": 9
         },
         {
           "path": "packages/federation/src/remote/federation.ts",
-          "line": 101,
-          "end_line": 104,
+          "line": 102,
+          "end_line": 105,
           "label": "imports the entry, checks init and get",
           "anchor": "async loadEntry({ remoteInfo }) {"
         },
         {
           "path": "packages/federation/src/remote/federation.ts",
-          "line": 119,
-          "end_line": 122,
+          "line": 120,
+          "end_line": 123,
           "label": "loadRemote: init, then get",
           "anchor": "const mod = await mf.loadRemote<unknown>(`${remote}/${expose}`);"
         }
