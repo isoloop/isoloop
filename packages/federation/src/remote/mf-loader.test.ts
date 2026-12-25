@@ -43,6 +43,8 @@ function kernel(loaderUrl = loader): Kernel {
           rsbuildOuterLate: { entry: built('rsbuildOuterLate') },
           viteTwin: { entry: built('viteTwin') },
           rsbuildTwin: { entry: built('rsbuildTwin') },
+          viteNone: { entry: built('viteNone') },
+          rsbuildNone: { entry: built('rsbuildNone') },
           legacy: { entry: built('rsbuildVar') },
         },
       }),
@@ -52,13 +54,10 @@ function kernel(loaderUrl = loader): Kernel {
   return k;
 }
 
-const KEPT = "it didn't take the loader's copy";
-const OLDER = `${KEPT}, which is older than its own`;
-const UNKNOWN = "the loader can't tell which copy it uses";
-const NEWER = (v: string) =>
-  `it uses the loader's ${v}, which is newer than its own, whatever range its build asks for`;
+/** The message when `build` shares the probe at `theirs`, and the loader provides it at `mine`. */
+const DIFFERS = (build: string, theirs: string, mine: string, pkg = 'iso-fixture-probe') =>
+  `mf: the loader provides "${pkg}" ${mine}, but "${build}Remote" shares ${theirs}`;
 
-const TOOK = (v: string) => `it uses the loader's ${v}`;
 const until = (ok: () => boolean, timeout = 10_000) => vi.waitUntil(ok, { timeout, interval: 10 });
 
 function visual(k: Kernel) {
@@ -171,18 +170,17 @@ describe('isolates from Module Federation remotes', () => {
   // bundler's runtime's choice; the suite pins it, so a bump that changes it
   // fails here.
   it.each([
-    ['vite', '0.9.0', 'own', OLDER],
-    ['vite', '1.1.0', 'loader', NEWER('1.1.0')],
-    ['rsbuild', '0.9.0', 'own', OLDER],
-    ['rsbuild', '1.1.0', 'loader', NEWER('1.1.0')],
+    ['vite', '0.9.0', 'own'],
+    ['vite', '1.1.0', 'loader'],
+    ['rsbuild', '0.9.0', 'own'],
+    ['rsbuild', '1.1.0', 'loader'],
     // Above the remote's `requiredVersion` range (^1.0.0): both runtimes still
-    // give the remote the loader's copy, since the module is a singleton, and
-    // the loader says so.
-    ['vite', '2.0.0', 'loader', NEWER('2.0.0')],
-    ['rsbuild', '2.0.0', 'loader', NEWER('2.0.0')],
+    // give the remote the loader's copy, since the module is a singleton.
+    ['vite', '2.0.0', 'loader'],
+    ['rsbuild', '2.0.0', 'loader'],
   ])(
-    'the %s remote, with the loader at %s, uses the %s copy and says so',
-    async (remote, mine, copy, uses) => {
+    'the %s remote, with the loader at %s, uses the %s copy, and the message gives both versions',
+    async (remote, mine, copy) => {
       const k = kernel(`${loader}#probe=${mine}`);
       const crashes: string[] = [];
       k.on('isolate:crash', (e) => crashes.push(e.message));
@@ -192,7 +190,7 @@ describe('isolates from Module Federation remotes', () => {
       expect(crashes).toEqual([]);
       expect({ shown: text('A'), said: warnings('A') }).toEqual({
         shown: `${remote}|probe=${copy}`,
-        said: `mf: remote "${remote}" brought "iso-fixture-probe" 1.0.0, and the loader provides ${mine}; ${uses}`,
+        said: DIFFERS(remote, '1.0.0', mine),
       });
     },
   );
@@ -213,7 +211,7 @@ describe('isolates from Module Federation remotes', () => {
       await until(() => text('A') !== undefined);
       expect({ sub: sub('A'), said: subWarnings('A') }).toEqual({
         sub: 'sub=loader',
-        said: `mf: remote "${remote}" brought "iso-fixture-probe/sub" ${recorded}, and the loader provides 9.9.9; it uses the loader's 9.9.9, which is newer than its own, whatever range its build asks for`,
+        said: DIFFERS(remote, recorded, '9.9.9', 'iso-fixture-probe/sub'),
       });
     },
   );
@@ -231,7 +229,7 @@ describe('isolates from Module Federation remotes', () => {
       await until(() => text('A') !== undefined);
       expect({ nover: nover('A'), said: noverWarnings('A') }).toEqual({
         nover: 'nover=loader',
-        said: `mf: remote "${remote}" brought "iso-fixture-probe/nover" ${recorded}, and the loader provides 9.9.9; ${NEWER('9.9.9')}`,
+        said: DIFFERS(remote, recorded, '9.9.9', 'iso-fixture-probe/nover'),
       });
     },
   );
@@ -247,8 +245,7 @@ describe('isolates from Module Federation remotes', () => {
       );
       spawn('A', `mf:${remote}/Hello.isolate`);
       await until(() => text('A') !== undefined);
-      const said = (pkg: string) =>
-        `mf: remote "${remote}" brought "${pkg}" 3.0.0, and the loader provides 9.9.9; ${NEWER('9.9.9')}`;
+      const said = (pkg: string) => DIFFERS(remote, '3.0.0', '9.9.9', pkg);
       expect({ probe: warnings('A'), sub: subWarnings('A'), nover: noverWarnings('A') }).toEqual({
         probe: said('iso-fixture-probe'),
         sub: said('iso-fixture-probe/sub'),
@@ -261,24 +258,21 @@ describe('isolates from Module Federation remotes', () => {
   // runtimes judge the loader's copy by version and range, and differ.
   // Measured: at 1.0.0 (equal) both take the loader's copy; at 1.1.0 (in
   // range) Rsbuild takes it and Vite keeps its own; at 2.0.0 (out of range)
-  // both keep their own. The message makes no claim about the range.
+  // both keep their own. The message is the same whichever copy they use.
   it.each([
-    ['viteNs', '1.0.0', 'loader', undefined],
-    ['rsbuildNs', '1.0.0', 'loader', undefined],
-    ['viteNs', '1.1.0', 'own', KEPT],
-    ['rsbuildNs', '1.1.0', 'loader', TOOK('1.1.0')],
-    ['viteNs', '2.0.0', 'own', KEPT],
-    ['rsbuildNs', '2.0.0', 'own', KEPT],
-  ])('the %s remote, with the loader at %s, uses the %s copy', async (remote, mine, copy, uses) => {
+    ['viteNs', '1.0.0', 'loader'],
+    ['rsbuildNs', '1.0.0', 'loader'],
+    ['viteNs', '1.1.0', 'own'],
+    ['rsbuildNs', '1.1.0', 'loader'],
+    ['viteNs', '2.0.0', 'own'],
+    ['rsbuildNs', '2.0.0', 'own'],
+  ])('the %s remote, with the loader at %s, uses the %s copy', async (remote, mine, copy) => {
     const { spawn, text, warnings } = visual(kernel(`${loader}#probe=${mine}`));
     spawn('A', `mf:${remote}/Hello.isolate`);
     await until(() => text('A') !== undefined);
     expect({ shown: text('A'), said: warnings('A') }).toEqual({
       shown: `${remote}|probe=${copy}`,
-      said:
-        uses === undefined
-          ? ''
-          : `mf: remote "${remote}" brought "iso-fixture-probe" 1.0.0, and the loader provides ${mine}; ${uses}`,
+      said: mine === '1.0.0' ? '' : DIFFERS(remote, '1.0.0', mine),
     });
   });
 
@@ -428,30 +422,31 @@ describe('isolates from Module Federation remotes', () => {
     expect(colorOf('static')).toBe('rgb(102, 51, 153)');
   });
 
-  it("says a remote uses the loader's copy when an earlier one took it too", async () => {
+  it('names a later remote, and says that no build lists what a hand-written one shares', async () => {
     const { spawn, text, warnings } = visual(kernel(`${loader}#probe=1.1.0`));
     spawn('F', 'mf:fake/Hello.isolate', 'p');
     await until(() => text('F') !== undefined);
     spawn('V', 'mf:vite/Hello.isolate', 'p');
     await until(() => text('V') !== undefined);
-    expect(warnings('V')).toContain(
-      `mf: remote "vite" brought "iso-fixture-probe" 1.0.0, and the loader provides 1.1.0; ${NEWER('1.1.0')}`,
+    expect(warnings('V')).toBe(
+      [
+        `mf: the loader doesn't provide "fake-only", shared by a remote; add it to defineMfLoader's shared`,
+        DIFFERS('vite', '1.0.0', '1.1.0'),
+      ].join('\n'),
     );
   });
 
-  it("doesn't say a remote uses its own copy when what it loaded doesn't import the module", async () => {
+  it("names a remote whose loaded code doesn't import the module it shares", async () => {
     const { spawn, shown, text, warnings } = visual(kernel(`${loader}#probe=0.9.0`));
     spawn('L', 'mf:vite/Lazy.isolate', 'p');
     await until(() => shown('L', 'lazy') !== undefined);
     // Lazy.isolate can't show the messages, so another isolate in its worker does.
     spawn('F', 'mf:vite/Hello.isolate', 'p');
     await until(() => text('F') !== undefined);
-    expect(warnings('F')).toBe(
-      `mf: remote "vite" brought "iso-fixture-probe" 1.0.0, and the loader provides 0.9.0; ${OLDER}`,
-    );
+    expect(warnings('F')).toBe(DIFFERS('vite', '1.0.0', '0.9.0'));
   });
 
-  it("says a remote didn't take the loader's copy, though its later import can", async () => {
+  it("says the same of a remote that imports the module later, and takes the loader's copy", async () => {
     const { spawn, shown, text, warnings } = visual(kernel(`${loader}#probe=4.0.0`));
     spawn('A', 'mf:rsbuildVersion/Late.isolate', 'p');
     await until(() => shown('A', 'late') !== undefined);
@@ -459,40 +454,34 @@ describe('isolates from Module Federation remotes', () => {
     await until(() => text('B') !== undefined);
     expect(shown('A', 'late')).toBe('loader');
     // Printed when `Late.isolate` had loaded, before it imported the probe.
-    expect(warnings('B')).toBe(
-      `mf: remote "rsbuildVersion" brought "iso-fixture-probe" 3.0.0, and the loader provides 4.0.0; ${KEPT}`,
-    );
+    expect(warnings('B')).toBe(DIFFERS('rsbuildVersion', '3.0.0', '4.0.0'));
   });
 
-  it("says a singleton uses the loader's copy, already loaded and older than its own", async () => {
+  it("names a singleton that uses the loader's copy, already loaded and older than its own", async () => {
     const { spawn, text, warnings } = visual(kernel(`${loader}#probe=1.0.0`));
     spawn('A', 'mf:rsbuild/Hello.isolate', 'p');
     await until(() => text('A') !== undefined);
     spawn('B', 'mf:rsbuildVersion/Hello.isolate', 'p');
     await until(() => text('B') !== undefined);
     expect(text('B')).toBe('rsbuildVersion|probe=loader');
-    expect(warnings('B')).toBe(
-      `mf: remote "rsbuildVersion" brought "iso-fixture-probe" 3.0.0, and the loader provides 1.0.0; ${TOOK('1.0.0')}`,
-    );
+    expect(warnings('B')).toBe(DIFFERS('rsbuildVersion', '3.0.0', '1.0.0'));
   });
 
-  it("can't tell which copy a remote that isn't recorded as a user has", async () => {
+  it('says "a remote" for one built without a federation runtime', async () => {
     const { spawn, warnings } = visual(kernel(`${loader}#probe=2.0.0`));
     spawn('A', 'mf:plain/Hello.isolate');
     await until(() => warnings('A') !== undefined);
     expect(warnings('A')).toBe(
-      `mf: remote "plain" brought "iso-fixture-probe" 0.1.0, and the loader provides 2.0.0; ${UNKNOWN}`,
+      'mf: the loader provides "iso-fixture-probe" 2.0.0, but a remote shares 0.1.0',
     );
   });
 
-  it("doesn't say a remote uses the loader's copy when that failed to load", async () => {
+  it("says the same when the loader's copy failed to load", async () => {
     const { spawn, text, warnings } = visual(kernel(`${loader}#probe=1.1.0&gone`));
     spawn('A', 'mf:vite/Hello.isolate');
     await until(() => text('A') !== undefined);
     expect(text('A')).toBe('vite|probe=own');
-    expect(warnings('A')).toBe(
-      `mf: remote "vite" brought "iso-fixture-probe" 1.0.0, and the loader provides 1.1.0; ${KEPT}`,
-    );
+    expect(warnings('A')).toBe(DIFFERS('vite', '1.0.0', '1.1.0'));
   });
 
   // The loader's copy fails the first time. After a Vite remote fell back to its
@@ -518,7 +507,7 @@ describe('isolates from Module Federation remotes', () => {
   it.each([
     ['viteVersion', 'viteTwin', 'loader'],
     ['rsbuildVersion', 'rsbuildTwin', 'own'],
-  ])("doesn't take what %s uses for what %s does, with one name", async (a, b, uses) => {
+  ])('gives what %s and %s share under the one name they were built with', async (a, b, uses) => {
     const { spawn, text, warnings } = visual(kernel(`${loader}#probe=3.0.0`));
     spawn('A', `mf:${a}/Hello.isolate`, 'p');
     await until(() => text('A') !== undefined);
@@ -527,35 +516,37 @@ describe('isolates from Module Federation remotes', () => {
     expect([text('A'), text('B'), warnings('B')]).toEqual([
       `${a}|probe=loader`,
       `${b}|probe=${uses}`,
-      `mf: remote "${b}" brought "iso-fixture-probe" 1.0.0, and the loader provides 3.0.0; ${UNKNOWN}`,
+      DIFFERS(a, '1.0.0', '3.0.0'),
     ]);
   });
 
   // The outer remote keeps its own copy, 1.0.0, and the one it loads, which
   // brings 3.0.0, takes the loader's.
   it.each(['viteOuter', 'rsbuildOuter', 'viteOuterLate', 'rsbuildOuterLate'])(
-    "doesn't say %s uses the loader's copy when the remote it loads took it",
+    'names %s and the remote it loads, each with its own version',
     async (name) => {
       const { spawn, text, warnings } = visual(kernel(`${loader}#probe=4.0.0`));
       spawn('A', `mf:${name}/Outer.isolate`);
       await until(() => text('A') !== undefined);
       expect(text('A')).toBe(`${name}|probe=own`);
-      expect(warnings('A')).toMatch(
-        /^mf: a remote brought "iso-fixture-probe" [\d., ]+, and the loader provides 4\.0\.0; the loader can't tell which copy it uses$/,
+      // The two runtimes can start in either order.
+      const [start, clauses = ''] = (warnings('A') ?? '').split(', but ');
+      expect(start).toBe('mf: the loader provides "iso-fixture-probe" 4.0.0');
+      expect(new Set(clauses.split(', '))).toEqual(
+        new Set(['"rsbuildVersionRemote" shares 3.0.0', `"${name}Remote" shares 1.0.0`]),
       );
     },
   );
 
   it.each(['viteOuterLate', 'rsbuildOuterLate'])(
-    "doesn't name %s for a version that a remote it loads later brought",
+    'names the remote that %s loads later, for the version that one shares',
     async (name) => {
       const { spawn, text, warnings } = visual(kernel(`${loader}#probe=1.0.0`));
       spawn('A', `mf:${name}/Hello.isolate`, 'p');
       await until(() => text('A') !== undefined);
       spawn('B', `mf:${name}/Outer.isolate`, 'p');
       await until(() => text('B') !== undefined);
-      expect(warnings('B')).toContain('mf: a remote brought "iso-fixture-probe" 3.0.0,');
-      expect(warnings('B')).not.toContain(name);
+      expect(warnings('B')).toBe(DIFFERS('rsbuildVersion', '3.0.0', '1.0.0'));
     },
   );
 
@@ -605,15 +596,16 @@ describe('isolates from Module Federation remotes', () => {
     expect(got ?? (shown('B', 'copy') === shown('A', 'copy') ? 'first' : 'own')).toBe(uses);
   });
 
-  it("doesn't claim a copy for a remote that loads at the same moment as another", async () => {
+  it('names remotes that load at the same moment, whichever copy each uses', async () => {
     const { spawn, text, warnings } = visual(kernel(`${loader}#probe=2.0.0`));
     spawn('A', 'mf:rsbuildNs/Hello.isolate', 'p');
     spawn('B', 'mf:rsbuild/Hello.isolate', 'p');
     await until(() => text('A') !== undefined && text('B') !== undefined);
     // One keeps its own copy and the other takes the loader's.
     expect([text('A'), text('B')]).toEqual(['rsbuildNs|probe=own', 'rsbuild|probe=loader']);
-    expect(warnings('B')).toBe(
-      `mf: a remote brought "iso-fixture-probe" 1.0.0, and the loader provides 2.0.0; ${UNKNOWN}`,
+    // It prints when the first load ends, and the other build may not have run by then.
+    expect(warnings('B')).toMatch(
+      /^mf: the loader provides "iso-fixture-probe" 2\.0\.0, but "rsbuild(Ns)?Remote" shares 1\.0\.0(, "rsbuild(Ns)?Remote" shares 1\.0\.0)?$/,
     );
   });
 
@@ -634,6 +626,21 @@ describe('isolates from Module Federation remotes', () => {
     });
   });
 
+  // With `import: false` a build has a version to ask for and no copy to bring.
+  // Vite lists it all the same, in the runtime's list and in the share scope.
+  it.each(['viteNone', 'rsbuildNone'])(
+    'says nothing about %s, which asks for 3.0.0 and brings no copy',
+    async (name) => {
+      const { spawn, text, warnings } = visual(kernel());
+      spawn('A', `mf:${name}/Hello.isolate`);
+      await until(() => text('A') !== undefined);
+      expect({ shown: text('A'), said: warnings('A') }).toEqual({
+        shown: `${name}|probe=loader`,
+        said: '',
+      });
+    },
+  );
+
   it('says nothing when a remote brings the version the loader provides', async () => {
     const { spawn, text, warnings } = visual(kernel());
     spawn('A', 'mf:rsbuild/Hello.isolate');
@@ -653,7 +660,7 @@ describe('isolates from Module Federation remotes', () => {
       `could not load ./Nope from remote "vite" (${built('vite')})`,
     );
     expect(await crashOf('mf:nobody/X')).toContain(
-      'no remote named "nobody" (known: fake, plain, vite, rsbuild, viteNs, rsbuildNs, viteVersion, rsbuildVersion, viteOuter, rsbuildOuter, viteOuterLate, rsbuildOuterLate, viteTwin, rsbuildTwin, legacy)',
+      'no remote named "nobody" (known: fake, plain, vite, rsbuild, viteNs, rsbuildNs, viteVersion, rsbuildVersion, viteOuter, rsbuildOuter, viteOuterLate, rsbuildOuterLate, viteTwin, rsbuildTwin, viteNone, rsbuildNone, legacy)',
     );
   });
 });

@@ -16,17 +16,12 @@ export type Provided = {
   import: () => Promise<unknown>;
 };
 
-/** One copy of a module in the share scope. */
-export type ScopeEntry = {
+/** One version of a module that a build in this realm shares. */
+export type Share = {
   pkg: string;
   version: string;
-  /**
-   * The runtime's own object for the copy. The runtime rewrites `from` on it,
-   * so the object is what tells copies apart.
-   */
-  copy: object;
-  /** Whether its registrant shares it as a singleton. */
-  singleton: boolean;
+  /** The `name` in the build's federation config; undefined when the loader can't read one. */
+  by: string | undefined;
 };
 
 /** A remote's entry that isn't an ES module with `init` and `get`. */
@@ -41,26 +36,18 @@ export type Federation = {
   /** The exposed module `./<expose>` of `remote`, as `import()` would give it. */
   load(remote: string, expose: string): Promise<unknown>;
   /**
-   * Every copy in the share scopes of this realm's instances: the loaders',
-   * and those the remotes brought. The runtime passes copies between
-   * instances, so one instance's map alone can gain another's.
+   * What the builds in this realm share, the loaders left out. Each runtime
+   * keeps the list its build gave it, so the name and the versions are read,
+   * not worked out from what a load changed. A copy in the share scope that no
+   * list has comes without a name, as from a container without a runtime. It
+   * never throws.
    */
-  scope(): ScopeEntry[];
-  /** The provided modules a remote has asked for the loader's copy of, unless it failed to load. */
-  taken(): ReadonlySet<string>;
-  /**
-   * The build names of the remotes that the runtime recorded as using the
-   * loader's copy of `pkg`. A remote's own runtime writes it, once it has the
-   * copy, so a remote built without one is never listed.
-   */
-  usersOf(pkg: string): ReadonlySet<string>;
-  /** The build names of the remotes, and of the loaders, with a runtime in this realm. */
-  runtimes(): ReadonlySet<string>;
-  /** Whether this entry has run, so its remote's copies may be in the scope. */
-  entered(entry: string): boolean;
+  shares(): Share[];
 };
 
 let instances = 0;
+/** A loader's instance, also one that another bundled copy of this package made. */
+const LOADER = /^isoloop-mf-\d+$/;
 /** Every instance in this realm: the runtime shares copies between them. */
 const all = new Set<ModuleFederation>();
 
@@ -77,21 +64,12 @@ export function createFederation(provided: Readonly<Record<string, Provided>>): 
       shareConfig: { singleton: true; requiredVersion: false };
     }
   > = {};
-  const taken = new Set<string>();
-  const entered = new Set<string>();
   for (const [pkg, p] of Object.entries(provided)) {
     shared[pkg] = {
       version: p.version,
       get: async () => {
-        taken.add(pkg);
-        try {
-          const mod = await p.import();
-          return () => mod;
-        } catch (err) {
-          // Nobody got it, and a singleton built with Vite then uses its own.
-          taken.delete(pkg);
-          throw err;
-        }
+        const mod = await p.import();
+        return () => mod;
       },
       shareConfig: { singleton: true, requiredVersion: false },
     };
@@ -115,7 +93,6 @@ export function createFederation(provided: Readonly<Record<string, Provided>>): 
         async loadEntry({ remoteInfo }) {
           const mod: unknown = await import(/* @vite-ignore */ remoteInfo.entry);
           if (!isContainer(mod)) throw new NotEsmEntry();
-          entered.add(remoteInfo.entry);
           return mod;
         },
       },
@@ -136,39 +113,45 @@ export function createFederation(provided: Readonly<Record<string, Provided>>): 
         throw new Error(`the remote returned nothing for ./${expose}`);
       return mod;
     },
-    scope() {
-      const out: ScopeEntry[] = [];
-      for (const scope of [...all].flatMap((m) => Object.values(m.shareScopeMap))) {
-        for (const [pkg, versions] of Object.entries(scope)) {
-          for (const [version, s] of Object.entries(versions))
-            out.push({ pkg, version, copy: s, singleton: Boolean(s.shareConfig?.singleton) });
-        }
-      }
-      return out;
-    },
-    taken: () => taken,
-    usersOf(pkg) {
-      const get = shared[pkg]?.get;
-      const out = new Set<string>();
-      if (get === undefined) return out;
-      for (const scope of Object.values(mf.shareScopeMap)) {
-        for (const s of Object.values(scope[pkg] ?? {}))
-          if (s.get === get) for (const user of s.useIn ?? []) out.add(user);
-      }
-      return out;
-    },
-    runtimes() {
-      // The runtimes' own list, which every one of them adds itself to, read
-      // through the runtime's `getInstance`.
-      const out = new Set<string>();
+    shares() {
+      const out: Share[] = [];
+      const listed = new Set<string>();
       getInstance((one) => {
-        out.add(one.name);
+        // A remote bundles a runtime of its own version, so its list can have
+        // another shape. What can't be read here is found in the share scope.
+        quietly(() => {
+          for (const [pkg, list] of Object.entries(one.options.shared)) {
+            for (const { version, shareConfig } of list) {
+              listed.add(`${pkg}@${version}`);
+              // A loader provides its modules, and `import: false` brings no copy.
+              if (LOADER.test(one.name) || Reflect.get(Object(shareConfig), 'import') === false)
+                continue;
+              out.push({ pkg, version, by: one.name });
+            }
+          }
+        });
         return false;
       });
-      return out;
+      quietly(() => {
+        for (const scope of [...all].flatMap((m) => Object.values(m.shareScopeMap))) {
+          for (const [pkg, versions] of Object.entries(scope)) {
+            for (const version of Object.keys(versions))
+              if (!listed.has(`${pkg}@${version}`)) out.push({ pkg, version, by: undefined });
+          }
+        }
+      });
+      return out.filter((s) => typeof s.version === 'string');
     },
-    entered: (entry) => entered.has(entry),
   };
+}
+
+/** Runs `read`, and gives up on it when it throws: a message is never worth a failed load. */
+function quietly(read: () => void): void {
+  try {
+    read();
+  } catch {
+    // Nothing to say then.
+  }
 }
 
 const isObject = (v: unknown): v is object => typeof v === 'object' && v !== null;
