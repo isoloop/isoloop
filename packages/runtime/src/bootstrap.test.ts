@@ -167,6 +167,15 @@ describe('isolate bootstrap', () => {
     expect(plain.got.find((m) => m.t === 'ready')?.p).not.toHaveProperty('requires');
   });
 
+  it('reports a stamp below the floor in ready, and never calls that isolate’s start', async () => {
+    const { got } = spawn(fixture('stamped-0-1'));
+    await until(() => got.some((m) => m.t === 'ready'));
+    expect(got.find((m) => m.t === 'ready')).toMatchObject({ p: { requires: '0.1' } });
+    // Its start throws: a beat later, still no error.
+    await until(() => got.filter((m) => m.t === 'beat').length > 1);
+    expect(got.some((m) => m.t === 'error')).toBe(false);
+  });
+
   it('installs the DOM subset before it imports the isolate module', async () => {
     const { got } = spawn(fixture('dom-at-load'));
     await until(() => patches(got).length === 1);

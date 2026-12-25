@@ -126,7 +126,7 @@ const bus: KernelConfig['bus'] = { delivery: { windowMs: 0 } };
 
 From the host, `kernel.subscribe(topic, fn, { from })` reads a topic on the main thread and `kernel.publish(topic, value, { key? })` writes to it. They take no consumer group and no commit options. A callback that unsubscribes, calls `kernel.destroy()` or crashes the bus gets none of the records after it in the same delivery. `kernel.destroy()` keeps the bus running until the isolates have stopped, so records delivered in that time still reach the callback. Every call that sends takes the value itself, then its options: `ctx.bus.publish(topic, n, { key })`, `ctx.bus.request(topic, n, { key, timeoutMs })`, `ctx.bus.reply(record, n)`, and `usePublish`'s function in React and Preact.
 
-**Upgrading from 0.1:** `publish` took a record, `{ value, key? }`, before 0.2. `npx isoloop@latest migrate 0.2 --write` rewrites the calls and your own types for the bus ([From 0.1 to 0.2](getting-started.md#from-01-to-02)).
+**Upgrading from 0.1:** `publish` took a record, `{ value, key? }`, before 0.2. `npx isoloop@latest migrate 0.2 --from 0.1 --write` rewrites the calls and bus types it recognises. [From 0.1 to 0.2](getting-started.md#from-01-to-02) says which it misses and how to find them.
 
 ## Publishing many records at once
 

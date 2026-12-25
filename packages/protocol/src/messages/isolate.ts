@@ -43,7 +43,7 @@ export type InitPayload = {
   wake?: boolean;
   /** `KernelConfig.bus.commitIntervalMs` (ADR 0016, decision 1). Default 100. */
   commitIntervalMs?: number;
-  /** `KernelConfig.dev`: the runtime warns when the isolate uses a deprecated shape (ADR 0012). Default `false`. */
+  /** `KernelConfig.dev`: the runtime deep-freezes the values a watch hands over (ADR 0023, point 40). Default `false`. */
   dev?: boolean;
   /**
    * A pool member's token: it names this instance of the member, and is the

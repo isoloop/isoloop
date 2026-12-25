@@ -11,6 +11,16 @@ export function majorMinor(version: string): string | undefined {
   return m ? `${Number(m[1])}.${Number(m[2])}` : undefined;
 }
 
+/**
+ * The oldest `requires` this build still runs, shared by the host, which
+ * refuses an older isolate, and the runtime, which doesn't start it. It moves
+ * only when something is removed from or changed in the seam, which takes an
+ * ADR (decision 5). 0.2: `ctx.bus.publish` takes the value first (#467).
+ *
+ * @internal
+ */
+export const FLOOR = '0.2';
+
 /** Orders two `major.minor` stamps: negative, zero or positive. Unparseable ones throw. */
 const parse = (v: string): [number, number] => {
   const mm = majorMinor(v);
