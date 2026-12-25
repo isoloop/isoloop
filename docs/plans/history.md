@@ -5,6 +5,7 @@ What was decided and shipped, by date, newest first. The order ahead is in the [
 ## 2026-12-25
 
 - [M9 Large-file editor](m9-large-file-editor.md): decisions 78 and 79 are amended after web#510 (closing web#508): after a stop, an aggregate that hadn't read the whole file shows no lines, under the heading "Lines not shown". Progress records carry `aggregate: true`, and output pages a second code, `incomplete_aggregate`. Two follow-ups are filed in isoloop/web: #520 (a finished count can leave an empty row) and #526 (a count in view stays partial when the engine stops for good).
+- [M9 Large-file editor](m9-large-file-editor.md): decision 78 is amended again after web#530 (closing web#526): once an engine in a worker is down for good, the shell repeats the last progress record that named a file with a fourth code, `engine_down`, and a count that hadn't read the whole file shows no lines. Decision 10's `parse.progress` row names the code and the shell as its publisher. Row A10 says that the site's Editor tab covers web#517 (what a bus crash loses), if it's still open then.
 
 ## 2026-12-24
 
