@@ -340,7 +340,7 @@ async function boot(m: Member, init: InitPayload): Promise<void> {
   fatal(m, `${init.src} has no default export with start(ctx)`);
 }
 
-/** Was the isolate built for a version older than this build still runs (ADR 0012)? */
+/** Was the isolate built for a version older than the oldest this build still runs (ADR 0012)? */
 const belowFloor = (requires: string | undefined): boolean =>
   requires !== undefined &&
   majorMinor(requires) !== undefined &&
