@@ -639,7 +639,7 @@ Topics, publishing, subscribing, requests and how records reach a reader. Prefix
 | `bus.respond-signal` | A `kernel.respond` handler's `signal` aborts on `kernel.destroy()` and when the bus that delivered the request dies, and on nothing else. |  | decided, experimental | target `0.3.0` |
 | `bus.respond-from-latest` | A respond connection subscribes from `latest`, so a request appended before its subscription is in place isn't delivered to it. |  | decided, experimental | target `0.3.0` |
 | `bus.respond-first-commit-gap` | On a persistent requestable topic, if the bus dies before a respond connection's first commit reaches it, the requests already in the log aren't delivered to it again on the new bus. |  | decided, experimental | target `0.3.0` |
-| `bus.respond-host-requests-wait` | While a bus worker is up, the host holds its own `kernel.request` calls on a topic from `kernel.respond` until the bus answers the responder's subscribe, whether it succeeded or failed, or until the responder's `off()`. Then it sends them. A held request's timeout runs from its call. Isolates' requests aren't held. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-host-requests-wait` | The host holds its own `kernel.request` calls on a topic from `kernel.respond` until the bus answers the responder's subscribe, whether it succeeded or failed, or until the responder's `off()`. Then it sends them, in the order they were made. Calls queued while no bus worker is up and calls re-sent after the bus died wait the same way on the new bus. A held request's timeout runs from its call. Isolates' requests aren't held. |  | decided, experimental | target `0.3.0` |
 | `bus.reserved-ids` | Isolate ids that start with `isoloop:` belong to the kernel, and `spawn` rejects them. |  | active | since `0.1.0` |
 | `bus.no-main-thread-routing` | We don't route records through a bus bridge on the main thread. |  | rejected |  |
 | `bus.no-broadcast-channel` | We don't carry bus traffic on a `BroadcastChannel`. |  | rejected |  |
@@ -844,6 +844,7 @@ History:
 
 - 2026-12-09 · decided · [ADR 0030 · 5. A host responder counts for no_responder](../../docs/adr/0030-kernel-respond.md#5-a-host-responder-counts-for-no_responder) · While the bus restarts, the host's requests are queued and the responder is bound again first, so a request made then is answered.
 - 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
+- 2026-12-24 · corrected · [ADR 0030 · 5. A host responder counts for no_responder](../../docs/adr/0030-kernel-respond.md#5-a-host-responder-counts-for-no_responder) · Queueing the host's requests and binding the responder first didn't make sure that a request made while the bus restarts is answered: it could reach the new bus before the responder's subscribe (#770). The host now holds it until the bus answers that subscribe.
 
 ### `bus.respond-concurrent`
 
@@ -932,6 +933,7 @@ History:
 
 - 2026-12-09 · decided · [ADR 0030 · 8. Bus restarts](../../docs/adr/0030-kernel-respond.md#8-bus-restarts) · A request re-sent by the host or an isolate then reaches a responder that reads from `latest`.
 - 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
+- 2026-12-24 · corrected · [ADR 0030 · 8. Bus restarts](../../docs/adr/0030-kernel-respond.md#8-bus-restarts) · Being bound first doesn't put the responder's subscribe ahead of a re-sent request, which travels on another port (#770). The host now holds its own requests until the bus answers the subscribe; an isolate's re-sent request isn't held.
 
 ### `bus.respond-old-replies-dropped`
 
@@ -992,12 +994,14 @@ History:
 
 - **Code:** `packages/host/src/bus/controller.ts`
 - **Related:** `bus.respond-from-latest`, `bus.host-responder-counts`, `bus.respond-host-request-through-bus`
-- **Why:** A request on the control port can reach the bus before the subscribe on the responder's own port, and a responder reading from `latest` would never get it.
+- **Why:** A queued or re-sent request sent as soon as the new worker exists can reach the new bus before the subscribe, and its caller can then time out (#770).
 
 History:
 
 - 2026-12-10 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
 - 2026-12-23 · decided · [ADR 0030 · 10. Reading from latest, and the gap before the first commit](../../docs/adr/0030-kernel-respond.md#10-reading-from-latest-and-the-gap-before-the-first-commit) · A request on the control port can reach the bus before the subscribe on the responder's own port, and a responder reading from `latest` would never get it.
+- 2026-12-24 · amended · [ADR 0030 · 10. Reading from latest, and the gap before the first commit](../../docs/adr/0030-kernel-respond.md#10-reading-from-latest-and-the-gap-before-the-first-commit) · A queued or re-sent request sent as soon as the new worker exists can reach the new bus before the subscribe, and its caller can then time out (#770). Before: While a bus worker is up, the host holds its own `kernel.request` calls on a topic from `kernel.respond` until the bus answers the responder's subscribe, whether it succeeded or failed, or until the responder's `off()`. Then it sends them. A held request's timeout runs from its call. Isolates' requests aren't held.
+- 2026-12-25 · built · [#772](https://github.com/isoloop/isoloop/issues/772) · The host holds queued and re-sent requests too.
 
 ### `bus.reserved-ids`
 
@@ -1653,7 +1657,7 @@ Topic contracts, schemas, grants and versions of a topic. Prefix `con`.
 | `con.reply-validated` | The broker validates the reply that settles a request against the topic's `reply` schema and stores nothing. An invalid one rejects the responder's call, and the caller gets `reply_invalid` at once instead of waiting for its timeout. |  | active | since `0.1.0` |
 | `con.who-replies` | Only a connection the broker delivered the request to may reply: an isolate, or the host's responder. The first reply the broker receives and doesn't refuse settles the request, whether or not it passes the `reply` schema, and later ones reject. A refused reply settles nothing: one from a connection the request wasn't delivered to, or one over the topic's `maxRecordBytes`. |  | active | since `0.1.0` |
 | `con.major-in-name` | A topic's name carries its major version (`cart.items.v1`). Within a version a schema only gains optional fields; any other change is a new topic. |  | active | since `0.1.0` |
-| `con.seed` | A topic can start from an older one with `seed: { from, map }`. On the first start where the old topic has data, the new topic holds its publishes and gives its subscribers nothing until the seed completes; other topics start as usual. |  | active | since `0.1.0` |
+| `con.seed` | A topic can start from an older one with `seed: { from, map }`. On the first start where the old topic has data, the new topic holds its publishes and gives its subscribers nothing until the seed completes; other topics start as usual. The publishes that waited then follow the copied records, and a subscriber that waited from `latest` starts at the first of them. |  | active | since `0.1.0` |
 | `con.seed-exactly-once` | A seed copies each old record exactly once, keeping its original `ts` and `producer`, and resumes where it stopped after a crash. It runs in the tab that holds the storage lock. |  | active | since `0.1.0` |
 | `con.seed-map-sync` | A seed's `map` must be pure and synchronous; a returned promise counts as a rejected record. |  | active | since `0.1.0` |
 | `con.seed-rejects` | A record that `map` throws on, or that the new schema rejects, is skipped and reported with `bus:seed_rejected`, and stays in the old topic. When the seed ends the bus emits `bus:seeded { topic, copied, rejected }`; rejected records aren't retried. |  | active | since `0.1.0` |
@@ -1906,15 +1910,17 @@ History:
 
 ### `con.seed`
 
-- **Code:** `packages/bus/src/broker/seed.ts`
+- **Code:** `packages/bus/src/broker/seed.ts`, `packages/bus/src/broker/broker.ts`
 - **Related:** `con.seed-exactly-once`, `con.seed-map-sync`, `con.seed-rejects`, `con.seed-follow`, `con.major-in-name`
-- **Why:** A breaking change costs a new topic name, but the bus moves the data, and history always comes before new records.
+- **Why:** History comes before new records. A subscriber that waited from `latest` gets the publishes that waited with it. The decision didn't say where it starts, and it started after them (#767).
 
 History:
 
 - 2026-11-04 · decided · [ADR 0003 · Versioning and seeding](../../docs/adr/0003-schema-format-standard-schema.md#versioning-and-seeding) · A breaking change costs a new topic name, but the bus moves the data, and history always comes before new records.
 - 2026-11-07 · built · [#113](https://github.com/isoloop/isoloop/issues/113) · Seeding, a topic starts from an older one.
 - 2026-11-23 · shipped · [v0.1.0](https://github.com/isoloop/isoloop/releases/tag/v0.1.0) · First released in 0.1.0.
+- 2026-12-24 · clarified · [ADR 0003 · Versioning and seeding](../../docs/adr/0003-schema-format-standard-schema.md#versioning-and-seeding) · History comes before new records. A subscriber that waited from `latest` gets the publishes that waited with it. The decision didn't say where it starts, and it started after them (#767). Before: A topic can start from an older one with `seed: { from, map }`. On the first start where the old topic has data, the new topic holds its publishes and gives its subscribers nothing until the seed completes; other topics start as usual.
+- 2026-12-25 · built · [#773](https://github.com/isoloop/isoloop/issues/773) · A `latest` subscriber that waited for a seed starts where the copied records end.
 
 ### `con.seed-exactly-once`
 

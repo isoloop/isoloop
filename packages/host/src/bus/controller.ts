@@ -285,9 +285,9 @@ type Responder = {
   /** The id of its `subscribe` while the bus hasn't confirmed it. */
   subscribing: string | undefined;
   /**
-   * The host's requests on `topic` made while `subscribing`: sent once the
-   * subscription is in place, since they'd otherwise reach the bus on the
-   * control port before the subscribe on this one.
+   * The host's requests on `topic` waiting while `subscribing`: sent once
+   * the subscription is in place, since they'd otherwise reach the bus on
+   * the control port before the subscribe on this one.
    */
   held: HostToBus[];
 };
@@ -394,7 +394,7 @@ export function createBusController(o: BusControllerOptions): BusController {
       r.runs.clear();
       // The dead bus answers no reply.
       r.replies.clear();
-      // Held requests count as sent to the dead bus: the loop below re-sends them.
+      // Held requests count as sent to the dead bus: the loop below queues them again.
       r.held.length = 0;
       r.subscribing = undefined;
       if (r.stopped) endResponder(id, false);
@@ -533,10 +533,12 @@ export function createBusController(o: BusControllerOptions): BusController {
         ...(o.delivery ? { delivery: o.delivery } : {}),
       },
     } satisfies HostToBus);
-    // Respond connections first, so the requests re-sent below and by
-    // isolates reach them (ADR 0030, decision 8).
+    // Respond connections first, so their subscribes are on the way before the
+    // queue goes out and isolates reconnect (ADR 0030, decision 8).
     for (const [id, r] of responders) if (!r.stopped && r.gen < mine) bindRespond(id, r.gen >= 0);
-    for (const q of queue.splice(0)) w.postMessage(q.msg, q.transfer);
+    // A host request for one of them waits for its subscribe (decision 10).
+    for (const q of queue.splice(0))
+      if (!holdForResponder(q.msg, responders)) w.postMessage(q.msg, q.transfer);
     for (const p of results.values()) p.sentTo ??= mine;
     feed({ k: 'spawned', at: performance.now() });
     if (mine > 0) {
@@ -1014,15 +1016,9 @@ export function createBusController(o: BusControllerOptions): BusController {
         ...(via === undefined ? {} : { via }),
       };
       const msg: HostToBus = { v: 1, t: 'request', id, p: { ...p, epoch, seq: ++seq } };
-      // A respond connection on the topic not yet subscribed: wait for it.
-      let waiting: Responder | undefined;
-      for (const r of responders.values())
-        if (worker && r.topic === topic && r.subscribing !== undefined && r.gen === gen)
-          waiting = r;
       const result = new Promise<CallResult>((resolve) => {
         results.set(id, { resolve, sentTo: worker ? gen : undefined, resend: msg });
-        if (waiting) waiting.held.push(msg);
-        else send(msg);
+        if (!holdForResponder(msg, responders)) send(msg);
       });
       return {
         result,
@@ -1030,8 +1026,11 @@ export function createBusController(o: BusControllerOptions): BusController {
           results.delete(id);
           const i = queue.findIndex((q) => q.msg === msg);
           if (i >= 0) queue.splice(i, 1);
-          const h = waiting?.held.indexOf(msg) ?? -1;
-          if (waiting && h >= 0) waiting.held.splice(h, 1);
+          // Queued or re-sent, it may be held by a responder it met on a later bus.
+          for (const r of responders.values()) {
+            const h = r.held.indexOf(msg);
+            if (h >= 0) r.held.splice(h, 1);
+          }
         },
       };
     },
@@ -1182,6 +1181,22 @@ export function createBusController(o: BusControllerOptions): BusController {
       worker = null;
     },
   };
+}
+
+/**
+ * Holds a host request for the respond connection on its topic whose
+ * subscribe the bus hasn't answered yet (ADR 0030, decision 10). Returns
+ * `false` when there's none, or for any other message: send it now.
+ */
+function holdForResponder(msg: HostToBus, responders: ReadonlyMap<string, Responder>): boolean {
+  if (msg.t !== 'request') return false;
+  for (const r of responders.values()) {
+    // `subscribing` is set only while the bus it's bound to runs.
+    if (r.topic !== msg.p.topic || r.subscribing === undefined) continue;
+    r.held.push(msg);
+    return true;
+  }
+  return false;
 }
 
 // Below the controller so the line numbers the diagrams cite stay put.
