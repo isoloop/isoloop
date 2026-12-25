@@ -592,7 +592,7 @@
       },
       {
         "type": "built",
-        "date": "2026-12-24",
+        "date": "2026-12-25",
         "ref": "#773",
         "why": "A `latest` subscriber that waited for a seed starts where the copied records end."
       }
