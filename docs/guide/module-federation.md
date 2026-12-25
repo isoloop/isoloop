@@ -225,9 +225,9 @@ The loader prints a message with `console.warn`, once per module in each worker.
 - **A module the loader doesn't provide.** `mf: the loader doesn't provide "react", shared by "editor"; add it to defineMfLoader's shared`. Add the module to `shared`.
 - **Another version of a module it does provide.** `mf: the loader provides "preact" 10.30.0, but "editor" shares 10.29.1`. Bring the two versions in step.
 
-The name is the `name` in the remote's own federation config, which can differ from its name in `remotes`. The version is the one its build recorded. The message names every such build that has started in the worker by then: a remote that another remote loaded, one whose load failed, and one that another loader in the worker loaded. It leaves out a remote that shares the module with `import: false`, since that brings no copy. A remote built without the federation runtime has no name to read, so the message says "a remote".
+The name is the `name` in the remote's own federation config, which can differ from its name in `remotes`. The version is the one its build recorded. The message names every such build that has started in the worker by then: a remote that another remote loaded, one whose load failed, and one that another loader in the worker loaded. It leaves out a remote that shares the module with `import: false`, since that brings no copy. A remote built without the federation runtime has no name to read, so the message says "a remote", or leaves it out when a named build shares the same version.
 
-The message doesn't say which copy a remote uses: see [which copy a remote uses](#which-copy-a-remote-uses). After a message about a module has printed in a worker, a later remote gets none for it, even when it shares another version.
+The message doesn't say which copy a remote uses: see [which copy a remote uses](#which-copy-a-remote-uses). After a loader has printed a message about a module, it prints none for a later remote, even when that one shares another version.
 
 ## The Content Security Policy
 
