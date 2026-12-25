@@ -6,7 +6,7 @@
  * module, when a remote brought a shared module the loader doesn't provide,
  * or another version of one it does.
  */
-import { createFederation, NotEsmEntry, type Provided, type ScopeEntry } from './federation';
+import { createFederation, NotEsmEntry, type Provided } from './federation';
 import { checkRemotes, splitId, type MfRemotes } from './remotes';
 
 /**
@@ -107,14 +107,6 @@ function compare(mine: string, others: readonly string[]): 'newer' | 'older' | u
   return undefined;
 }
 
-/** Tells copies in the share scope apart. */
-function key(e: ScopeEntry): string {
-  return `${e.pkg}\u0000${e.version}\u0000${e.from}`;
-}
-
-/** Loads started in this realm, by any loader: they share the copies. */
-let started = 0;
-
 /**
  * A loader for Module Federation remotes over `@module-federation/runtime`,
  * with one federation instance. `defineMfLoader` makes one per worker; use
@@ -169,19 +161,25 @@ export function createRemoteLoader(o: RemoteLoaderOptions): RemoteLoader {
   /**
    * Says, once per module, what a load added to the share scope: a module the
    * loader doesn't provide, or another version of one it does, and whether the
-   * remote took the loader's copy.
+   * remote took the loader's copy. `copies` and `runtimes` are what the realm
+   * had when the load started; `alone` is whether nothing else can have added
+   * to them since.
    */
   const tell = (
-    before: ReadonlySet<string>,
-    takenBefore: ReadonlySet<string>,
+    copies: ReadonlySet<object>,
+    runtimes: ReadonlySet<string>,
     remote: string,
-    overlapped: boolean,
+    alone: boolean,
   ): void => {
-    // A module first seen after this load came with this remote, unless
-    // another load ran at the same time (ADR 0027, point 5).
-    const from = overlapped ? 'a remote' : `remote "${remote}"`;
-    const scope = federation.scope();
-    const added = scope.filter((e) => !before.has(key(e)));
+    // The remote starts its own runtime, whose name the loader learns only
+    // here. More than one new runtime means another remote loaded too: one
+    // that this remote loads, or that an earlier remote loaded meanwhile.
+    const [name, ...rest] = [...federation.runtimes()].filter((n) => !runtimes.has(n));
+    const sure = alone && rest.length === 0;
+    // A copy that is new after this load came with this remote if it was the
+    // only one loading (ADR 0027, point 5).
+    const from = sure ? `remote "${remote}"` : 'a remote';
+    const added = federation.scope().filter((e) => !copies.has(e.copy));
     for (const pkg of new Set(added.map((e) => e.pkg))) {
       if (told.has(pkg)) continue;
       const mine = provided[pkg]?.version;
@@ -196,25 +194,19 @@ export function createRemoteLoader(o: RemoteLoaderOptions): RemoteLoader {
       const others = [...new Set(theirs.map((e) => e.version))];
       if (others.length === 0) continue;
       told.add(pkg);
-      // The runtime asks for the loader's copy once per instance, and doesn't
-      // say for whom: it can be for an earlier remote whose lazy `import()`
-      // ran during this load. So the loader says this remote uses its copy
-      // only when no other load ever started in this worker, or when the
-      // remote's runtime recorded it as a user. When nobody has asked, the
-      // remote uses its own copy, one another remote loaded, or none yet: a
-      // later `import()` can still take the loader's.
       const brought = `mf: ${from} brought "${pkg}" ${others.join(', ')}, and the loader provides ${mine};`;
       // The range claim is the singleton case's: a remote that doesn't share
       // it as a singleton is judged by the runtime on version and range.
       const singleton = theirs.some((e) => e.singleton);
       const order = singleton ? compare(mine, others) : undefined;
-      const users = federation.usersOf(pkg);
-      const itsOwn = started === 1 || theirs.every((e) => users.has(e.from));
+      // Only the runtime's record says that this remote uses the loader's
+      // copy. When nobody asked for that copy, or it failed to load, no remote
+      // uses it so far: a later `import()` can still take it.
       const uses = !federation.taken().has(pkg)
         ? `it didn't take the loader's copy${order === 'older' ? ', which is older than its own' : ''}`
-        : takenBefore.has(pkg) || overlapped || !itsOwn
-          ? `the loader can't tell which copy it uses, because another load may have taken the loader's ${mine}`
-          : `it uses the loader's ${mine}${order === 'newer' ? ', which is newer than its own, whatever range its build asks for' : ''}`;
+        : sure && name !== undefined && federation.usersOf(pkg).has(name)
+          ? `it uses the loader's ${mine}${order === 'newer' ? ', which is newer than its own, whatever range its build asks for' : ''}`
+          : `the loader can't tell which copy it uses`;
       warn(`${brought} ${uses}`);
     }
   };
@@ -230,9 +222,11 @@ export function createRemoteLoader(o: RemoteLoaderOptions): RemoteLoader {
         const known = [...entries.keys()].join(', ') || 'none';
         throw new Error(`mf: no remote named "${remote}" (known: ${known})`);
       }
-      started++;
-      const before = new Set(federation.scope().map(key));
-      const takenBefore = new Set(federation.taken());
+      const copies = new Set(federation.scope().map((e) => e.copy));
+      const runtimes = federation.runtimes();
+      // An entry that ran before brought its copies then, so what a later load
+      // adds is from a remote that this one loads.
+      const again = federation.entered(entry);
       const me = { overlapped: active.size > 0 };
       for (const other of active) other.overlapped = true;
       active.add(me);
@@ -254,7 +248,7 @@ export function createRemoteLoader(o: RemoteLoaderOptions): RemoteLoader {
       } finally {
         active.delete(me);
       }
-      tell(before, takenBefore, remote, me.overlapped);
+      tell(copies, runtimes, remote, !me.overlapped && !again);
       return mod;
     },
   };

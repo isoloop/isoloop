@@ -164,7 +164,7 @@ describe('createRemoteLoader', () => {
     await loader.load('fake/Hello.isolate');
     await loader.load('plain/Hello.isolate');
     expect(warnings.filter((m) => m.includes('"iso-fixture-probe"'))).toEqual([
-      `mf: remote "plain" brought "iso-fixture-probe" 0.1.0, and the loader provides 1.0.0; the loader can't tell which copy it uses, because another load may have taken the loader's 1.0.0`,
+      `mf: remote "plain" brought "iso-fixture-probe" 0.1.0, and the loader provides 1.0.0; the loader can't tell which copy it uses`,
     ]);
   });
 

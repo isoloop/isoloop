@@ -45,7 +45,7 @@ it.each(['viteNs', 'rsbuildNs'])(
     });
     expect(got).toMatchObject({ probe: 'own' });
     expect(said).toEqual([
-      `mf: remote "${name}" brought "iso-fixture-probe" 1.0.0, and the loader provides 2.0.0; the loader can't tell which copy it uses, because another load may have taken the loader's 2.0.0`,
+      `mf: remote "${name}" brought "iso-fixture-probe" 1.0.0, and the loader provides 2.0.0; the loader can't tell which copy it uses`,
     ]);
   },
 );

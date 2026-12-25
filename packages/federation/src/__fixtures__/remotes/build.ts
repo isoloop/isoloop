@@ -42,6 +42,10 @@ const rsbuildExposes = {
   './Styled.isolate': './styled-both.ts',
   './Inline.isolate': './inline.ts',
 };
+// Exposes an isolate that loads another remote, as its build's `remotes` say.
+// With `loaded-first`, that remote starts when the isolate's code asks for it,
+// not with the outer one.
+const outerExposes = { ...exposes, './Outer.isolate': './outer.ts' };
 // Exposes an isolate that imports the probe late.
 const lateExposes = { ...exposes, './Late.isolate': './late.ts' };
 /** What a remote's build shares: the probe, and two of its subpaths. */
@@ -66,7 +70,7 @@ const sharings = {
   versioned: { singleton: true, version: '3.0.0' },
 };
 
-async function viteRemote(name: string, sharing: Sharing): Promise<void> {
+async function viteRemote(name: string, sharing: Sharing, inner?: string): Promise<void> {
   // The Vite plugin turns itself off when it sees a test runner, as it does
   // here, in Vitest's global setup.
   process.env.MFE_VITE_NO_TEST_ENV_CHECK = 'true';
@@ -91,13 +95,19 @@ async function viteRemote(name: string, sharing: Sharing): Promise<void> {
       federation({
         name: `${name}Remote`,
         filename: 'remoteEntry.js',
-        exposes: viteExposes,
+        exposes: inner === undefined ? viteExposes : outerExposes,
         shared: shareOf(sharing),
+        ...(inner === undefined
+          ? {}
+          : {
+              shareStrategy: 'loaded-first',
+              remotes: { inner: { type: 'module', name: 'inner', entry: inner } },
+            }),
         dts: false,
       }),
     ],
   });
-  await checkLazy(`${dist}${name}/`);
+  if (inner === undefined) await checkLazy(`${dist}${name}/`);
 }
 
 /** Vite's preload helper with `isoloop()`'s worker guard as its first statement. */
@@ -131,6 +141,7 @@ async function rsbuildRemote(
   esm: boolean,
   sharing: Sharing = { singleton: true },
   exposed: Record<string, string> = exposes,
+  inner?: string,
 ): Promise<void> {
   const rsbuild = await createRsbuild({
     cwd: here,
@@ -157,6 +168,9 @@ async function rsbuildRemote(
           shared: shareOf(sharing),
           dts: false,
           ...(esm ? { library: { type: 'module' } } : {}),
+          ...(inner === undefined
+            ? {}
+            : { shareStrategy: 'loaded-first', remoteType: 'module', remotes: { inner } }),
         }),
       ],
     },
@@ -239,6 +253,10 @@ export default async function setup(project: TestProject): Promise<() => Promise
   await rsbuildRemote('rsbuildVersion', true, sharings.versioned, lateExposes);
   await rsbuildRemote('rsbuildVar', false);
   const server = await serve();
+  // They have the inner remote's URL in their build, so the server comes first.
+  const inner = `${server.url}rsbuildVersion/remoteEntry.js`;
+  await viteRemote('viteOuter', sharings.plain, inner);
+  await rsbuildRemote('rsbuildOuter', true, sharings.plain, outerExposes, inner);
   project.provide('remotes', server.url);
   return server.close;
 }
