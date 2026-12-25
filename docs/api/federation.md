@@ -203,7 +203,7 @@ type MfLoaderOptions = {
 | Field | Description |
 | --- | --- |
 | `shared?` | The modules the loader provides to every remote, so remotes in a worker can use one copy. A React isolate needs `react`, `react-dom`, `react-dom/client` and `react/jsx-runtime`; a Preact one `preact`, `preact/hooks` and `preact/jsx-runtime`. A remote's own share config decides whether it takes the loader's copy. The first remote loaded in a worker, when it shares a module as a singleton, takes it when the loader's version is equal to or newer than its own. A later remote can get a copy that's already loaded in the worker, whatever the versions. Default: none. |
-| `warn?` | Gets a message, once per module in a worker, when a remote shares a module that `shared` doesn't list, or another version of one it does. It gives the `name` in the remote's own federation config. Default `console.warn`. |
+| `warn?` | Gets a message, once per module in a worker, when a remote shares a module that `shared` doesn't list, or another version of one it does. It names a remote by the `name` in its own federation config, or as "a remote" when it has none to read. Default `console.warn`. |
 
 ### `MfRemote`
 
@@ -249,7 +249,7 @@ type RemoteLoaderOptions = {
 | --- | --- |
 | `remotes` | The remotes it may load, by name. |
 | `shared?` | The modules it provides to every remote. Default: none. |
-| `warn?` | Gets a message, once per module, when a remote shares a module that `shared` doesn't list, or another version of one it does. It gives the `name` in the remote's own federation config. Default `console.warn`. |
+| `warn?` | Gets a message, once per module, when a remote shares a module that `shared` doesn't list, or another version of one it does. It names a remote by the `name` in its own federation config, or as "a remote" when it has none to read. Default `console.warn`. |
 
 ### `SharedModule`
 
