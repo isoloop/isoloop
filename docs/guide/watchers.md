@@ -108,7 +108,8 @@ Isolates in one pool share a worker, and their watches share it too:
 
 - **One view per worker.** The bus sends each view once to the pool's worker, whatever the number of members watching the topic. Each member's `onView` gets only the keys it watches.
 - **Values are always frozen,** with or without `dev`, since the members share one realm: a change one member made would show in the others. A change throws in strict code. What's frozen and what isn't is the same as with `dev` ([read-only values](#watching-in-a-component)).
-- **A slow member is skipped.** A view waits at most 100 ms for each member's `onView` to settle. A member still busy then is skipped, and once it settles it gets one view with every key that changed meanwhile, so the other members keep going.
+- **A member that waits is skipped.** A view waits at most 100 ms for each member's `onView` to settle. A member whose `onView` is still waiting then, for a promise or for a frame, is skipped, so the other members keep going. Once it settles, it gets one view with every key that changed meanwhile.
+- **A member that computes holds up the pool.** The members share one thread, so while an `onView` runs, no other member gets a view, and the 100 ms limit can't interrupt it. Keep heavy work in its own worker ([what members share](pools.md#what-members-share)).
 - **A refused watch** is reported for that member alone.
 
 ## Keys that go away
@@ -140,7 +141,8 @@ Watches take part in [suspension](supervision.md#suspension-and-resume) as subsc
 - **The first `kernel.watch` waits for its code to load.** The page loads the watch code as a chunk of its own the first time it calls `kernel.watch`, so its first watch starts once the chunk has loaded. A page that never calls it doesn't load that code ([bundle size](bundle-size.md)).
 - **Changing a watched value throws in a pool,** and anywhere with the kernel's `dev: true`. Code that changes a value in a worker of its own without `dev` works, and throws once the isolate moves into a pool. Some values can still be changed ([read-only values](#watching-in-a-component)), and in a pool a change to one of those shows in the other members.
 - **Freezing takes time on every view** in a pool, and everywhere with `dev: true`. The more objects a value holds, the longer it takes, and that includes the objects in a `Map` or `Set`.
-- **A slow pool member misses views.** A member that takes more than 100 ms on a view is skipped, so it can get fewer views than in a worker of its own. When it's done, it gets one view with every key that changed meanwhile.
+- **A pool member that waits misses views.** A member whose `onView` waits more than 100 ms on a view, for a promise or for a frame, is skipped, so it can get fewer views than in a worker of its own. When it's done, it gets one view with every key that changed meanwhile.
+- **A pool member that computes slows every member's views.** An `onView` that keeps the thread busy isn't skipped: no other member gets a view until it returns. Keep heavy work in its own worker ([what members share](pools.md#what-members-share)).
 - **A sleeping isolate's topics use memory in the bus worker:** an entry for each retained key of each topic it watched, for as long as it's suspended.
 - **A hidden page's watched components wait.** Their next view waits for a frame, and a hidden page has none. When the page is shown again, they show the newest values. In a pool, the other members don't wait for them.
 - **Watchers are `@experimental`** and may change before 1.0.
