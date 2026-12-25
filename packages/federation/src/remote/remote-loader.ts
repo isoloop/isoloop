@@ -173,7 +173,9 @@ export function createRemoteLoader(o: RemoteLoaderOptions): RemoteLoader {
   ): void => {
     // The remote starts its own runtime, whose name the loader learns only
     // here. More than one new runtime means another remote loaded too: one
-    // that this remote loads, or that an earlier remote loaded meanwhile.
+    // that this remote loads, or that an earlier remote loaded meanwhile. A
+    // remote built without the runtime starts none, so a runtime that another
+    // remote's code starts meanwhile is taken for its own. That's a known limit.
     const [name, ...rest] = [...federation.runtimes()].filter((n) => !runtimes.has(n));
     const sure = alone && rest.length === 0;
     // A copy that is new after this load came with this remote if it was the
@@ -200,8 +202,9 @@ export function createRemoteLoader(o: RemoteLoaderOptions): RemoteLoader {
       const singleton = theirs.some((e) => e.singleton);
       const order = singleton ? compare(mine, others) : undefined;
       // Only the runtime's record says that this remote uses the loader's
-      // copy. When nobody asked for that copy, or it failed to load, no remote
-      // uses it so far: a later `import()` can still take it.
+      // copy. When nobody asked for that copy, no remote uses it so far, and a
+      // later `import()` can still take it. When it failed to load, no remote
+      // got it.
       const uses = !federation.taken().has(pkg)
         ? `it didn't take the loader's copy${order === 'older' ? ', which is older than its own' : ''}`
         : sure && name !== undefined && federation.usersOf(pkg).has(name)

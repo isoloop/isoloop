@@ -4,7 +4,7 @@
  * API changes this file, and the conformance suite says whether it still
  * behaves.
  */
-import { createInstance, type ModuleFederation } from '@module-federation/runtime';
+import { createInstance, getInstance, type ModuleFederation } from '@module-federation/runtime';
 
 /**
  * One module the loader entry provides to the remotes. The loader registers
@@ -20,7 +20,10 @@ export type Provided = {
 export type ScopeEntry = {
   pkg: string;
   version: string;
-  /** The runtime's own object for the copy: the one thing about it that never changes. */
+  /**
+   * The runtime's own object for the copy. The runtime rewrites `from` on it,
+   * so the object is what tells copies apart.
+   */
   copy: object;
   /** Whether its registrant shares it as a singleton. */
   singleton: boolean;
@@ -155,13 +158,13 @@ export function createFederation(provided: Readonly<Record<string, Provided>>): 
       return out;
     },
     runtimes() {
-      // The runtimes' own list, which every one of them adds itself to. It's a
-      // global that isn't in the runtime's types.
-      const realm: unknown = Reflect.get(globalThis, '__FEDERATION__');
-      const list: unknown = isObject(realm) ? Reflect.get(realm, '__INSTANCES__') : undefined;
+      // The runtimes' own list, which every one of them adds itself to, read
+      // through the runtime's `getInstance`.
       const out = new Set<string>();
-      for (const one of Array.isArray(list) ? list : [])
-        if (isObject(one)) out.add(String(Reflect.get(one, 'name')));
+      getInstance((one) => {
+        out.add(one.name);
+        return false;
+      });
       return out;
     },
     entered: (entry) => entered.has(entry),

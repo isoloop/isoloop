@@ -102,15 +102,15 @@
         },
         {
           "path": "packages/federation/src/remote/remote-loader.ts",
-          "line": 216,
-          "end_line": 253,
+          "line": 219,
+          "end_line": 256,
           "label": "load: errors name remote, expose, entry",
           "anchor": "async load(id) {"
         },
         {
           "path": "packages/federation/src/remote/remote-loader.ts",
           "line": 168,
-          "end_line": 212,
+          "end_line": 215,
           "label": "what it prints, once per module",
           "anchor": "const tell = ("
         }
@@ -124,23 +124,23 @@
       "sources": [
         {
           "path": "packages/federation/src/remote/federation.ts",
-          "line": 96,
-          "end_line": 105,
+          "line": 99,
+          "end_line": 108,
           "label": "the instance, shared modules loaded-first",
           "anchor": "shareStrategy: 'loaded-first',",
           "anchor_offset": 9
         },
         {
           "path": "packages/federation/src/remote/federation.ts",
-          "line": 112,
-          "end_line": 116,
+          "line": 115,
+          "end_line": 119,
           "label": "imports the entry, checks init and get",
           "anchor": "async loadEntry({ remoteInfo }) {"
         },
         {
           "path": "packages/federation/src/remote/federation.ts",
-          "line": 131,
-          "end_line": 134,
+          "line": 134,
+          "end_line": 137,
           "label": "loadRemote: init, then get",
           "anchor": "const mod = await mf.loadRemote<unknown>(`${remote}/${expose}`);"
         }

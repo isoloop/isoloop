@@ -3,8 +3,8 @@
 // keeps its messages where an isolate can show them. `#probe=<version>` in its
 // URL sets the version it gives the probe (default 1.0.0, the remotes' own),
 // and `&sub=<version>` the one for the probe's subpath (default: the probe's).
-// `&gone` makes the loader's import of the probe fail, as a chunk that's gone after
-// a deploy does.
+// `&gone` makes the loader's first import of the probe fail, as a network error
+// does.
 import * as probe from 'iso-fixture-probe';
 import * as nover from 'iso-fixture-probe/nover';
 import * as sub from 'iso-fixture-probe/sub';
@@ -18,14 +18,17 @@ Reflect.set(globalThis, Symbol.for('isoloop.test.warnings'), warnings);
 const hash = new URL(import.meta.url).hash;
 const version = hash.match(/probe=([^&]+)/)?.[1] ?? '1.0.0';
 const subVersion = hash.match(/sub=([^&]+)/)?.[1] ?? version;
-const gone = hash.includes('gone');
+let gone = hash.includes('gone');
 
 const loader: MfLoader = defineMfLoader({
   shared: {
     'iso-fixture-probe': {
       version,
-      import: () =>
-        gone ? Promise.reject(new Error('the chunk is gone')) : Promise.resolve(probe),
+      import: () => {
+        if (!gone) return Promise.resolve(probe);
+        gone = false;
+        return Promise.reject(new Error("the loader's copy failed to load"));
+      },
     },
     // Its package.json has no version, so the loader gives one no build records.
     'iso-fixture-probe/nover': { version: '9.9.9', import: () => Promise.resolve(nover) },
