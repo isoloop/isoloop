@@ -99,12 +99,15 @@ it('reads a list whose copies have no share config', async () => {
 });
 
 // The loader's own runtimes are `isoloop-mf-<n>`.
-it('names a build whose name only starts like a loader', async () => {
-  join({ name: 'isoloop-mf-panel', options: { shared: { x: [{ version: '2.0.0' }] } } });
-  expect(await said(x)).toEqual([
-    'mf: the loader provides "x" 1.0.0, but "isoloop-mf-panel" shares 2.0.0',
-  ]);
-});
+it.each(['isoloop-mf-panel', 'isoloop-mf-1-panel', 'my-isoloop-mf-1'])(
+  'names a build called %s, which only looks like a loader',
+  async (name) => {
+    join({ name, options: { shared: { x: [{ version: '2.0.0' }] } } });
+    expect(await said(x)).toEqual([
+      `mf: the loader provides "x" 1.0.0, but "${name}" shares 2.0.0`,
+    ]);
+  },
+);
 
 it.each([
   ['no name', {}],
@@ -132,6 +135,19 @@ it('says "a remote" for a copy that no list has, or whose list it cannot read', 
   } finally {
     Reflect.set(one, 'options', options);
   }
+});
+
+it('says "a remote" for a copy in a share scope of another name', async () => {
+  // The runtime hands a container its map of share scopes with the options.
+  const entry = `data:text/javascript,${encodeURIComponent(`
+    export const init = (scope, _, { shareScopeMap }) => {
+      shareScopeMap.other = { x: { '2.0.0': { version: '2.0.0' } } };
+    };
+    export const get = () => () => ({ default: {} });
+  `)}`;
+  expect(await said(x, 'x', entry)).toEqual([
+    'mf: the loader provides "x" 1.0.0, but a remote shares 2.0.0',
+  ]);
 });
 
 it('loads when a container left something odd in the share scope', async () => {
