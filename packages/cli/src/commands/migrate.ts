@@ -44,7 +44,7 @@ export function migrateCommand(steps: readonly Step[]): Command {
       'Starts from the installed @isoloop/* version (or --from) and runs each step up to [version], by default the newest this CLI knows.',
       `Reads the ${EXTENSIONS.join(', ')} files under the working directory (or --dir), outside node_modules and dot-folders.`,
       'Prints the changes as a diff and writes nothing, unless --write is given.',
-      `Code it can't rewrite safely gets a "${FLAG_PREFIX}" comment above it, listed at the end.`,
+      `Code it finds but can't rewrite safely gets a "${FLAG_PREFIX}" comment above it, listed at the end.`,
       'Run it before you upgrade, or pass --from with the version you upgraded from.',
       "Exits 1 when a file doesn't parse; that file is left as it is.",
     ].join(' '),

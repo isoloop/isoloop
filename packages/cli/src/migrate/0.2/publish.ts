@@ -12,12 +12,12 @@
  * Which calls are Isoloop's: a `.publish(…)` whose receiver is named `bus`
  * or `kernel`, as a variable or as the last member of a chain (`ctx.bus`,
  * `bus`, `this.kernel`, `this.#kernel`, `kernel`…), or is a variable the
- * file sets from `createKernel(…)`. A receiver the file sets to `new …(…)`,
- * as a variable or a class field, is another library's and left alone. Any
- * other receiver (`this.#k`, a parameter, an import) can't be told apart,
- * so a call on it that would be rewritten is flagged instead. A call whose
- * topic is a string or template literal isn't Isoloop's (a topic is a
- * `TopicRef`), and neither is a call on a receiver it can't name whose
+ * file declares with `createKernel(…)`. A receiver the file declares as
+ * `new …(…)`, as a variable or a class field, is another library's and left
+ * alone. Any other receiver (`this.#k`, a parameter, an import) can't be
+ * told apart, so a call on it that would be rewritten is flagged instead. A
+ * call whose topic is a string or template literal isn't Isoloop's (a topic
+ * is a `TopicRef`), and neither is a call on a receiver it can't name whose
  * record has fields besides `value` and `key`, which a 0.1 record can't
  * have: both are left alone (#551).
  *
@@ -40,13 +40,14 @@
  * removed object's comments are kept: the key's go into the options, the
  * value's beside the value, and any after the last field above the call; a
  * conditional with a comment in a branch is flagged. It flags, without
- * rewriting: a second argument that spreads (`{ ...rec }`), an object with
- * `value` and other fields, a variable the file sets to an object with
- * `value`, a value that is itself such an object, a conditional (or `??`,
- * `||`, `&&`) with such a branch that it can't rewrite, and spread
- * arguments. Everything else is left alone, since a 0.2 call
- * `publish(t, v)` looks the same as a 0.1 call that passes its record in a
- * variable; TypeScript and the topic's schema report those.
+ * rewriting: an object literal with `value` and a spread or other fields, a
+ * variable the file declares as an object literal with `value`, a value that
+ * is itself such an object, a conditional (or `??`, `||`, `&&`) with such a
+ * branch that it can't rewrite, and spread arguments. Everything else is
+ * left alone: a 0.2 call `publish(t, v)` looks the same as a 0.1 call that
+ * passes its record in a variable, and a call not written `.publish(…)` or
+ * `.publish?.(…)` isn't found. The guide says which of those TypeScript and
+ * the topic's schema report.
  */
 import type { Edit, Flag } from '../edit';
 import { child, children, type Node, type SourceFile, walk } from '../parser';
