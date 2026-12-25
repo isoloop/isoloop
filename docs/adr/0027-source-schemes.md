@@ -56,7 +56,7 @@ Rules: `source.load-failure`
 ### 5. `@isoloop/federation` provides the `mf` scheme
 
 - **On the host:** `mfSource({ loader, remotes })` returns the scheme's config: the loader module's URL and `remotes`, each with its `entry` URL. Under `@isoloop/vite`, `import mfLoader from './mf-loader?isolate'` gives the loader module's URL; with another bundler, the app passes it.
-- **In the worker:** the app writes its own loader entry with `defineMfLoader({ shared })`, giving the shared modules (`react: () => import('react')`, and so on), and its bundler builds it as a worker module. The package's docs list what a React isolate needs (`react`, `react-dom`, `react-dom/client`, `react/jsx-runtime`) and what a Preact one needs. A shared module the loader doesn't provide comes from the first remote that has it, with a dev warning naming the module and the remote.
+- **In the worker:** the app writes its own loader entry with `defineMfLoader({ shared })`, giving the shared modules (`react: () => import('react')`, and so on), and its bundler builds it as a worker module. The package's docs list what a React isolate needs (`react`, `react-dom`, `react-dom/client`, `react/jsx-runtime`) and what a Preact one needs. A shared module the loader doesn't provide comes from the first remote that has it, with a dev warning naming the module and the remote. Amended 2026-12-25: it comes from a remote that has it, not always the first ([point 15](#15-amended-2026-12-25-load-order-and-what-the-messages-claim)).
 - **`src`:** `mf:<remote>/<expose>`, for example `mf:editor/Editor.isolate`.
 
 Rules: `source.mf-package`, `source.mf-shared-in-loader`
