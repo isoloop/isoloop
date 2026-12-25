@@ -8,7 +8,8 @@
 #   unless the PR is labelled `release-1.0` (on 0.x a breaking change is a
 #   minor);
 # - a changeset whose summary starts with `breaking:` fails unless the PR adds
-#   codemod fixtures under packages/cli/src/migrate/<version>/fixtures/
+#   codemod fixtures under packages/cli/src/migrate/<version>/fixtures/, or is
+#   labelled `codemod-shipped` and names an earlier release's codemod
 #   (ADR 0019, decision 10);
 # - `changeset status` is skipped for an internal-only change (tests, CI,
 #   refactors that leave the published .d.ts alone), labelled `no-changeset`,
