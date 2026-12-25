@@ -8,6 +8,7 @@ import { beforeAll, describe, expect, inject, it } from 'vitest';
 import { createRemoteLoader, type RemoteLoader, type SharedModules } from '../loader';
 
 const fake = new URL('../__fixtures__/fake-remote.ts', import.meta.url).href;
+const plain = new URL('../__fixtures__/plain-remote.ts', import.meta.url).href;
 // Built, and served from their own origin, by the project's global setup.
 const built = (name: string) => `${inject('remotes')}${name}/remoteEntry.js`;
 
@@ -151,6 +152,20 @@ describe('createRemoteLoader', () => {
     expect(about[0]).toContain(
       'mf: a remote brought "iso-fixture-probe" 3.0.0, and the loader provides 9.9.9;',
     );
+  });
+
+  it("can't tell which copy a remote that isn't recorded as a user has, after another load", async () => {
+    const warnings: string[] = [];
+    const loader = createRemoteLoader({
+      remotes: { fake: { entry: fresh(fake) }, plain: { entry: fresh(plain) } },
+      shared,
+      warn: (m) => warnings.push(m),
+    });
+    await loader.load('fake/Hello.isolate');
+    await loader.load('plain/Hello.isolate');
+    expect(warnings.filter((m) => m.includes('"iso-fixture-probe"'))).toEqual([
+      `mf: remote "plain" brought "iso-fixture-probe" 0.1.0, and the loader provides 1.0.0; the loader can't tell which copy it uses, because another load may have taken the loader's 1.0.0`,
+    ]);
   });
 
   it.each(['', 'nope', '/x', 'x/'])('refuses the id %j', async (id) => {

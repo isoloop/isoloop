@@ -42,6 +42,8 @@ const rsbuildExposes = {
   './Styled.isolate': './styled-both.ts',
   './Inline.isolate': './inline.ts',
 };
+// Exposes an isolate that imports the probe late.
+const lateExposes = { ...exposes, './Late.isolate': './late.ts' };
 /** What a remote's build shares: the probe, and two of its subpaths. */
 type Sharing = { singleton: boolean; version?: string };
 
@@ -234,7 +236,7 @@ export default async function setup(project: TestProject): Promise<() => Promise
   await viteRemote('viteNs', sharings.plain);
   await rsbuildRemote('rsbuildNs', true, sharings.plain);
   await viteRemote('viteVersion', sharings.versioned);
-  await rsbuildRemote('rsbuildVersion', true, sharings.versioned);
+  await rsbuildRemote('rsbuildVersion', true, sharings.versioned, lateExposes);
   await rsbuildRemote('rsbuildVar', false);
   const server = await serve();
   project.provide('remotes', server.url);

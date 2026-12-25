@@ -204,8 +204,7 @@ In a [pool](pools.md), or with `createRemoteLoader`, a later remote in the same 
 
 - **The loader's copy is loaded.** A later singleton remote uses it, even when its own is newer.
 - **A singleton remote's own copy is loaded.** A later singleton remote uses that copy, even when the loader's is equal to or newer than its own. The exception is an Rsbuild remote after a Vite one: when its own copy is newer than the Vite remote's, it uses its own.
-- **A later remote that isn't a singleton.** Built with Vite, it uses the loaded copy in both cases, even outside its range. Built with Rsbuild, it goes by its range, as in the table.
-- **In other cases there's no simple rule.** After a remote that doesn't share the module as a singleton kept its own copy, the versions and the bundlers decide. When two remotes load at the same moment, the result can vary between runs.
+- **In other cases there's no simple rule.** The versions and the bundlers decide for a remote that doesn't share the module as a singleton, and for any remote that loads after such a remote kept its own copy. When two remotes load at the same moment, the result can vary between runs.
 
 So a remote can run on an older version than it was built with, or on another remote's copy, and the order your isolates start in can change which.
 
@@ -231,7 +230,7 @@ The loader prints a message with `console.warn`, once per module in each worker.
   - Any other remote that didn't take it: `it didn't take the loader's copy`.
   - Another load may have taken the loader's copy, because it came earlier or ran at the same moment: `the loader can't tell which copy it uses, because another load may have taken the loader's 10.30.0`.
 
-  A remote that didn't take the loader's copy uses its own or one that another remote loaded. If the code it loaded doesn't import the module, it uses none.
+  A remote that didn't take the loader's copy uses its own or one that another remote loaded. If the code it has loaded doesn't import the module, it uses none yet: a later `import()` can still take the loader's.
 
   Bring the two versions in step.
 

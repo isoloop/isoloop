@@ -10,6 +10,7 @@ import { mfSource } from '../index';
 const bootstrap = `${new URL('../../../runtime/src/bootstrap.ts', import.meta.url).href}?worker_file&type=module`;
 const loader = new URL('../__fixtures__/mf-loader.ts', import.meta.url).href;
 const fake = new URL('../__fixtures__/fake-remote.ts', import.meta.url).href;
+const plain = new URL('../__fixtures__/plain-remote.ts', import.meta.url).href;
 // Built, and served from their own origin, by the project's global setup.
 const built = (name: string) => `${inject('remotes')}${name}/remoteEntry.js`;
 
@@ -29,6 +30,7 @@ function kernel(loaderUrl = loader): Kernel {
         loader: loaderUrl,
         remotes: {
           fake: { entry: fake },
+          plain: { entry: plain },
           vite: { entry: built('vite') },
           rsbuild: { entry: built('rsbuild') },
           viteNs: { entry: built('viteNs') },
@@ -444,6 +446,28 @@ describe('isolates from Module Federation remotes', () => {
     );
   });
 
+  it("says a remote didn't take the loader's copy, though its later import can", async () => {
+    const { spawn, shown, text, warnings } = visual(kernel(`${loader}#probe=4.0.0`));
+    spawn('A', 'mf:rsbuildVersion/Late.isolate', 'p');
+    await until(() => shown('A', 'late') !== undefined);
+    spawn('B', 'mf:rsbuildVersion/Hello.isolate', 'p');
+    await until(() => text('B') !== undefined);
+    expect(shown('A', 'late')).toBe('loader');
+    // Printed when `Late.isolate` had loaded, before it imported the probe.
+    expect(warnings('B')).toBe(
+      `mf: remote "rsbuildVersion" brought "iso-fixture-probe" 3.0.0, and the loader provides 4.0.0; ${KEPT}`,
+    );
+  });
+
+  it("says a remote uses the loader's copy when no other load can have taken it", async () => {
+    const { spawn, warnings } = visual(kernel(`${loader}#probe=2.0.0`));
+    spawn('A', 'mf:plain/Hello.isolate');
+    await until(() => warnings('A') !== undefined);
+    expect(warnings('A')).toBe(
+      `mf: remote "plain" brought "iso-fixture-probe" 0.1.0, and the loader provides 2.0.0; ${NEWER('2.0.0')}`,
+    );
+  });
+
   // Two remotes in one pool, one after the other. The `Version` remotes bring
   // 3.0.0 and the others 1.0.0. `first` is the first remote's own copy. The
   // remotes' runtimes choose, so a bump that changes a row fails here, and the
@@ -468,9 +492,12 @@ describe('isolates from Module Federation remotes', () => {
     ['0.9.0', 'rsbuild', 'rsbuildVersion', 'first'],
     ['0.9.0', 'rsbuild', 'viteVersion', 'first'],
     ['0.9.0', 'vite', 'rsbuildVersion', 'own'],
-    // Not a singleton: Vite uses the loaded copy, Rsbuild goes by its range.
+    // Not a singleton: its range, the versions and both bundlers decide.
     ['2.0.0', 'vite', 'viteNs', 'loader'],
     ['2.0.0', 'viteVersion', 'viteNs', 'first'],
+    ['2.0.0', 'rsbuild', 'viteNs', 'own'],
+    ['2.0.0', 'rsbuildVersion', 'viteNs', 'own'],
+    ['1.0.0', 'rsbuildVersion', 'viteNs', 'loader'],
     ['2.0.0', 'vite', 'rsbuildNs', 'own'],
     ['2.0.0', 'rsbuildVersion', 'rsbuildNs', 'own'],
     // After one that isn't a singleton kept its own, versions decide.
@@ -535,7 +562,7 @@ describe('isolates from Module Federation remotes', () => {
       `could not load ./Nope from remote "vite" (${built('vite')})`,
     );
     expect(await crashOf('mf:nobody/X')).toContain(
-      'no remote named "nobody" (known: fake, vite, rsbuild, viteNs, rsbuildNs, viteVersion, rsbuildVersion, legacy)',
+      'no remote named "nobody" (known: fake, plain, vite, rsbuild, viteNs, rsbuildNs, viteVersion, rsbuildVersion, legacy)',
     );
   });
 });

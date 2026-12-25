@@ -45,6 +45,12 @@ export type Federation = {
   scope(): ScopeEntry[];
   /** The provided modules a remote has taken the loader's copy of. */
   taken(): ReadonlySet<string>;
+  /**
+   * The build names of the remotes that the runtime recorded as using the
+   * loader's copy of `pkg`. A remote's own runtime writes it, once it has the
+   * copy, so a remote built without one is never listed.
+   */
+  usersOf(pkg: string): ReadonlySet<string>;
 };
 
 let instances = 0;
@@ -126,6 +132,16 @@ export function createFederation(provided: Readonly<Record<string, Provided>>): 
       return out;
     },
     taken: () => taken,
+    usersOf(pkg) {
+      const get = shared[pkg]?.get;
+      const out = new Set<string>();
+      if (get === undefined) return out;
+      for (const scope of Object.values(mf.shareScopeMap)) {
+        for (const s of Object.values(scope[pkg] ?? {}))
+          if (s.get === get) for (const user of s.useIn ?? []) out.add(user);
+      }
+      return out;
+    },
   };
 }
 

@@ -112,6 +112,9 @@ function key(e: ScopeEntry): string {
   return `${e.pkg}\u0000${e.version}\u0000${e.from}`;
 }
 
+/** Loads started in this realm, by any loader: they share the copies. */
+let started = 0;
+
 /**
  * A loader for Module Federation remotes over `@module-federation/runtime`,
  * with one federation instance. `defineMfLoader` makes one per worker; use
@@ -189,24 +192,27 @@ export function createRemoteLoader(o: RemoteLoaderOptions): RemoteLoader {
         );
         continue;
       }
-      const others = [
-        ...new Set(added.filter((e) => e.pkg === pkg && e.version !== mine).map((e) => e.version)),
-      ];
+      const theirs = added.filter((e) => e.pkg === pkg && e.version !== mine);
+      const others = [...new Set(theirs.map((e) => e.version))];
       if (others.length === 0) continue;
       told.add(pkg);
-      // All the loader sees is whether the runtime asked for its copy, which
-      // happens once per instance. So when an earlier or overlapping load may
-      // have asked, it can't tell which copy this remote got. When nobody
-      // asked, the remote uses its own copy, one another remote loaded, or
-      // none, if the exposed module doesn't import it.
+      // The runtime asks for the loader's copy once per instance, and doesn't
+      // say for whom: it can be for an earlier remote whose lazy `import()`
+      // ran during this load. So the loader says this remote uses its copy
+      // only when no other load ever started in this worker, or when the
+      // remote's runtime recorded it as a user. When nobody has asked, the
+      // remote uses its own copy, one another remote loaded, or none yet: a
+      // later `import()` can still take the loader's.
       const brought = `mf: ${from} brought "${pkg}" ${others.join(', ')}, and the loader provides ${mine};`;
       // The range claim is the singleton case's: a remote that doesn't share
       // it as a singleton is judged by the runtime on version and range.
-      const singleton = added.some((e) => e.pkg === pkg && e.version !== mine && e.singleton);
+      const singleton = theirs.some((e) => e.singleton);
       const order = singleton ? compare(mine, others) : undefined;
+      const users = federation.usersOf(pkg);
+      const itsOwn = started === 1 || theirs.every((e) => users.has(e.from));
       const uses = !federation.taken().has(pkg)
         ? `it didn't take the loader's copy${order === 'older' ? ', which is older than its own' : ''}`
-        : takenBefore.has(pkg) || overlapped
+        : takenBefore.has(pkg) || overlapped || !itsOwn
           ? `the loader can't tell which copy it uses, because another load may have taken the loader's ${mine}`
           : `it uses the loader's ${mine}${order === 'newer' ? ', which is newer than its own, whatever range its build asks for' : ''}`;
       warn(`${brought} ${uses}`);
@@ -224,6 +230,7 @@ export function createRemoteLoader(o: RemoteLoaderOptions): RemoteLoader {
         const known = [...entries.keys()].join(', ') || 'none';
         throw new Error(`mf: no remote named "${remote}" (known: ${known})`);
       }
+      started++;
       const before = new Set(federation.scope().map(key));
       const takenBefore = new Set(federation.taken());
       const me = { overlapped: active.size > 0 };
