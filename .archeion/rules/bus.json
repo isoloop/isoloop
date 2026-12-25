@@ -682,10 +682,10 @@
   },
   {
     "id": "bus.respond-from-latest",
-    "statement": "A respond connection subscribes from `latest`, so a request appended before its subscription is in place isn't delivered to it.",
+    "statement": "A respond connection subscribes from `latest`, so a request appended before its subscription is in place isn't delivered to it. The exception is a topic that is still seeding: a respond connection whose subscribe arrives before the seed ends gets the requests that waited for the seed.",
     "status": "decided",
     "experimental": true,
-    "related": ["bus.respond-bound-first", "bus.respond-first-commit-gap"],
+    "related": ["bus.respond-bound-first", "bus.respond-first-commit-gap", "con.seed"],
     "target": "0.3.0",
     "keywords": ["replay", "requests"],
     "code": ["packages/host/src/bus/controller.ts"],
@@ -701,6 +701,13 @@
         "date": "2026-12-09",
         "ref": "#678",
         "why": "M9 Large-file editor, row L6: `kernel.respond`."
+      },
+      {
+        "type": "clarified",
+        "date": "2026-12-25",
+        "ref": "adr/0030#10-reading-from-latest-and-the-gap-before-the-first-commit",
+        "why": "Reading from `earliest` would hand answered and expired requests to the handler again. On a seeding topic, `latest` starts where the copied records end, so the responder gets the requests that waited with it (#767).",
+        "prev": "A respond connection subscribes from `latest`, so a request appended before its subscription is in place isn't delivered to it."
       }
     ]
   },

@@ -637,7 +637,7 @@ Topics, publishing, subscribing, requests and how records reach a reader. Prefix
 | `bus.respond-old-replies-dropped` | The host drops a respond handler's reply to a request delivered by a bus that has since died, and never sends it to the new bus. |  | decided, experimental | target `0.3.0` |
 | `bus.respond-idempotent` | A `kernel.respond` handler may run twice for one request after a bus restart, so it must be idempotent by `id` and treat a run still in progress as taken. |  | decided, experimental | target `0.3.0` |
 | `bus.respond-signal` | A `kernel.respond` handler's `signal` aborts on `kernel.destroy()` and when the bus that delivered the request dies, and on nothing else. |  | decided, experimental | target `0.3.0` |
-| `bus.respond-from-latest` | A respond connection subscribes from `latest`, so a request appended before its subscription is in place isn't delivered to it. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-from-latest` | A respond connection subscribes from `latest`, so a request appended before its subscription is in place isn't delivered to it. The exception is a topic that is still seeding: a respond connection whose subscribe arrives before the seed ends gets the requests that waited for the seed. |  | decided, experimental | target `0.3.0` |
 | `bus.respond-first-commit-gap` | On a persistent requestable topic, if the bus dies before a respond connection's first commit reaches it, the requests already in the log aren't delivered to it again on the new bus. |  | decided, experimental | target `0.3.0` |
 | `bus.respond-host-requests-wait` | The host holds its own `kernel.request` calls on a topic from `kernel.respond` until the bus answers the responder's subscribe, whether it succeeded or failed, or until the responder's `off()`. Then it sends them, in the order they were made. Calls queued while no bus worker is up and calls re-sent after the bus died wait the same way on the new bus. A held request's timeout runs from its call. Isolates' requests aren't held. |  | decided, experimental | target `0.3.0` |
 | `bus.reserved-ids` | Isolate ids that start with `isoloop:` belong to the kernel, and `spawn` rejects them. |  | active | since `0.1.0` |
@@ -971,13 +971,14 @@ History:
 ### `bus.respond-from-latest`
 
 - **Code:** `packages/host/src/bus/controller.ts`
-- **Related:** `bus.respond-bound-first`, `bus.respond-first-commit-gap`
-- **Why:** Reading from `earliest` would hand answered and expired requests to the handler again; calling `respond` before spawning isolates that request avoids the gap.
+- **Related:** `bus.respond-bound-first`, `bus.respond-first-commit-gap`, `con.seed`
+- **Why:** Reading from `earliest` would hand answered and expired requests to the handler again. On a seeding topic, `latest` starts where the copied records end, so the responder gets the requests that waited with it (#767).
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 10. Reading from latest, and the gap before the first commit](../../docs/adr/0030-kernel-respond.md#10-reading-from-latest-and-the-gap-before-the-first-commit) · Reading from `earliest` would hand answered and expired requests to the handler again; calling `respond` before spawning isolates that request avoids the gap.
 - 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
+- 2026-12-25 · clarified · [ADR 0030 · 10. Reading from latest, and the gap before the first commit](../../docs/adr/0030-kernel-respond.md#10-reading-from-latest-and-the-gap-before-the-first-commit) · Reading from `earliest` would hand answered and expired requests to the handler again. On a seeding topic, `latest` starts where the copied records end, so the responder gets the requests that waited with it (#767). Before: A respond connection subscribes from `latest`, so a request appended before its subscription is in place isn't delivered to it.
 
 ### `bus.respond-first-commit-gap`
 
