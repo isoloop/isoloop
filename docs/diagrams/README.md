@@ -30,7 +30,7 @@ Each page takes `?theme=light|dark`, which wins over the viewer's saved choice a
 - **Sources:** citations follow main. Each one carries `anchor`, the text of its first cited line that occurs once in its file (`anchor_offset` lines into the range when that isn't its first line), and the test fails when that text isn't on its line.
   - **After moving or editing cited code,** run `node docs/diagrams/anchors.ts --fix`. It finds each citation again: a moved file by its name in the same package (ADR 0021 keeps file names on a move), then the anchor's one line in it.
   - **A citation it can't find needs a person:** the cited code changed, so the diagram may need redrawing.
-- **Export's fonts:** each page has the `archify-fonts` element, and its script fills it with the fonts the page links. Without it, Export gives no file.
+- **Export's fonts:** each page has the `archify-fonts` element, and its script fills it with the fonts the page links. Without the element, Export gives no file; with it left empty, the file has no fonts inside.
 - **Colours:** no shape is coloured by a `style` attribute, which `style-src 'self'` refuses.
 
 It doesn't check layout, wording or arrows. When the code changes what a diagram shows, redraw it.
@@ -55,4 +55,4 @@ Archify isn't part of this repo's toolchain. To re-render after editing a JSON:
 
 Archify also writes per-node `style="--step:N"` attributes (the reveal animation's order) and embeds its fonts as `data:` URLs. Under `style-src 'self'` the animation plays without its stagger; under a `font-src` without `data:` the text falls back to system fonts. The diagrams read correctly either way.
 
-**Export:** SVG works under `default-src 'self'`. For PNG, JPEG, WebP, WebM and the share cards, the viewer first loads the drawing as a `blob:` image, so they also need `img-src 'self' blob:`. Without it, the page shows an error and gives no file.
+**Export:** SVG works under `default-src 'self'`. For PNG, JPEG, WebP, WebM and the share cards, the viewer first loads the drawing as a `blob:` image, so they also need `img-src 'self' blob:`. Without it, the page shows "Export failed" and gives no file. With it, PNG and JPEG give a file in Chromium, Firefox and WebKit, and WebP in Chromium and WebKit but not in Firefox. WebM and the share cards weren't tried with it.
