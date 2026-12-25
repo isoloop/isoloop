@@ -2,7 +2,7 @@
 
 How the Isoloop runtime is put together, for a developer evaluating it. Each diagram is an [Archify](https://github.com/tt-a1i/archify) candidate (`<name>.json`) and its rendered page (`<name>.html`). Both are committed, so nothing here needs Archify to build or view. The site (`isoloop/web`, ADR 0002, decision 6) fetches this folder at a sha on `main` and shows diagrams 1 to 8 on its "how it works" page.
 
-Each page was rendered at the commit in its JSON's `meta.repository.revision`, and its cited sources link to the code there: `f825ffb` for the first seven, `9c9b968` for `rendering`, and `452715e` for `mf-load`. The JSON's citations follow main (below), so their lines can differ from what a page links to until it's rendered again.
+Each page was rendered at the commit in its JSON's `meta.repository.revision`, and its cited sources link to the code there: `1b721ee` for `runtime-topology`, `placement`, `rendering` and `bus-crash-reattach`, `8ad7ec5` for `bus-publish`, `eaaa863` for `isolate-lifecycle` and `restart-own-worker`, `f825ffb` for `restart-pool`, and `452715e` for `mf-load`. The JSON's citations follow main (below), so their lines can differ from what a page links to until it's rendered again.
 
 | Order | File | What it shows |
 | --- | --- | --- |

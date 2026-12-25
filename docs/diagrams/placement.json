@@ -209,7 +209,7 @@
       "variant": "emphasis"
     },
     { "id": "port-own", "from": "own-c", "to": "bus", "label": "3 bus ports" },
-    { "id": "port-pool", "from": "pool-c", "to": "bus", "label": "still 3 bus ports" }
+    { "id": "port-pool", "from": "pool-c", "to": "bus", "label": "still a port per member" }
   ],
   "cards": [
     {
