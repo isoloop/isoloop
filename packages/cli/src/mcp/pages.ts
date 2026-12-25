@@ -17,6 +17,12 @@ import { listenWs, type WsServer } from './websocket';
 /** A page that sends no `hello` within this long is closed. */
 const HELLO_WAIT_MS = 5_000;
 
+/** How much of a refused page's URL the log shows. */
+const LOGGED_URL_CHARS = 200;
+
+/** A URL for the log: without control characters, and cut to `LOGGED_URL_CHARS`. */
+const loggedUrl = (url: string): string => url.replace(/\p{Cc}/gu, '').slice(0, LOGGED_URL_CHARS);
+
 export type PagesOptions = {
   readonly port: number;
   readonly token: string;
@@ -97,7 +103,7 @@ export function listenForPages(o: PagesOptions): Promise<WsServer> {
             return;
           }
           if (!tokenMatches(o.token, m.p.token)) {
-            o.log(`refused a page at ${m.p.url}: wrong token`);
+            o.log(`refused a page at ${loggedUrl(m.p.url)}: wrong token`);
             c.close(DEV_MCP_CLOSE.badToken, 'wrong token');
             return;
           }
