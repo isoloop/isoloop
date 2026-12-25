@@ -42,7 +42,7 @@ const codeOf = (fn: () => unknown): string | undefined => {
 };
 
 describe('init', () => {
-  it('carries KernelConfig.dev, for the runtime deprecation warnings (ADR 0012)', async () => {
+  it('carries KernelConfig.dev, for the runtime to freeze watched values (ADR 0023)', async () => {
     const post = vi.spyOn(Worker.prototype, 'postMessage');
     const inits = (): unknown[] =>
       post.mock.calls
