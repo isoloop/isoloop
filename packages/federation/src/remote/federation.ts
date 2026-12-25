@@ -48,8 +48,6 @@ export type Federation = {
 let instances = 0;
 /** A loader's instance, also one that another bundled copy of this package made. */
 const LOADER = /^isoloop-mf-\d+$/;
-/** Every instance in this realm: the runtime shares copies between them. */
-const all = new Set<ModuleFederation>();
 
 /** A federation instance over `@module-federation/runtime`. */
 export function createFederation(provided: Readonly<Record<string, Provided>>): Federation {
@@ -98,7 +96,6 @@ export function createFederation(provided: Readonly<Record<string, Provided>>): 
       },
     ],
   });
-  all.add(mf);
   const names = new Set<string>();
 
   return {
@@ -126,14 +123,14 @@ export function createFederation(provided: Readonly<Record<string, Provided>>): 
               // A loader provides its modules, and `import: false` brings no copy.
               if (LOADER.test(one.name) || Reflect.get(Object(shareConfig), 'import') === false)
                 continue;
-              out.push({ pkg, version, by: one.name });
+              out.push({ pkg, version, by: typeof one.name === 'string' ? one.name : undefined });
             }
           }
         });
         return false;
       });
       quietly(() => {
-        for (const scope of [...all].flatMap((m) => Object.values(m.shareScopeMap))) {
+        for (const scope of Object.values(mf.shareScopeMap)) {
           for (const [pkg, versions] of Object.entries(scope)) {
             for (const version of Object.keys(versions))
               if (!listed.has(`${pkg}@${version}`)) out.push({ pkg, version, by: undefined });

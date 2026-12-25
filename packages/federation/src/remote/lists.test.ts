@@ -106,8 +106,13 @@ it('names a build whose name only starts like a loader', async () => {
   ]);
 });
 
-it('says "a remote" for a list without a name', async () => {
-  join({ options: { shared: { x: [{ version: '2.0.0' }] } } });
+it.each([
+  ['no name', {}],
+  ['null for a name', { name: null }],
+  // `JSON.stringify` throws on it.
+  ['a bigint for a name', { name: 1n }],
+])('says "a remote" for a list with %s', async (_, one) => {
+  join({ ...one, options: { shared: { x: [{ version: '2.0.0' }] } } });
   expect(await said(x)).toEqual(['mf: the loader provides "x" 1.0.0, but a remote shares 2.0.0']);
 });
 
