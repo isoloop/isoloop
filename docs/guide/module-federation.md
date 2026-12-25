@@ -186,7 +186,9 @@ A Preact isolate needs `preact`, `preact/hooks` and `preact/jsx-runtime`, as in 
 
 ### Which copy a remote uses
 
-The remote's own share config decides whether it takes the loader's copy of a module. While no copy of the module is loaded in the worker, the versions decide:
+Keep one exact version of each shared module in the shell and in every remote, so they all use the loader's copy. The messages below tell you when a version has drifted.
+
+When versions differ, the remote's own share config decides whether it takes the loader's copy. For the first remote loaded in a worker, the versions decide:
 
 | The remote shares it | The loader's version | The remote uses |
 | --- | --- | --- |
@@ -198,22 +200,19 @@ The remote's own share config decides whether it takes the loader's copy of a mo
 
 #### When a copy is already loaded
 
-In a [pool](pools.md), or with `createRemoteLoader`, remotes that share a worker can also get a copy that's already loaded there:
+In a [pool](pools.md), or with `createRemoteLoader`, a later remote in the same worker can get a copy that's already loaded there:
 
 - **The loader's copy is loaded.** A later singleton remote uses it, even when its own is newer. So does a Vite remote that doesn't share the module as a singleton. An Rsbuild one goes by its range, as in the table.
 - **A singleton remote's own copy is loaded.** A later singleton remote uses that copy, even when the loader's is equal to or newer than its own. The exception is an Rsbuild remote after a Vite one: when its own copy is newer than the Vite remote's, it uses its own.
-- **A remote that doesn't share the module as a singleton kept its own copy.** Which copy a later remote uses depends on the versions and the bundlers.
-- **Two remotes load at the same moment.** Which copy they use can vary between runs.
+- **In other cases there's no simple rule.** After a remote that doesn't share the module as a singleton kept its own copy, the versions and the bundlers decide. When two remotes load at the same moment, the result can vary between runs.
 
 So a remote can run on an older version than it was built with, or on another remote's copy, and the order your isolates start in can change which.
-
-Keep one exact version of each shared module in the shell and in every remote, so they all use the loader's copy. The messages below tell you when a version has drifted.
 
 #### How many copies a worker holds
 
 A worker holds the copies that its remotes loaded. When its only remote keeps its own copy, that's one: the loader's isn't imported, unless your loader entry also imports the module statically. When one remote takes the loader's copy and another keeps its own, it's two.
 
-Some remotes built with `@module-federation/vite` run their own copy even when they use the loader's, also at equal versions, so the worker holds two. The loader can't see this, and prints nothing about it. It happens when the remote's build has one of these:
+Some remotes built with `@module-federation/vite` (measured on 1.25.3 to 1.26.2) run their own copy even when they use the loader's, also at equal versions, so the worker holds two. The loader can't see this, and prints nothing about it. It happens when the remote's build has one of these:
 
 - A singleton linked from outside `node_modules`, as in a monorepo, that's shared together with one of its subpaths, or with another shared singleton that has it as a peer dependency.
 - A singleton with `eager: true`.

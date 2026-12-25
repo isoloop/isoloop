@@ -449,6 +449,10 @@ From the planning of rows A7c2, A7c3 and A8 (Q1 to Q16).
     - **Layout** (refines decisions 1 and 3): the query box sits above both viewers. Input and output are side by side over 1100 px and stacked at 1100 px and under, with a "Layout" switch in the header, "Side by side" and "Stacked", where both fit. The choice isn't kept across reloads or build links. The file controls are one compact row above the editor.
     - **File controls**: a switch shows one view at a time, "Open" (the file picker and the stored files) or "Generate" (the generator; on the native builds, the note that generating needs the Isoloop build). The switch's accessible name is "Open or generate". Open shows first, after a reload too, and generating doesn't switch views. A file can be dropped on the controls in either view, and the line naming the open file shows in both. The native note reads "Generating logs needs the Isoloop build. Files stored there are listed under Open."
 
+### Decisions on shared copies (2026-12-24; maintainer)
+
+101. **Load order decides which copy a later remote uses** (isoloop#777; amends decision 60). Decision 60's rule holds for the first remote loaded in a worker; for a later one, a copy that's already loaded can win, and a worker doesn't always hold two. The texts and the loader's version messages are corrected, and which copy a remote uses doesn't change ([ADR 0027](../adr/0027-source-schemes.md), point 15).
+
 ## Later
 
 Where the editor's next stages land. Each is a new `editor-v*` tag after its milestone's release. Only the first row and M15's slot are decided; the rest are proposals each milestone's grilling confirms or changes.
