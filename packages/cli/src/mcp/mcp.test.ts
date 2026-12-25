@@ -2,7 +2,6 @@
  * `isoloop mcp`, run in-process: the official MCP SDK client on its stdio
  * side (conformance), Node's own WebSocket client (undici) as the pages.
  */
-import type { IncomingMessage } from 'node:http';
 import { connect } from 'node:net';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { ReadBuffer, serializeMessage } from '@modelcontextprotocol/sdk/shared/stdio.js';
@@ -25,7 +24,7 @@ import { originMatcher, tokenMatches } from './pairing';
 import { UNTRUSTED_SENTENCE } from './server';
 import { readMessages } from './stdio';
 import { BUILTIN_BY_NAME } from './tools';
-import { listenWs } from './websocket';
+import { listenWs, type WsConnection } from './websocket';
 
 const TOKEN = 'test-token-0123456789';
 const ORIGIN = 'http://localhost:5173';
@@ -286,13 +285,13 @@ const clientFrame = (b0: number, payload: Buffer): Buffer =>
 async function rawPeer() {
   const messages: string[] = [];
   const closes: number[] = [];
-  let request: IncomingMessage | undefined;
+  let connection: WsConnection | undefined;
   const server = await listenWs({
     host: '127.0.0.1',
     port: 0,
     accept: () => true,
     onConnection: (c) => {
-      request = c.request;
+      connection = c;
       c.onMessage = (text) => messages.push(text);
       c.onClose = (code) => closes.push(code);
     },
@@ -305,8 +304,8 @@ async function rawPeer() {
       'Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n',
   );
   await upgraded;
-  if (request === undefined) throw new Error('no connection');
-  return { server, peer, socket: request.socket, messages, closes };
+  if (connection === undefined) throw new Error('no connection');
+  return { server, peer, connection, socket: connection.request.socket, messages, closes };
 }
 
 describe('websocket server', () => {
@@ -362,9 +361,10 @@ describe('websocket server', () => {
     await server.close();
   });
 
-  it('stops reading while its pongs wait for the peer, then sends every one in order', async () => {
+  it('stops reading while one pong waits for the peer, then sends every one in order', async () => {
     const { server, peer, socket } = await rawPeer();
     peer.pause();
+    const PONG_BYTES = 2 + 125;
     let sent = 0;
     const ping = (count: number): void => {
       const frames = Array.from({ length: count }, () => {
@@ -381,11 +381,9 @@ describe('websocket server', () => {
     ping(20_000);
     await new Promise((r) => setTimeout(r, 100));
     expect(socket.isPaused()).toBe(true);
-    expect(socket.listenerCount('drain')).toBe(1);
-    // At most the pongs for what had been read when it paused.
-    expect(socket.writableLength).toBeLessThan(1_000_000);
+    // One pong at most, however many pings had been read when it paused.
+    expect(socket.writableLength).toBeLessThanOrEqual(PONG_BYTES);
 
-    const PONG_BYTES = 2 + 125;
     let rest: Buffer = Buffer.alloc(0);
     let pongs = 0;
     let inOrder = true;
@@ -450,6 +448,52 @@ describe('websocket server', () => {
       concat.mockRestore();
     }
     expect(messages).toEqual([`a${'b'.repeat(98)}c`]);
+    peer.destroy();
+    await server.close();
+  });
+
+  it('writes frames that hold only their own bytes', async () => {
+    const { server, peer, socket, connection } = await rawPeer();
+    const write = vi.spyOn(socket, 'write');
+    let bytes = 0;
+    peer.on('data', (d: Buffer) => (bytes += d.length));
+    connection.send('hi');
+    connection.send('x'.repeat(200));
+    connection.send('x'.repeat(70_000));
+    peer.write(clientFrame(FIN | 9, Buffer.alloc(0)));
+    peer.write(clientFrame(FIN | 8, Buffer.alloc(0)));
+    await until(() => peer.readableEnded);
+    const sizes = [2 + 2, 4 + 200, 10 + 70_000, 2, 2];
+    expect(bytes).toBe(sizes.reduce((a, b) => a + b));
+    const held = write.mock.calls.map(([frame]) =>
+      Buffer.isBuffer(frame) ? frame.buffer.byteLength : undefined,
+    );
+    expect(held).toEqual(sizes);
+    peer.destroy();
+    await server.close();
+  });
+
+  it('keeps the start of a frame without the chunk it came in', async () => {
+    const { server, peer, socket, messages } = await rawPeer();
+    const next = clientFrame(FIN | 1, Buffer.from('next'));
+    const filler = clientFrame(FIN | 10, Buffer.alloc(125));
+    const chunk = Buffer.concat([
+      ...Array.from({ length: 200 }, () => filler),
+      next.subarray(0, 3),
+    ]);
+    const concat = vi.spyOn(Buffer, 'concat');
+    try {
+      const before = socket.bytesRead;
+      peer.write(chunk);
+      await until(() => socket.bytesRead === before + chunk.length);
+      peer.write(next.subarray(3));
+      await until(() => messages.length === 1);
+      const kept = concat.mock.calls.map(([list]) => list[0]).find((b) => b?.length === 3);
+      expect(kept?.buffer.byteLength).toBe(3);
+    } finally {
+      concat.mockRestore();
+    }
+    expect(messages).toEqual(['next']);
     peer.destroy();
     await server.close();
   });

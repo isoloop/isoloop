@@ -5,9 +5,9 @@
  * - the opening handshake, with a hook to refuse a request (the Origin check);
  * - text messages, fragmented or not, checked as UTF-8;
  * - ping → pong, and the closing handshake;
- * - a limit on what one connection can queue: the bytes and fragments of a
- *   message, and the pongs a peer hasn't read (it stops reading until they
- *   are sent);
+ * - a limit on what one connection can queue: one message (its bytes and its
+ *   fragments), the last chunk read, and one pong. While a pong waits to be
+ *   sent, it reads and parses nothing more from that peer;
  * - no extensions (no permessage-deflate), no subprotocols, no binary
  *   messages (closed with 1003).
  *
@@ -65,6 +65,17 @@ export type WsServer = {
 };
 
 const OPCODE = { continuation: 0, text: 1, binary: 2, close: 8, ping: 9, pong: 10 } as const;
+
+/**
+ * `b`, copied when the memory behind it is more than twice its size: a slice
+ * keeps its whole chunk alive, and a small buffer Node's shared pool.
+ */
+const compact = (b: Buffer): Buffer => {
+  if (b.buffer.byteLength <= 2 * b.length) return b;
+  const own = Buffer.allocUnsafeSlow(b.length);
+  b.copy(own);
+  return own;
+};
 
 /** Starts listening. Rejects when the port can't be bound (e.g. `EADDRINUSE`). */
 export function listenWs(options: WsServerOptions): Promise<WsServer> {
@@ -130,6 +141,8 @@ class Connection implements WsConnection {
   #fragments: Buffer[] = [];
   #fragmentBytes = 0;
   #closing = false;
+  /** Set while a pong waits to be sent (its `sent`): until then nothing is read or parsed. */
+  #waiting: ((error?: Error | null) => void) | undefined;
   #resolveClosed!: () => void;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #code = 1006;
@@ -172,11 +185,17 @@ class Connection implements WsConnection {
 
   feed(chunk: Buffer): void {
     this.#buffer = this.#buffer.length === 0 ? chunk : Buffer.concat([this.#buffer, chunk]);
-    for (;;) {
+    this.#read();
+  }
+
+  /** Handles the whole frames in the buffer, up to a pong that has to wait. */
+  #read(): void {
+    while (this.#waiting === undefined) {
       const frame = this.#parse();
-      if (frame === undefined) return;
+      if (frame === undefined) break;
       this.#handle(frame.fin, frame.opcode, frame.payload);
     }
+    this.#buffer = compact(this.#buffer);
   }
 
   #parse(): { fin: boolean; opcode: number; payload: Buffer } | undefined {
@@ -290,28 +309,39 @@ class Connection implements WsConnection {
     this.socket.end();
   }
 
-  /** Answers a ping. While the peer isn't reading its pongs, stops reading from it. */
+  /** Answers a ping. If the pong can't be sent at once, reads nothing more until it is. */
   #pong(payload: Buffer): void {
-    if (this.#closing || this.#write(OPCODE.pong, payload) || this.socket.isPaused()) return;
+    if (this.#closing) return;
+    // An earlier pong's `sent` can still come after this one starts to wait.
+    const sent = (error?: Error | null): void => {
+      if (this.#waiting !== sent || error) return;
+      this.#waiting = undefined;
+      this.socket.resume();
+      this.#read();
+    };
+    this.#write(OPCODE.pong, payload, sent);
+    if (this.socket.writableLength === 0) return;
+    this.#waiting = sent;
     this.socket.pause();
-    this.socket.once('drain', () => this.socket.resume());
   }
 
-  /** Writes a frame. False when the socket is holding it back, until its `drain`. */
-  #write(opcode: number, payload: Buffer): boolean {
+  /** Writes a frame; `sent` is called once the socket has passed it on. */
+  #write(opcode: number, payload: Buffer, sent?: (error?: Error | null) => void): void {
     const n = payload.length;
-    const header = n < 126 ? Buffer.alloc(2) : n < 0x10000 ? Buffer.alloc(4) : Buffer.alloc(10);
-    header[0] = 0x80 | opcode;
-    if (n < 126) header[1] = n;
+    const start = n < 126 ? 2 : n < 0x10000 ? 4 : 10;
+    // Its own memory, as a payload's: it can wait in the socket.
+    const frame = Buffer.allocUnsafeSlow(start + n);
+    frame[0] = 0x80 | opcode;
+    if (n < 126) frame[1] = n;
     else if (n < 0x10000) {
-      header[1] = 126;
-      header.writeUInt16BE(n, 2);
+      frame[1] = 126;
+      frame.writeUInt16BE(n, 2);
     } else {
-      header[1] = 127;
-      header.writeBigUInt64BE(BigInt(n), 2);
+      frame[1] = 127;
+      frame.writeBigUInt64BE(BigInt(n), 2);
     }
-    if (!this.socket.writable) return true;
-    return this.socket.write(Buffer.concat([header, payload]));
+    payload.copy(frame, start);
+    if (this.socket.writable) this.socket.write(frame, sent);
   }
 
   #finish(): void {
