@@ -11,6 +11,18 @@
 // drawn. Those stylesheets go to the <head> instead, which also repairs pages
 // externalized before this rule.
 //
+// The viewer's Export puts the fonts into every file it makes, and reads them
+// as text from the element with the id `archify-fonts`. Archify gives that id
+// to the <style> that holds them, which becomes a <link> here, and a <link> has
+// no text. So each page gets an empty data block with the id, and a shared
+// viewer script fills it with the font stylesheet. A page externalized before
+// this rule gets both too.
+//
+// A shape whose colour is a `style="fill: …"` attribute (the lifecycle's start
+// marker) gets a `fill="…"` attribute instead. `style-src 'self'` refuses the
+// style, and the site's build turns it into a class that Export leaves out, so
+// the marker came out black.
+//
 // Run after re-rendering (README.md): node docs/diagrams/externalize.mjs
 // Same approach as isoloop/web apps/dashboards/plant/architecture/externalize.mjs.
 import { createHash } from 'node:crypto';
@@ -39,6 +51,37 @@ export function hoistSvgLinks(html) {
   return out.replace('</head>', `${missing.map((link) => `  ${link}\n`).join('')}</head>`);
 }
 
+/** Turns a shape's `style="fill: …"` into a `fill="…"` attribute. */
+export function fillAttributes(html) {
+  return html.replace(SVG, (svg) => svg.replace(/ style="fill: ([^";]+);?"/g, ' fill="$1"'));
+}
+
+const FONTS_BLOCK = '<script type="text/plain" id="archify-fonts"></script>';
+
+/** The script that gives a page's data block the font stylesheet's text. */
+const fontsScript = (css) =>
+  "// The font stylesheet as text, for the viewer's Export (externalize.mjs).\n" +
+  `document.getElementById('archify-fonts').textContent = ${JSON.stringify(css)};\n`;
+
+/**
+ * Gives a page whose styles are moved out the `archify-fonts` element the
+ * viewer's Export reads. `read` and `write` take a file name in the page's folder.
+ */
+export function keepFonts(html, read, write) {
+  if (/\sid="archify-fonts"/.test(html)) return html;
+  const fonts = [...html.matchAll(VIEWER_LINK)]
+    .map(([link]) => ({ link, css: read(/viewer-[0-9a-f]{10}\.css/.exec(link)[0]) }))
+    .find(({ css }) => css.includes('@font-face'));
+  if (!fonts) throw new Error('no viewer stylesheet has the fonts that Export needs');
+  const body = fontsScript(fonts.css);
+  const file = `viewer-${hash(body)}.js`;
+  write(file, body);
+  return html.replace(
+    fonts.link,
+    (link) => `${link}\n  ${FONTS_BLOCK}\n  <script src="./${file}" defer></script>`,
+  );
+}
+
 /** Externalizes every page in `dir` and deletes viewer files no page uses. */
 function externalize(dir) {
   const used = new Set();
@@ -59,7 +102,12 @@ function externalize(dir) {
       moved++;
       return `<link rel="stylesheet" href="./${file}">`;
     });
-    html = hoistSvgLinks(html);
+    html = fillAttributes(hoistSvgLinks(html));
+    html = keepFonts(
+      html,
+      (file) => readFileSync(join(dir, file), 'utf8'),
+      (file, body) => writeFileSync(join(dir, file), body),
+    );
     for (const m of html.matchAll(/(?:src|href)="\.\/(viewer-[0-9a-f]{10}\.(?:js|css))"/g))
       used.add(m[1]);
     writeFileSync(path, html);

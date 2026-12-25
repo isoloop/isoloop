@@ -30,6 +30,8 @@ Each page takes `?theme=light|dark`, which wins over the viewer's saved choice a
 - **Sources:** citations follow main. Each one carries `anchor`, the text of its first cited line that occurs once in its file (`anchor_offset` lines into the range when that isn't its first line), and the test fails when that text isn't on its line.
   - **After moving or editing cited code,** run `node docs/diagrams/anchors.ts --fix`. It finds each citation again: a moved file by its name in the same package (ADR 0021 keeps file names on a move), then the anchor's one line in it.
   - **A citation it can't find needs a person:** the cited code changed, so the diagram may need redrawing.
+- **Export's fonts:** each page has the `archify-fonts` element, and its script fills it with the fonts the page links. Without the element, Export gives no file; with it left empty, the file has no fonts inside.
+- **Colours:** no shape is coloured by a `style` attribute, which `style-src 'self'` refuses.
 
 It doesn't check layout, wording or arrows. When the code changes what a diagram shows, redraw it.
 
@@ -46,9 +48,11 @@ Archify isn't part of this repo's toolchain. To re-render after editing a JSON:
    ```
 
    `<type>` is the JSON's `diagram_type`. If no Chrome is found, set `ARCHIFY_CHROME` to a Chromium executable, for example Playwright's.
-3. Run `node docs/diagrams/externalize.mjs`. It moves each page's inline scripts and styles into the shared `viewer-<hash>.js` and `.css` files, so the pages run under `script-src 'self'` and `style-src 'self'`, as the [hosting guide](../guide/hosting.md)'s policy does, and deletes viewer files no page uses any more.
+3. Run `node docs/diagrams/externalize.mjs`. It moves each page's inline scripts and styles into the shared `viewer-<hash>.js` and `.css` files, so the pages run under `script-src 'self'` and `style-src 'self'`, as the [hosting guide](../guide/hosting.md)'s policy does, and deletes viewer files no page uses any more. The viewer's Export needs the fonts as text, so it also adds an empty `archify-fonts` data block and a shared script that fills it. A shape's `style="fill: …"` becomes a `fill` attribute.
 4. Delete the `*.delivery.json`, `*.finalize*.json`, `*.browser-check.json` and review files Archify writes next to each page. They aren't committed.
 
 ## What the pages still need from a policy
 
 Archify also writes per-node `style="--step:N"` attributes (the reveal animation's order) and embeds its fonts as `data:` URLs. Under `style-src 'self'` the animation plays without its stagger; under a `font-src` without `data:` the text falls back to system fonts. The diagrams read correctly either way.
+
+**Export:** SVG works under `default-src 'self'`. For PNG, JPEG, WebP, WebM and the share cards, the viewer first loads the drawing as a `blob:` image, so they also need `img-src 'self' blob:`. Without it, they give no file. With it, PNG and JPEG give a file in Chromium, Firefox and WebKit, and WebP in Chromium and WebKit but not in Firefox. WebM and the share cards weren't tried with it. Export needs the page to be served over http: in Chromium and WebKit, a page opened straight from disk exports a file without the diagram's colours.
