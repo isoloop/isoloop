@@ -143,8 +143,8 @@
         },
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 599,
-          "end_line": 613,
+          "line": 601,
+          "end_line": 615,
           "label": "attach: a port per isolate",
           "anchor": "const connect: BusController['connect'] = (isolateId, grants, opts = {}) => {"
         }
@@ -160,8 +160,8 @@
       "sources": [
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 1074,
-          "end_line": 1076,
+          "line": 1073,
+          "end_line": 1075,
           "label": "kernel.subscribe's own port",
           "anchor": "subscribe(sub) {"
         }
