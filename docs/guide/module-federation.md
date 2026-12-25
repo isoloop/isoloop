@@ -215,7 +215,7 @@ When a worker's only remote keeps its own copy, the worker holds one: the loader
 Some remotes built with `@module-federation/vite` (measured on 1.25.3 to 1.26.2) run their own copy even when they use the loader's, also at equal versions, so the worker holds two. The loader can't see this, and prints nothing about it. It happens when the remote's build has one of these:
 
 - A singleton linked from outside `node_modules`, as in a monorepo, that's shared together with one of its subpaths, or with another shared singleton that has it as a peer dependency.
-- A singleton with `eager: true`.
+- A shared module with `eager: true`, singleton or not.
 - `react` and `react-dom` as singletons, with `hostInitInjectLocation: 'entry'`.
 
 ### What the loader prints
@@ -225,16 +225,16 @@ The loader prints a message with `console.warn`, once per module in each worker.
 - **A module the loader doesn't provide.** `mf: the shared module "react" came with remote "editor"'s own copy, since the loader doesn't provide it; add it to defineMfLoader's shared`. Add the module to `shared`.
 - **Another version of a module it does provide.** It names the remote and both versions, and says whether the remote took the loader's copy: `mf: remote "editor" brought "preact" <remote's version>, and the loader provides <loader's version>; <what the loader knows>`. The end depends on the case:
   - A singleton remote took the loader's copy, and its own is older: `it uses the loader's 10.30.0, which is newer than its own, whatever range its build asks for`. The loader's version is 10.30.0 and the remote's is 10.29.1.
-  - A remote that doesn't share the module as a singleton took the loader's copy: `it uses the loader's 10.30.0`.
+  - Any other remote that took the loader's copy: `it uses the loader's 10.30.0`.
   - A singleton remote didn't take it, and its own is newer: `it didn't take the loader's copy, which is older than its own`.
   - Any other remote that didn't take it: `it didn't take the loader's copy`.
-  - Another load may have taken the loader's copy, because it came earlier or ran at the same moment: `the loader can't tell which copy it uses, because another load may have taken the loader's 10.30.0`.
+  - A remote took the loader's copy, and the loader can't confirm it was this one: `the loader can't tell which copy it uses`.
 
   A remote that didn't take the loader's copy uses its own or one that another remote loaded. If the code it has loaded hasn't imported the module yet, it uses none: a later `import()` can still take the loader's copy.
 
   Bring the two versions in step.
 
-When two remotes load at the same moment, the message can't tell which one brought the module, so it says "a remote". After a message about a module has printed in a worker, a later remote gets none for it, even when it brings another version or uses another remote's copy.
+When two remotes load at the same moment, or a remote loads another remote, the message can't tell which one brought the module, so it says "a remote". After a message about a module has printed in a worker, a later remote gets none for it, even when it brings another version or uses another remote's copy.
 
 ## The Content Security Policy
 
