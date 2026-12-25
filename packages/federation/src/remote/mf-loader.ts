@@ -14,18 +14,21 @@ import { createRemoteLoader, type RemoteLoader, type SharedModules } from './rem
  */
 export type MfLoaderOptions = {
   /**
-   * The modules the loader provides to every remote, so a worker loads each
-   * once. A React isolate needs `react`, `react-dom`, `react-dom/client` and
-   * `react/jsx-runtime`; a Preact one `preact`, `preact/hooks` and
-   * `preact/jsx-runtime`. A remote's own share config decides
-   * whether it takes the loader's copy: one that shares a module as a
-   * singleton uses it at an equal or newer version than its own. Default: none.
+   * The modules the loader provides to every remote, so remotes in a worker
+   * can use one copy. A React isolate needs `react`, `react-dom`,
+   * `react-dom/client` and `react/jsx-runtime`; a Preact one `preact`,
+   * `preact/hooks` and `preact/jsx-runtime`. A remote's own share config
+   * decides whether it takes the loader's copy. The first remote loaded in a
+   * worker, when it shares a module as a singleton, takes it when the loader's
+   * version is equal to or newer than its own. A later remote can get a copy
+   * that's already loaded in the worker, whatever the versions. Default: none.
    */
   shared?: SharedModules;
   /**
-   * Gets a message, once per module in a worker, when a remote brings a
-   * shared module that `shared` doesn't list, or another version of one it
-   * does, saying which copy it uses. Default `console.warn`.
+   * Gets a message, once per module in a worker, when a remote shares a
+   * module that `shared` doesn't list, or another version of one it does. It
+   * names a remote by the `name` in its own federation config, or as "a
+   * remote" when it has none to read. Default `console.warn`.
    */
   warn?: (message: string) => void;
 };

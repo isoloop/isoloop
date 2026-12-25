@@ -202,8 +202,8 @@ type MfLoaderOptions = {
 
 | Field | Description |
 | --- | --- |
-| `shared?` | The modules the loader provides to every remote, so a worker loads each once. A React isolate needs `react`, `react-dom`, `react-dom/client` and `react/jsx-runtime`; a Preact one `preact`, `preact/hooks` and `preact/jsx-runtime`. A remote's own share config decides whether it takes the loader's copy: one that shares a module as a singleton uses it at an equal or newer version than its own. Default: none. |
-| `warn?` | Gets a message, once per module in a worker, when a remote brings a shared module that `shared` doesn't list, or another version of one it does, saying which copy it uses. Default `console.warn`. |
+| `shared?` | The modules the loader provides to every remote, so remotes in a worker can use one copy. A React isolate needs `react`, `react-dom`, `react-dom/client` and `react/jsx-runtime`; a Preact one `preact`, `preact/hooks` and `preact/jsx-runtime`. A remote's own share config decides whether it takes the loader's copy. The first remote loaded in a worker, when it shares a module as a singleton, takes it when the loader's version is equal to or newer than its own. A later remote can get a copy that's already loaded in the worker, whatever the versions. Default: none. |
+| `warn?` | Gets a message, once per module in a worker, when a remote shares a module that `shared` doesn't list, or another version of one it does. It names a remote by the `name` in its own federation config, or as "a remote" when it has none to read. Default `console.warn`. |
 
 ### `MfRemote`
 
@@ -249,18 +249,20 @@ type RemoteLoaderOptions = {
 | --- | --- |
 | `remotes` | The remotes it may load, by name. |
 | `shared?` | The modules it provides to every remote. Default: none. |
-| `warn?` | Gets a message, once per module, when a remote brings a shared module that `shared` doesn't list, or another version of one it does. Default `console.warn`. |
+| `warn?` | Gets a message, once per module, when a remote shares a module that `shared` doesn't list, or another version of one it does. It names a remote by the `name` in its own federation config, or as "a remote" when it has none to read. Default `console.warn`. |
 
 ### `SharedModule`
 
 **Experimental.**
 
 One module the loader entry hands to the remotes in place of their own
-copies. The loader registers it as a singleton, and the remote's own share
-config decides whether the remote takes it. A remote that shares the module
-as a singleton uses it at an equal or newer version than its own. One that
-doesn't takes it at an equal version with either bundler, at a newer version
-inside its range with Rsbuild only, and keeps its own above its range.
+copies. Each remote's own share config decides whether the remote takes it.
+The first remote loaded in a worker, when it shares the module as a
+singleton, takes it when the loader's version is equal to or newer than its
+own. One that doesn't share it as a singleton takes it at an equal version
+with either bundler, at a newer version inside its range with Rsbuild only,
+and keeps its own above its range. A later remote can get a copy that's
+already loaded in the worker, whatever the versions.
 
 ```ts nocheck
 type SharedModule = {
