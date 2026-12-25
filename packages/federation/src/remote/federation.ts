@@ -51,8 +51,9 @@ const LOADER = /^isoloop-mf-\d+$/;
 
 /** A federation instance over `@module-federation/runtime`. */
 export function createFederation(provided: Readonly<Record<string, Provided>>): Federation {
-  // Unique per instance, so a second loader in one worker (two schemes on two
-  // loader modules) doesn't take over the first one's share scope.
+  // The number only tells the loaders of one bundle apart. Two loader entries
+  // bundled apart both start at 1, and stay apart all the same:
+  // `createInstance` makes a new instance whatever the name.
   const name = `isoloop-mf-${++instances}`;
   const shared: Record<
     string,
@@ -113,27 +114,32 @@ export function createFederation(provided: Readonly<Record<string, Provided>>): 
     shares() {
       const out: Share[] = [];
       const listed = new Set<string>();
-      getInstance((one) => {
-        // A remote bundles a runtime of its own version, so its list can have
-        // another shape. What can't be read here is found in the share scope.
-        quietly(() => {
-          for (const [pkg, list] of Object.entries(one.options.shared)) {
-            for (const { version, shareConfig } of list) {
-              listed.add(`${pkg}@${version}`);
-              // A loader provides its modules, and `import: false` brings no copy.
-              if (LOADER.test(one.name) || Reflect.get(Object(shareConfig), 'import') === false)
-                continue;
-              out.push({ pkg, version, by: typeof one.name === 'string' ? one.name : undefined });
+      quietly(() => {
+        getInstance((one) => {
+          // A remote bundles a runtime of its own version, so its list can have
+          // another shape. What can't be read here is found in the share scope.
+          quietly(() => {
+            for (const [pkg, list] of Object.entries(one.options.shared)) {
+              for (const share of list) {
+                if (!hasCopy(share)) continue;
+                listed.add(`${pkg}@${share.version}`);
+                // A loader provides its modules.
+                if (LOADER.test(one.name)) continue;
+                const by = typeof one.name === 'string' ? one.name : undefined;
+                out.push({ pkg, version: share.version, by });
+              }
             }
-          }
+          });
+          return false;
         });
-        return false;
       });
       quietly(() => {
         for (const scope of Object.values(mf.shareScopeMap)) {
           for (const [pkg, versions] of Object.entries(scope)) {
-            for (const version of Object.keys(versions))
-              if (!listed.has(`${pkg}@${version}`)) out.push({ pkg, version, by: undefined });
+            for (const [version, share] of Object.entries(versions)) {
+              if (hasCopy(share) && !listed.has(`${pkg}@${version}`))
+                out.push({ pkg, version, by: undefined });
+            }
           }
         }
       });
@@ -141,6 +147,10 @@ export function createFederation(provided: Readonly<Record<string, Provided>>): 
     },
   };
 }
+
+/** Whether it brings a copy: with `import: false` a build has only a version to ask for. */
+const hasCopy = (share: object): boolean =>
+  Reflect.get(Object(Reflect.get(share, 'shareConfig')), 'import') !== false;
 
 /** Runs `read`, and gives up on it when it throws: a message is never worth a failed load. */
 function quietly(read: () => void): void {

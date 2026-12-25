@@ -142,6 +142,51 @@ it('loads when a container left something odd in the share scope', async () => {
   await expect(said(x, 'x', entry)).resolves.toEqual([]);
 });
 
+it('loads when the list of runtimes is not a list', async () => {
+  const loader = createRemoteLoader({ remotes: { fake: { entry: `${fake}?copy=${++copies}` } } });
+  const federation: unknown = Reflect.get(globalThis, '__FEDERATION__');
+  if (typeof federation !== 'object' || federation === null) throw new Error('no runtime');
+  const list = instances();
+  Reflect.set(federation, '__INSTANCES__', {});
+  try {
+    await expect(loader.load('fake/Hello.isolate')).resolves.toBeDefined();
+  } finally {
+    Reflect.set(federation, '__INSTANCES__', list);
+  }
+});
+
+// The container's copy is at the version the build asks for.
+it('names a remote whose copy has the version of an `import: false` build', async () => {
+  join({
+    name: 'asks',
+    options: { shared: { [PROBE]: [{ version: '0.1.0', shareConfig: { import: false } }] } },
+  });
+  const provided = { [PROBE]: { version: '9.9.9', import: () => Promise.resolve({}) } };
+  const [message] = await said(provided, PROBE, plain);
+  expect(message).toMatch(/, a remote shares 0\.1\.0$/);
+});
+
+it('names a later build once the one it named is in step', async () => {
+  const a = { name: 'a', options: { shared: { x: [{ version: '2.0.0' }] } } };
+  join(a);
+  const out: string[] = [];
+  const loader = createRemoteLoader({
+    remotes: { fake: { entry: `${fake}?copy=${++copies}` } },
+    shared: x,
+    warn: (m) => {
+      if (m.includes('"x"')) out.push(m);
+    },
+  });
+  await loader.load('fake/Hello.isolate');
+  expect(out).toEqual(['mf: the loader provides "x" 1.0.0, but "a" shares 2.0.0']);
+  join({ name: 'b', options: { shared: { x: [{ version: '3.0.0' }] } } });
+  await loader.load('fake/Hello.isolate');
+  expect(out).toHaveLength(1);
+  a.options.shared.x = [{ version: '1.0.0' }];
+  // A worker that starts again has a new loader.
+  expect(await said(x)).toEqual(['mf: the loader provides "x" 1.0.0, but "b" shares 3.0.0']);
+});
+
 it('gives each version of a build once', async () => {
   const copy = { get: () => Promise.resolve(() => ({})) };
   createInstance({
