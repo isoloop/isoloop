@@ -152,7 +152,7 @@ export const telemetry = topic('app.telemetry.v1', {
 
 Deploy contracts before or together with their producers.
 
-**A new version can start from the old one** with `seed`. On the first boot where v2 is empty and v1 has records, the bus copies each v1 record through `map` and v2's schema before v2 opens. Until then v2's publishes wait, and its subscribers get nothing, so history always comes before new records.
+**A new version can start from the old one** with `seed`. On the first boot where v2 is empty and v1 has records, the bus copies each v1 record through `map` and v2's schema before v2 opens. Until then v2's publishes wait, and its subscribers get nothing, so history always comes before new records. When v2 opens, the publishes that waited follow the copied records. A subscriber that waited from `latest` starts at the first of them, so it can get one sent before it subscribed. If more publishes waited than v2 retains, retention drops the oldest, and the `onGap` of an isolate's subscription reports them.
 
 ```ts
 import { topic } from '@isoloop/bus';

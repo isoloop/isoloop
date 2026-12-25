@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { highlight, pretty, shown, snapshotMap } from './format';
+import { byteSize, highlight, pretty, recordJson, recordSize, shown, snapshotMap } from './format';
 
 describe('log value formatting', () => {
   it('indents JSON and JSON-like text, one member to a line', () => {
@@ -44,6 +44,30 @@ describe('log value formatting', () => {
   it('does not colour a quoted word that only looks like a number or a literal', () => {
     const parts = highlight('"true 12"');
     expect(parts).toEqual([{ text: '"true 12"', kind: 'string' }]);
+  });
+});
+
+describe('record sizes', () => {
+  it('writes bytes in B, KB or MB', () => {
+    expect([byteSize(8), byteSize(1536), byteSize(62_914_560)]).toEqual([
+      '8 B',
+      '1.5 KB',
+      '60.0 MB',
+    ]);
+  });
+
+  it('adds the bytes of Blobs and Files after the estimate', () => {
+    expect(recordSize({ bytes: 28 })).toBe('28 B');
+    expect(recordSize({ bytes: 28, blobBytes: 62_914_560 })).toBe('28 B + 60.0 MB blob');
+  });
+
+  it('copies them with the record, when there are any', () => {
+    const r = { topic: 'a', offset: 0, ts: 0, producer: 'host', bytes: 28, truncated: false };
+    expect(JSON.parse(recordJson({ ...r, blobBytes: 5 }))).toMatchObject({
+      bytes: 28,
+      blobBytes: 5,
+    });
+    expect(JSON.parse(recordJson(r))).not.toHaveProperty('blobBytes');
   });
 });
 

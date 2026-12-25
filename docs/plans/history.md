@@ -2,6 +2,16 @@
 
 What was decided and shipped, by date, newest first. The order ahead is in the [roadmap](roadmap.md), and each milestone's status in the [plans index](README.md#milestones). Until 2026-11-25 this was one paragraph in the plans index; it was split into dates with its wording kept.
 
+## 2026-12-24
+
+- [M9 Large-file editor](m9-large-file-editor.md): on GitHub Pages the editor's three build pages carry no meta CSP, like the other example apps, so on the live site the pages and their workers run with no policy. A9's write-up says so, names the policy the measured runs were served under and links the hosting guide (decision 14, row A9).
+- [M9 Large-file editor](m9-large-file-editor.md): decision 78 is amended after web#486 (closing web#450): with the engine on the main thread, a writer worker lost after the parse has finished publishes `failed`, at once if an output page is waiting on it, otherwise when an output page is next asked for or a new plan arrives. The editor shows the stopped parse's message; there is no new `blocked` code and no new page text. A worker that ends with no `error` event isn't noticed where the browser gives the page no Web Locks, or before the worker holds its lock. One follow-up is filed in isoloop/web: #503 (a count query that runs into a lost writer leaves `{"count":0}` as output line 1).
+- [M9 Large-file editor](m9-large-file-editor.md): decision 99 is amended after web#499: A10 publishes the editor's architecture diagrams through the site's diagram build, with the same policy tag as the library's. The plant dashboard's stay as they are, copied with no policy.
+
+## 2026-12-23
+
+- The order after `0.3.0` revised on 2026-12-09 ([below](#2026-12-09)) is now in the [roadmap](roadmap.md#releases), the plans, the rule targets and [ADR 0022](../adr/0022-tauri.md). The roadmap's `0.3.0` row gains the dates M5b Delivery batching and M10 Bus pacing were done, and its patch line reads `0.2.x`, from `release/0.2`. Decided the same day: if M17 Sandboxed isolates moves to `0.5.0`, M12 Tauri stays in `0.5.0`, after it.
+
 ## 2026-12-19
 
 - [M9 Large-file editor](m9-large-file-editor.md): decision 78 is amended after web#476 (closing web#462): the mid-write test passed, but a crash during a block left the output file held, so each output store's first open now waits up to about 5 s and later opens fail at once; a hold that ends within the wait isn't reported. Four follow-ups are filed in isoloop/web: #478 (nothing shows during the wait), #479 (a held first open delays other writer calls under `?engine=main`), #480 (`writer.ts` reuses `isOpenElsewhere`) and #481 (a deterministic end-to-end repro for a kill with an open in flight).
@@ -48,6 +58,7 @@ What was decided and shipped, by date, newest first. The order ahead is in the [
 
 ## 2026-12-09
 
+- The order after `0.3.0` was revised, first agreed by the maintainer on 2026-12-06 and confirmed on 2026-12-09 ([roadmap](roadmap.md#releases)). A new milestone, [M17 Sandboxed isolates](m17-sandboxed-isolates.md), an opt-in tier that runs code you don't trust, planned as an opaque-origin sandboxed frame, joins `0.4.0` with M5, M8 Watchers W3 and M15; if it isn't ready, it moves to `0.5.0` ahead of M12. [M12 Tauri](m12-tauri.md) moves to `0.5.0`, when M5's verdict is known, so it reuses M5's Rust segment code or writes its own. The adapters ship one per minor: M6a Vue in `0.6.0`, M6c Svelte in `0.7.0`, M6d Solid in `0.8.0` with Solid 1 and Solid 2 (2.0.0 went stable on 2026-11-17), and M6b DOM group 2 with Vue if its spike needs it, otherwise with Svelte. [M7 WebMCP to stable](m7-webmcp-stable.md) loses its slot and ships in the first minor from `0.6.0` to `1.0.0` after WebMCP ships without a flag. [M16 Native runtimes](m16-native-runtimes.md) follows M12 and M15. The sandbox changes how workers start and how pools work, so it settles before more adapters build on it, and the adapter conformance suite can then run both tiers. `0.3.0`, `1.0.0`, `2.0.0` and the 1.0 done-when are unchanged. `kernel.respond` ships in `0.3.0` with [M9 Large-file editor](m9-large-file-editor.md), row L6 ([ADR 0030](../adr/0030-kernel-respond.md)). The rules for ADR 0022 now target `0.5.0`, except the two `kernel.respond` rules, and the `derive.*` rules for ADR 0024 target `0.4.0`, where M15 was placed on 2026-11-30. [#657](https://github.com/isoloop/isoloop/issues/657) records that a first-party isolate can reach the bus's OPFS files and its Web Lock; the sandbox tier closes that only for sandboxed isolates.
 - [M9 Large-file editor](m9-large-file-editor.md) was grilled again after its skeleton (2026-12-09, yes to all): `kernel.respond` comes into `0.3.0` as row L6 with ADR 0030; the `parse.stats` cap; a same-id respawn fault ([#648](https://github.com/isoloop/isoloop/issues/648)) with rows L7 and A1b; and the plan no longer records who builds a row (decisions 70 to 76).
 
 ## 2026-12-08

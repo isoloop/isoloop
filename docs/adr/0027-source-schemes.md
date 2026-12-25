@@ -77,6 +77,8 @@ Rules: `source.mf-esm-only`, `source.mf-errors-name-remote`
 
 `@isoloop/federation` loads remotes into isolates. On the main thread, apps use the federation runtime's own `loadRemote`, as they do without Isoloop.
 
+Clarified 2026-12-23: "isolates only" is about the `mf:` scheme. `createRemoteLoader` (point 9) is exported for code of your own in a worker, and isn't blocked on a page.
+
 Rules: `source.mf-isolates-only`
 
 ### 9. The federation runtime behind our own interface
@@ -115,7 +117,7 @@ From a review of `@isoloop/federation` (isoloop#608) and the maintainer's grilli
 2. **Shared modules (point 5).** Each module the loader provides is `{ version, import }`, with the version written by the app, such as `import { version } from 'preact/package.json'`. Without the real version a remote's own copy wins, so the bare `react: () => import('react')` sketched in point 5 shares nothing. Subpaths may carry their own versions.
 3. **A mismatch is reported.** The loader warns when the share scope holds another version of a module it provides, naming both versions.
 4. **An equal version uses the loader's copy.** The loader registers its modules with the runtime's `loaded-first` strategy, so at an equal version the loader's copy wins and a remote's same-version copy never replaces it. The conformance suite guards this on every runtime bump. The loader registers its modules as singletons, and there is no `singleton` option.
-5. **A module the loader doesn't provide (point 5).** The warning that names the module and the remote is information, not a dev-only warning. It fires in every build, once per module per worker, since a duplicated module costs as much in production. A `warn` option redirects or silences it.
+5. **A module the loader doesn't provide (point 5).** The warning that names the module and the remote is information, not a dev-only warning. It fires in every build, once per module per worker, since a duplicated module costs as much in production. A `warn` option redirects or silences it. Clarified 2026-12-23: when two loads overlap, the loader can't tell which remote brought a module, so its messages say "a remote".
 6. **`detail` (point 11).** `SourceScheme` gains an optional `detail(rest)` hook that runs on the page (`@experimental`). The feed's `source.detail` is its result, and falls back to `rest` without it. `mfSource` supplies the remote's entry URL.
 
 Rules: `source.mf-esm-only`, `source.mf-shared-in-loader`, `source.inspect-source` (all amended)

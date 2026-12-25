@@ -134,6 +134,25 @@ describe('createRemoteLoader', () => {
     ]);
   });
 
+  it('says "a remote" about another version when two loads ran at once', async () => {
+    const warnings: string[] = [];
+    // A build that no other test here loads: a copy already in the realm's
+    // share scopes gives no message.
+    const loader = createRemoteLoader({
+      remotes: { fake: { entry: fresh(fake) }, vite: { entry: fresh(built('viteVersion')) } },
+      shared: {
+        'iso-fixture-probe': { version: '9.9.9', import: () => Promise.resolve(probe) },
+      },
+      warn: (m) => warnings.push(m),
+    });
+    await Promise.all([loader.load('fake/Hello.isolate'), loader.load('vite/Hello.isolate')]);
+    const about = warnings.filter((m) => m.includes('"iso-fixture-probe"'));
+    expect(about).toHaveLength(1);
+    expect(about[0]).toContain(
+      'mf: a remote brought "iso-fixture-probe" 3.0.0, and the loader provides 9.9.9;',
+    );
+  });
+
   it.each(['', 'nope', '/x', 'x/'])('refuses the id %j', async (id) => {
     const loader = createRemoteLoader({ remotes: { fake: { entry: fake } } });
     expect(await messageOf(loader.load(id))).toBe(

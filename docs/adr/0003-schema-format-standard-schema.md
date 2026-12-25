@@ -2,6 +2,8 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-03 (accepted 2026-11-04, after grilling)
+- **Clarified:** 2026-12-23, who may reply, which reply settles a request and which reply is checked (see [decisions 15 and 16](#requestreply), #676)
+- **Clarified:** 2026-12-24, where a subscriber that waited for a seed starts (see [decision 18](#versioning-and-seeding), #767)
 - **Answers:** RFC 0001 open question "Zod only, or JSON Schema?"
 
 ## Context
@@ -82,9 +84,13 @@ Schemas can transform values (defaults, coercion, `.transform()`), and Standard 
 
 15. The broker validates every `reply()` against the topic's `reply` schema and stores nothing (replies don't go through a log). An invalid reply rejects the responder's `reply()` with `invalid`, and the caller immediately gets `reply_invalid` instead of waiting for its timeout.
 
+    *Clarified (2026-12-23):* the broker checks only the reply that settles the request (decision 16), not every one. A later reply and a refused one reject before the check. With an async `reply` schema, that holds from 0.3 (#696).
+
     Rules: `con.reply-validated`
 
 16. Only an isolate the broker delivered that request record to may reply. That means it holds the subscribe grant, or it's the group member that got the record. The first valid reply wins; later ones reject with `already_replied`.
+
+    *Clarified (2026-12-23):* the host's `kernel.respond` connection may reply too ([ADR 0030](0030-kernel-respond.md#3-the-reply-goes-out-on-the-responders-own-connection)). The first reply the broker receives and doesn't refuse settles the request, whether or not it passes the `reply` schema: a valid one is the answer, an invalid one answers the caller with `reply_invalid` (decision 15), and later ones reject with `already_replied`. A refused reply settles nothing: one from a connection the request wasn't delivered to gets `forbidden`, and one over the topic's `maxRecordBytes` gets `too_large` (#676). With an async `reply` schema, up to 0.2 the reply whose check finished first settled the request; from 0.3 it's the first one received (#696).
 
     Rules: `con.who-replies`
 
@@ -96,6 +102,8 @@ Schemas can transform values (defaults, coercion, `.transform()`), and Standard 
 
 18. **A topic can start from a migration** (M2b): `topic('cart.items.v2', { schema, seed: { from: cartItemsV1, map, follow? } })`.
     - On the first boot on a device where v2 declares the seed and v1 has data, v2 starts in a **seeding** state. Only v2 waits: its publishes are buffered and its subscribers get nothing until the seed completes, so history always comes before new records. The bus and other topics boot as usual.
+
+      *Clarified (2026-12-24):* when the seed completes, v2 appends the publishes that waited, in the order they arrived, after the copied records. A subscriber that waited then starts where its `from` says. For `latest` that is the end of the copied records: it gets every publish that waited, including one sent before it subscribed, and none of the history. `earliest` and `committed` start as on any topic, once those publishes are appended. As on any topic, a commit or a consumer group's place decides instead of `from` when there is one. Before the fix for #767, a waiting `latest` subscriber started after the publishes that waited and never got them. If more publishes waited than v2 retains, retention drops the oldest as on any topic, and a `latest` subscriber gets `deliver.gap` for them. On the bus, a waiting request's timeout runs from the end of the seed, so a waiting `latest` responder can still get a request whose caller has already given up. A v1 record published during the seed is copied as history, with or without `follow`, so a waiting `latest` subscriber doesn't get it.
     - The bus maps each v1 record (its stored output) with `map(value, record)` and validates the result against v2's schema. It appends the record, keeping the original `ts` and `producer`, and stores "seeded up to v1 offset N" in v2's metadata atomically with the appends. A crash resumes from N, so every record is copied **exactly once**. Seeding runs in the tab that holds the OPFS lock.
     - `map` must be pure and synchronous. A returned promise counts as a rejected record (`seed_async`). v2's schema may still be async.
     - A record that `map` throws on, or that v2's schema rejects, is **skipped and reported** with `bus:seed_rejected { topic, from, offset, issues }` (rate-limited). The record stays in v1. When v1's head is reached, v2 opens and the bus emits `bus:seeded { topic, copied, rejected }`, with the rejected v1 offsets also kept in v2's seed metadata. They aren't retried automatically; recovery is a migrator isolate that reads those offsets.
