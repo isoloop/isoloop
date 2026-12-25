@@ -5084,8 +5084,8 @@ Version numbers, what a release may change, and how a version ships. Prefix `ver
 | `ver.deprecate-known-bug` | A version range is deprecated on npm, with the message "Upgrade to latest", only for a known security or data-loss bug. |  | active | since `0.1.0` |
 | `ver.no-support-window` | The previous minor gets no support window on 0.x. |  | rejected |  |
 | `ver.breaking-listed` | Each minor's changesets name its breaking changes and how to migrate. The steward checks it. |  | active, repo | in force since [#396](https://github.com/isoloop/isoloop/issues/396) |
-| `ver.codemod-rule` | A breaking change to a stable API ships with a codemod that migrates it, in the same release, or it doesn't ship. Stable means every export the API check compares, except `@internal` ones. |  | active, repo | in force since [#462](https://github.com/isoloop/isoloop/issues/462) |
-| `ver.codemod-gate` | A changeset whose summary starts with `breaking:` fails the changeset check unless the PR adds codemod fixtures under `packages/cli/src/migrate/<version>/fixtures/`. |  | active, repo | in force since [#462](https://github.com/isoloop/isoloop/issues/462) |
+| `ver.codemod-rule` | A breaking change to a stable API ships with a codemod that migrates it, in the same release, or it doesn't ship. A removal that ends a deprecation needs no new codemod when one from an earlier release already covers it and is still in the CLI (`ver.codemod-gate`). Stable means every export the API check compares, except `@internal` ones. |  | active, repo | in force since [#462](https://github.com/isoloop/isoloop/issues/462) |
+| `ver.codemod-gate` | A changeset whose summary starts with `breaking:` fails the changeset check unless the PR adds codemod fixtures under `packages/cli/src/migrate/<version>/fixtures/`. A removal that ends a deprecation passes without fixtures when a codemod from an earlier release, still in the CLI, already covers it. It has to be in a PR of its own, with no other breaking change: its changeset gives that release's `isoloop migrate <version>` command, and the maintainer labels the PR `codemod-shipped` after checking the coverage. A commit after the label goes back to the maintainer. |  | active, repo | in force since [#462](https://github.com/isoloop/isoloop/issues/462) |
 | `ver.migrate-command` | `npx isoloop migrate` reads the installed `@isoloop/*` version and applies each codemod up to the latest; `npx isoloop migrate 0.2` names the target. It's a dry run that prints the diff unless given `--write`. |  | active | since `0.2.0` |
 | `ver.migrate-comments` | A behaviour change with no syntax to rewrite gets an `// isoloop-migrate:` comment where the code uses it, and a migration section in the guide. |  | active | since `0.2.0` |
 | `ver.codemod-parser` | Codemods parse TypeScript and JSX with `oxc-parser`, behind Isoloop's own `parse` and `edit` interface with conformance tests, and rewrite by text edits so the user's formatting is kept. |  | active | since `0.2.0` |
@@ -5569,23 +5569,26 @@ History:
 ### `ver.codemod-rule`
 
 - **Related:** `ver.codemod-gate`, `ver.migrate-command`, `ver.experimental-codemods`
-- **Why:** Moving the web apps to 0.1.0 meant migrating each API change by hand.
+- **Why:** A codemod from an earlier release that is still in the CLI counts for a removal that ends a deprecation; the wording read as if every release needed a new one.
 
 History:
 
 - 2026-11-24 · decided · [ADR 0019 · 10. A breaking change ships with a codemod (amended 2026-11-24)](../../docs/adr/0019-versioning-and-releases.md#10-a-breaking-change-ships-with-a-codemod-amended-2026-11-24) · Moving the web apps to 0.1.0 meant migrating each API change by hand.
 - 2026-11-26 · built · [#462](https://github.com/isoloop/isoloop/issues/462) · `isoloop migrate`, the codemod gate and the parser interface.
+- 2026-12-24 · clarified · [ADR 0019 · 10. A breaking change ships with a codemod (amended 2026-11-24)](../../docs/adr/0019-versioning-and-releases.md#10-a-breaking-change-ships-with-a-codemod-amended-2026-11-24) · A codemod from an earlier release that is still in the CLI counts for a removal that ends a deprecation; the wording read as if every release needed a new one. Before: A breaking change to a stable API ships with a codemod that migrates it, in the same release, or it doesn't ship. Stable means every export the API check compares, except `@internal` ones.
 
 ### `ver.codemod-gate`
 
 - **Code:** `scripts/ci/changeset-check.ts`
 - **Related:** `ver.codemod-rule`
-- **Why:** The rule holds only if CI holds a breaking change to it.
+- **Why:** A deprecated shape is removed a minor or more after its codemod shipped, so the removal has nothing new to rewrite. The label leaves it to the maintainer to say the earlier step covers it.
 
 History:
 
 - 2026-11-24 · decided · [ADR 0019 · 10. A breaking change ships with a codemod (amended 2026-11-24)](../../docs/adr/0019-versioning-and-releases.md#10-a-breaking-change-ships-with-a-codemod-amended-2026-11-24) · The rule holds only if CI holds a breaking change to it.
 - 2026-11-26 · built · [#462](https://github.com/isoloop/isoloop/issues/462) · `isoloop migrate`, the codemod gate and the parser interface.
+- 2026-12-24 · amended · [ADR 0019 · 10. A breaking change ships with a codemod (amended 2026-11-24)](../../docs/adr/0019-versioning-and-releases.md#10-a-breaking-change-ships-with-a-codemod-amended-2026-11-24) · A deprecated shape is removed a minor or more after its codemod shipped, so the removal has nothing new to rewrite. The label leaves it to the maintainer to say the earlier step covers it. Before: A changeset whose summary starts with `breaking:` fails the changeset check unless the PR adds codemod fixtures under `packages/cli/src/migrate/<version>/fixtures/`.
+- 2026-12-25 · built · [#749](https://github.com/isoloop/isoloop/issues/749) · The `codemod-shipped` label path in the changeset check.
 
 ### `ver.migrate-command`
 
