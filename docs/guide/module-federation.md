@@ -159,7 +159,7 @@ List in `shared` each module the loader provides that the remote imports, so the
 
 ## Shared modules
 
-The loader calls a module's `import` the first time a remote in the worker takes it, and every remote that takes it gets that one copy. A module the loader doesn't provide comes from the first remote that has it, and the page downloads it from that remote.
+The loader calls a module's `import` the first time a remote in the worker takes it, and every remote that takes it gets that one copy. A module the loader doesn't provide comes from a remote that has it, and the page downloads it from that remote. A later remote can use that copy or its own.
 
 Each entry in `shared` is `{ version, import }`. `import` loads the module, such as `() => import('preact')`. `version` is the version the remotes' builds read for that module, so read it from the package's own `package.json`: `import { version } from 'preact/package.json'`. With a made-up version that's lower than the remote's, a remote's own copy wins; a singleton remote takes the loader's copy at any higher version, so a made-up version can hide a real mismatch.
 

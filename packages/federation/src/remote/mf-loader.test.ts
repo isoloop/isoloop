@@ -626,6 +626,27 @@ describe('isolates from Module Federation remotes', () => {
     });
   });
 
+  // When the loader doesn't provide the module, the remotes' runtimes decide:
+  // a later remote uses the copy that's there, or its own.
+  it.each([
+    ['vite', 'rsbuildVersion', 'its own'],
+    ['rsbuild', 'rsbuildVersion', "the first one's"],
+  ])(
+    'gives %s its own copy of a module the loader does not provide, and %s, loaded next, %s',
+    async (first, later, copy) => {
+      const { spawn, shown, text, warnings } = visual(kernel(`${loader}#none`));
+      spawn('A', `mf:${first}/Hello.isolate`, 'p');
+      await until(() => text('A') !== undefined);
+      spawn('B', `mf:${later}/Hello.isolate`, 'p');
+      await until(() => text('B') !== undefined);
+      expect([text('A'), text('B')]).toEqual([`${first}|probe=own`, `${later}|probe=own`]);
+      expect(shown('B', 'copy') === shown('A', 'copy') ? "the first one's" : 'its own').toBe(copy);
+      expect(warnings('B')).toBe(
+        `mf: the loader doesn't provide "iso-fixture-probe", shared by "${first}Remote"; add it to defineMfLoader's shared`,
+      );
+    },
+  );
+
   // With `import: false` a build has a version to ask for and no copy to bring.
   // Vite lists it all the same, in the runtime's list and in the share scope.
   it.each(['viteNone', 'rsbuildNone'])(
