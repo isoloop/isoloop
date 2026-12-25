@@ -5,9 +5,10 @@
  * - the opening handshake, with a hook to refuse a request (the Origin check);
  * - text messages, fragmented or not, checked as UTF-8;
  * - ping → pong, and the closing handshake;
- * - a limit on what one connection can queue: one message (its bytes and its
- *   fragments), the last chunk read, and one pong. While a pong waits to be
- *   sent, it reads and parses nothing more from that peer;
+ * - a limit on what one peer can queue: one message (its bytes and its
+ *   fragments), the last chunk read, what the socket reads ahead, and one
+ *   pong. While a pong waits to be sent, it handles nothing more from that
+ *   peer;
  * - no extensions (no permessage-deflate), no subprotocols, no binary
  *   messages (closed with 1003).
  *
@@ -216,12 +217,15 @@ class Connection implements WsConnection {
       offset = 4;
     } else if (length === 127) {
       if (b.length < 10) return undefined;
-      const big = b.readBigUInt64BE(2);
-      if (big > BigInt(MAX_MESSAGE_BYTES)) return this.#fail(1009, 'message too big');
-      length = Number(big);
+      length = Number(b.readBigUInt64BE(2));
       offset = 10;
     }
-    if (length > MAX_MESSAGE_BYTES) return this.#fail(1009, 'message too big');
+    // Checked before the payload arrives, so what's refused is never queued.
+    if (opcode >= 8) {
+      if (length > 125) return this.#fail(1002, 'bad control frame');
+    } else if (this.#fragmentBytes + length > MAX_MESSAGE_BYTES) {
+      return this.#fail(1009, 'message too big');
+    }
     if (b.length < offset + 4 + length) return undefined;
     const mask = b.subarray(offset, offset + 4);
     const start = offset + 4;
@@ -234,7 +238,7 @@ class Connection implements WsConnection {
 
   #handle(fin: boolean, opcode: number, payload: Buffer): void {
     if (opcode >= 8) {
-      if (!fin || payload.length > 125) {
+      if (!fin) {
         this.#fail(1002, 'bad control frame');
         return;
       }
@@ -276,7 +280,7 @@ class Connection implements WsConnection {
     }
     this.#fragments.push(payload);
     this.#fragmentBytes += payload.length;
-    if (this.#fragmentBytes > MAX_MESSAGE_BYTES || this.#fragments.length > MAX_FRAGMENTS) {
+    if (this.#fragments.length > MAX_FRAGMENTS) {
       this.#fail(1009, 'message too big');
       return;
     }

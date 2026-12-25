@@ -499,6 +499,29 @@ describe('websocket server', () => {
   });
 
   it.each([
+    [
+      'a fragment that takes the message over 16 MB',
+      1009,
+      // One byte is queued, and this one declares 16 MB.
+      Buffer.from([0, 0xff, 0, 0, 0, 0, 1, 0, 0, 0]),
+    ],
+    ['a ping of more than 125 bytes', 1002, Buffer.from([FIN | 9, 0xfe, 0, 126])],
+  ])('refuses %s from its header alone', async (_, code, header) => {
+    const { server, peer, closes } = await rawPeer();
+    const received: Buffer[] = [];
+    peer.on('data', (d: Buffer) => received.push(d));
+    peer.write(clientFrame(1, Buffer.from('a')));
+    peer.write(header);
+    await until(() => peer.readableEnded);
+    const close = Buffer.concat(received);
+    expect(close[0]).toBe(FIN | 8);
+    expect(close.readUInt16BE(2)).toBe(code);
+    peer.destroy();
+    await server.close();
+    expect(closes).toEqual([code]);
+  });
+
+  it.each([
     ["the peer's close frame", clientFrame(FIN | 8, Buffer.alloc(0))],
     ['a frame it refuses', clientFrame(FIN | 2, Buffer.alloc(0))],
   ])('reads no message after %s, in the same chunk or a later one', async (_, last) => {
