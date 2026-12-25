@@ -222,19 +222,12 @@ Some remotes built with `@module-federation/vite` (measured on 1.25.3 to 1.26.2)
 
 The loader prints a message with `console.warn`, once per module in each worker. Pass `warn` to `defineMfLoader` to send it elsewhere or to silence it. It prints in every build, because a duplicated module costs as much in production.
 
-- **A module the loader doesn't provide.** `mf: the shared module "react" came with remote "editor"'s own copy, since the loader doesn't provide it; add it to defineMfLoader's shared`. Add the module to `shared`.
-- **Another version of a module it does provide.** It names the remote and both versions, and says whether the remote took the loader's copy: `mf: remote "editor" brought "preact" <remote's version>, and the loader provides <loader's version>; <what the loader knows>`. The end depends on the case:
-  - A singleton remote took the loader's copy, and its own is older: `it uses the loader's 10.30.0, which is newer than its own, whatever range its build asks for`. The loader's version is 10.30.0 and the remote's is 10.29.1.
-  - Any other remote that took the loader's copy: `it uses the loader's 10.30.0`.
-  - A singleton remote didn't take it, and its own is newer: `it didn't take the loader's copy, which is older than its own`.
-  - Any other remote that didn't take it: `it didn't take the loader's copy`.
-  - A remote took the loader's copy, and the loader can't confirm it was this one: `the loader can't tell which copy it uses`.
+- **A module the loader doesn't provide.** `mf: the loader doesn't provide "react", shared by "editor"; add it to defineMfLoader's shared`. Add the module to `shared`.
+- **Another version of a module it does provide.** `mf: the loader provides "preact" 10.30.0, but "editor" shares 10.29.1`. Bring the two versions in step.
 
-  A remote that didn't take the loader's copy uses its own or one that another remote loaded. If the code it has loaded hasn't imported the module yet, it uses none: a later `import()` can still take the loader's copy.
+The name is the `name` in the remote's own federation config, which can differ from its name in `remotes`. The version is the one its build recorded. The message names every such build that has started in the worker by then: a remote that another remote loaded, one whose load failed, and one that another loader in the worker loaded. It leaves out a remote that shares the module with `import: false`, since that brings no copy. A remote built without the federation runtime has no name to read, so the message says "a remote".
 
-  Bring the two versions in step.
-
-When two remotes load at the same moment, or a remote loads another remote, the message can't tell which one brought the module, so it says "a remote". After a message about a module has printed in a worker, a later remote gets none for it, even when it brings another version or uses another remote's copy.
+The message doesn't say which copy a remote uses: see [which copy a remote uses](#which-copy-a-remote-uses). After a message about a module has printed in a worker, a later remote gets none for it, even when it shares another version.
 
 ## The Content Security Policy
 

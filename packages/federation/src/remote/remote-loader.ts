@@ -52,10 +52,9 @@ export type RemoteLoaderOptions = {
   /** The modules it provides to every remote. Default: none. */
   shared?: SharedModules;
   /**
-   * Gets a message, once per module, when a remote brings a shared module
-   * that `shared` doesn't list, or another version of one it does. It says
-   * whether the remote took the loader's copy, when the loader can tell.
-   * Default `console.warn`.
+   * Gets a message, once per module, when a remote shares a module that
+   * `shared` doesn't list, or another version of one it does. It gives the
+   * `name` in the remote's own federation config. Default `console.warn`.
    */
   warn?: (message: string) => void;
 };
