@@ -907,7 +907,7 @@
         "type": "clarified",
         "date": "2026-12-25",
         "ref": "adr/0023#when-seen-is-sent",
-        "why": "The deadline is a timer in the pool's worker, so it ends a wait and can't interrupt an `onView` that is running.",
+        "why": "Per the 2026-12-07 decision, a pool's members share one watch through their worker's hub, and a visual member on a hidden page gets no frames, so without a deadline it would stall the others (points 21 and 39). The deadline is a timer in the pool's worker, so it ends a wait and can't interrupt an `onView` that is running.",
         "prev": "A view is settled when its consumer is done with it: when `onView` returns or its promise settles, or for `useWatch` on the next animation frame after the render commits (16 ms later on a thread with no frame clock). A view several local watches share is settled when all of them are. Across the members of a pool, a view is settled once each member it called has settled it, or after 100 ms for a member that hasn't."
       }
     ]
