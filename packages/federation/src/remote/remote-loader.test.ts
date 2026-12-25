@@ -117,7 +117,7 @@ describe('createRemoteLoader', () => {
     await loader.load('fake/Hello.isolate');
     await loader.load('fake/Hello.isolate');
     expect(warnings).toEqual([
-      `mf: the shared module "fake-only" came with remote "fake"'s own copy, since the loader doesn't provide it; add it to defineMfLoader's shared to load it once per worker`,
+      `mf: the shared module "fake-only" came with remote "fake"'s own copy, since the loader doesn't provide it; add it to defineMfLoader's shared`,
     ]);
   });
 
@@ -130,7 +130,7 @@ describe('createRemoteLoader', () => {
     });
     await Promise.all([loader.load('fake/Hello.isolate'), loader.load('vite/Hello.isolate')]);
     expect(warnings).toEqual([
-      `mf: the shared module "fake-only" came with a remote's own copy, since the loader doesn't provide it; add it to defineMfLoader's shared to load it once per worker`,
+      `mf: the shared module "fake-only" came with a remote's own copy, since the loader doesn't provide it; add it to defineMfLoader's shared`,
     ]);
   });
 

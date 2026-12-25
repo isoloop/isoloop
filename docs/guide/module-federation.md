@@ -223,7 +223,7 @@ Some remotes built with `@module-federation/vite` (measured on 1.25.3 to 1.26.2)
 
 The loader prints a message with `console.warn`, once per module in each worker. Pass `warn` to `defineMfLoader` to send it elsewhere or to silence it. It prints in every build, because a duplicated module costs as much in production.
 
-- **A module the loader doesn't provide.** `mf: the shared module "react" came with remote "editor"'s own copy, since the loader doesn't provide it; add it to defineMfLoader's shared to load it once per worker`. Add the module to `shared`.
+- **A module the loader doesn't provide.** `mf: the shared module "react" came with remote "editor"'s own copy, since the loader doesn't provide it; add it to defineMfLoader's shared`. Add the module to `shared`.
 - **Another version of a module it does provide.** It names the remote and both versions, and says whether the remote took the loader's copy: `mf: remote "editor" brought "preact" <remote's version>, and the loader provides <loader's version>; <what the loader knows>`. The end depends on the case:
   - A singleton remote took the loader's copy, and its own is older: `it uses the loader's 10.30.0, which is newer than its own, whatever range its build asks for`. The loader's version is 10.30.0 and the remote's is 10.29.1.
   - A remote that doesn't share the module as a singleton took the loader's copy: `it uses the loader's 10.30.0`.

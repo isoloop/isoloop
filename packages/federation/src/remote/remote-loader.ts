@@ -185,7 +185,7 @@ export function createRemoteLoader(o: RemoteLoaderOptions): RemoteLoader {
       if (mine === undefined) {
         told.add(pkg);
         warn(
-          `mf: the shared module "${pkg}" came with ${from}'s own copy, since the loader doesn't provide it; add it to defineMfLoader's shared to load it once per worker`,
+          `mf: the shared module "${pkg}" came with ${from}'s own copy, since the loader doesn't provide it; add it to defineMfLoader's shared`,
         );
         continue;
       }
