@@ -198,7 +198,7 @@ When versions differ, the remote's own share config decides whether it takes the
 | Not as a singleton | Newer, within the remote's range | The loader's copy with Rsbuild, its own with Vite |
 | Not as a singleton | Newer, above the range | Its own copy, with both |
 
-#### When a copy is already loaded
+### When a copy is already loaded
 
 In a [pool](pools.md), or with `createRemoteLoader`, a later remote in the same worker can get a copy that's already loaded there:
 
@@ -208,7 +208,7 @@ In a [pool](pools.md), or with `createRemoteLoader`, a later remote in the same 
 
 So a remote can run on an older version than it was built with, or on another remote's copy, and the order your isolates start in can change which.
 
-#### How many copies a worker holds
+### How many copies a worker holds
 
 A worker holds the copies that its remotes loaded. When its only remote keeps its own copy, that's one: the loader's isn't imported, unless your loader entry also imports the module statically. When one remote takes the loader's copy and another keeps its own, it's two.
 
