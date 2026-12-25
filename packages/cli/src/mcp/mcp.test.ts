@@ -404,6 +404,37 @@ describe('websocket server', () => {
     await server.close();
   }, 25_000);
 
+  it('handles what came behind a ping once the pong is sent', async () => {
+    const { server, peer, socket, messages } = await rawPeer();
+    // The socket says it holds the pong back; it still sends it, and says so later.
+    const held = vi.spyOn(socket, 'writableLength', 'get').mockReturnValueOnce(1);
+    const pause = vi.spyOn(socket, 'pause');
+    peer.write(
+      Buffer.concat([
+        clientFrame(FIN | 9, Buffer.alloc(0)),
+        clientFrame(FIN | 1, Buffer.from('behind')),
+      ]),
+    );
+    await until(() => messages.length === 1);
+    expect(messages).toEqual(['behind']);
+    expect(pause).toHaveBeenCalledTimes(1);
+    held.mockRestore();
+    peer.destroy();
+    await server.close();
+  });
+
+  it('takes a message of 16 MB right after another one', async () => {
+    const { server, peer, messages } = await rawPeer();
+    const size = 16 * 1024 * 1024;
+    peer.write(clientFrame(FIN | 1, Buffer.from('a')));
+    peer.write(Buffer.from([FIN | 1, 0xff, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]));
+    peer.write(Buffer.alloc(size, 'b'));
+    await until(() => messages.length === 2, 10_000);
+    expect(messages.map((m) => m.length)).toEqual([1, size]);
+    peer.destroy();
+    await server.close();
+  }, 15_000);
+
   it('takes a message in 4,096 fragments, and closes with 1009 on one more', async () => {
     const { server, peer, messages } = await rawPeer();
     const received: Buffer[] = [];
