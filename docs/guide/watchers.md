@@ -72,7 +72,7 @@ export default defineIsolate(() => (
 ```
 
 - **Many components, one watch.** Every `useWatch` on a topic in one isolate shares one watch on the bus. A component that mounts later shows the current value at once.
-- **About one view per frame.** The bus sends the next view only after the frame that follows the render showing this one. In a burst, a component gets about one view per frame, however fast the records come.
+- **At most about one view per frame.** The bus sends the next view only after the frame that follows the render showing this one. A component never gets more than about one view per frame, however fast the records come. After a quiet spell it can get far fewer (see Limits).
 - **A render that never commits** never confirms its view, so the bus sends no more to it until it does.
 - **StrictMode's** extra mount leaves one watch.
 - **Treat the map and its values as read-only.** They aren't frozen, to save the time freezing would cost.
@@ -117,7 +117,7 @@ A woken isolate starts in a new worker, so its watches start again from a snapsh
 ## Limits
 
 - **Values in between are skipped.** A watcher shows the newest value per key. Code that needs every record uses `subscribe`.
-- **The second value after a quiet spell can be late,** by up to one commit interval (`bus.commitIntervalMs`, 100 ms by default). From the third value of a burst on, views follow the paint rate.
+- **The second value after a quiet spell can be late,** by up to one commit interval (`bus.commitIntervalMs`, 100 ms by default). When values keep coming fast, the watcher can stay at about one view per commit interval, about 10 a second by default, often until the burst ends.
 - **An unfiltered watch holds every retained key,** in the bus worker and in the isolate. With the kernel's `dev: true`, the bus warns once in the console when one holds more than 1,000. Pass `keys` to watch only the ones you show.
 - **It needs a 0.2 host.** An isolate built with 0.2 doesn't start on a 0.1 host: it fails with `runtime_too_old`, naming both versions.
 - **The host page is bigger.** The watch code is in the page's bundle whether or not it calls `kernel.watch` ([bundle size](bundle-size.md)).

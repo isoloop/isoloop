@@ -124,7 +124,7 @@ The full figures, for every dashboard and placement, are on [Benchmarks](https:/
 A [watcher](watchers.md) (`useWatch`, `ctx.bus.watch`, `kernel.watch`, `@experimental`) shows the newest value per key, and that has costs of its own:
 
 - **Values in between are skipped,** with no error. A sparkline, a sum or a count built on a watcher comes out wrong. Use `subscribe` for those.
-- **The second value after a quiet spell can be late,** by up to one commit interval (100 ms by default). From the third value of a burst on, views follow the paint rate.
+- **The second value after a quiet spell can be late,** by up to one commit interval (100 ms by default). When values keep coming fast, the watcher can stay at about one view per commit interval, about 10 a second by default, often until the burst ends.
 - **An unfiltered watch holds every retained key,** in the bus worker and in the isolate. Retention bounds it, and with `dev: true` the bus warns past 1,000 keys. Pass `keys` to watch fewer.
 - **It needs a 0.2 host.** An isolate built with 0.2 fails on a 0.1 host with `runtime_too_old`, before it runs.
 - **Every page carries the watch code,** whether or not it calls `kernel.watch` ([bundle size](bundle-size.md)).
