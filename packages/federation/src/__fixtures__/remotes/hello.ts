@@ -12,6 +12,7 @@ declare const REMOTE_NAME: string;
 const PROBE = Symbol.for('isoloop.test.probe');
 const NOVER = Symbol.for('isoloop.test.probe-nover');
 const SUB = Symbol.for('isoloop.test.probe-sub');
+const RUNS = Symbol.for('isoloop.test.probe-runs');
 const WARNINGS = Symbol.for('isoloop.test.warnings');
 
 /** Which remote this is, and which copy of the shared probe and of its subpath it got. */
@@ -44,6 +45,7 @@ export default {
     ctx.root?.append(
       span('src', `${d.remote}|probe=${d.probe}`),
       span('copy', String(token.copy)),
+      span('runs', String(Reflect.get(globalThis, RUNS))),
       span('warnings', lines.filter((m) => !isSub(m) && !isNover(m)).join('\n')),
       span('sub', `sub=${d.sub}`),
       span('sub-warnings', lines.filter(isSub).join('\n')),

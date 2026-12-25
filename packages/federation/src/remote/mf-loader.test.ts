@@ -449,6 +449,9 @@ describe('isolates from Module Federation remotes', () => {
   // remotes' runtimes choose, so a bump that changes a row fails here, and the
   // guide's "When a copy is already loaded" with it.
   it.each([
+    // Equal versions: every remote uses the loader's copy.
+    ['1.0.0', 'vite', 'rsbuild', 'loader'],
+    ['1.0.0', 'rsbuild', 'vite', 'loader'],
     // The loader's copy is loaded: a later singleton uses it, though it's older.
     ['1.0.0', 'vite', 'viteVersion', 'loader'],
     ['1.0.0', 'rsbuild', 'rsbuildVersion', 'loader'],
@@ -494,6 +497,23 @@ describe('isolates from Module Federation remotes', () => {
     expect(warnings('B')).toBe(
       `mf: a remote brought "iso-fixture-probe" 1.0.0, and the loader provides 2.0.0; ${UNKNOWN('2.0.0')}`,
     );
+  });
+
+  // The Vite fixture's probe is linked from outside `node_modules` and shared
+  // with its subpaths, one of the builds the guide's "How many copies a worker
+  // holds" lists. A plugin bump that changes this fails here.
+  it.each([
+    ['vite', 2],
+    ['rsbuild', 1],
+  ])("runs %s's build with %i copies at equal versions, and says nothing", async (name, runs) => {
+    const { spawn, shown, text, warnings } = visual(kernel(`${loader}#probe=1.0.0`));
+    spawn('A', `mf:${name}/Hello.isolate`);
+    await until(() => text('A') !== undefined);
+    expect({ shown: text('A'), runs: shown('A', 'runs'), said: warnings('A') }).toEqual({
+      shown: `${name}|probe=loader`,
+      runs: String(runs),
+      said: '',
+    });
   });
 
   it('says nothing when a remote brings the version the loader provides', async () => {
