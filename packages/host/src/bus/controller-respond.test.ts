@@ -3,7 +3,8 @@
 // the records a test sends it.
 import type { BusRecord } from '@isoloop/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import list from '../__fixtures__/respond-contracts';
+import list, { saved } from '../__fixtures__/respond-contracts';
+import { BusError, createKernel } from '../index';
 import { DEFAULT_SUPERVISOR_CONFIG } from '../supervisor/machine';
 import { createBusController, type BusController } from './controller';
 
@@ -72,11 +73,12 @@ const controllers: BusController[] = [];
 const channels: BroadcastChannel[] = [];
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   for (const c of controllers.splice(0)) c.destroy();
   for (const ch of channels.splice(0)) ch.close();
 });
 
-async function setup(o: { commitIntervalMs?: number } = {}) {
+async function setup(o: { commitIntervalMs?: number; before?: (c: BusController) => void } = {}) {
   let ready = 0;
   const log: Logged[] = [];
   const ch = new BroadcastChannel(LOG);
@@ -111,6 +113,7 @@ async function setup(o: { commitIntervalMs?: number } = {}) {
     },
   });
   controllers.push(c);
+  o.before?.(c);
   await vi.waitUntil(() => ready === 1);
   /** Delivers `records` to connection `to` as one `deliver`. */
   const deliver = (to: string, seq: number, records: BusRecord[]): void => {
@@ -483,7 +486,8 @@ describe('BusController.respond', () => {
       return { n: r.offset, by: 'old' };
     });
     const id = await connId();
-    // A host request the old bus never answers: re-sent to the new one.
+    // A publish and a request the old bus never answers: re-sent to the new one.
+    void c.publish('respond.out.v1', undefined, { n: 8 });
     void c.request(TOPIC, undefined, { n: 9 }, { timeoutMs: 5000 }).result;
     deliver(id, 1, [req(0)]);
     await vi.waitUntil(() => runs === 1);
@@ -491,12 +495,14 @@ describe('BusController.respond', () => {
     c.crash();
     await vi.waitUntil(() => ready() === 2);
     await vi.waitUntil(() => log.slice(before).filter((l) => l.t === 'subscribe').length === 2);
+    await vi.waitUntil(() => log.slice(before).some((l) => l.t === 'request'));
     expect(signals[0]?.aborted).toBe(true);
     const after = log.slice(before);
     const order = after
-      .filter((l) => l.t === 'boot' || l.t === 'attach' || l.t === 'request')
+      .filter((l) => ['boot', 'attach', 'publish', 'request'].includes(l.t))
       .map((l) => (l.t === 'attach' ? `attach ${l.id === id ? 'respond' : 'other'}` : l.t));
-    expect(order).toEqual(['boot', 'attach respond', 'request', 'attach other']);
+    // The request waits for the respond connection's subscribe, so it comes last.
+    expect(order).toEqual(['boot', 'attach respond', 'publish', 'attach other', 'request']);
     expect(after.find((l) => l.t === 'attach' && l.id === id)?.reattach).toBe(true);
     await tick(100);
     // The old run settled once aborted; its reply went nowhere.
@@ -607,7 +613,7 @@ describe('BusController.respond', () => {
     expect(error.mock.calls[0]?.[1]).toMatchObject({ name: 'AbortError' });
   });
 
-  it("a host request on the topic is sent only after the subscribe is confirmed; a request on another topic isn't held; an aborted held request is never sent; a held request is re-sent after a bus crash", async () => {
+  it("a host request on the topic is sent only after the subscribe is confirmed; a request on another topic isn't held; an aborted held request is never sent; after a bus crash, unanswered requests wait for the new bus's subscribe", async () => {
     const { c, log, release, ready } = await setup();
     c.respond(HELD, () => ({ n: 0, by: 'host' }));
     await vi.waitUntil(() => log.some((l) => l.t === 'subscribe' && l.p?.topic === HELD));
@@ -625,7 +631,7 @@ describe('BusController.respond', () => {
     await tick();
     expect(requests(HELD)).toBe(1);
 
-    // A request held when the bus crashes is re-sent to the next one, after the respond connection.
+    // Held or sent, a request the dead bus never answered waits for the new bus's subscribe.
     c.respond(HELD_TOO, () => ({ n: 0, by: 'host' }));
     await vi.waitUntil(() => log.some((l) => l.t === 'subscribe' && l.p?.topic === HELD_TOO));
     const pending = c.request(HELD_TOO, undefined, { n: 4 }, { timeoutMs: 5000 });
@@ -634,12 +640,11 @@ describe('BusController.respond', () => {
     const before = log.length;
     c.crash();
     await vi.waitUntil(() => ready() === 2);
+    await vi.waitUntil(() => log.slice(before).filter((l) => l.t === 'subscribe').length === 2);
+    await tick();
+    expect(requests(HELD_TOO, before) + requests(HELD, before)).toBe(0);
+    release();
     await vi.waitUntil(() => requests(HELD_TOO, before) === 1);
-    const order = log
-      .slice(before)
-      .filter((l) => l.t === 'attach' || (l.t === 'request' && l.p?.topic === HELD_TOO))
-      .map((l) => l.t);
-    expect(order.slice(0, 3)).toEqual(['attach', 'attach', 'request']);
     // The first request, never answered by the stand-in bus, is re-sent; the aborted one never is.
     await vi.waitUntil(() => requests(HELD, before) === 1);
     await tick();
@@ -703,6 +708,162 @@ describe('BusController.respond', () => {
     await vi.waitUntil(() => log.slice(before).some((l) => l.on === id && l.t === 'subscribe'));
     await tick(200);
     expect(log.slice(before).filter((l) => l.on === id && l.t === 'commits')).toEqual([]);
+  });
+});
+
+const answer = (): unknown => ({ n: 0, by: 'host' });
+const ask = (c: BusController, topic: string, n: number) =>
+  c.request(topic, undefined, { n }, { timeoutMs: 5000 });
+/** The values of the requests on `topic` the stand-in bus got, in order. */
+const requestsOn = (log: Logged[], topic: string): unknown[] =>
+  log.filter((l) => l.t === 'request' && l.p?.topic === topic).map((l) => l.p?.value);
+const subscribed = (log: Logged[], topic: string, times: number): Promise<unknown> =>
+  vi.waitUntil(
+    () => log.filter((l) => l.t === 'subscribe' && l.p?.topic === topic).length === times,
+  );
+
+/** A responder on `topic` whose bus has crashed; the next one isn't started yet. */
+async function afterCrash(topic: string) {
+  const s = await setup();
+  const off = s.c.respond(topic, answer);
+  await subscribed(s.log, topic, 1);
+  s.release();
+  await tick();
+  s.c.crash();
+  return { ...s, off };
+}
+
+describe('BusController.respond: host requests made while no bus runs', () => {
+  it('they wait for the subscribe on the new bus and go out in order; one on another topic goes out at once', async () => {
+    const { c, log, release } = await afterCrash(HELD);
+    void ask(c, HELD, 1).result;
+    void ask(c, HELD, 2).result;
+    void ask(c, TOPIC, 3).result;
+    await subscribed(log, HELD, 2);
+    // Made once the new bus is up: behind the two that were queued.
+    void ask(c, HELD, 4).result;
+    await vi.waitUntil(() => requestsOn(log, TOPIC).length === 1);
+    await tick();
+    expect(requestsOn(log, HELD)).toEqual([]);
+    release();
+    await vi.waitUntil(() => requestsOn(log, HELD).length === 3);
+    await tick();
+    expect(requestsOn(log, HELD)).toEqual([{ n: 1 }, { n: 2 }, { n: 4 }]);
+  });
+
+  it("a request made when the first bus worker can't start waits for the subscribe on the next one", async () => {
+    const Real = globalThis.Worker;
+    let made = 0;
+    vi.stubGlobal(
+      'Worker',
+      class extends Real {
+        constructor(url: string | URL, options?: WorkerOptions) {
+          if (made++ === 0) throw new Error('no worker');
+          super(url, options);
+        }
+      },
+    );
+    const { log, release } = await setup({
+      before: (c) => {
+        c.respond(HELD, answer);
+        void ask(c, HELD, 1).result;
+      },
+    });
+    await subscribed(log, HELD, 1);
+    await tick();
+    expect(requestsOn(log, HELD)).toEqual([]);
+    release();
+    await vi.waitUntil(() => requestsOn(log, HELD).length === 1);
+  });
+
+  it('one held through a second crash is sent once, after the third bus confirms the subscribe', async () => {
+    const { c, log, release } = await afterCrash(HELD);
+    void ask(c, HELD, 1).result;
+    await subscribed(log, HELD, 2);
+    c.crash();
+    await subscribed(log, HELD, 3);
+    await tick();
+    expect(requestsOn(log, HELD)).toEqual([]);
+    release();
+    await vi.waitUntil(() => requestsOn(log, HELD).length === 1);
+    await tick();
+    expect(requestsOn(log, HELD)).toHaveLength(1);
+  });
+
+  it('one cancelled before the subscribe is confirmed is never sent, whether it was queued or re-sent', async () => {
+    const { c, log, release } = await setup();
+    c.respond(HELD, answer);
+    await subscribed(log, HELD, 1);
+    const resent = ask(c, HELD, 1);
+    c.crash();
+    const queued = ask(c, HELD, 2);
+    void ask(c, HELD, 3).result;
+    await subscribed(log, HELD, 2);
+    resent.cancel();
+    queued.cancel();
+    release();
+    await vi.waitUntil(() => requestsOn(log, HELD).length > 0);
+    await tick();
+    expect(requestsOn(log, HELD)).toEqual([{ n: 3 }]);
+  });
+
+  it('kernel.request: the timeout runs from the call, and one that ran out while it waited is never sent', async () => {
+    const log: Logged[] = [];
+    const ch = new BroadcastChannel(LOG);
+    ch.addEventListener('message', (e: MessageEvent<Logged>) => log.push(e.data));
+    const cmd = new BroadcastChannel(CMD);
+    channels.push(ch, cmd);
+    const kernel = createKernel({
+      contracts: { url: 'about:blank', list },
+      workers: { bus: scriptedBus, isolateBootstrap: 'about:blank' },
+      supervisor: { backoff: { initialMs: 20 } },
+    });
+    try {
+      kernel.respond(saved, () => ({ n: 0, by: 'host' }));
+      await subscribed(log, HELD, 1);
+      kernel.debug.crashBus();
+      const call = kernel.request(saved, { n: 1 }, { timeoutMs: 500 }).then(
+        () => 'answered',
+        (e: unknown) => (e instanceof BusError ? e.code : e),
+      );
+      await subscribed(log, HELD, 2);
+      expect(await call).toBe('timeout');
+      expect(requestsOn(log, HELD)).toEqual([]);
+      cmd.postMessage({ release: true });
+      await tick();
+      expect(requestsOn(log, HELD)).toEqual([]);
+    } finally {
+      await kernel.destroy();
+    }
+  });
+
+  it('off() before the new bus confirms the subscribe sends them in order, once', async () => {
+    const { c, log, release, off } = await afterCrash(HELD);
+    void ask(c, HELD, 1).result;
+    void ask(c, HELD, 2).result;
+    await subscribed(log, HELD, 2);
+    await tick();
+    expect(requestsOn(log, HELD)).toEqual([]);
+    off();
+    await vi.waitUntil(() => requestsOn(log, HELD).length === 2);
+    release();
+    await tick();
+    expect(requestsOn(log, HELD)).toEqual([{ n: 1 }, { n: 2 }]);
+  });
+
+  it('a subscribe the new bus refuses sends them in order', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { c, log, release } = await afterCrash(REFUSED);
+    error.mockClear();
+    void ask(c, REFUSED, 1).result;
+    void ask(c, REFUSED, 2).result;
+    await subscribed(log, REFUSED, 2);
+    await tick();
+    expect(requestsOn(log, REFUSED)).toEqual([]);
+    release();
+    await vi.waitUntil(() => requestsOn(log, REFUSED).length === 2);
+    expect(requestsOn(log, REFUSED)).toEqual([{ n: 1 }, { n: 2 }]);
+    expect(error).toHaveBeenCalledTimes(1);
   });
 });
 
