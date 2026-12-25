@@ -637,7 +637,7 @@ Topics, publishing, subscribing, requests and how records reach a reader. Prefix
 | `bus.respond-old-replies-dropped` | The host drops a respond handler's reply to a request delivered by a bus that has since died, and never sends it to the new bus. |  | decided, experimental | target `0.3.0` |
 | `bus.respond-idempotent` | A `kernel.respond` handler may run twice for one request after a bus restart, so it must be idempotent by `id` and treat a run still in progress as taken. |  | decided, experimental | target `0.3.0` |
 | `bus.respond-signal` | A `kernel.respond` handler's `signal` aborts on `kernel.destroy()` and when the bus that delivered the request dies, and on nothing else. |  | decided, experimental | target `0.3.0` |
-| `bus.respond-from-latest` | A respond connection subscribes from `latest`, so a request appended before its subscription is in place isn't delivered to it. |  | decided, experimental | target `0.3.0` |
+| `bus.respond-from-latest` | A respond connection subscribes from `latest`, so a request appended before its subscription is in place isn't delivered to it. The exception is a topic that is still seeding: a respond connection whose subscribe arrives before the seed ends gets the requests that waited for the seed. |  | decided, experimental | target `0.3.0` |
 | `bus.respond-first-commit-gap` | On a persistent requestable topic, if the bus dies before a respond connection's first commit reaches it, the requests already in the log aren't delivered to it again on the new bus. |  | decided, experimental | target `0.3.0` |
 | `bus.respond-host-requests-wait` | The host holds its own `kernel.request` calls on a topic from `kernel.respond` until the bus answers the responder's subscribe, whether it succeeded or failed, or until the responder's `off()`. Then it sends them, in the order they were made. Calls queued while no bus worker is up and calls re-sent after the bus died wait the same way on the new bus. A held request's timeout runs from its call. Isolates' requests aren't held. |  | decided, experimental | target `0.3.0` |
 | `bus.reserved-ids` | Isolate ids that start with `isoloop:` belong to the kernel, and `spawn` rejects them. |  | active | since `0.1.0` |
@@ -971,13 +971,14 @@ History:
 ### `bus.respond-from-latest`
 
 - **Code:** `packages/host/src/bus/controller.ts`
-- **Related:** `bus.respond-bound-first`, `bus.respond-first-commit-gap`
-- **Why:** Reading from `earliest` would hand answered and expired requests to the handler again; calling `respond` before spawning isolates that request avoids the gap.
+- **Related:** `bus.respond-bound-first`, `bus.respond-first-commit-gap`, `con.seed`
+- **Why:** Reading from `earliest` would hand answered and expired requests to the handler again. On a seeding topic, `latest` starts where the copied records end, so the responder gets the requests that waited with it (#767).
 
 History:
 
 - 2026-12-09 · decided · [ADR 0030 · 10. Reading from latest, and the gap before the first commit](../../docs/adr/0030-kernel-respond.md#10-reading-from-latest-and-the-gap-before-the-first-commit) · Reading from `earliest` would hand answered and expired requests to the handler again; calling `respond` before spawning isolates that request avoids the gap.
 - 2026-12-09 · built · [#678](https://github.com/isoloop/isoloop/issues/678) · M9 Large-file editor, row L6: `kernel.respond`.
+- 2026-12-25 · clarified · [ADR 0030 · 10. Reading from latest, and the gap before the first commit](../../docs/adr/0030-kernel-respond.md#10-reading-from-latest-and-the-gap-before-the-first-commit) · Reading from `earliest` would hand answered and expired requests to the handler again. On a seeding topic, `latest` starts where the copied records end, so the responder gets the requests that waited with it (#767). Before: A respond connection subscribes from `latest`, so a request appended before its subscription is in place isn't delivered to it.
 
 ### `bus.respond-first-commit-gap`
 
@@ -1657,7 +1658,7 @@ Topic contracts, schemas, grants and versions of a topic. Prefix `con`.
 | `con.reply-validated` | The broker validates the reply that settles a request against the topic's `reply` schema and stores nothing. An invalid one rejects the responder's call, and the caller gets `reply_invalid` at once instead of waiting for its timeout. |  | active | since `0.1.0` |
 | `con.who-replies` | Only a connection the broker delivered the request to may reply: an isolate, or the host's responder. The first reply the broker receives and doesn't refuse settles the request, whether or not it passes the `reply` schema, and later ones reject. A refused reply settles nothing: one from a connection the request wasn't delivered to, or one over the topic's `maxRecordBytes`. |  | active | since `0.1.0` |
 | `con.major-in-name` | A topic's name carries its major version (`cart.items.v1`). Within a version a schema only gains optional fields; any other change is a new topic. |  | active | since `0.1.0` |
-| `con.seed` | A topic can start from an older one with `seed: { from, map }`. On the first start where the old topic has data, the new topic holds its publishes and gives its subscribers nothing until the seed completes; other topics start as usual. |  | active | since `0.1.0` |
+| `con.seed` | A topic can start from an older one with `seed: { from, map }`. On the first start where the old topic has data, the new topic holds its publishes and gives its subscribers nothing until the seed completes; other topics start as usual. The publishes that waited then follow the copied records, and a subscriber that waited from `latest` starts at the first of them. |  | active | since `0.1.0` |
 | `con.seed-exactly-once` | A seed copies each old record exactly once, keeping its original `ts` and `producer`, and resumes where it stopped after a crash. It runs in the tab that holds the storage lock. |  | active | since `0.1.0` |
 | `con.seed-map-sync` | A seed's `map` must be pure and synchronous; a returned promise counts as a rejected record. |  | active | since `0.1.0` |
 | `con.seed-rejects` | A record that `map` throws on, or that the new schema rejects, is skipped and reported with `bus:seed_rejected`, and stays in the old topic. When the seed ends the bus emits `bus:seeded { topic, copied, rejected }`; rejected records aren't retried. |  | active | since `0.1.0` |
@@ -1910,15 +1911,17 @@ History:
 
 ### `con.seed`
 
-- **Code:** `packages/bus/src/broker/seed.ts`
+- **Code:** `packages/bus/src/broker/seed.ts`, `packages/bus/src/broker/broker.ts`
 - **Related:** `con.seed-exactly-once`, `con.seed-map-sync`, `con.seed-rejects`, `con.seed-follow`, `con.major-in-name`
-- **Why:** A breaking change costs a new topic name, but the bus moves the data, and history always comes before new records.
+- **Why:** History comes before new records. A subscriber that waited from `latest` gets the publishes that waited with it. The decision didn't say where it starts, and it started after them (#767).
 
 History:
 
 - 2026-11-04 · decided · [ADR 0003 · Versioning and seeding](../../docs/adr/0003-schema-format-standard-schema.md#versioning-and-seeding) · A breaking change costs a new topic name, but the bus moves the data, and history always comes before new records.
 - 2026-11-07 · built · [#113](https://github.com/isoloop/isoloop/issues/113) · Seeding, a topic starts from an older one.
 - 2026-11-23 · shipped · [v0.1.0](https://github.com/isoloop/isoloop/releases/tag/v0.1.0) · First released in 0.1.0.
+- 2026-12-24 · clarified · [ADR 0003 · Versioning and seeding](../../docs/adr/0003-schema-format-standard-schema.md#versioning-and-seeding) · History comes before new records. A subscriber that waited from `latest` gets the publishes that waited with it. The decision didn't say where it starts, and it started after them (#767). Before: A topic can start from an older one with `seed: { from, map }`. On the first start where the old topic has data, the new topic holds its publishes and gives its subscribers nothing until the seed completes; other topics start as usual.
+- 2026-12-25 · built · [#773](https://github.com/isoloop/isoloop/issues/773) · A `latest` subscriber that waited for a seed starts where the copied records end.
 
 ### `con.seed-exactly-once`
 
@@ -5082,8 +5085,8 @@ Version numbers, what a release may change, and how a version ships. Prefix `ver
 | `ver.deprecate-known-bug` | A version range is deprecated on npm, with the message "Upgrade to latest", only for a known security or data-loss bug. |  | active | since `0.1.0` |
 | `ver.no-support-window` | The previous minor gets no support window on 0.x. |  | rejected |  |
 | `ver.breaking-listed` | Each minor's changesets name its breaking changes and how to migrate. The steward checks it. |  | active, repo | in force since [#396](https://github.com/isoloop/isoloop/issues/396) |
-| `ver.codemod-rule` | A breaking change to a stable API ships with a codemod that migrates it, in the same release, or it doesn't ship. Stable means every export the API check compares, except `@internal` ones. |  | active, repo | in force since [#462](https://github.com/isoloop/isoloop/issues/462) |
-| `ver.codemod-gate` | A changeset whose summary starts with `breaking:` fails the changeset check unless the PR adds codemod fixtures under `packages/cli/src/migrate/<version>/fixtures/`. |  | active, repo | in force since [#462](https://github.com/isoloop/isoloop/issues/462) |
+| `ver.codemod-rule` | A breaking change to a stable API ships with a codemod that migrates it, in the same release, or it doesn't ship. A removal that ends a deprecation needs no new codemod when one from an earlier release already covers it and is still in the CLI (`ver.codemod-gate`). Stable means every export the API check compares, except `@internal` ones. |  | active, repo | in force since [#462](https://github.com/isoloop/isoloop/issues/462) |
+| `ver.codemod-gate` | A changeset whose summary starts with `breaking:` fails the changeset check unless the PR adds codemod fixtures under `packages/cli/src/migrate/<version>/fixtures/`. A removal that ends a deprecation passes without fixtures when a codemod from an earlier release, still in the CLI, already covers it. It has to be in a PR of its own, with no other breaking change: its changeset gives that release's `isoloop migrate <version>` command, and the maintainer labels the PR `codemod-shipped` after checking the coverage. A commit after the label goes back to the maintainer. |  | active, repo | in force since [#462](https://github.com/isoloop/isoloop/issues/462) |
 | `ver.migrate-command` | `npx isoloop migrate` reads the installed `@isoloop/*` version and applies each codemod up to the latest; `npx isoloop migrate 0.2` names the target. It's a dry run that prints the diff unless given `--write`. |  | active | since `0.2.0` |
 | `ver.migrate-comments` | A behaviour change with no syntax to rewrite gets an `// isoloop-migrate:` comment where the code uses it, and a migration section in the guide. |  | active | since `0.2.0` |
 | `ver.codemod-parser` | Codemods parse TypeScript and JSX with `oxc-parser`, behind Isoloop's own `parse` and `edit` interface with conformance tests, and rewrite by text edits so the user's formatting is kept. |  | active | since `0.2.0` |
@@ -5567,23 +5570,26 @@ History:
 ### `ver.codemod-rule`
 
 - **Related:** `ver.codemod-gate`, `ver.migrate-command`, `ver.experimental-codemods`
-- **Why:** Moving the web apps to 0.1.0 meant migrating each API change by hand.
+- **Why:** A codemod from an earlier release that is still in the CLI counts for a removal that ends a deprecation; the wording read as if every release needed a new one.
 
 History:
 
 - 2026-11-24 · decided · [ADR 0019 · 10. A breaking change ships with a codemod (amended 2026-11-24)](../../docs/adr/0019-versioning-and-releases.md#10-a-breaking-change-ships-with-a-codemod-amended-2026-11-24) · Moving the web apps to 0.1.0 meant migrating each API change by hand.
 - 2026-11-26 · built · [#462](https://github.com/isoloop/isoloop/issues/462) · `isoloop migrate`, the codemod gate and the parser interface.
+- 2026-12-24 · clarified · [ADR 0019 · 10. A breaking change ships with a codemod (amended 2026-11-24)](../../docs/adr/0019-versioning-and-releases.md#10-a-breaking-change-ships-with-a-codemod-amended-2026-11-24) · A codemod from an earlier release that is still in the CLI counts for a removal that ends a deprecation; the wording read as if every release needed a new one. Before: A breaking change to a stable API ships with a codemod that migrates it, in the same release, or it doesn't ship. Stable means every export the API check compares, except `@internal` ones.
 
 ### `ver.codemod-gate`
 
 - **Code:** `scripts/ci/changeset-check.ts`
 - **Related:** `ver.codemod-rule`
-- **Why:** The rule holds only if CI holds a breaking change to it.
+- **Why:** A deprecated shape is removed a minor or more after its codemod shipped, so the removal has nothing new to rewrite. The label leaves it to the maintainer to say the earlier step covers it.
 
 History:
 
 - 2026-11-24 · decided · [ADR 0019 · 10. A breaking change ships with a codemod (amended 2026-11-24)](../../docs/adr/0019-versioning-and-releases.md#10-a-breaking-change-ships-with-a-codemod-amended-2026-11-24) · The rule holds only if CI holds a breaking change to it.
 - 2026-11-26 · built · [#462](https://github.com/isoloop/isoloop/issues/462) · `isoloop migrate`, the codemod gate and the parser interface.
+- 2026-12-24 · amended · [ADR 0019 · 10. A breaking change ships with a codemod (amended 2026-11-24)](../../docs/adr/0019-versioning-and-releases.md#10-a-breaking-change-ships-with-a-codemod-amended-2026-11-24) · A deprecated shape is removed a minor or more after its codemod shipped, so the removal has nothing new to rewrite. The label leaves it to the maintainer to say the earlier step covers it. Before: A changeset whose summary starts with `breaking:` fails the changeset check unless the PR adds codemod fixtures under `packages/cli/src/migrate/<version>/fixtures/`.
+- 2026-12-25 · built · [#749](https://github.com/isoloop/isoloop/issues/749) · The `codemod-shipped` label path in the changeset check.
 
 ### `ver.migrate-command`
 
