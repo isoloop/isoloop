@@ -27,8 +27,8 @@ export type MfLoaderOptions = {
   /**
    * Gets a message, once per module in a worker, when a remote shares a
    * module that `shared` doesn't list, or another version of one it does. It
-   * gives the `name` in the remote's own federation config. Default
-   * `console.warn`.
+   * names a remote by the `name` in its own federation config, or as "a
+   * remote" when it has none to read. Default `console.warn`.
    */
   warn?: (message: string) => void;
 };

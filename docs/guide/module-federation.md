@@ -220,14 +220,14 @@ Some remotes built with `@module-federation/vite` (measured on 1.25.3 to 1.26.2)
 
 ### What the loader prints
 
-The loader prints a message with `console.warn`, once per module in each worker. Pass `warn` to `defineMfLoader` to send it elsewhere or to silence it. It prints in every build, because a duplicated module costs as much in production.
+The loader prints a message with `console.warn`, once per module. Pass `warn` to `defineMfLoader` to send it elsewhere or to silence it. It prints in every build, because a duplicated module costs as much in production.
 
 - **A module the loader doesn't provide.** `mf: the loader doesn't provide "react", shared by "editor"; add it to defineMfLoader's shared`. Add the module to `shared`.
 - **Another version of a module it does provide.** `mf: the loader provides "preact" 10.30.0, but "editor" shares 10.29.1`. Bring the two versions in step.
 
-The name is the `name` in the remote's own federation config, which can differ from its name in `remotes`. The version is the one its build recorded. The message names every such build that has started in the worker by then: a remote that another remote loaded, one whose load failed, and one that another loader in the worker loaded. It leaves out a remote that shares the module with `import: false`, since that brings no copy. A remote built without the federation runtime has no name to read, so the message says "a remote", or leaves it out when a named build shares the same version.
+The name is the `name` in the remote's own federation config, which can differ from its name in `remotes`. The version is the one its build recorded. The message names the builds that have started in the worker by then, whoever loaded them: a remote that another remote loaded, one whose load failed, and one that another loader in the worker loaded. A remote that shares the module with `import: false` brings no copy, so it isn't named. A remote built without the federation runtime has no name to read, so the message can only call it "a remote".
 
-The message doesn't say which copy a remote uses: see [which copy a remote uses](#which-copy-a-remote-uses). After a loader has printed a message about a module, it prints none for a later remote, even when that one shares another version.
+The message doesn't say which copy a remote uses: see [which copy a remote uses](#which-copy-a-remote-uses). Each loader prints once per module. So a remote that starts after the message isn't named until the ones it names are in step, and a worker with a second loader, from `createRemoteLoader`, can get a message from each.
 
 ## The Content Security Policy
 

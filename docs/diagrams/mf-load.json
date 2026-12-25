@@ -102,15 +102,15 @@
         },
         {
           "path": "packages/federation/src/remote/remote-loader.ts",
-          "line": 158,
-          "end_line": 185,
+          "line": 159,
+          "end_line": 186,
           "label": "load: errors name remote, expose, entry",
           "anchor": "async load(id) {"
         },
         {
           "path": "packages/federation/src/remote/remote-loader.ts",
-          "line": 141,
-          "end_line": 154,
+          "line": 142,
+          "end_line": 155,
           "label": "what it prints, once per module",
           "anchor": "const tell = (): void => {"
         }
@@ -124,23 +124,23 @@
       "sources": [
         {
           "path": "packages/federation/src/remote/federation.ts",
-          "line": 75,
-          "end_line": 84,
+          "line": 76,
+          "end_line": 85,
           "label": "the instance, shared modules loaded-first",
           "anchor": "shareStrategy: 'loaded-first',",
           "anchor_offset": 9
         },
         {
           "path": "packages/federation/src/remote/federation.ts",
-          "line": 91,
-          "end_line": 94,
+          "line": 92,
+          "end_line": 95,
           "label": "imports the entry, checks init and get",
           "anchor": "async loadEntry({ remoteInfo }) {"
         },
         {
           "path": "packages/federation/src/remote/federation.ts",
-          "line": 108,
-          "end_line": 111,
+          "line": 109,
+          "end_line": 112,
           "label": "loadRemote: init, then get",
           "anchor": "const mod = await mf.loadRemote<unknown>(`${remote}/${expose}`);"
         }
@@ -339,7 +339,7 @@
       "dot": "amber",
       "title": "What the loader prints",
       "items": [
-        "Once per module in each worker, in every build: a shared module the loader doesn't provide, or another version of one it does. Pass warn to send it elsewhere."
+        "Once per module, in every build: a shared module the loader doesn't provide, or another version of one it does. Pass warn to send it elsewhere."
       ]
     },
     {

@@ -53,8 +53,9 @@ export type RemoteLoaderOptions = {
   shared?: SharedModules;
   /**
    * Gets a message, once per module, when a remote shares a module that
-   * `shared` doesn't list, or another version of one it does. It gives the
-   * `name` in the remote's own federation config. Default `console.warn`.
+   * `shared` doesn't list, or another version of one it does. It names a
+   * remote by the `name` in its own federation config, or as "a remote" when
+   * it has none to read. Default `console.warn`.
    */
   warn?: (message: string) => void;
 };
