@@ -437,6 +437,7 @@ From the planning of rows A7c2, A7c3 and A8 (Q1 to Q16).
     - **Three build diagrams:** Isoloop with both parts in isolates, its generator isolate and the bus worker; Native, with its writer worker (decision 80); Native + worker. The Isoloop diagram says in notes what `?editor=main` and `?engine=main` move. Those two layouts aren't drawn, and their counts aren't tested.
     - **The drift test** (decision 20) is a unit test. It checks each build diagram's thread and pool counts against a table of the workers each build starts, which the shell's own start-up code reads. Citations follow `main` and are checked by anchor, as the library's `docs/diagrams` are, with the anchor tool copied into the app.
     - **Published in A10:** A8 commits each diagram's JSON and rendered page, externalised as the plant dashboard's are. Publishing them and any link from the page go with A10's copy.
+      *Amended 2026-12-24:* A10 publishes them through the site's diagram build, as the library's are, so they carry the same policy tag. The plant dashboard's stay as they are, copied with no policy ([isoloop/web ADR 0002](https://github.com/isoloop/web/blob/main/docs/adr/0002-site-build.md#amended-an-apps-diagrams-2026-12-24), isoloop/web#499).
     - **Copy:** the maintainer approved on 2026-12-14: "Stats updates shown: {n}"; "{x} of {y} KiB" and "—" for "Parsed"; "{x} KiB" for "Parsed again"; and the two tab titles above.
 
 ### Decisions on the restyle (2026-12-15; maintainer)
