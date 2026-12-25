@@ -42,11 +42,30 @@ const rsbuildExposes = {
   './Styled.isolate': './styled-both.ts',
   './Inline.isolate': './inline.ts',
 };
-/** What a remote's build shares: the probe, and two of its subpaths. */
-type Sharing = { singleton: boolean; version?: string };
+// Expose isolates that load another remote, as their build's `remotes` say:
+// at once, and when asked.
+const outerExposes = {
+  ...exposes,
+  './Outer.isolate': './outer.ts',
+  './Opens.isolate': './opens.ts',
+};
+// Exposes an isolate that imports the probe late.
+const lateExposes = { ...exposes, './Late.isolate': './late.ts' };
+/** What some remotes' builds have besides. */
+type Other = {
+  /** Another remote's build name to take, in place of its own. */
+  as?: string;
+  /** The entry of a remote that this one loads. */
+  inner?: string;
+  /** With `loaded-first`, `inner` starts when code asks for it, not with this remote. */
+  shareStrategy?: 'loaded-first';
+};
+/** What a remote's build shares: the probe, and two of its subpaths; or nothing. */
+type Sharing = { singleton: boolean; version?: string; import?: false } | 'nothing';
 
-const shareOf = ({ singleton, version }: Sharing): Record<string, object> => {
-  const config = { singleton, requiredVersion: '^1.0.0', ...(version ? { version } : {}) };
+const shareOf = (sharing: Sharing): Record<string, object> => {
+  if (sharing === 'nothing') return {};
+  const config = { requiredVersion: '^1.0.0', ...sharing };
   return {
     'iso-fixture-probe': config,
     // A subpath with a package.json of its own (0.5.0), as `preact/hooks` has.
@@ -57,14 +76,16 @@ const shareOf = ({ singleton, version }: Sharing): Record<string, object> => {
 };
 
 // How each build shares: as singletons; without `singleton` (the `Ns` builds);
-// with `version` set to 3.0.0, which no package.json has (the `Version` builds).
+// with `version` set to 3.0.0, which no package.json has (the `Version` builds);
+// and with that version but no copy of their own (the `None` builds).
 const sharings = {
   singleton: { singleton: true },
   plain: { singleton: false },
   versioned: { singleton: true, version: '3.0.0' },
-};
+  none: { singleton: true, version: '3.0.0', import: false },
+} as const;
 
-async function viteRemote(name: string, sharing: Sharing): Promise<void> {
+async function viteRemote(name: string, sharing: Sharing, other: Other = {}): Promise<void> {
   // The Vite plugin turns itself off when it sees a test runner, as it does
   // here, in Vitest's global setup.
   process.env.MFE_VITE_NO_TEST_ENV_CHECK = 'true';
@@ -87,15 +108,19 @@ async function viteRemote(name: string, sharing: Sharing): Promise<void> {
     plugins: [
       ...isoloop(),
       federation({
-        name: `${name}Remote`,
+        name: `${other.as ?? name}Remote`,
         filename: 'remoteEntry.js',
-        exposes: viteExposes,
+        exposes: other.inner === undefined ? viteExposes : outerExposes,
         shared: shareOf(sharing),
+        ...(other.shareStrategy && { shareStrategy: other.shareStrategy }),
+        ...(other.inner !== undefined && {
+          remotes: { inner: { type: 'module', name: 'inner', entry: other.inner } },
+        }),
         dts: false,
       }),
     ],
   });
-  await checkLazy(`${dist}${name}/`);
+  if (other.inner === undefined) await checkLazy(`${dist}${name}/`);
 }
 
 /** Vite's preload helper with `isoloop()`'s worker guard as its first statement. */
@@ -129,6 +154,7 @@ async function rsbuildRemote(
   esm: boolean,
   sharing: Sharing = { singleton: true },
   exposed: Record<string, string> = exposes,
+  other: Other = {},
 ): Promise<void> {
   const rsbuild = await createRsbuild({
     cwd: here,
@@ -149,12 +175,17 @@ async function rsbuildRemote(
       tools: { htmlPlugin: false },
       plugins: [
         pluginModuleFederation({
-          name: `${name}Remote`,
+          name: `${other.as ?? name}Remote`,
           filename: 'remoteEntry.js',
           exposes: exposed,
           shared: shareOf(sharing),
           dts: false,
           ...(esm ? { library: { type: 'module' } } : {}),
+          ...(other.shareStrategy && { shareStrategy: other.shareStrategy }),
+          ...(other.inner !== undefined && {
+            remoteType: 'module',
+            remotes: { inner: other.inner },
+          }),
         }),
       ],
     },
@@ -234,9 +265,26 @@ export default async function setup(project: TestProject): Promise<() => Promise
   await viteRemote('viteNs', sharings.plain);
   await rsbuildRemote('rsbuildNs', true, sharings.plain);
   await viteRemote('viteVersion', sharings.versioned);
-  await rsbuildRemote('rsbuildVersion', true, sharings.versioned);
+  await rsbuildRemote('rsbuildVersion', true, sharings.versioned, lateExposes);
   await rsbuildRemote('rsbuildVar', false);
+  await viteRemote('viteNone', sharings.none);
+  await rsbuildRemote('rsbuildNone', true, sharings.none);
+  // Two remotes built with one name, by mistake.
+  await viteRemote('viteTwin', sharings.plain, { as: 'viteVersion' });
+  await rsbuildRemote('rsbuildTwin', true, sharings.plain, exposes, { as: 'rsbuildVersion' });
   const server = await serve();
+  // They have the inner remote's URL in their build, so the server comes first.
+  const inner = `${server.url}rsbuildVersion/remoteEntry.js`;
+  await viteRemote('viteOuter', sharings.plain, { inner });
+  await rsbuildRemote('rsbuildOuter', true, sharings.plain, outerExposes, { inner });
+  const late = { inner, shareStrategy: 'loaded-first' } as const;
+  await viteRemote('viteOuterLate', sharings.plain, late);
+  await rsbuildRemote('rsbuildOuterLate', true, sharings.plain, outerExposes, late);
+  // It shares nothing, so its runtime hasn't touched the share scope when it opens the other.
+  await viteRemote('viteOpens', 'nothing', {
+    inner: `${server.url}viteVersion/remoteEntry.js`,
+    shareStrategy: 'loaded-first',
+  });
   project.provide('remotes', server.url);
   return server.close;
 }

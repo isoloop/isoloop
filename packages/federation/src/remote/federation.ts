@@ -4,7 +4,7 @@
  * API changes this file, and the conformance suite says whether it still
  * behaves.
  */
-import { createInstance, type ModuleFederation } from '@module-federation/runtime';
+import { createInstance, getInstance, type ModuleFederation } from '@module-federation/runtime';
 
 /**
  * One module the loader entry provides to the remotes. The loader registers
@@ -16,14 +16,12 @@ export type Provided = {
   import: () => Promise<unknown>;
 };
 
-/** One copy of a module in the share scope. */
-export type ScopeEntry = {
+/** One version of a module that a build in this realm shares. */
+export type Share = {
   pkg: string;
   version: string;
-  /** Who registered it: the loader's instance, or a remote's build name. */
-  from: string;
-  /** Whether its registrant shares it as a singleton. */
-  singleton: boolean;
+  /** The `name` in the build's federation config; undefined when the loader can't read one. */
+  by: string | undefined;
 };
 
 /** A remote's entry that isn't an ES module with `init` and `get`. */
@@ -38,23 +36,24 @@ export type Federation = {
   /** The exposed module `./<expose>` of `remote`, as `import()` would give it. */
   load(remote: string, expose: string): Promise<unknown>;
   /**
-   * Every copy in the share scopes of this realm's instances: the loaders',
-   * and those the remotes brought. The runtime passes copies between
-   * instances, so one instance's map alone can gain another's.
+   * What the builds in this realm share, the loaders left out. Each runtime
+   * keeps the list its build gave it, so the name and the versions are read,
+   * not worked out from what a load changed. A copy in the share scope that no
+   * list has comes without a name, as from a container without a runtime. It
+   * never throws.
    */
-  scope(): ScopeEntry[];
-  /** The provided modules a remote has taken the loader's copy of. */
-  taken(): ReadonlySet<string>;
+  shares(): Share[];
 };
 
 let instances = 0;
-/** Every instance in this realm: the runtime shares copies between them. */
-const all = new Set<ModuleFederation>();
+/** A loader's instance, also one that another bundled copy of this package made. */
+const LOADER = /^isoloop-mf-\d+$/;
 
 /** A federation instance over `@module-federation/runtime`. */
 export function createFederation(provided: Readonly<Record<string, Provided>>): Federation {
-  // Unique per instance, so a second loader in one worker (two schemes on two
-  // loader modules) doesn't take over the first one's share scope.
+  // The number only tells the loaders of one bundle apart. Two loader entries
+  // bundled apart both start at 1, and stay apart all the same:
+  // `createInstance` makes a new instance whatever the name.
   const name = `isoloop-mf-${++instances}`;
   const shared: Record<
     string,
@@ -64,12 +63,10 @@ export function createFederation(provided: Readonly<Record<string, Provided>>): 
       shareConfig: { singleton: true; requiredVersion: false };
     }
   > = {};
-  const taken = new Set<string>();
   for (const [pkg, p] of Object.entries(provided)) {
     shared[pkg] = {
       version: p.version,
       get: async () => {
-        taken.add(pkg);
         const mod = await p.import();
         return () => mod;
       },
@@ -100,7 +97,6 @@ export function createFederation(provided: Readonly<Record<string, Provided>>): 
       },
     ],
   });
-  all.add(mf);
   const names = new Set<string>();
 
   return {
@@ -115,19 +111,57 @@ export function createFederation(provided: Readonly<Record<string, Provided>>): 
         throw new Error(`the remote returned nothing for ./${expose}`);
       return mod;
     },
-    scope() {
-      const out: ScopeEntry[] = [];
-      for (const scope of [...all].flatMap((m) => Object.values(m.shareScopeMap))) {
-        for (const [pkg, versions] of Object.entries(scope)) {
-          for (const [version, s] of Object.entries(versions))
-            out.push({ pkg, version, from: s.from, singleton: Boolean(s.shareConfig?.singleton) });
+    shares() {
+      const out: Share[] = [];
+      const listed = new Set<string>();
+      quietly(() => {
+        getInstance((one) => {
+          // A remote bundles a runtime of its own version, so its list can have
+          // another shape. What can't be read here is found in the share scope.
+          quietly(() => {
+            for (const [pkg, list] of Object.entries(one.options.shared)) {
+              for (const share of list) {
+                if (!hasCopy(share)) continue;
+                listed.add(`${pkg}@${share.version}`);
+                // A loader provides its modules.
+                if (LOADER.test(one.name)) continue;
+                const by = typeof one.name === 'string' ? one.name : undefined;
+                out.push({ pkg, version: share.version, by });
+              }
+            }
+          });
+          return false;
+        });
+      });
+      quietly(() => {
+        for (const scope of Object.values(mf.shareScopeMap)) {
+          for (const [pkg, versions] of Object.entries(scope)) {
+            for (const [version, share] of Object.entries(versions)) {
+              if (hasCopy(share) && !listed.has(`${pkg}@${version}`))
+                out.push({ pkg, version, by: undefined });
+            }
+          }
         }
-      }
-      return out;
+      });
+      return out.filter((s) => typeof s.version === 'string');
     },
-    taken: () => taken,
   };
 }
+
+/** Whether it brings a copy: with `import: false` a build has only a version to ask for. */
+const hasCopy = (share: object): boolean =>
+  Reflect.get(Object(Reflect.get(share, 'shareConfig')), 'import') !== false;
+
+/** Runs `read`, and gives up on it when it throws: a message is never worth a failed load. */
+function quietly(read: () => void): void {
+  try {
+    read();
+  } catch {
+    // Nothing to say then.
+  }
+}
+
+const isObject = (v: unknown): v is object => typeof v === 'object' && v !== null;
 
 /** A remote's container: what an ESM `remoteEntry.js` exports. */
 type Container = {
@@ -136,7 +170,7 @@ type Container = {
 };
 
 function isContainer(v: unknown): v is Container {
-  if (typeof v !== 'object' || v === null) return false;
+  if (!isObject(v)) return false;
   return (
     typeof Reflect.get(v, 'init') === 'function' && typeof Reflect.get(v, 'get') === 'function'
   );

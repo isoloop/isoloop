@@ -3,19 +3,21 @@
  * federation runtime. It loads `<remote>/<expose>`, provides the loader
  * entry's shared modules, refuses entries that aren't ESM, and names the
  * remote, the expose and the entry when a load fails. It says, once per
- * module, when a remote brought a shared module the loader doesn't provide,
- * or another version of one it does.
+ * module, which builds in the worker share a module the loader doesn't
+ * provide, or another version of one it does.
  */
-import { createFederation, NotEsmEntry, type Provided, type ScopeEntry } from './federation';
+import { createFederation, NotEsmEntry, type Provided, type Share } from './federation';
 import { checkRemotes, splitId, type MfRemotes } from './remotes';
 
 /**
  * One module the loader entry hands to the remotes in place of their own
- * copies. The loader registers it as a singleton, and the remote's own share
- * config decides whether the remote takes it. A remote that shares the module
- * as a singleton uses it at an equal or newer version than its own. One that
- * doesn't takes it at an equal version with either bundler, at a newer version
- * inside its range with Rsbuild only, and keeps its own above its range.
+ * copies. Each remote's own share config decides whether the remote takes it.
+ * The first remote loaded in a worker, when it shares the module as a
+ * singleton, takes it when the loader's version is equal to or newer than its
+ * own. One that doesn't share it as a singleton takes it at an equal version
+ * with either bundler, at a newer version inside its range with Rsbuild only,
+ * and keeps its own above its range. A later remote can get a copy that's
+ * already loaded in the worker, whatever the versions.
  * @experimental
  */
 export type SharedModule = {
@@ -50,9 +52,10 @@ export type RemoteLoaderOptions = {
   /** The modules it provides to every remote. Default: none. */
   shared?: SharedModules;
   /**
-   * Gets a message, once per module, when a remote brings a shared module
-   * that `shared` doesn't list, or another version of one it does. Default
-   * `console.warn`.
+   * Gets a message, once per module, when a remote shares a module that
+   * `shared` doesn't list, or another version of one it does. It names a
+   * remote by the `name` in its own federation config, or as "a remote" when
+   * it has none to read. Default `console.warn`.
    */
   warn?: (message: string) => void;
 };
@@ -80,34 +83,8 @@ export type RemoteLoader = {
   add(remotes: MfRemotes): void;
 };
 
-const parse = (v: string): number[] | undefined =>
-  /^\d+\.\d+\.\d+$/.test(v) ? v.split('.').map(Number) : undefined;
-
-/**
- * Whether `mine` is newer or older than every one of `others`, when all are
- * plain `major.minor.patch` versions; undefined when they're mixed or any
- * isn't (a prerelease), so the message claims no order it can't show.
- */
-function compare(mine: string, others: readonly string[]): 'newer' | 'older' | undefined {
-  const a = parse(mine);
-  if (a === undefined) return undefined;
-  const sign = (b: number[]): number => {
-    for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return (a[i] ?? 0) - (b[i] ?? 0);
-    return 0;
-  };
-  const signs = others.map((o) => {
-    const b = parse(o);
-    return b === undefined ? 0 : sign(b);
-  });
-  if (signs.every((n) => n > 0)) return 'newer';
-  if (signs.every((n) => n < 0)) return 'older';
-  return undefined;
-}
-
-/** Tells copies in the share scope apart. */
-function key(e: ScopeEntry): string {
-  return `${e.pkg}\u0000${e.version}\u0000${e.from}`;
-}
+const nameOf = (s: Share): string => (s.by === undefined ? 'a remote' : JSON.stringify(s.by));
+const unique = (texts: readonly string[]): string[] => [...new Set(texts)];
 
 /**
  * A loader for Module Federation remotes over `@module-federation/runtime`,
@@ -141,9 +118,6 @@ export function createRemoteLoader(o: RemoteLoaderOptions): RemoteLoader {
   const federation = createFederation(provided);
   const entries = new Map<string, string>();
   const told = new Set<string>();
-  // Loads in flight, and whether each overlapped another: a module that
-  // appears during overlapping loads may have come with either remote.
-  const active = new Set<{ overlapped: boolean }>();
 
   const add = (remotes: MfRemotes): void => {
     for (const [name, { entry }] of Object.entries(checkRemotes(remotes, 'createRemoteLoader'))) {
@@ -161,47 +135,22 @@ export function createRemoteLoader(o: RemoteLoaderOptions): RemoteLoader {
   add(o.remotes);
 
   /**
-   * Says, once per module, what a load added to the share scope: a module the
-   * loader doesn't provide, or another version of one it does, and which copy
-   * the remote used.
+   * Says, once per module, which builds share a module that the loader doesn't
+   * provide, or another version of one it does. It doesn't say which copy a
+   * remote uses: the loader can't always know (ADR 0027, point 15).
    */
-  const tell = (
-    before: ReadonlySet<string>,
-    takenBefore: ReadonlySet<string>,
-    from: string,
-  ): void => {
-    const scope = federation.scope();
-    const added = scope.filter((e) => !before.has(key(e)));
-    for (const pkg of new Set(added.map((e) => e.pkg))) {
+  const tell = (): void => {
+    const others = federation.shares().filter((s) => s.version !== provided[s.pkg]?.version);
+    for (const pkg of new Set(others.map((s) => s.pkg))) {
       if (told.has(pkg)) continue;
-      const mine = provided[pkg]?.version;
-      if (mine === undefined) {
-        told.add(pkg);
-        warn(
-          `mf: the shared module "${pkg}" came with ${from}'s own copy, since the loader doesn't provide it; add it to defineMfLoader's shared to load it once per worker`,
-        );
-        continue;
-      }
-      const others = [
-        ...new Set(added.filter((e) => e.pkg === pkg && e.version !== mine).map((e) => e.version)),
-      ];
-      if (others.length === 0) continue;
       told.add(pkg);
-      // The runtime asks for the loader's copy once per instance: when an
-      // earlier load already took it, this one can't tell which copy it got.
-      const brought = `mf: ${from} brought "${pkg}" ${others.join(', ')}, and the loader provides ${mine};`;
-      // The range claim is the singleton case's: a remote that doesn't share
-      // it as a singleton is judged by the runtime on version and range.
-      const singleton = added.some((e) => e.pkg === pkg && e.version !== mine && e.singleton);
-      const order = singleton ? compare(mine, others) : undefined;
-      const uses = takenBefore.has(pkg)
-        ? singleton
-          ? `it uses the loader's ${mine} if that is equal or newer than its own, whatever range its build asks for`
-          : `it uses the loader's ${mine} or its own copy, as its bundler decides on version and range`
-        : federation.taken().has(pkg)
-          ? `it uses the loader's ${mine}${order === 'newer' ? ', which is newer than its own, whatever range its build asks for' : ''}`
-          : `it uses its own copy${order === 'older' ? `, since the loader's ${mine} is older than its own,` : ','} so this worker holds two`;
-      warn(`${brought} ${uses}`);
+      const mine = provided[pkg]?.version;
+      const shares = others.filter((s) => s.pkg === pkg);
+      warn(
+        mine === undefined
+          ? `mf: the loader doesn't provide "${pkg}", shared by ${unique(shares.map(nameOf)).join(' and ')}; add it to defineMfLoader's shared`
+          : `mf: the loader provides "${pkg}" ${mine}, but ${unique(shares.map((s) => `${nameOf(s)} shares ${s.version}`)).join(', ')}`,
+      );
     }
   };
 
@@ -216,11 +165,6 @@ export function createRemoteLoader(o: RemoteLoaderOptions): RemoteLoader {
         const known = [...entries.keys()].join(', ') || 'none';
         throw new Error(`mf: no remote named "${remote}" (known: ${known})`);
       }
-      const before = new Set(federation.scope().map(key));
-      const takenBefore = new Set(federation.taken());
-      const me = { overlapped: active.size > 0 };
-      for (const other of active) other.overlapped = true;
-      active.add(me);
       let mod: unknown;
       try {
         mod = await federation.load(remote, expose);
@@ -236,12 +180,8 @@ export function createRemoteLoader(o: RemoteLoaderOptions): RemoteLoader {
           `mf: could not load ./${expose} from remote "${remote}" (${entry}): ${why}`,
           { cause: err },
         );
-      } finally {
-        active.delete(me);
       }
-      // A module first seen after this load came with this remote, unless
-      // another load ran at the same time (ADR 0027, point 5).
-      tell(before, takenBefore, me.overlapped ? 'a remote' : `remote "${remote}"`);
+      tell();
       return mod;
     },
   };

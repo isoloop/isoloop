@@ -236,7 +236,7 @@ From an independent review of `@isoloop/federation` (isoloop#608) and the source
 53. **A shared module is `{ version, import }`** (Q18), with the version written by the app, such as `import { version } from 'preact/package.json'`. Subpaths may carry their own versions (decision 59).
 54. **A version mismatch warns** (Q18): when the share scope holds another version of a module the loader provides, the loader warns and names both.
 55. **At an equal version the loader's copy wins** (Q21, Q22), by the `loaded-first` strategy, which the conformance suite guards on runtime bumps. The loader registers its modules as singletons; there is no `singleton` option (corrected by decision 64).
-56. **The unprovided-module warning is information** (Q20), not dev-only: it fires in every build, once per module per worker, and a `warn` option redirects or silences it.
+56. **The unprovided-module warning is information** (Q20), not dev-only: it fires in every build, once per module per worker, and a `warn` option redirects or silences it. Amended 2026-12-25: once per module per loader ([ADR 0027](../adr/0027-source-schemes.md), point 15).
 57. **`SourceScheme.detail(rest)`** (Q19): an optional hook that runs on the page (`@experimental`). The feed falls back to `rest` without it, and `mfSource` supplies the remote's entry URL.
 58. **The editor's worker loader provides Preact** (Q23): A1's loader provides `preact`, `preact/hooks` and `preact/jsx-runtime`, not React, and the shell depends on `preact` in step with the editor remote.
 
@@ -455,6 +455,10 @@ From the planning of rows A7c2, A7c3 and A8 (Q1 to Q16).
     - **Devtools switch**: the Isoloop build's bar carries the dashboards' Devtools switch. The native builds don't.
     - **Layout** (refines decisions 1 and 3): the query box sits above both viewers. Input and output are side by side over 1100 px and stacked at 1100 px and under, with a "Layout" switch in the header, "Side by side" and "Stacked", where both fit. The choice isn't kept across reloads or build links. The file controls are one compact row above the editor.
     - **File controls**: a switch shows one view at a time, "Open" (the file picker and the stored files) or "Generate" (the generator; on the native builds, the note that generating needs the Isoloop build). The switch's accessible name is "Open or generate". Open shows first, after a reload too, and generating doesn't switch views. A file can be dropped on the controls in either view, and the line naming the open file shows in both. The native note reads "Generating logs needs the Isoloop build. Files stored there are listed under Open."
+
+### Decisions on shared copies (2026-12-25; maintainer)
+
+101. **Load order decides which copy a later remote uses** (isoloop#777; amends decision 60). Decision 60's rule holds for the first remote loaded in a worker; for a later one, a copy that's already loaded can win, and a worker doesn't always hold two. The texts and the loader's version messages are corrected, and which copy a remote uses doesn't change ([ADR 0027](../adr/0027-source-schemes.md), point 15).
 
 ## Later
 

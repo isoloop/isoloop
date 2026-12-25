@@ -159,7 +159,7 @@ List in `shared` each module the loader provides that the remote imports, so the
 
 ## Shared modules
 
-A module the loader provides is held once per worker, and every remote that takes it from the share scope gets that one copy. Without it, the first remote that has the module brings its own, and the page downloads it from that remote.
+The loader calls a module's `import` the first time a remote in the worker takes it, and every remote that takes it gets that one copy. A module the loader doesn't provide comes from a remote that has it, and the page downloads it from that remote. A later remote can use that copy or its own.
 
 Each entry in `shared` is `{ version, import }`. `import` loads the module, such as `() => import('preact')`. `version` is the version the remotes' builds read for that module, so read it from the package's own `package.json`: `import { version } from 'preact/package.json'`. With a made-up version that's lower than the remote's, a remote's own copy wins; a singleton remote takes the loader's copy at any higher version, so a made-up version can hide a real mismatch.
 
@@ -186,7 +186,9 @@ A Preact isolate needs `preact`, `preact/hooks` and `preact/jsx-runtime`, as in 
 
 ### Which copy a remote uses
 
-The remote's own share config decides whether it takes the loader's copy of a module:
+Keep one exact version of each shared module in the shell and in every remote, so they all use the loader's copy. The messages below tell you when a version has drifted.
+
+When versions differ, the remote's own share config decides whether it takes the loader's copy. For the first remote loaded in a worker, the versions decide:
 
 | The remote shares it | The loader's version | The remote uses |
 | --- | --- | --- |
@@ -196,21 +198,36 @@ The remote's own share config decides whether it takes the loader's copy of a mo
 | Not as a singleton | Newer, within the remote's range | The loader's copy with Rsbuild, its own with Vite |
 | Not as a singleton | Newer, above the range | Its own copy, with both |
 
-When a remote keeps its own copy, the worker holds two. Keep one exact version of each shared module in the shell and in the remote, so every case ends in the loader's copy. The messages below tell you when they have drifted.
+### When a copy is already loaded
+
+In a [pool](pools.md), or with `createRemoteLoader`, a later remote in the same worker can get a copy that's already loaded there:
+
+- **The loader's copy is loaded.** A later singleton remote uses it, even when its own is newer.
+- **A singleton remote's own copy is loaded.** A later singleton remote uses that copy, even when the loader's is equal to or newer than its own. The exception is an Rsbuild remote after a Vite one: when its own copy is newer than the Vite remote's, it uses its own.
+- **In other cases there's no simple rule.** The versions and the bundlers decide for a remote that doesn't share the module as a singleton, and for any remote that loads after such a remote kept its own copy. When two remotes load at the same moment, the result can vary between runs.
+
+So a remote can run on an older version than it was built with, or on another remote's copy, and the order your isolates start in can change which.
+
+### How many copies a worker holds
+
+When a worker's only remote keeps its own copy, the worker holds one: the loader's isn't imported, unless your loader entry also imports the module statically. When one remote takes the loader's copy and another keeps its own, it holds two.
+
+Some remotes built with `@module-federation/vite` (measured on 1.25.3 to 1.26.2) run their own copy even when they use the loader's, also at equal versions, so the worker holds two. The loader can't see this, and prints nothing about it. It happens when the remote's build has one of these:
+
+- A singleton linked from outside `node_modules`, as in a monorepo, that's shared together with one of its subpaths, or with another shared singleton that has it as a peer dependency.
+- A shared module with `eager: true`, singleton or not.
+- `react` and `react-dom` as singletons, with `hostInitInjectLocation: 'entry'`.
 
 ### What the loader prints
 
-The loader prints a message with `console.warn`, once per module in each worker. Pass `warn` to `defineMfLoader` to send it elsewhere or to silence it. It prints in every build, because a duplicated module costs as much in production.
+The loader prints a message with `console.warn`, once per module. Pass `warn` to `defineMfLoader` to send it elsewhere or to silence it. It prints in every build, because a duplicated module costs as much in production.
 
-- **A module the loader doesn't provide.** `mf: the shared module "react" came with remote "editor"'s own copy, since the loader doesn't provide it; add it to defineMfLoader's shared to load it once per worker`. Add the module to `shared`.
-- **Another version of a module it does provide.** It names the remote, both versions and which copy the remote uses: `mf: remote "editor" brought "preact" <remote's version>, and the loader provides <loader's version>; <what it uses>`. What it uses depends on the case:
-  - A singleton remote whose own copy is older: `it uses the loader's 10.30.0, which is newer than its own, whatever range its build asks for`. The loader's version is 10.30.0 and the remote's is 10.29.1.
-  - A singleton remote whose own copy is newer: `it uses its own copy, since the loader's 10.29.1 is older than its own, so this worker holds two`. Here the loader's version is 10.29.1 and the remote's is 10.30.0.
-  - A remote that doesn't share the module as a singleton and keeps its own copy: `it uses its own copy, so this worker holds two`. When it takes the loader's, `it uses the loader's 10.30.0`.
+- **A module the loader doesn't provide.** `mf: the loader doesn't provide "react", shared by "editor"; add it to defineMfLoader's shared`. Add the module to `shared`.
+- **Another version of a module it does provide.** `mf: the loader provides "preact" 10.30.0, but "editor" shares 10.29.1`. Bring the two versions in step.
 
-  Bring the two versions in step.
+The name is the `name` in the remote's own federation config, which can differ from its name in `remotes`. The version is the one its build recorded. The message names the builds that have started in the worker by then, whoever loaded them: a remote that another remote loaded, one whose load failed, and one that another loader in the worker loaded. A remote that shares the module with `import: false` brings no copy, so it isn't named. A remote built without the federation runtime has no name to read, so the message can only call it "a remote", and can leave it out, for example when another build shares the same version or when only another loader loaded it.
 
-When two remotes load at the same moment, the message can't tell which one brought the module, so it says "a remote". When an earlier remote already took the loader's copy, the message gives the rule instead: for a singleton remote, `it uses the loader's 10.30.0 if that is equal or newer than its own, whatever range its build asks for`; for another, `it uses the loader's 10.30.0 or its own copy, as its bundler decides on version and range`.
+The message doesn't say which copy a remote uses: see [which copy a remote uses](#which-copy-a-remote-uses). Each loader prints once per module. So a remote that starts after the message isn't in it, and the message of a restarted worker, or of the next run, can name other remotes. A worker with a second loader, from `createRemoteLoader`, can get a message from each.
 
 ## The Content Security Policy
 
@@ -253,7 +270,7 @@ It keeps one federation instance, prints the same messages, and `add(remotes)` r
 - **Isolates only.** `mf:` loads a remote's exposed module as an isolate. On the main thread, use the federation runtime's own `loadRemote`.
 - **ES module entries only.** A `var` entry is refused, with a message naming the remote. Rebuild the remote with an ES module entry.
 - **One federation instance per worker.** A pool's members share it. An isolate in a worker of its own makes its own. A member of a pool that restarts alone, while the pool's worker keeps running, reuses the worker's instance. When the worker itself restarts, as when the isolate has a worker of its own or a pool crashes, the new worker makes a new instance, and the entry loads again, from the HTTP cache when the remote's headers allow it.
-- **Shared modules are held once per worker, not across workers.** A shared module is downloaded once per page, but each worker that runs a remote holds a copy. Pools put several isolates in one worker, so they share it ([pools](pools.md)).
+- **Shared modules aren't shared across workers.** The loader's copy is downloaded once per page, but each worker that uses it holds its own. Pools put several isolates in one worker, so they can share it ([pools](pools.md)). A worker can also hold [more than one copy](#how-many-copies-a-worker-holds).
 - **The loader entry is yours to keep current.** It lists the shared modules and their versions by hand, and a drift from the remotes' versions shows only as the message above.
 - **CSS that a remote's code imports isn't applied** in an isolate. This is tested for remotes built with Vite and with Rsbuild.
   - **Vite, with `isoloop()`:** the chunk loads without its CSS. Under `vite dev`, an isolate whose code imports CSS fails to load from the remote's dev server.

@@ -107,7 +107,7 @@ describe('createRemoteLoader', () => {
     expect(message).toContain(`could not load ./Hello.isolate from remote "gone" (${url})`);
   });
 
-  it('says once per shared module the loader leaves to a remote, naming both', async () => {
+  it("says once that the loader doesn't provide a module, though the remote loads twice", async () => {
     const warnings: string[] = [];
     const loader = createRemoteLoader({
       remotes: { fake: { entry: fresh(fake) } },
@@ -116,28 +116,14 @@ describe('createRemoteLoader', () => {
     });
     await loader.load('fake/Hello.isolate');
     await loader.load('fake/Hello.isolate');
-    expect(warnings).toEqual([
-      `mf: the shared module "fake-only" came with remote "fake"'s own copy, since the loader doesn't provide it; add it to defineMfLoader's shared to load it once per worker`,
+    // The realm has the builds of the tests above too, and they share other modules.
+    expect(warnings.filter((m) => m.includes('"fake-only"'))).toEqual([
+      `mf: the loader doesn't provide "fake-only", shared by a remote; add it to defineMfLoader's shared`,
     ]);
   });
 
-  it('says "a remote" when two loads ran at once', async () => {
+  it('says once that versions differ when two loads run at once', async () => {
     const warnings: string[] = [];
-    const loader = createRemoteLoader({
-      remotes: { fake: { entry: fresh(fake) }, vite: { entry: fresh(built('vite')) } },
-      shared,
-      warn: (m) => warnings.push(m),
-    });
-    await Promise.all([loader.load('fake/Hello.isolate'), loader.load('vite/Hello.isolate')]);
-    expect(warnings).toEqual([
-      `mf: the shared module "fake-only" came with a remote's own copy, since the loader doesn't provide it; add it to defineMfLoader's shared to load it once per worker`,
-    ]);
-  });
-
-  it('says "a remote" about another version when two loads ran at once', async () => {
-    const warnings: string[] = [];
-    // A build that no other test here loads: a copy already in the realm's
-    // share scopes gives no message.
     const loader = createRemoteLoader({
       remotes: { fake: { entry: fresh(fake) }, vite: { entry: fresh(built('viteVersion')) } },
       shared: {
@@ -148,9 +134,7 @@ describe('createRemoteLoader', () => {
     await Promise.all([loader.load('fake/Hello.isolate'), loader.load('vite/Hello.isolate')]);
     const about = warnings.filter((m) => m.includes('"iso-fixture-probe"'));
     expect(about).toHaveLength(1);
-    expect(about[0]).toContain(
-      'mf: a remote brought "iso-fixture-probe" 3.0.0, and the loader provides 9.9.9;',
-    );
+    expect(about[0]).toContain('mf: the loader provides "iso-fixture-probe" 9.9.9, but ');
   });
 
   it.each(['', 'nope', '/x', 'x/'])('refuses the id %j', async (id) => {
