@@ -74,12 +74,7 @@
     "status": "active",
     "code": ["packages/host/src/bus/controller.ts"],
     "since": "0.1.0",
-    "related": [
-      "bus.reserved-ids",
-      "bus.direct-ports",
-      "bus.respond-own-connection",
-      "bus.host-responder-counts"
-    ],
+    "related": ["bus.reserved-ids", "bus.direct-ports", "bus.respond-own-connection"],
     "keywords": ["reserved-names", "commits", "own-stack", "host-api"],
     "events": [
       {
@@ -369,6 +364,12 @@
         "ref": "adr/0030#amended-a-failure-after-the-signal-aborted-isnt-logged-2026-12-10",
         "why": "After the abort the reply is dropped whatever the handler does, so the log reported nothing the app can act on.",
         "prev": "A `kernel.respond` handler that throws or rejects is logged with `console.error` and sends no reply, so its caller times out."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-24",
+        "ref": "#745",
+        "why": "The controller checks the handler's `signal` before it logs."
       }
     ]
   },
@@ -378,7 +379,7 @@
     "status": "decided",
     "experimental": true,
     "errors": ["no_responder"],
-    "related": ["agent.no-responder", "bus.host-subscriptions", "bus.respond-bound-first"],
+    "related": ["agent.no-responder", "bus.respond-bound-first"],
     "target": "0.3.0",
     "keywords": ["requests", "bus-restart", "errors"],
     "code": ["packages/host/src/kernel/kernel.ts"],
@@ -394,6 +395,12 @@
         "date": "2026-12-09",
         "ref": "#678",
         "why": "M9 Large-file editor, row L6: `kernel.respond`."
+      },
+      {
+        "type": "corrected",
+        "date": "2026-12-24",
+        "ref": "adr/0030#5-a-host-responder-counts-for-no_responder",
+        "why": "Queueing the host's requests and binding the responder first didn't make sure that a request made while the bus restarts is answered: it could reach the new bus before the responder's subscribe (#770). The host now holds it until the bus answers that subscribe."
       }
     ]
   },
@@ -592,6 +599,12 @@
         "date": "2026-12-09",
         "ref": "#678",
         "why": "M9 Large-file editor, row L6: `kernel.respond`."
+      },
+      {
+        "type": "corrected",
+        "date": "2026-12-24",
+        "ref": "adr/0030#8-bus-restarts",
+        "why": "Being bound first doesn't put the responder's subscribe ahead of a re-sent request, which travels on another port (#770). The host now holds its own requests until the bus answers the subscribe; an isolate's re-sent request isn't held."
       }
     ]
   },
@@ -712,6 +725,47 @@
         "date": "2026-12-09",
         "ref": "#678",
         "why": "M9 Large-file editor, row L6: `kernel.respond`."
+      }
+    ]
+  },
+  {
+    "id": "bus.respond-host-requests-wait",
+    "statement": "The host holds its own `kernel.request` calls on a topic from `kernel.respond` until the bus answers the responder's subscribe, whether it succeeded or failed, or until the responder's `off()`. Then it sends them, in the order they were made. Calls queued while no bus worker is up and calls re-sent after the bus died wait the same way on the new bus. A held request's timeout runs from its call. Isolates' requests aren't held.",
+    "status": "decided",
+    "experimental": true,
+    "related": [
+      "bus.respond-from-latest",
+      "bus.host-responder-counts",
+      "bus.respond-host-request-through-bus"
+    ],
+    "target": "0.3.0",
+    "keywords": ["requests", "timeouts"],
+    "code": ["packages/host/src/bus/controller.ts"],
+    "events": [
+      {
+        "type": "built",
+        "date": "2026-12-10",
+        "ref": "#678",
+        "why": "M9 Large-file editor, row L6: `kernel.respond`."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-23",
+        "ref": "adr/0030#10-reading-from-latest-and-the-gap-before-the-first-commit",
+        "why": "A request on the control port can reach the bus before the subscribe on the responder's own port, and a responder reading from `latest` would never get it."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-24",
+        "ref": "adr/0030#10-reading-from-latest-and-the-gap-before-the-first-commit",
+        "why": "A queued or re-sent request sent as soon as the new worker exists can reach the new bus before the subscribe, and its caller can then time out (#770).",
+        "prev": "While a bus worker is up, the host holds its own `kernel.request` calls on a topic from `kernel.respond` until the bus answers the responder's subscribe, whether it succeeded or failed, or until the responder's `off()`. Then it sends them. A held request's timeout runs from its call. Isolates' requests aren't held."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-25",
+        "ref": "#772",
+        "why": "The host holds queued and re-sent requests too."
       }
     ]
   },
@@ -1221,12 +1275,18 @@
         "date": "2026-12-05",
         "ref": "adr/0028#1-publishes-made-in-one-microtask-travel-together",
         "why": "Accepted by the maintainer after reviewing the bench machine 1 figures and the trade-offs (isoloop#586)."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-05",
+        "ref": "#589",
+        "why": "M10 Bus pacing, task 2: `publishes` and `results`."
       }
     ]
   },
   {
     "id": "bus.adaptive-delivery",
-    "statement": "A subscription or consumer group that sent no `deliver` in its current window gets a new record at once. Once it sends one, records arriving within the window wait for its end, or until 64 are ready, and go out in one `deliver`. The window is 1 ms by default; browsers stretch it to about 4 ms on a stream that stays busy. Idle is judged from deliveries, not commits or credit.",
+    "statement": "A subscription or consumer group that sent no `deliver` in its current window gets a new record at once. Once it sends one, records arriving within the window wait for its end, or until 64 are ready, and go out together. A `deliver` carries up to 64 records, and in a group each member that gets any has its own. The window is 1 ms by default; browsers stretch it to about 4 ms on a stream that stays busy. Idle is judged from deliveries, not commits or credit.",
     "status": "decided",
     "values": ["window 1 ms", "about 4 ms when sustained", "64 records"],
     "related": ["bus.publish-batching", "bus.commit-early", "bus.delivery-setting"],
@@ -1251,6 +1311,19 @@
         "ref": "adr/0028#5-amended-2026-12-05-a-setting-the-real-window-a-counter-and-hidden-tabs",
         "why": "The window is a nested `setTimeout`, which browsers clamp to about 4 ms on a sustained stream; the bench figures were measured that way, so the behaviour is kept and documented.",
         "prev": "The window was described as 1 ms in all cases."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-05",
+        "ref": "#588",
+        "why": "M10 Bus pacing, task 1: the delivery window and its cap."
+      },
+      {
+        "type": "corrected",
+        "date": "2026-12-23",
+        "ref": "adr/0028#2-deliveries-wait-only-when-a-subscription-is-busy",
+        "why": "The decision says the records go out together. The registry said one `deliver`, which doesn't hold for a group whose records go to several members, or for more than 64 records.",
+        "prev": "A subscription or consumer group that sent no `deliver` in its current window gets a new record at once. Once it sends one, records arriving within the window wait for its end, or until 64 are ready, and go out in one `deliver`. The window is 1 ms by default; browsers stretch it to about 4 ms on a stream that stays busy. Idle is judged from deliveries, not commits or credit."
       }
     ]
   },
@@ -1273,15 +1346,21 @@
         "date": "2026-12-05",
         "ref": "adr/0028#3-no-protocol-version-and-no-capability-check",
         "why": "Accepted by the maintainer after reviewing the bench machine 1 figures and the trade-offs (isoloop#586)."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-05",
+        "ref": "#589",
+        "why": "M10 Bus pacing, task 2: the new messages leave `PROTOCOL.v` at 1."
       }
     ]
   },
   {
     "id": "bus.throughput-budget",
     "statement": "The bus throughput budget stays at 50,000 records/s delivered or more (TS engine, 10 subscribers, 200-byte records). It becomes a floor of the benchmark gate once a release meets it on bench machine 1.",
-    "status": "decided",
+    "status": "active",
+    "repo": true,
     "values": ["≥ 50,000 records/s"],
-    "target": "0.3.0",
     "keywords": ["delivery"],
     "events": [
       {
@@ -1295,6 +1374,18 @@
         "date": "2026-12-05",
         "ref": "adr/0028#4-the-throughput-budget-stays-at-50000-recordss",
         "why": "Accepted by the maintainer after reviewing the bench machine 1 figures and the trade-offs (isoloop#586)."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-05",
+        "ref": "#586",
+        "why": "In force from the ADR's PR: the budget is in `bench/gate/budgets.json` since #576 and fails nothing until a release meets it."
+      },
+      {
+        "type": "corrected",
+        "date": "2026-12-23",
+        "ref": "adr/0028#4-the-throughput-budget-stays-at-50000-recordss",
+        "why": "The rule is about the benchmark gate, a check of this repo, so it's a repo rule (ADR 0026) and has no target version."
       }
     ]
   },
@@ -1313,6 +1404,12 @@
         "date": "2026-12-05",
         "ref": "adr/0028#5-amended-2026-12-05-a-setting-the-real-window-a-counter-and-hidden-tabs",
         "why": "The maintainer wants pacing visible and changeable; one host-level setting stays out of the isolate seam."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-05",
+        "ref": "#588",
+        "why": "M10 Bus pacing, task 1: `KernelConfig.bus.delivery`."
       }
     ]
   },
@@ -1330,6 +1427,12 @@
         "date": "2026-12-05",
         "ref": "adr/0028#5-amended-2026-12-05-a-setting-the-real-window-a-counter-and-hidden-tabs",
         "why": "Port messages can only be counted in a Chromium trace; a counter in the bus works on all three engines and shows what batching does."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-05",
+        "ref": "#591",
+        "why": "M10 Bus pacing, task 3: the counter in the bus metrics."
       }
     ]
   },
@@ -1347,6 +1450,12 @@
         "date": "2026-12-05",
         "ref": "adr/0028#5-amended-2026-12-05-a-setting-the-real-window-a-counter-and-hidden-tabs",
         "why": "Someone who changes the pacing can track its effect; everyone else sees the panel unchanged."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-05",
+        "ref": "#591",
+        "why": "M10 Bus pacing, task 3: the setting and the two columns in the devtools bus view."
       }
     ]
   }

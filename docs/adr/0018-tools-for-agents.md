@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (2026-11-17), after grilling. Its differences from the M4a grilling were grilled the same day (Q1–Q10, yes to all). What its implementation (isoloop#242) added was grilled on 2026-11-18 (Q1–Q5, yes to all) and is recorded in decisions 1–4 and 8. Amended on 2026-11-19 for Firefox's WebMCP and three details of Chromium's (decision 8, *Browsers that differ*); the amendment was grilled the same day (Q1–Q6, yes to all). Its code, and the `firefox-webmcp` Playwright project, landed in isoloop#267. Amended on 2026-11-20 for requests that retention removes before any responder gets them (decision 5, *A request retention drops*, from isoloop#288); grilled the same day (Q1–Q4, yes to all). Its code follows this amendment's acceptance. Amended by [ADR 0030](0030-kernel-respond.md) (accepted 2026-12-09): a host responder counts for `no_responder` (decision 6).
 - **Date:** 2026-11-17
+- **Clarified:** 2026-12-23, a restarted isolate gets a waiting call when its subscription starts from `committed` or `earliest`, or when its consumer group has committed (see [decision 5](#5-a-call-waits-for-a-restart-up-to-the-timeout)).
 - **Amends:** [ADR 0003](0003-schema-format-standard-schema.md). A contract may describe a tool, and the host makes JSON Schema at run time through the same vendored interface that decision 21 uses for `isoloop contracts export`, not only at export.
 - **Plan:** [M4a](../plans/m4a-agents.md), grilled 2026-11-17 (decisions 1–8, 10, 11 and 14 there). Background: the [AI-enablers investigation](../investigations/ai-enablers.md).
 
@@ -12,6 +13,9 @@
 Isoloop already has most of it:
 
 - **A requestable topic is already a tool in all but name.** A contract with a `reply` schema can be requested. `bus.request()` validates the input, appends a record carrying `req: { from, id }`, and every subscriber gets it. The first valid reply wins, checked against the `reply` schema, and the caller times out after 30 s by default (system design §6).
+
+  *Clarified (2026-12-23):* the first reply settles the request, whether or not it passes the `reply` schema. [ADR 0003, decision 16](0003-schema-format-standard-schema.md#requestreply) has the full rule. No decision in this ADR changes.
+
 - **Contracts are Standard Schema**, and ADR 0003 decision 21 already plans JSON Schema through the vendored Standard JSON Schema interface (`~standard.jsonSchema`), `reply` included.
 - **Grants** gate what an isolate may publish and subscribe to, with glob matchers.
 
@@ -119,6 +123,8 @@ Rules: `agent.kernel-request`, `agent.request-errors`, `agent.request-timeout-de
 
 The request record is in the topic's log, so an isolate that restarts within the timeout gets the call when it resubscribes, and replies. Agent calls time out after `agents.timeoutMs` (10 s by default): long enough for a restart and catch-up, short enough not to look broken.
 
+*Clarified (2026-12-23):* "when it resubscribes" holds when the isolate's subscription starts from `committed` or `earliest`. A restarted isolate subscribes anew. From `committed` it resumes after its last commit, which the bus keeps through the restart, or at the oldest retained record when it has none. From `latest`, the default, it starts at the head of the log, past a request appended before it, and that request's caller times out unless another responder answers. A consumer group that has committed resumes after its last commit, whatever `from` says. No behaviour changes. The Agents guide's example responder subscribes from `committed`.
+
 **A request retention drops (amended 2026-11-20).** A request is a record in its topic's log, so the topic's retention applies to it. When a burst pushes a requestable topic past its retention before the bus has handed the older requests to a subscriber, those requests leave the log and nobody can answer them. Until this amendment each such caller waited out its whole timeout. isoloop#288 reproduces it at the broker (`packages/bus/src/requests.test.ts`): on a topic keeping 100 records, 100 of 1,000 calls sent at once are answered.
 
 - **The bus answers such a caller at once with `BusError('dropped')`,** with the message "the request was dropped: the topic's retention was full; retry or raise retention". It applies to a request record that leaves the log before the bus delivered it to any subscriber. A request already delivered to one is that responder's to answer, as before.
@@ -134,7 +140,7 @@ Rules: `agent.request-errors`, `agent.agent-timeout`, `agent.restart-wait`, `age
 
 Before sending any `kernel.request`, agent or not, the host checks for at least one isolate that could answer: its grants allow subscribing to the topic, and its state is anything but `stopped` or `failed` (so `loading`, `running`, `blocked`, `crashed`, `restarting` and `suspended` all count, since each can still answer within the timeout). If there's none (every such isolate has given up with `failed` or was stopped, or none was spawned), the call fails at once with `no_responder` instead of waiting out the timeout. This only reads grants and states the host already has; the bus doesn't change. A positive check doesn't promise that a reply will come, so the timeout still applies. An isolate's own `bus.request` doesn't get this check: that would need the bus to know which isolates could answer, and it's in [would-like](../would-like.md).
 
-**A host responder counts (amended by [ADR 0030](0030-kernel-respond.md#5-a-host-responder-counts-for-no_responder), accepted 2026-12-09).** The check also counts a host responder on the topic, registered with `kernel.respond`, from its `respond` call until its `off()`, through bus restarts. Until that code lands (M9 Large-file editor, row L6), the check counts isolates only, as above.
+**A host responder counts (amended by [ADR 0030](0030-kernel-respond.md#5-a-host-responder-counts-for-no_responder), accepted 2026-12-09).** The check also counts a host responder on the topic, registered with `kernel.respond`, from its `respond` call until its `off()`, through bus restarts. Until that code lands (M9 Large-file editor, row L6), the check counts isolates only, as above. *(Built in 0.3, #678: the check counts a host responder, and `agent.no-responder` says so.)*
 
 Rules: `agent.no-responder`
 

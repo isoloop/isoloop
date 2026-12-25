@@ -7,7 +7,9 @@
 // - Codemod gate (ADR 0019, decision 10): a changeset whose summary starts
 //   with `breaking:` fails unless the PR adds before/after fixtures under
 //   `packages/cli/src/migrate/<version>/fixtures/`, for the release it ships
-//   in. It runs on every PR too.
+//   in. A removal whose codemod shipped in an earlier release passes on a PR
+//   labelled `codemod-shipped`, if the changeset names that release's
+//   `isoloop migrate` command. It runs on every PR too.
 // - Then `changeset status` runs (the normal check), unless the PR has the
 //   `no-changeset` label or is a version PR: one whose diff only consumes
 //   changesets, as `pnpm release:version` writes it. That's told from the diff
@@ -19,6 +21,7 @@ import { join } from 'node:path';
 
 export const RELEASE_LABEL = 'release-1.0';
 export const SKIP_LABEL = 'no-changeset';
+export const SHIPPED_LABEL = 'codemod-shipped';
 
 /** One line of `git diff --name-status --no-renames`. */
 export interface Change {
@@ -115,25 +118,72 @@ export function migrationTarget(version: string, labels: string[]): string {
   return major === 0 ? `0.${minor + 1}` : `${major + 1}.0`;
 }
 
-/** An error when a pending changeset is `breaking:` and the PR adds no codemod fixtures for it. */
+/**
+ * Is `release` (`major.minor`) out when the packages are at `version`? Told
+ * from the version alone, never from a label: at `0.3.0-next.5`, 0.2 is out
+ * and 0.3 isn't; at `0.3.0` or `0.3.1-next.0`, 0.3 is.
+ */
+export function isReleased(release: string, version: string): boolean {
+  const m = /^(\d+)\.(\d+)\.(\d+)(-.+)?$/.exec(version);
+  if (!m) return false;
+  const [major = 0, minor = 0] = release.split('.').map(Number);
+  const [atMajor, atMinor] = [Number(m[1]), Number(m[2])];
+  if (major !== atMajor) return major < atMajor;
+  if (minor !== atMinor) return minor < atMinor;
+  return m[4] === undefined || Number(m[3]) > 0;
+}
+
+/** The releases whose codemod a changeset tells users to run: `isoloop migrate 0.2` gives `0.2`. */
+export function namedMigrations(text: string): string[] {
+  const command = /\bisoloop(?:@[\w.-]+)?\s+migrate\s+v?(\d+\.\d+)\b/g;
+  return [...summaryOf(text).matchAll(command)].map((m) => m[1] ?? '');
+}
+
+/**
+ * An error when a pending changeset is `breaking:` and the PR adds no codemod
+ * fixtures for it. On a PR labelled `codemod-shipped`, which holds only the
+ * removal, fixtures don't count: every `breaking:` changeset names an earlier
+ * release's codemod that the base branch has and the PR keeps.
+ */
 export function codemodProblem(
   version: string,
   changesets: { path: string; text: string }[],
   changes: Change[],
   labels: string[],
+  read: ReadPair,
 ): string | undefined {
-  const breaking = changesets.filter((c) => isBreaking(c.text)).map((c) => c.path);
-  if (breaking.length === 0) return undefined;
+  const shipped = labels.includes(SHIPPED_LABEL);
+  const pending = changesets.filter((c) => isBreaking(c.text));
+  const breaking = pending.map((c) => c.path);
+  if (breaking.length === 0) {
+    if (!shipped) return undefined;
+    return `The PR is labelled \`${SHIPPED_LABEL}\`, but none of its changesets starts with \`breaking:\`.`;
+  }
   const target = migrationTarget(version, labels);
   const fixtures = `${MIGRATE_DIR}/${target}/fixtures/`;
   const has = changes.some(
     (c) => c.status !== 'D' && c.path.startsWith(fixtures) && /\.before\.[^/]+$/.test(c.path),
   );
-  if (has) return undefined;
+  if (has && !shipped) return undefined;
+  if (shipped) {
+    const covered = (text: string): boolean =>
+      namedMigrations(text).some((release) => {
+        const step = read(`${MIGRATE_DIR}/${release}/step.ts`);
+        return isReleased(release, version) && step.base !== undefined && step.head !== undefined;
+      });
+    const uncovered = pending.filter((c) => !covered(c.text)).map((c) => c.path);
+    if (uncovered.length === 0) return undefined;
+    return (
+      `The PR is labelled \`${SHIPPED_LABEL}\`, but ${uncovered.join(', ')} doesn't name a codemod from an earlier release (the packages are at ${version}). ` +
+      `Give the command that runs it, such as \`npx isoloop@latest migrate <version>\`, ` +
+      `for a release whose ${MIGRATE_DIR}/<version>/step.ts is on the base branch and still on the PR.`
+    );
+  }
   return (
     `${breaking.join(', ')} ${breaking.length === 1 ? 'is a' : 'are'} \`breaking:\` changeset${breaking.length === 1 ? '' : 's'}, ` +
     `but the PR adds no codemod fixtures for ${target}. A breaking change ships with a codemod: ` +
-    `add its step to ${MIGRATE_DIR}/${target}/step.ts and a before/after pair under ${fixtures} ` +
+    `add its step to ${MIGRATE_DIR}/${target}/step.ts and a before/after pair under ${fixtures}. ` +
+    `A removal whose codemod shipped in an earlier release needs the maintainer's \`${SHIPPED_LABEL}\` label instead ` +
     `(CONTRIBUTING.md, "Releases").`
   );
 }
@@ -189,7 +239,8 @@ export function decide(input: {
   const { version, labels, changes, read } = input;
   const pending = pendingChangesets(changes, read);
   const problem =
-    majorProblem(version, pending, labels) ?? codemodProblem(version, pending, changes, labels);
+    majorProblem(version, pending, labels) ??
+    codemodProblem(version, pending, changes, labels, read);
   if (problem) return { ok: false, error: problem };
   if (labels.includes(SKIP_LABEL)) {
     return { ok: true, run: false, reason: `Internal-only change, labelled ${SKIP_LABEL}.` };

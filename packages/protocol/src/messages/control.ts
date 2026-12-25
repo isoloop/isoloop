@@ -192,8 +192,20 @@ export type RecordPreview = {
   producer: string;
   /** For a request record: who asked, and the request's id. */
   req?: RecordReq;
-  /** The value's estimated size, as the bus counts it for `too_large` and the byte rates. */
+  /**
+   * The value's estimated size, as the bus counts it for `too_large` and the
+   * byte rates. A `Blob` or `File` in it counts as about 8 bytes, whatever its
+   * size: see `blobBytes`.
+   */
   bytes: number;
+  /**
+   * The total size of the `Blob`s and `File`s in the value, in bytes, which
+   * `bytes` leaves out. Each `Blob` or `File` object is counted once. WebKit
+   * gives the bus a separate object for each place a value holds the same
+   * file, so there it's counted once per place. Absent when it's 0, or when
+   * reading the value throws.
+   */
+  blobBytes?: number;
   /** The value as JSON-like text, at most 2,048 characters. */
   preview: string;
   /** `preview` was cut short. */

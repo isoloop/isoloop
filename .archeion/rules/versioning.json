@@ -1078,7 +1078,7 @@
   },
   {
     "id": "ver.codemod-rule",
-    "statement": "A breaking change to a stable API ships with a codemod that migrates it, in the same release, or it doesn't ship. Stable means every export the API check compares, except `@internal` ones.",
+    "statement": "A breaking change to a stable API ships with a codemod that migrates it, in the same release, or it doesn't ship. A removal that ends a deprecation needs no new codemod when one from an earlier release already covers it and is still in the CLI (`ver.codemod-gate`). Stable means every export the API check compares, except `@internal` ones.",
     "status": "active",
     "repo": true,
     "related": ["ver.codemod-gate", "ver.migrate-command", "ver.experimental-codemods"],
@@ -1095,12 +1095,19 @@
         "date": "2026-11-26",
         "ref": "#462",
         "why": "`isoloop migrate`, the codemod gate and the parser interface."
+      },
+      {
+        "type": "clarified",
+        "date": "2026-12-24",
+        "ref": "adr/0019#10-a-breaking-change-ships-with-a-codemod-amended-2026-11-24",
+        "why": "A codemod from an earlier release that is still in the CLI counts for a removal that ends a deprecation; the wording read as if every release needed a new one.",
+        "prev": "A breaking change to a stable API ships with a codemod that migrates it, in the same release, or it doesn't ship. Stable means every export the API check compares, except `@internal` ones."
       }
     ]
   },
   {
     "id": "ver.codemod-gate",
-    "statement": "A changeset whose summary starts with `breaking:` fails the changeset check unless the PR adds codemod fixtures under `packages/cli/src/migrate/<version>/fixtures/`.",
+    "statement": "A changeset whose summary starts with `breaking:` fails the changeset check unless the PR adds codemod fixtures under `packages/cli/src/migrate/<version>/fixtures/`. A removal that ends a deprecation passes without fixtures when a codemod from an earlier release, still in the CLI, already covers it. It has to be in a PR of its own, with no other breaking change: its changeset gives that release's `isoloop migrate <version>` command, and the maintainer labels the PR `codemod-shipped` after checking the coverage. A commit after the label goes back to the maintainer.",
     "status": "active",
     "repo": true,
     "code": ["scripts/ci/changeset-check.ts"],
@@ -1118,6 +1125,19 @@
         "date": "2026-11-26",
         "ref": "#462",
         "why": "`isoloop migrate`, the codemod gate and the parser interface."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-24",
+        "ref": "adr/0019#10-a-breaking-change-ships-with-a-codemod-amended-2026-11-24",
+        "why": "A deprecated shape is removed a minor or more after its codemod shipped, so the removal has nothing new to rewrite. The label leaves it to the maintainer to say the earlier step covers it.",
+        "prev": "A changeset whose summary starts with `breaking:` fails the changeset check unless the PR adds codemod fixtures under `packages/cli/src/migrate/<version>/fixtures/`."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-25",
+        "ref": "#749",
+        "why": "The `codemod-shipped` label path in the changeset check."
       }
     ]
   },

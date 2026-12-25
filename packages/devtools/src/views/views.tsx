@@ -90,10 +90,11 @@ const CSS = `
 .dt-log-bar input:focus-visible, .dt-log-bar select:focus-visible, .dt-log-bar button:focus-visible { outline: 2px solid #60a5fa;
   outline-offset: 1px; }
 .dt-table td.dt-value { white-space: normal; word-break: break-all; max-width: 40ch; }
-/* The log's columns with a known width keep it; the value takes the rest, on one line. */
+/* The log's columns with a known width keep it; the value takes the rest, on one line.
+   Size fits a Blob's or File's size too, so the table doesn't move when such a record comes or goes. */
 .dt-table .dt-c-time { width: 12ch; min-width: 12ch; }
 .dt-table .dt-c-offset { width: 7ch; min-width: 7ch; }
-.dt-table .dt-c-size { width: 9ch; min-width: 9ch; }
+.dt-table .dt-c-size { width: 20ch; min-width: 20ch; }
 .dt-table .dt-c-key { width: 12ch; min-width: 12ch; max-width: 12ch; overflow: hidden;
   text-overflow: ellipsis; }
 .dt-table td.dt-vclip { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; }
