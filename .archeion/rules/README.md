@@ -1367,7 +1367,7 @@ History:
 
 ### `dur.evict-replay`
 
-- **Code:** `packages/bus/src/storage/opfs.ts`
+- **Code:** `packages/bus/src/storage/opfs.ts`, `packages/bus/src/storage/segments.ts`
 - **Related:** `dur.per-topic`
 - **Why:** A durable log shouldn't be capped by the bus worker's memory.
 
