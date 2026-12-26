@@ -1,24 +1,16 @@
 import { createBacklog } from './backlog';
 import { createBisect } from './bisect';
 import { claimPools } from './claim';
-import {
-  average,
-  isQuarantine,
-  now,
-  QUARANTINE,
-  type Member,
-  live,
-  backlogNow,
-  type Emit,
-} from './members';
+import { average, isQuarantine, now, QUARANTINE, type Member, live, type Emit } from './members';
 import { createMoves } from './moves';
 import { createOthers } from './others';
 import { createPacking } from './packing';
 import { createPools } from './pools';
 import { createRelease } from './release';
 import { createRelief } from './relief';
+import { createReports } from './report';
 import { createSpikes } from './spikes';
-import { BACKLOG_WINDOW_MS, PACK_STEADY_MS, STALE_MS, settingsOf } from './settings';
+import { settingsOf } from './settings';
 import type { Kernel } from '@isoloop/host';
 import type {
   Balancer,
@@ -29,16 +21,12 @@ import type {
   FailedLike,
   KernelLike,
   ManifestLike,
-  Placement,
 } from './types';
 
 /** How often it decides. */
 const DECIDE_MS = 500;
 /** How often a changed load is written to the `loads` store. */
 const SAVE_MS = 10_000;
-
-/** A report's figure: a finite number, 0 or more. */
-const valid = (x: unknown): boolean => typeof x === 'number' && Number.isFinite(x) && x >= 0;
 
 /** Worker crash reasons whose culprit the kernel can't name: every member of the pool crashes. */
 const POOL_KILL = new Set(['unresponsive', 'worker_error']);
@@ -91,7 +79,7 @@ export function balance<M extends ManifestLike>(
   const packing = opts.pack?.enabled ?? true;
 
   const pools = createPools(kernel, settings);
-  const { members, changed, reportedOf, loadOf, target } = pools;
+  const { members, changed, target } = pools;
   const listeners: { [E in keyof BalancerEvents]: Set<(e: BalancerEvents[E]) => void> } = {
     move: new Set(),
     arrived: new Set(),
@@ -125,6 +113,7 @@ export function balance<M extends ManifestLike>(
   const { backlogs } = createBacklog(pools, moves, bisect, settings);
   const { decay, release } = createRelease(pools, moves, bisect, settings);
   const { pack } = createPacking(pools, moves);
+  const { placement, report } = createReports(pools, settings);
   const spikes = createSpikes({
     pools,
     moves,
@@ -196,22 +185,6 @@ export function balance<M extends ManifestLike>(
     kernel.on('isolate:failed', onFailed),
   ];
 
-  const placement = (m: Member<M>): Placement => {
-    const p: Placement = {
-      id: m.manifest.id,
-      pool: m.pool,
-      state: m.state,
-      loadPct: m.state === 'failed' ? undefined : loadOf(m),
-    };
-    const reported = m.state === 'failed' ? undefined : reportedOf(m, now());
-    if (reported !== undefined) p.reportedPct = reported;
-    if (m.atCap) p.atCap = true;
-    const backlog = backlogNow(m, now());
-    if (backlog !== undefined) p.backlog = backlog;
-    if (m.behind) p.behind = true;
-    return p;
-  };
-
   return {
     spawn(manifest) {
       if (disposed) throw new TypeError('balancer.spawn: this balancer was disposed');
@@ -281,36 +254,7 @@ export function balance<M extends ManifestLike>(
         m.holds--;
       };
     },
-    report(id, { backlog, busyMs }) {
-      if (backlog === undefined && busyMs === undefined)
-        throw new TypeError('balancer.report: give a backlog, a busyMs or both');
-      if (backlog !== undefined && !valid(backlog))
-        throw new TypeError('balancer.report: backlog must be a finite number, 0 or more');
-      if (busyMs !== undefined && !valid(busyMs))
-        throw new TypeError('balancer.report: busyMs must be a finite number, 0 or more');
-      const m = members.get(id);
-      if (!m || m.state === 'failed') return;
-      const t = now();
-      if (backlog !== undefined) {
-        const sample = { at: t, value: backlog };
-        m.backlog = sample;
-        m.backlogs.push(sample);
-        m.backlogHistory.push(sample);
-        // Keep the latest sample at or before three windows ago, and everything
-        // after: two rising windows back from any report in the last one.
-        while ((m.backlogs[1]?.at ?? Infinity) <= t - 3 * BACKLOG_WINDOW_MS) m.backlogs.shift();
-        while ((m.backlogHistory[1]?.at ?? Infinity) <= t - PACK_STEADY_MS)
-          m.backlogHistory.shift();
-      }
-      if (busyMs !== undefined) {
-        // A total that went down: the app started counting again.
-        if ((m.busyReports.at(-1)?.total ?? 0) > busyMs) m.busyReports = [];
-        m.busyReports.push({ at: t, total: busyMs });
-        // Keep the latest report at or before a window and the stale time ago, and everything after.
-        const cut = t - windowMs - STALE_MS;
-        while ((m.busyReports[1]?.at ?? Infinity) <= cut) m.busyReports.shift();
-      }
-    },
+    report,
     measure(id) {
       const m = members.get(id);
       if (m) return average(m.beats, windowMs, now());

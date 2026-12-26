@@ -505,7 +505,6 @@
     },
     {
       "files": [
-        "packages/balancer/src/balancer/balancer.ts",
         "packages/cli/src/migrate/0.2/publish.ts",
         "packages/devtools/src/views/events-view.tsx",
         "packages/dom/src/host/applier.ts",
@@ -520,7 +519,7 @@
       "files": [
         "bench/gate/compare.ts",
         "bench/gate/report.ts",
-        "packages/balancer/src/balancer/balancer.ts",
+        "packages/balancer/src/balancer/report.ts",
         "packages/balancer/test/sim.ts",
         "packages/bus/src/broker/delivery.ts",
         "packages/bus/src/broker/watch.ts",

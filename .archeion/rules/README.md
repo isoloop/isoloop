@@ -3112,7 +3112,7 @@ History:
 
 ### `bal.hold`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/members.ts`, `packages/balancer/src/balancer/balancer.ts`
 - **Related:** `bal.move-is-restart`
 - **Why:** An editor drawer must not lose the widget it's editing to a move.
 
@@ -3296,7 +3296,7 @@ History:
 
 ### `bal.reported-busy`
 
-- **Code:** `packages/balancer/src/balancer/pools.ts`, `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/pools.ts`, `packages/balancer/src/balancer/report.ts`
 - **Related:** `bal.shared-split`, `bal.unexplained-lag`
 - **Why:** Work that resumes after `await` measured 0 to 8 % of a core while its pool fell behind, and counting promise continuations needs `AsyncContext`.
 
@@ -3509,7 +3509,7 @@ History:
 
 ### `bal.move-budget`
 
-- **Code:** `packages/balancer/src/balancer/moves.ts`, `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/moves.ts`
 - **Related:** `bal.moves-that-help`, `bal.cooldown`
 - **Why:** A processor's boot exit used up its budget, keeping it in the quarantine for about 250 s.
 
