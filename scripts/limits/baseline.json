@@ -11,7 +11,6 @@
   "packages/bus/src/server/server.ts": {"complexity":[26]},
   "packages/bus/src/testing.ts": {"complexity":[24]},
   "packages/cli/src/commands/migrate.ts": {"complexity":[21]},
-  "packages/cli/src/mcp/mcp.test.ts": {"max-lines":[892]},
   "packages/cli/src/migrate/0.2/publish.ts": {"max-lines":[540],"max-lines-per-function":[364],"complexity":[42,22,22],"reason":"The codemod for one past version, 0.2: it's shipped and doesn't change."},
   "packages/cli/src/migrate/diff.ts": {"complexity":[35]},
   "packages/cli/src/migrate/parser.test.ts": {"complexity":[24]},
