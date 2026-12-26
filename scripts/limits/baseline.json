@@ -30,7 +30,7 @@
   "packages/host/src/supervisor/host-lag.test.ts": {"complexity":[23]},
   "packages/host/src/supervisor/machine.ts": {"complexity":[40]},
   "packages/protocol/src/topics/freeze.ts": {"max-depth":[6,6,5,5]},
-  "packages/protocol/src/topics/watches.ts": {"max-lines":[544],"max-lines-per-function":[394],"complexity":[27]},
+  "packages/protocol/src/topics/watches.ts": {"max-lines-per-function":[370],"complexity":[27]},
   "packages/runtime/src/bootstrap.ts": {"complexity":[23]},
   "packages/runtime/src/bus/bus-client.ts": {"max-lines-per-function":[308]},
   "scripts/ci/api-check.ts": {"complexity":[31,31,25],"max-depth":[5]},

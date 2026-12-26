@@ -243,6 +243,7 @@
       "paths": [
         "packages/bus/src/broker/watch.ts",
         "packages/protocol/src/topics/watches.ts",
+        "packages/protocol/src/topics/watch-topic.ts",
         "packages/react/src/hooks/watch.ts",
         "packages/preact/src/hooks/watch.ts",
         "packages/runtime/src/bus/hub.ts"

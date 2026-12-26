@@ -4440,7 +4440,7 @@ History:
 
 ### `watch.bus-watch`
 
-- **Code:** `packages/runtime/src/bus/bus-client.ts`, `packages/protocol/src/topics/watches.ts`
+- **Code:** `packages/runtime/src/bus/bus-client.ts`, `packages/protocol/src/topics/watches.ts`, `packages/protocol/src/topics/watch-topic.ts`
 - **Related:** `watch.current-value`, `watch.kernel-watch`, `watch.many-watches`
 - **Why:** A watcher starts from a snapshot, never joins a consumer group and has nothing to commit.
 
@@ -4499,7 +4499,7 @@ History:
 
 ### `watch.many-watches`
 
-- **Code:** `packages/protocol/src/topics/watches.ts`, `packages/runtime/src/bus/bus-client.ts`, `packages/runtime/src/bus/hub.ts`
+- **Code:** `packages/protocol/src/topics/watches.ts`, `packages/protocol/src/topics/watch-topic.ts`, `packages/runtime/src/bus/bus-client.ts`, `packages/runtime/src/bus/hub.ts`
 - **Related:** `watch.use-watch-shared`, `watch.host-shares`, `watch.pool-hub`
 - **Why:** Per the 2026-12-07 decision, a pool's members watch through their worker's hub, so N members on one topic cost one bus watch and one view, not N (points 11 and 35).
 
@@ -4659,7 +4659,7 @@ History:
 
 ### `watch.settled`
 
-- **Code:** `packages/protocol/src/topics/watches.ts`, `packages/react/src/hooks/watch.ts`, `packages/react/src/hooks/shared-topic.ts`, `packages/preact/src/hooks/shared-topic.ts`, `packages/runtime/src/bus/hub.ts`
+- **Code:** `packages/protocol/src/topics/watches.ts`, `packages/protocol/src/topics/watch-topic.ts`, `packages/react/src/hooks/watch.ts`, `packages/react/src/hooks/shared-topic.ts`, `packages/preact/src/hooks/shared-topic.ts`, `packages/runtime/src/bus/hub.ts`
 - **Related:** `watch.burst-rule`, `watch.pool-deadline`
 - **Why:** Per the 2026-12-07 decision, a pool's members share one watch through their worker's hub, and a visual member on a hidden page gets no frames, so without a deadline it would stall the others (points 21 and 39). The deadline is a timer in the pool's worker, so it ends a wait and can't interrupt an `onView` that is running.
 
@@ -4840,7 +4840,7 @@ History:
 
 ### `watch.pool-join-leave`
 
-- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/hub-joins.ts`, `packages/protocol/src/topics/watches.ts`, `packages/runtime/src/bus/hub.ts`, `packages/runtime/src/bootstrap.ts`
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/hub-joins.ts`, `packages/protocol/src/topics/watches.ts`, `packages/protocol/src/topics/watch-topic.ts`, `packages/runtime/src/bus/hub.ts`, `packages/runtime/src/bootstrap.ts`
 - **Related:** `watch.pool-hub`, `watch.reattach-have`
 - **Why:** Balancer moves and quick restarts shouldn't make the hub drop and watch the same keys again, and no views should flow to a hub with no member granted.
 
@@ -4853,7 +4853,7 @@ History:
 
 ### `watch.pool-deadline`
 
-- **Code:** `packages/protocol/src/topics/watches.ts`, `packages/runtime/src/bus/hub.ts`
+- **Code:** `packages/protocol/src/topics/watches.ts`, `packages/protocol/src/topics/watch-topic.ts`, `packages/runtime/src/bus/hub.ts`
 - **Related:** `watch.settled`, `watch.pool-hub`, `watch.burst-after-seen`
 - **Why:** A visual member on a hidden page gets no frames, so without a deadline it would stall the headless members on the same topic. The deadline is a timer in the pool's worker, so it ends a wait and can't interrupt an `onView` that is running.
 

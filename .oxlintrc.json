@@ -498,8 +498,7 @@
         "packages/devtools/src/views/views.tsx",
         "packages/host/src/bus/controller-respond.test.ts",
         "packages/host/src/bus/controller.ts",
-        "packages/host/src/kernel/kernel.ts",
-        "packages/protocol/src/topics/watches.ts"
+        "packages/host/src/kernel/kernel.ts"
       ],
       "rules": { "max-lines": "off" }
     },
