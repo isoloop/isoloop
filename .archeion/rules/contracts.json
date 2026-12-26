@@ -554,7 +554,7 @@
     "id": "con.seed",
     "statement": "A topic can start from an older one with `seed: { from, map }`. On the first start where the old topic has data, the new topic holds its publishes and gives its subscribers nothing until the seed completes; other topics start as usual. The publishes that waited then follow the copied records, and a subscriber that waited from `latest` starts at the first of them.",
     "status": "active",
-    "code": ["packages/bus/src/broker/seed.ts", "packages/bus/src/broker/broker.ts"],
+    "code": ["packages/bus/src/broker/seed.ts", "packages/bus/src/broker/seeding.ts"],
     "since": "0.1.0",
     "related": [
       "con.seed-exactly-once",
@@ -744,7 +744,7 @@
     "statement": "`kernel.dropTopic(name)` deletes a topic's data. It rejects while a seed that reads from that topic hasn't completed, and needs `{ force: true }` when rejected seed records from it are recorded.",
     "status": "active",
     "errors": ["seed_pending"],
-    "code": ["packages/bus/src/broker/broker.ts", "packages/host/src/bus/controller.ts"],
+    "code": ["packages/bus/src/broker/seeding.ts", "packages/host/src/bus/controller.ts"],
     "since": "0.1.0",
     "related": ["con.orphaned-topics", "con.seed-rejects"],
     "keywords": ["migration", "host-api"],

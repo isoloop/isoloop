@@ -162,9 +162,9 @@
           "anchor": "queue: Pending[];"
         },
         {
-          "path": "packages/bus/src/broker/broker.ts",
-          "line": 484,
-          "end_line": 493,
+          "path": "packages/bus/src/broker/seeding.ts",
+          "line": 217,
+          "end_line": 226,
           "label": "released when the seed ends",
           "anchor": "* A seed ended: the topic takes its waiting publishes, then its waiting"
         }
@@ -188,8 +188,8 @@
         },
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 764,
-          "end_line": 770,
+          "line": 606,
+          "end_line": 612,
           "label": "fan out",
           "anchor": "#appended(name: string, rec: NewRecord, offset: number, bytes: number): void {"
         },

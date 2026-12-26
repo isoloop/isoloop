@@ -525,7 +525,6 @@
         "bench/gate/report.ts",
         "packages/balancer/src/balancer/balancer.ts",
         "packages/balancer/test/sim.ts",
-        "packages/bus/src/broker/broker.ts",
         "packages/bus/src/broker/delivery.ts",
         "packages/bus/src/broker/watch.ts",
         "packages/bus/src/contracts/topic.ts",

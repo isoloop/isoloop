@@ -1911,7 +1911,7 @@ History:
 
 ### `con.seed`
 
-- **Code:** `packages/bus/src/broker/seed.ts`, `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/seed.ts`, `packages/bus/src/broker/seeding.ts`
 - **Related:** `con.seed-exactly-once`, `con.seed-map-sync`, `con.seed-rejects`, `con.seed-follow`, `con.major-in-name`
 - **Why:** History comes before new records. A subscriber that waited from `latest` gets the publishes that waited with it. The decision didn't say where it starts, and it started after them (#767).
 
@@ -1986,7 +1986,7 @@ History:
 ### `con.drop-topic`
 
 - **Errors and events:** `seed_pending`
-- **Code:** `packages/bus/src/broker/broker.ts`, `packages/host/src/bus/controller.ts`
+- **Code:** `packages/bus/src/broker/seeding.ts`, `packages/host/src/bus/controller.ts`
 - **Related:** `con.orphaned-topics`, `con.seed-rejects`
 - **Why:** Losing data a pending seed still needs is always deliberate.
 

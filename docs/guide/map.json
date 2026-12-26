@@ -217,6 +217,7 @@
         "packages/bus/src/broker/publishing.ts",
         "packages/bus/src/broker/requests.ts",
         "packages/bus/src/broker/delivery.ts",
+        "packages/bus/src/broker/seeding.ts",
         "packages/bus/src/server/server.ts",
         "packages/bus/src/server/load-contracts.ts",
         "packages/bus/src/server/held-port.ts",
