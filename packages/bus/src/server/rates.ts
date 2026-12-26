@@ -2,7 +2,7 @@
 // per-second rates for `bus:metrics`. Pure, so rates.test.ts checks it without
 // a worker.
 import type { BusMetrics } from '@isoloop/protocol';
-import type { BrokerStats } from '../broker/broker';
+import type { BrokerStats } from '../broker/stats';
 import type { PortCounts } from '../broker/connection';
 
 /**

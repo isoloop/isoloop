@@ -1,6 +1,7 @@
 /** The bus's metrics: a sample every second, with the origin's storage use. */
 import type { BusMetrics, BusToHost, TopicWatchMetrics } from '@isoloop/protocol';
-import type { Broker, BrokerStats } from '../broker/broker';
+import type { Broker } from '../broker/broker';
+import type { BrokerStats } from '../broker/stats';
 import type { WatchStats } from '../broker/watch';
 import type { LogStorage } from '../engine/types';
 import { deliveryRates } from './rates';

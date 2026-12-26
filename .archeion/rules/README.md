@@ -4969,7 +4969,7 @@ History:
 
 ### `watch.pool-metrics`
 
-- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/stats.ts`
 - **Related:** `watch.metrics-rows`, `watch.snapshot-map-kept`
 - **Why:** Counting records per member against values per hub would skew the ratio.
 

@@ -9,7 +9,6 @@ import {
   type CallError,
   type CallResult,
   type DeliveryConfig,
-  type ErrorCode,
   type Grants,
   type IsolateToBus,
   type RequestVia,
@@ -27,8 +26,6 @@ import {
   newCounts,
   type BusPort,
   type Connection,
-  type Group,
-  type PortCounts,
   type Timers,
   type Topic,
 } from './connection';
@@ -40,8 +37,9 @@ import { PoolBook } from './pools';
 import { RequestBook } from './requests';
 import { Seeding } from './seeding';
 import { Sleepers } from './sleepers';
+import { brokerStats, type BrokerStats } from './stats';
 import { Taps, type TapSink } from './taps';
-import { WatchBook, type WatchStats } from './watch';
+import { WatchBook } from './watch';
 import {
   DEFAULT_MAX_RECORD_BYTES,
   topicConfig,
@@ -89,37 +87,6 @@ export type BrokerOptions = {
    * every record at once; `max` default 64. The window's timer is `timers`.
    */
   delivery?: DeliveryConfig;
-};
-
-/**
- * Cumulative counters for metrics (design §6.3); the bus worker turns them into rates.
- *
- * @internal
- */
-export type BrokerStats = {
-  /** `head` and `retained` are the engine's, at the time of the sample (ADR 0020, decision 2). */
-  topics: { topic: string; records: number; bytes: number; head: number; retained: number }[];
-  /** `lag` is `head − cursor`: records not yet delivered. */
-  subscriptions: {
-    consumer: string;
-    topic: string;
-    lag: number;
-    credit: number;
-    /** `deliver`s sent since the broker started; a group's is its members' summed. */
-    deliveries: number;
-    /** Records those `deliver`s carried. */
-    delivered: number;
-  }[];
-  /**
-   * Messages by type on each isolate's port since the broker started (the
-   * host's request port included). `hub` is set on a pool's hub connection:
-   * the pool's name. @experimental `hub`
-   */
-  ports: { isolate: string; messages: PortCounts; hub?: string }[];
-  /** Rejected publishes and requests, by error code. */
-  rejected: Partial<Record<ErrorCode, number>>;
-  /** Topics watched now or since the broker started (ADR 0023, point 25). */
-  watches: WatchStats[];
 };
 
 /**
@@ -249,63 +216,21 @@ export class Broker {
     for (const id of this.#sleepers.woken(topic, key)) this.#onWake(id, topic);
   }
 
+  /** Counters for the 1 s metrics sample. */
+  stats(): BrokerStats {
+    return brokerStats({
+      conns: this.#conns,
+      topics: this.#topics,
+      engine: this.#engine,
+      rejected: this.#publishing.rejected,
+      pools: this.#pools,
+      watches: this.#watches,
+    });
+  }
+
   /** Messages dropped as malformed or unknown (design §3: dropped and counted). */
   get dropped(): number {
     return this.#dropped;
-  }
-
-  /** Counters for the 1 s metrics sample. */
-  stats(): BrokerStats {
-    const subscriptions: BrokerStats['subscriptions'] = [];
-    const groups = new Set<Group>();
-    for (const conn of this.#conns.values()) {
-      for (const sub of conn.subs.values()) {
-        const head = this.#engine.head(sub.topic);
-        const g = sub.group;
-        if (g) {
-          if (groups.has(g)) continue;
-          groups.add(g);
-          const credit = g.members.reduce((n, m) => n + m.credit, 0);
-          subscriptions.push({
-            consumer: g.consumer,
-            topic: g.topic,
-            lag: head - g.cursor,
-            credit,
-            deliveries: g.tally.deliveries,
-            delivered: g.tally.records,
-          });
-          continue;
-        }
-        subscriptions.push({
-          consumer: conn.isolateId,
-          topic: sub.topic,
-          lag: head - sub.cursor,
-          credit: sub.credit,
-          deliveries: sub.tally.deliveries,
-          delivered: sub.tally.records,
-        });
-      }
-    }
-    return {
-      ports: [...this.#conns.values()].map((c) => {
-        const row: BrokerStats['ports'][number] = {
-          isolate: c.isolateId,
-          messages: { ...c.counts },
-        };
-        if (c.hub && c.pool !== undefined) row.hub = c.pool;
-        return row;
-      }),
-      topics: [...this.#topics].map(([topic, t]) => ({
-        topic,
-        records: t.records,
-        bytes: t.bytes,
-        head: this.#engine.head(topic),
-        retained: this.#engine.retained(topic),
-      })),
-      subscriptions,
-      rejected: { ...this.#publishing.rejected },
-      watches: this.#watchStats(),
-    };
   }
 
   /**
@@ -651,16 +576,5 @@ export class Broker {
     }
     this.#watches.watch(conn, name, keys, have, stale);
     return { ok: true, value: null };
-  }
-
-  /** The watch figures, with each topic's member joins (point 48). */
-  #watchStats(): WatchStats[] {
-    const members = this.#pools.memberCounts();
-    const out = this.#watches.stats();
-    for (const w of out) {
-      const n = members.get(w.topic);
-      if (n !== undefined) w.members = n;
-    }
-    return out;
   }
 }
