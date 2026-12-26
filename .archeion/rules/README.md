@@ -3125,7 +3125,7 @@ History:
 ### `bal.measure-loads`
 
 - **Change it:** `loads` option
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/moves.ts`, `packages/balancer/src/balancer/balancer.ts`
 - **Related:** `bal.unmeasured-quarantine`
 - **Why:** Measured loads survive a reload without the balancer owning a topic.
 
@@ -3284,7 +3284,7 @@ History:
 
 ### `bal.behind-event`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/moves.ts`, `packages/balancer/src/balancer/balancer.ts`
 - **Related:** `bal.backlog-trigger`
 - **Why:** The app can see a backlog the balancer can't fix.
 
@@ -3308,7 +3308,7 @@ History:
 
 ### `bal.crash-quarantine`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/moves.ts`, `packages/balancer/src/balancer/balancer.ts`
 - **Related:** `bal.second-spike`, `bal.bisect`
 - **Why:** The member that crashed is the known culprit.
 
@@ -3459,7 +3459,7 @@ History:
 ### `bal.repeat-offenders`
 
 - **Change it:** `quarantine.steadyMs`, `quarantine.maxReturns`
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/moves.ts`, `packages/balancer/src/balancer/balancer.ts`
 - **Related:** `bal.leave-quarantine`
 - **Why:** After 60 s of faults and 60 s of calm, most processors were still waiting out doubled windows.
 
@@ -3473,7 +3473,7 @@ History:
 
 ### `bal.move-is-restart`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/moves.ts`
 - **Related:** `bal.cooldown`, `bal.arrived`
 - **Why:** There's no new kernel primitive; a make-before-break move is in would-like.
 
@@ -3509,7 +3509,7 @@ History:
 
 ### `bal.move-budget`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/moves.ts`, `packages/balancer/src/balancer/balancer.ts`
 - **Related:** `bal.moves-that-help`, `bal.cooldown`
 - **Why:** A processor's boot exit used up its budget, keeping it in the quarantine for about 250 s.
 
@@ -3523,7 +3523,7 @@ History:
 
 ### `bal.arrived`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/moves.ts`, `packages/balancer/src/balancer/balancer.ts`
 - **Related:** `bal.move-is-restart`
 - **Why:** The `move` event fires before the cost is known.
 

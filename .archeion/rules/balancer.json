@@ -129,7 +129,10 @@
     "experimental": true,
     "values": ["3 s average", "every 10 s", "5 points"],
     "knob": "`loads` option",
-    "code": ["packages/balancer/src/balancer/balancer.ts"],
+    "code": [
+      "packages/balancer/src/balancer/moves.ts",
+      "packages/balancer/src/balancer/balancer.ts"
+    ],
     "since": "0.1.0",
     "related": ["bal.unmeasured-quarantine"],
     "keywords": ["measurement"],
@@ -541,7 +544,10 @@
     "status": "active",
     "experimental": true,
     "values": ["every 30 s"],
-    "code": ["packages/balancer/src/balancer/balancer.ts"],
+    "code": [
+      "packages/balancer/src/balancer/moves.ts",
+      "packages/balancer/src/balancer/balancer.ts"
+    ],
     "since": "0.1.0",
     "related": ["bal.backlog-trigger"],
     "keywords": ["observability", "placement", "pools"],
@@ -605,7 +611,10 @@
     "statement": "When a pool restarts after a member's error, that member goes to the quarantine.",
     "status": "active",
     "experimental": true,
-    "code": ["packages/balancer/src/balancer/balancer.ts"],
+    "code": [
+      "packages/balancer/src/balancer/moves.ts",
+      "packages/balancer/src/balancer/balancer.ts"
+    ],
     "since": "0.1.0",
     "related": ["bal.second-spike", "bal.bisect"],
     "keywords": ["restart", "pools"],
@@ -1017,7 +1026,10 @@
     "experimental": true,
     "values": ["30, 60, 120 s", "4th offence: kept apart", "cap 2 min"],
     "knob": "`quarantine.steadyMs`, `quarantine.maxReturns`",
-    "code": ["packages/balancer/src/balancer/balancer.ts"],
+    "code": [
+      "packages/balancer/src/balancer/moves.ts",
+      "packages/balancer/src/balancer/balancer.ts"
+    ],
     "since": "0.1.0",
     "related": ["bal.leave-quarantine"],
     "keywords": ["crash-loop", "budgets", "timeouts"],
@@ -1060,7 +1072,7 @@
     "statement": "A move is `stop`, then `spawn` with the same id and the new pool. State comes back from the log within the topics' retention, and a visual isolate gets a fresh surface.",
     "status": "active",
     "experimental": true,
-    "code": ["packages/balancer/src/balancer/balancer.ts"],
+    "code": ["packages/balancer/src/balancer/moves.ts"],
     "since": "0.1.0",
     "related": ["bal.cooldown", "bal.arrived"],
     "keywords": ["retention", "placement", "restart", "rendering"],
@@ -1152,7 +1164,10 @@
     "status": "active",
     "experimental": true,
     "values": ["3 moves in 5 min"],
-    "code": ["packages/balancer/src/balancer/balancer.ts"],
+    "code": [
+      "packages/balancer/src/balancer/moves.ts",
+      "packages/balancer/src/balancer/balancer.ts"
+    ],
     "since": "0.1.0",
     "related": ["bal.moves-that-help", "bal.cooldown"],
     "keywords": ["budgets", "measurement", "placement"],
@@ -1195,7 +1210,10 @@
     "statement": "After a move, an `arrived { id, from, to, reason, costMs }` event reports the time from the stop to the isolate's first beat in its new place.",
     "status": "active",
     "experimental": true,
-    "code": ["packages/balancer/src/balancer/balancer.ts"],
+    "code": [
+      "packages/balancer/src/balancer/moves.ts",
+      "packages/balancer/src/balancer/balancer.ts"
+    ],
     "since": "0.1.0",
     "related": ["bal.move-is-restart"],
     "keywords": ["heartbeat", "placement"],

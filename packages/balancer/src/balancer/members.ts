@@ -1,5 +1,5 @@
 import { STALE_MS } from './settings';
-import type { MoveReason, PlacementState } from './types';
+import type { BalancerEvents, MoveReason, PlacementState } from './types';
 
 /** Pool names: `balancer-1`, `balancer-2`…, reserved by the host for the balancer. */
 export const POOLS = 'balancer';
@@ -79,6 +79,9 @@ export type Pool<M> = {
   /** A first unexplained spike, only noted (M3i). */
   spikeNotedAt: number;
 };
+
+/** Tells the app's listeners of an event. */
+export type Emit = <E extends keyof BalancerEvents>(event: E, e: BalancerEvents[E]) => void;
 
 export const median = (xs: number[]): number => {
   const s = xs.toSorted((a, b) => a - b);
