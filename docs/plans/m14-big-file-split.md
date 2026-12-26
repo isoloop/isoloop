@@ -25,7 +25,7 @@ The large source files outside `@isoloop/host` are split along their seams, with
 M14 is an exception to the flow in ADR 0029, agreed by the maintainer on 2026-12-26. Nothing else is being built on `main` at the time, and the change is easier to judge whole.
 
 - **One branch,** `refactor/m14-big-file-split`, from `main`, and one PR into `main` with everything: this plan, ADR 0032, the limits and the splits. It isn't a `milestone/*` branch and has no task PRs.
-- **Each task below is one or more commits.** A commit moves code or changes it, never both, and passes its own checks.
+- **Each task below is one or more commits.** A commit that only moves code is kept apart from one that changes it where that's possible. Where a class or a function takes over part of a file, one commit moves the code and adds its new wiring. Each commit passes its own checks.
 - **Independent verification** covers each package when its commits are finished, then the whole PR at its final commit.
 - **The maintainer reviews the PR,** ADR 0032's text included, in place of a review of the ADR on its own. That review stands in for gates 2 and 3. Nothing merges before it.
 - **When the maintainer accepts ADR 0032,** one commit sets its status, its four rules and its row in the ADR index, and takes "(proposed)" out of ADR 0021's note. Independent verification of the whole PR, and the maintainer's word to merge, are given at a head that includes it.
@@ -45,7 +45,7 @@ Line counts leave out blank lines and comments. A figure with "about" is an esti
 | `bus/src/storage/opfs.ts` | 589 | 440 | `files.ts`, `offsets.ts`, `segments.ts` |
 | `bus/src/server/server.ts` | 588 | 184 | `load-contracts.ts`, `held-port.ts`, `metrics.ts`, `control.ts`, `early.ts` |
 | `protocol/src/topics/watches.ts` | 544 | 394 | `watch-topic.ts` |
-| `devtools/src/views/views.tsx` | 517 | 276 | `isolates-view.tsx` |
+| `devtools/src/views/views.tsx` | 517 | 281 | `isolates-view.tsx` |
 
 - **State in the bus** moves into classes with `#private` fields that own it and take their callbacks as options, as `WatchBook`, `PoolBook` and `Pacer` do now.
 - **State in the balancer and the bus server** moves into factories. Each variable has one owner, and the others read it through a function.
