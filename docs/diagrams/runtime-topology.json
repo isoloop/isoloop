@@ -324,8 +324,8 @@
         },
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 604,
-          "end_line": 610,
+          "line": 614,
+          "end_line": 620,
           "label": "fan out",
           "anchor": "#appended(name: string, rec: NewRecord, offset: number, bytes: number): void {"
         },

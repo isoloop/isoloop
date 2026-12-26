@@ -40,6 +40,7 @@ import { PoolBook } from './pools';
 import { RequestBook } from './requests';
 import { Seeding } from './seeding';
 import { Sleepers } from './sleepers';
+import { Taps, type TapSink } from './taps';
 import { WatchBook, type WatchStats } from './watch';
 import {
   DEFAULT_MAX_RECORD_BYTES,
@@ -89,14 +90,6 @@ export type BrokerOptions = {
    */
   delivery?: DeliveryConfig;
 };
-
-/**
- * Gets each record appended to a tapped topic (ADR 0020, decision 3), with
- * its estimated size. A tap is not a consumer: it has no cursor or credit.
- *
- * @internal
- */
-export type TapSink = (topic: string, rec: BusRecord, bytes: number) => void;
 
 /**
  * Cumulative counters for metrics (design §6.3); the bus worker turns them into rates.
@@ -152,9 +145,8 @@ export class Broker {
   /** Suspended isolates by topic, and by key for keyed watches: who a record wakes. */
   readonly #sleepers = new Sleepers();
   readonly #onWake: (isolateId: string, topic: string) => void;
+  readonly #taps: Taps;
   #dropped = 0;
-  /** Inspection taps, with the topic patterns each one matches. */
-  readonly #taps = new Map<TapSink, readonly string[]>();
   /** Watches: the current value per key, read from the log (ADR 0023). */
   readonly #watches: WatchBook;
   /** Pools' hubs and their members' joins (ADR 0023, points 35 to 38). */
@@ -173,6 +165,7 @@ export class Broker {
     });
     this.#durable = opts.durable ?? ((topic) => this.#engine.durable(topic));
     this.#onWake = opts.onWake ?? (() => {});
+    this.#taps = new Taps({ engine: this.#engine, topics: this.#topics });
     this.#requests = new RequestBook({
       engine: this.#engine,
       timers: this.#timers,
@@ -355,6 +348,23 @@ export class Broker {
       this.#engine.compact(name);
       this.#watches.retained(name);
     }
+  }
+
+  /**
+   * The inspection feed's tap (ADR 0020, decision 3): `sink` gets every
+   * record appended to a topic matching one of `patterns` from now on.
+   * Returns the function that ends it.
+   */
+  tap(patterns: readonly string[], sink: TapSink): () => void {
+    return this.#taps.tap(patterns, sink);
+  }
+
+  /** The last `last` retained records of `topic`, oldest first. */
+  read(
+    name: string,
+    last: number,
+  ): Promise<{ ok: true; records: BusRecord[] } | { ok: false; error: CallError }> {
+    return this.#taps.read(name, last);
   }
 
   /**
@@ -606,64 +616,7 @@ export class Broker {
     this.#watches.appended(name);
     this.#wake(name, rec.key ?? null);
     this.#seeding.follow(name, { ...rec, offset });
-    if (this.#taps.size > 0) this.#toTaps(name, { ...rec, offset }, bytes);
-  }
-
-  #toTaps(name: string, rec: BusRecord, bytes: number): void {
-    for (const [sink, patterns] of this.#taps) {
-      if (!matchAny(patterns, name)) continue;
-      try {
-        sink(name, rec, bytes);
-      } catch (e) {
-        console.error('[isoloop] bus: a tap threw', e);
-      }
-    }
-  }
-
-  /**
-   * The inspection feed's tap (ADR 0020, decision 3): `sink` gets every
-   * record appended to a topic matching one of `patterns` from now on,
-   * through the publish pipeline. Seeds copying into a topic before it opens
-   * aren't tapped. Returns the function that ends it.
-   */
-  tap(patterns: readonly string[], sink: TapSink): () => void {
-    this.#taps.set(sink, [...patterns]);
-    return () => {
-      this.#taps.delete(sink);
-    };
-  }
-
-  /**
-   * The last `last` retained records of `topic`, oldest first (ADR 0020,
-   * decision 3), paging evicted records in from disk when needed. Seed
-   * sources the contracts don't list are unknown here, as to isolates.
-   */
-  async read(
-    name: string,
-    last: number,
-  ): Promise<{ ok: true; records: BusRecord[] } | { ok: false; error: CallError }> {
-    if (!this.#topics.has(name))
-      return { ok: false, error: { code: 'unknown_topic', message: `unknown topic ${name}` } };
-    if (!Number.isInteger(last) || last < 1)
-      return {
-        ok: false,
-        error: { code: 'invalid', message: 'last must be a positive whole number' },
-      };
-    const tail = this.#engine.tail(name);
-    const head = this.#engine.head(name);
-    // Compaction and expiry leave gaps, so widen the window until it holds
-    // `last` records or reaches the tail.
-    let span = last;
-    for (;;) {
-      const from = Math.max(tail, head - span);
-      // Each wider window depends on what the last one held, so the pages load in turn.
-      // oxlint-disable-next-line eslint/no-await-in-loop -- see above
-      if (!this.#engine.readable(name, from)) await this.#engine.page(name, from);
-      const got = this.#engine.read(name, from, Number.MAX_SAFE_INTEGER);
-      if (got.length >= last || from <= this.#engine.tail(name))
-        return { ok: true, records: got.slice(-last) };
-      span *= 2;
-    }
+    if (this.#taps.sinks.size > 0) this.#taps.send(name, { ...rec, offset }, bytes);
   }
 
   // Watches (ADR 0023).
@@ -710,8 +663,4 @@ export class Broker {
     }
     return out;
   }
-
-  // Subscriptions, groups and commits.
-
-  // Delivery.
 }
