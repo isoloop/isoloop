@@ -491,7 +491,6 @@
     },
     {
       "files": [
-        "packages/balancer/src/balancer/balancer.test.ts",
         "packages/bus/src/broker/broker.test.ts",
         "packages/cli/src/mcp/mcp.test.ts",
         "packages/cli/src/migrate/0.2/publish.ts",
