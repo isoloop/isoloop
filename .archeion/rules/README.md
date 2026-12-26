@@ -3087,7 +3087,7 @@ History:
 
 ### `bal.own-pools`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/pools.ts`, `packages/balancer/src/balancer/balancer.ts`
 - **Related:** `bal.opt-in`, `bal.reserved-prefix`
 - **Why:** Apps keep full control of the isolates they place themselves.
 
@@ -3296,7 +3296,7 @@ History:
 
 ### `bal.reported-busy`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/pools.ts`, `packages/balancer/src/balancer/balancer.ts`
 - **Related:** `bal.shared-split`, `bal.unexplained-lag`
 - **Why:** Work that resumes after `await` measured 0 to 8 % of a core while its pool fell behind, and counting promise continuations needs `AsyncContext`.
 
@@ -3346,7 +3346,7 @@ History:
 
 ### `bal.alone-spike`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/pools.ts`, `packages/balancer/src/balancer/balancer.ts`
 - **Related:** `bal.second-spike`
 - **Why:** Moving it can't spare anyone.
 
@@ -3359,7 +3359,7 @@ History:
 ### `bal.predicted-load`
 
 - **Change it:** `headroom.loadPct`
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/pools.ts`, `packages/balancer/src/balancer/balancer.ts`
 - **Related:** `bal.full`, `bal.cap`
 - **Why:** Placement stops adding at 60 % and moving starts at 80 %; the gap keeps pools from flapping.
 
@@ -3384,7 +3384,7 @@ History:
 ### `bal.cap`
 
 - **Change it:** `maxWorkers`
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/settings.ts`, `packages/balancer/src/balancer/pools.ts`
 - **Related:** `bal.cap-claimed`, `bal.predicted-load`
 - **Why:** A page with about 13 workers left the balancer at its cap from the start, so a steady heavy widget was never separated.
 
@@ -3397,7 +3397,7 @@ History:
 
 ### `bal.cap-claimed`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/pools.ts`
 - **Related:** `bal.cap`
 - **Why:** Two moves in one decision each took the worker a fold had freed, one past the cap.
 

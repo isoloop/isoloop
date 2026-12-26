@@ -1,3 +1,4 @@
+import { STALE_MS } from './settings';
 import type { MoveReason, PlacementState } from './types';
 
 /** Pool names: `balancer-1`, `balancer-2`…, reserved by the host for the balancer. */
@@ -100,3 +101,12 @@ export const average = (beats: Beat[], windowMs: number, t: number): number | un
   const busy = recent.reduce((s, b) => s + b.busy, 0);
   return Math.min(100, (busy / dur) * 100);
 };
+
+/** Running in its pool: not mid-move, and not given up on by the kernel. */
+export const live = <M>(m: Member<M>): boolean => m.state !== 'moving' && m.state !== 'failed';
+
+export const movable = <M>(m: Member<M>): boolean => live(m) && m.holds === 0;
+
+/** The latest report, if fresh. */
+export const backlogNow = <M>(m: Member<M>, t: number): number | undefined =>
+  m.backlog && t - m.backlog.at <= STALE_MS ? m.backlog.value : undefined;

@@ -11,8 +11,18 @@ import {
   QUARANTINES,
   type Beat,
   type Member,
-  type Pool,
+  live,
+  movable,
+  backlogNow,
 } from './members';
+import { createPools } from './pools';
+import {
+  ATTRIBUTED_PCT,
+  BACKLOG_WINDOW_MS,
+  PACK_STEADY_MS,
+  STALE_MS,
+  settingsOf,
+} from './settings';
 import type { Kernel } from '@isoloop/host';
 import type {
   Balancer,
@@ -48,14 +58,6 @@ const SAVE_DELTA_PCT = 5;
 const valid = (x: unknown): boolean => typeof x === 'number' && Number.isFinite(x) && x >= 0;
 
 /**
- * `busyMs` is approximate: shared framework work is split between members and
- * promise continuations go unattributed. When the members' busy time explains
- * less than this share of the interval, the lag isn't pinned on the busiest
- * member; the balancer bisects instead, as on a kill.
- */
-const ATTRIBUTED_PCT = 50;
-
-/**
  * A pool whose members' busy time adds up to this share of a core over the
  * window is full (Q15), whatever its lag: work that yields often keeps the lag
  * low while the members starve each other. Placement stops adding at
@@ -67,14 +69,6 @@ const FULL_PCT = 80;
 /** A second spike from the same member (or unexplained one in the same pool) within this quarantines (M3i). */
 const SPIKE_REPEAT_MS = 60_000;
 
-/**
- * Backlog (M3i): a reported backlog higher at the end of this window than at
- * its start, and above 0, is rising. After a backlog move, the next one waits
- * for a whole fresh window: that's the cooldown.
- */
-const BACKLOG_WINDOW_MS = 10_000;
-/** A report older than this is no signal. */
-const STALE_MS = 10_000;
 /** `behind` again at most this often while it lasts. */
 const BEHIND_REPEAT_MS = 30_000;
 
@@ -82,8 +76,7 @@ const BEHIND_REPEAT_MS = 30_000;
 const MOVE_BUDGET = 3;
 const MOVE_BUDGET_MS = 300_000;
 
-/** Packing back (M3i): quiet this long, into a pool that stays under `PACK_PCT` with it, one every `PACK_EVERY_MS`. */
-const PACK_STEADY_MS = 60_000;
+/** Into a pool that stays under `PACK_PCT` with it, one every `PACK_EVERY_MS`. */
 const PACK_PCT = 40;
 const PACK_EVERY_MS = 60_000;
 
@@ -92,12 +85,6 @@ const QUIET_CAP_MS = 120_000;
 
 /** Worker crash reasons whose culprit the kernel can't name: every member of the pool crashes. */
 const POOL_KILL = new Set(['unresponsive', 'worker_error']);
-
-const defaultMaxWorkers = (): number => {
-  const nav: { hardwareConcurrency?: number } | undefined = Reflect.get(globalThis, 'navigator');
-  const cores = nav?.hardwareConcurrency ?? 4;
-  return Math.max(2, cores - 2);
-};
 
 /**
  * Automatic placement for isolates spawned through it: it places each in a
@@ -141,18 +128,31 @@ export function balance<M extends ManifestLike>(
   // One balancer per kernel at a time; throws `balancer_exists` for a second
   // until the first is disposed.
   const claim = claimPools(kernel, 'balancer');
-  const maxWorkers = Math.max(1, opts.maxWorkers ?? defaultMaxWorkers());
-  const spikeLag = opts.spike?.lagMs ?? 100;
-  const sustainedLag = opts.sustained?.lagMs ?? 50;
-  const windowMs = opts.sustained?.forMs ?? 3000;
-  const headroom = opts.headroom?.loadPct ?? 60;
-  const steadyMs = opts.quarantine?.steadyMs ?? 30_000;
-  const maxReturns = opts.quarantine?.maxReturns ?? 3;
+  const settings = settingsOf(opts);
+  const { maxWorkers, spikeLag, sustainedLag, windowMs, headroom, steadyMs, maxReturns } = settings;
   const loads = opts.loads;
   const packing = opts.pack?.enabled ?? true;
 
-  const members = new Map<string, Member<M>>();
-  const pools = new Map<string, Pool<M>>();
+  const pools = createPools(kernel, settings);
+  const {
+    members,
+    pool,
+    inPool,
+    membersOf,
+    changed,
+    reportedOf,
+    loadOf,
+    poolLoad,
+    windowFull,
+    ownWorkers,
+    ownPools,
+    roomForPool,
+    roomForQuarantine,
+    freshName,
+    recentlySpiked,
+    target,
+    starved,
+  } = pools;
   const listeners: { [E in keyof BalancerEvents]: Set<(e: BalancerEvents[E]) => void> } = {
     move: new Set(),
     arrived: new Set(),
@@ -184,150 +184,6 @@ export function balance<M extends ManifestLike>(
   /** A pool being emptied into another by packing, one member at a time (M3j). */
   let merging: { from: string; into: string } | undefined;
   let disposed = false;
-
-  // ---- pools and loads ----
-
-  const pool = (name: string): Pool<M> => {
-    let p = pools.get(name);
-    if (!p) {
-      p = {
-        lags: [],
-        beatAt: undefined,
-        beat: [],
-        since: now(),
-        watch: false,
-        troubleAt: -Infinity,
-        spikeNotedAt: -Infinity,
-      };
-      pools.set(name, p);
-    }
-    return p;
-  };
-
-  /** Running in its pool: not mid-move, and not given up on by the kernel. */
-  const live = (m: Member<M>): boolean => m.state !== 'moving' && m.state !== 'failed';
-
-  /** Its members, moving ones included: the ones a pack has to move to empty it (M3j). */
-  const inPool = (name: string): Member<M>[] =>
-    [...members.values()].filter((m) => m.pool === name && m.state !== 'failed');
-
-  const membersOf = (name: string): Member<M>[] =>
-    [...members.values()].filter((m) => m.pool === name && live(m));
-
-  const changed = (name: string): void => {
-    const p = pool(name);
-    p.lags = [];
-    p.beatAt = undefined;
-    p.beat = [];
-    p.since = now();
-  };
-
-  /**
-   * The app's reported busy time (M3j) as a share of one core: the running
-   * total's difference over about a window, from a fresh report back to one
-   * taken at least 90 % of a window before it.
-   */
-  const reportedOf = (m: Member<M>, t: number): number | undefined => {
-    const latest = m.busyReports.at(-1);
-    if (!latest || t - latest.at > STALE_MS) return undefined;
-    const start = m.busyReports.findLast((r) => r.at <= latest.at - windowMs * 0.9);
-    if (!start) return undefined;
-    const ms = latest.at - start.at;
-    return Math.min(100, ((latest.total - start.total) / ms) * 100);
-  };
-
-  /** The beats' and the report's measures over the last window, whichever is larger. */
-  const measured = (m: Member<M>, t: number): number | undefined => {
-    const beat = average(m.beats, windowMs, t);
-    const reported = reportedOf(m, t);
-    if (beat === undefined) return reported;
-    return reported === undefined ? beat : Math.max(beat, reported);
-  };
-
-  /** Measured load over the last window, or the last one known. */
-  const loadOf = (m: Member<M>): number | undefined => measured(m, now()) ?? m.knownLoad;
-
-  const poolLoad = (name: string): number =>
-    membersOf(name).reduce((s, m) => s + (loadOf(m) ?? 0), 0);
-
-  const windowFull = (name: string): boolean => {
-    const p = pool(name);
-    const last = p.lags.at(-1);
-    return last !== undefined && last.at - p.since >= windowMs;
-  };
-
-  /**
-   * Workers counted against `maxWorkers`: the balancer's pools and any
-   * quarantine worker beyond the first, which is allowed on top. Workers the
-   * app runs itself don't count (ADR 0017, amended). A pool a move has
-   * claimed counts before its worker runs (M3j), so two moves in one
-   * decision can't each take the last worker.
-   */
-  const ownWorkers = (): number => {
-    const names = new Set(
-      kernel
-        .pools()
-        .filter((p) => p.running && isOurs(p.name))
-        .map((p) => p.name),
-    );
-    for (const m of members.values()) if (m.state !== 'failed') names.add(m.pool);
-    names.delete(QUARANTINE);
-    return [...names].filter((n) => isOurs(n)).length;
-  };
-
-  const ownPools = (): string[] =>
-    [
-      ...new Set([...members.values()].filter((m) => m.state !== 'failed').map((m) => m.pool)),
-    ].filter((n) => !isQuarantine(n));
-
-  /** Room for one more worker of the balancer's own. */
-  const roomForPool = (): boolean => ownWorkers() + 1 <= maxWorkers;
-
-  /**
-   * When a member whose backlog is rising last found no room in a shared
-   * pool (M3j). For a window after, a worker that frees up is its: no new
-   * quarantine pool takes it.
-   */
-  let starvedAt = -Infinity;
-  const starving = (): boolean => now() - starvedAt < BACKLOG_WINDOW_MS;
-
-  /** Room for a quarantine pool beyond the first: under the cap, and no backlog waiting (M3j). */
-  const roomForQuarantine = (): boolean => roomForPool() && !starving();
-
-  const freshName = (prefix: string, first: number): string => {
-    const taken = new Set(kernel.pools().map((p) => p.name));
-    for (const m of members.values()) taken.add(m.pool);
-    for (let n = first; ; n++) {
-      const name = `${prefix}-${n}`;
-      if (!taken.has(name)) return name;
-    }
-  };
-
-  const recentlySpiked = (name: string): boolean =>
-    membersOf(name).some((m) => now() - m.lastSpikeAt < steadyMs);
-
-  /**
-   * Where an isolate with `load` goes (Q7′): the auto pool with the most room
-   * that stays under `headroom` with it, else a new pool if the cap allows,
-   * else the least-loaded auto pool, flagged at the cap. `undefined` when
-   * there's nowhere better than `except`.
-   */
-  const target = (load: number, except?: string): { pool: string; atCap: boolean } | undefined => {
-    const candidates = ownPools()
-      .filter((n) => n !== except && !recentlySpiked(n))
-      .map((n) => ({ n, load: poolLoad(n) }))
-      .filter((c) => c.load + load < headroom)
-      .toSorted((a, b) => a.load - b.load);
-    const best = candidates[0];
-    if (best) return { pool: best.n, atCap: false };
-    if (ownPools().length === 0 || roomForPool())
-      return { pool: freshName(POOLS, 1), atCap: false };
-    if (except !== undefined) return undefined;
-    const least = ownPools()
-      .map((n) => ({ n, load: poolLoad(n) }))
-      .toSorted((a, b) => a.load - b.load)[0];
-    return least ? { pool: least.n, atCap: true } : { pool: freshName(POOLS, 1), atCap: true };
-  };
 
   // ---- moves ----
 
@@ -423,8 +279,6 @@ export function balance<M extends ManifestLike>(
     }
     move(m, QUARANTINE, reason, state);
   };
-
-  const movable = (m: Member<M>): boolean => live(m) && m.holds === 0;
 
   /**
    * A member the kernel gave up on beats again: the app restarted it
@@ -688,10 +542,6 @@ export function balance<M extends ManifestLike>(
     return left < line ? first : undefined;
   };
 
-  /** The latest report, if fresh. */
-  const backlogNow = (m: Member<M>, t: number): number | undefined =>
-    m.backlog && t - m.backlog.at <= STALE_MS ? m.backlog.value : undefined;
-
   /**
    * Rising (M3i; two windows since M3j): the latest fresh report is above 0
    * and higher than one taken at least a window before it, which is itself
@@ -786,7 +636,7 @@ export function balance<M extends ManifestLike>(
       const to = shared ? roomier(m) : undefined;
       if (to === undefined) {
         if (shared) {
-          starvedAt = t;
+          starved(t);
           if (fold()) return;
         }
         behind(m, t);

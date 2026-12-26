@@ -34,7 +34,10 @@
     "statement": "The balancer places only isolates spawned through `balancer.spawn`, whose manifest names no pool, into pools it owns: `balancer-1`, `balancer-2` and so on, and the quarantine pools `balancer-quarantine-1` and up. It never moves an isolate started with `kernel.spawn`.",
     "status": "active",
     "experimental": true,
-    "code": ["packages/balancer/src/balancer/balancer.ts"],
+    "code": [
+      "packages/balancer/src/balancer/pools.ts",
+      "packages/balancer/src/balancer/balancer.ts"
+    ],
     "since": "0.1.0",
     "related": ["bal.opt-in", "bal.reserved-prefix"],
     "keywords": ["reserved-names", "placement", "host-api", "pools"],
@@ -569,7 +572,10 @@
     "status": "active",
     "experimental": true,
     "values": ["stale after 10 s"],
-    "code": ["packages/balancer/src/balancer/balancer.ts"],
+    "code": [
+      "packages/balancer/src/balancer/pools.ts",
+      "packages/balancer/src/balancer/balancer.ts"
+    ],
     "since": "0.1.0",
     "related": ["bal.shared-split", "bal.unexplained-lag"],
     "keywords": ["heartbeat", "measurement"],
@@ -704,7 +710,10 @@
     "status": "active",
     "experimental": true,
     "values": ["30 s"],
-    "code": ["packages/balancer/src/balancer/balancer.ts"],
+    "code": [
+      "packages/balancer/src/balancer/pools.ts",
+      "packages/balancer/src/balancer/balancer.ts"
+    ],
     "since": "0.1.0",
     "related": ["bal.second-spike"],
     "keywords": ["placement", "pools"],
@@ -736,7 +745,10 @@
     "experimental": true,
     "values": ["60 %"],
     "knob": "`headroom.loadPct`",
-    "code": ["packages/balancer/src/balancer/balancer.ts"],
+    "code": [
+      "packages/balancer/src/balancer/pools.ts",
+      "packages/balancer/src/balancer/balancer.ts"
+    ],
     "since": "0.1.0",
     "related": ["bal.full", "bal.cap"],
     "keywords": ["budgets", "measurement", "own-stack", "placement"],
@@ -799,7 +811,10 @@
     "experimental": true,
     "values": ["max(2, cores − 2)"],
     "knob": "`maxWorkers`",
-    "code": ["packages/balancer/src/balancer/balancer.ts"],
+    "code": [
+      "packages/balancer/src/balancer/settings.ts",
+      "packages/balancer/src/balancer/pools.ts"
+    ],
     "since": "0.1.0",
     "related": ["bal.cap-claimed", "bal.predicted-load"],
     "keywords": ["reserved-names", "budgets", "own-stack", "placement"],
@@ -836,7 +851,7 @@
     "statement": "A pool counts toward `maxWorkers` from the moment a move claims it, before its worker runs.",
     "status": "active",
     "experimental": true,
-    "code": ["packages/balancer/src/balancer/balancer.ts"],
+    "code": ["packages/balancer/src/balancer/pools.ts"],
     "since": "0.1.0",
     "related": ["bal.cap"],
     "keywords": ["budgets", "placement", "pools"],
