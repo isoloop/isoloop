@@ -297,7 +297,7 @@
     "code": [
       "packages/balancer/src/balancer/bisect.ts",
       "packages/balancer/src/balancer/spikes.ts",
-      "packages/balancer/src/balancer/balancer.ts"
+      "packages/balancer/src/balancer/relief.ts"
     ],
     "since": "0.1.0",
     "related": ["bal.bisect", "bal.reported-busy"],
@@ -449,7 +449,7 @@
     "experimental": true,
     "values": ["50 ms", "3 s"],
     "knob": "`sustained.lagMs`",
-    "code": ["packages/balancer/src/balancer/balancer.ts"],
+    "code": ["packages/balancer/src/balancer/relief.ts"],
     "since": "0.1.0",
     "related": ["bal.full", "bal.predicted-load"],
     "keywords": ["heartbeat", "placement", "pools"],
@@ -480,7 +480,7 @@
     "status": "active",
     "experimental": true,
     "values": ["80 %"],
-    "code": ["packages/balancer/src/balancer/balancer.ts"],
+    "code": ["packages/balancer/src/balancer/relief.ts"],
     "since": "0.1.0",
     "related": ["bal.sustained", "bal.predicted-load"],
     "keywords": ["measurement", "placement", "pools"],
@@ -767,6 +767,7 @@
     "knob": "`headroom.loadPct`",
     "code": [
       "packages/balancer/src/balancer/pools.ts",
+      "packages/balancer/src/balancer/relief.ts",
       "packages/balancer/src/balancer/balancer.ts"
     ],
     "since": "0.1.0",
@@ -924,7 +925,7 @@
     "statement": "The quarantine is one shared pool, `balancer-quarantine-1`. When it goes over budget with more than one member, its heaviest member gets a quarantine worker of its own if the cap allows.",
     "status": "active",
     "experimental": true,
-    "code": ["packages/balancer/src/balancer/balancer.ts"],
+    "code": ["packages/balancer/src/balancer/relief.ts"],
     "since": "0.1.0",
     "related": ["bal.backlog-outranks", "bal.cap"],
     "keywords": ["reserved-names", "budgets", "own-stack", "pools"],
@@ -1117,7 +1118,7 @@
     "status": "active",
     "experimental": true,
     "values": ["30 s"],
-    "code": ["packages/balancer/src/balancer/balancer.ts"],
+    "code": ["packages/balancer/src/balancer/pools.ts", "packages/balancer/src/balancer/relief.ts"],
     "since": "0.1.0",
     "related": ["bal.move-budget"],
     "keywords": ["budgets", "timeouts", "placement", "pools"],
@@ -1147,7 +1148,7 @@
     "statement": "A move happens only when it's predicted to end its trigger, so that the source pool drops back under its threshold.",
     "status": "active",
     "experimental": true,
-    "code": ["packages/balancer/src/balancer/balancer.ts"],
+    "code": ["packages/balancer/src/balancer/relief.ts"],
     "since": "0.1.0",
     "related": ["bal.move-budget"],
     "keywords": ["placement", "pools"],

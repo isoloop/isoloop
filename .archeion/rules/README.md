@@ -3193,7 +3193,7 @@ History:
 
 ### `bal.unexplained-lag`
 
-- **Code:** `packages/balancer/src/balancer/bisect.ts`, `packages/balancer/src/balancer/spikes.ts`, `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/bisect.ts`, `packages/balancer/src/balancer/spikes.ts`, `packages/balancer/src/balancer/relief.ts`
 - **Related:** `bal.bisect`, `bal.reported-busy`
 - **Why:** The app can report busy time the wrapping misses, so the balancer bisects only when neither figure explains the lag.
 
@@ -3246,7 +3246,7 @@ History:
 ### `bal.sustained`
 
 - **Change it:** `sustained.lagMs`
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/relief.ts`
 - **Related:** `bal.full`, `bal.predicted-load`
 - **Why:** A steady heavy member slows its neighbours without any single long task.
 
@@ -3258,7 +3258,7 @@ History:
 
 ### `bal.full`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/relief.ts`
 - **Related:** `bal.sustained`, `bal.predicted-load`
 - **Why:** Heavy tasks that yield often keep the lag low while a pool at 88 % starves its members.
 
@@ -3359,7 +3359,7 @@ History:
 ### `bal.predicted-load`
 
 - **Change it:** `headroom.loadPct`
-- **Code:** `packages/balancer/src/balancer/pools.ts`, `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/pools.ts`, `packages/balancer/src/balancer/relief.ts`, `packages/balancer/src/balancer/balancer.ts`
 - **Related:** `bal.full`, `bal.cap`
 - **Why:** Placement stops adding at 60 % and moving starts at 80 %; the gap keeps pools from flapping.
 
@@ -3419,7 +3419,7 @@ History:
 
 ### `bal.quarantine-split`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/relief.ts`
 - **Related:** `bal.backlog-outranks`, `bal.cap`
 - **Why:** Suspects can slow each other there but never a healthy pool, and the number of quarantine workers stays bounded.
 
@@ -3485,7 +3485,7 @@ History:
 
 ### `bal.cooldown`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/pools.ts`, `packages/balancer/src/balancer/relief.ts`
 - **Related:** `bal.move-budget`
 - **Why:** The signals are noisy, and the cooldown bounds how often the balancer acts.
 
@@ -3497,7 +3497,7 @@ History:
 
 ### `bal.moves-that-help`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/relief.ts`
 - **Related:** `bal.move-budget`
 - **Why:** Moves that didn't help repeated work and kept files waiting: p95 latency was 16 to 18 s.
 

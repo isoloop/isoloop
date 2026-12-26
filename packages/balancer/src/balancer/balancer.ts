@@ -5,11 +5,8 @@ import {
   average,
   isOurs,
   isQuarantine,
-  median,
   now,
-  POOLS,
   QUARANTINE,
-  QUARANTINES,
   type Member,
   live,
   movable,
@@ -19,14 +16,9 @@ import {
 import { createMoves } from './moves';
 import { createOthers } from './others';
 import { createPools } from './pools';
+import { createRelief } from './relief';
 import { createSpikes } from './spikes';
-import {
-  ATTRIBUTED_PCT,
-  BACKLOG_WINDOW_MS,
-  PACK_STEADY_MS,
-  STALE_MS,
-  settingsOf,
-} from './settings';
+import { BACKLOG_WINDOW_MS, PACK_STEADY_MS, STALE_MS, settingsOf } from './settings';
 import type { Kernel } from '@isoloop/host';
 import type {
   Balancer,
@@ -37,7 +29,6 @@ import type {
   FailedLike,
   KernelLike,
   ManifestLike,
-  MoveReason,
   Placement,
 } from './types';
 
@@ -48,15 +39,6 @@ const SAVE_MS = 10_000;
 
 /** A report's figure: a finite number, 0 or more. */
 const valid = (x: unknown): boolean => typeof x === 'number' && Number.isFinite(x) && x >= 0;
-
-/**
- * A pool whose members' busy time adds up to this share of a core over the
- * window is full (Q15), whatever its lag: work that yields often keeps the lag
- * low while the members starve each other. Placement stops adding at
- * `headroom` (60 by default); moving starts here, and the gap is the
- * hysteresis.
- */
-const FULL_PCT = 80;
 
 /** Into a pool that stays under `PACK_PCT` with it, one every `PACK_EVERY_MS`. */
 const PACK_PCT = 40;
@@ -111,7 +93,7 @@ export function balance<M extends ManifestLike>(
   // until the first is disposed.
   const claim = claimPools(kernel, 'balancer');
   const settings = settingsOf(opts);
-  const { maxWorkers, sustainedLag, windowMs, headroom, steadyMs } = settings;
+  const { windowMs, steadyMs } = settings;
   const loads = opts.loads;
   const packing = opts.pack?.enabled ?? true;
 
@@ -120,16 +102,11 @@ export function balance<M extends ManifestLike>(
     members,
     pool,
     inPool,
-    membersOf,
     changed,
     reportedOf,
     loadOf,
     poolLoad,
-    windowFull,
-    ownWorkers,
     ownPools,
-    roomForQuarantine,
-    freshName,
     recentlySpiked,
     target,
   } = pools;
@@ -165,6 +142,7 @@ export function balance<M extends ManifestLike>(
   const { inBudget, save, move, quarantine } = moves;
   const bisect = createBisect(pools, moves, settings);
   const others = createOthers(kernel, pools, settings, emit);
+  const { relieve } = createRelief(pools, moves, bisect, settings);
   const { backlogs } = createBacklog(pools, moves, bisect, settings);
   const spikes = createSpikes({
     pools,
@@ -177,46 +155,6 @@ export function balance<M extends ManifestLike>(
   });
 
   // ---- deciding ----
-
-  /**
-   * The moves that would bring pool `name` back under (M3i): the heaviest
-   * candidates in turn, each to where the placement rule finds room given
-   * the moves before it, until the pool's load is predicted under the line,
-   * `FULL_PCT` for a full pool or `headroom` for a lagging one. Returns the
-   * first of them, or `undefined` when no such set of moves exists.
-   */
-  const relief = (
-    name: string,
-    candidates: Member<M>[],
-    busy: number,
-    lagging: boolean,
-  ): { member: Member<M>; to: string } | undefined => {
-    const line = lagging ? headroom : FULL_PCT;
-    const added = new Map<string, number>();
-    let fresh = 0;
-    let left = busy;
-    let first: { member: Member<M>; to: string } | undefined;
-    for (const m of candidates) {
-      if (left < line) break;
-      const load = loadOf(m) ?? 0;
-      const into = [...new Set([...ownPools(), ...added.keys()])]
-        .filter((n) => n !== name && !recentlySpiked(n))
-        .map((n) => ({ n, load: poolLoad(n) + (added.get(n) ?? 0) }))
-        .filter((c) => c.load + load < headroom)
-        .toSorted((a, b) => a.load - b.load)[0];
-      let to: string | undefined;
-      if (into) to = into.n;
-      else if (ownWorkers() + fresh + 1 <= maxWorkers) {
-        to = fresh === 0 ? freshName(POOLS, 1) : `${POOLS}-new-${fresh}`;
-        fresh++;
-      }
-      if (to === undefined) continue;
-      added.set(to, (added.get(to) ?? 0) + load);
-      left -= load;
-      first ??= { member: m, to };
-    }
-    return left < line ? first : undefined;
-  };
 
   /**
    * Its backlog rose over the last `PACK_STEADY_MS` (M3j): the latest fresh
@@ -306,52 +244,7 @@ export function balance<M extends ManifestLike>(
     for (const name of killed) bisect.search(name, 'crash');
     killed.clear();
     bisect.expire(t);
-
-    // Sustained (Q6′, Q18) or full (Q15): the heaviest member moves
-    // somewhere with room. After a move out, the same check on the pool's
-    // next full window is the follow-up: if the pool is still over, the
-    // next-heaviest goes too. A move is made only when the moves it starts
-    // are predicted to bring the pool back under (M3i): no restart for a
-    // move that can't end the trouble.
-    for (const name of new Set([...members.values()].map((m) => m.pool))) {
-      const here = membersOf(name);
-      if (!windowFull(name)) continue;
-      const p = pool(name);
-      const lagging = median(p.lags.map((l) => l.lagMs)) > sustainedLag;
-      const busy = here.reduce((sum, m) => sum + (loadOf(m) ?? 0), 0);
-      // The quarantine is never "full": it holds suspects, and its own split below is by lag.
-      const full = !isQuarantine(name) && busy >= FULL_PCT;
-      if (!lagging && !full) {
-        p.watch = false;
-        continue;
-      }
-      p.troubleAt = t;
-      if (here.length < 2) continue;
-      if (lagging && !full && busy < ATTRIBUTED_PCT) {
-        bisect.search(name, 'sustained');
-        continue;
-      }
-      const byLoad = here.toSorted((a, b) => (loadOf(b) ?? 0) - (loadOf(a) ?? 0));
-      // At first, a heaviest member on hold means wait: moving a lighter one
-      // wouldn't relieve the pool. After a move that didn't help, the
-      // next-heaviest that can move goes.
-      const first = byLoad[0];
-      if (!first || (!p.watch && !movable(first))) continue;
-      if (isQuarantine(name)) {
-        const heaviest = byLoad.find(movable);
-        if (heaviest && roomForQuarantine())
-          move(heaviest, freshName(QUARANTINES, 2), 'sustained', heaviest.state);
-        continue;
-      }
-      // A lagging pool is `sustained` even when it's also full; `full` is the low-lag case (Q19).
-      const reason: MoveReason = lagging ? 'sustained' : 'full';
-      const plan = relief(name, byLoad.filter(movable).filter(inBudget), busy, lagging);
-      if (plan) {
-        plan.member.atCap = false;
-        move(plan.member, plan.to, reason, 'placed');
-      } else first.atCap = true;
-    }
-
+    relieve(t);
     backlogs(t);
     decay(t);
 
