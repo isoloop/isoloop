@@ -68,7 +68,7 @@ The examples (basic and the dashboards) and the website live in [isoloop/web](ht
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every PR, on pushes to `main` (`check` and `cli-node24` only there), nightly, and inside a [release](#releases)'s dry run and stage run:
+`.github/workflows/ci.yml` runs on every PR, on pushes to `main`, the current `release/0.N` branch and `milestone/*` (`check` and `cli-node24` only there), nightly, and inside a [release](#releases)'s dry run and stage run:
 
 - **`check`:** format check, lint, typecheck, `test:node` and build, then `check-exports`, `docs:check` and the bundle guard (`pnpm bench:bundle`) on the built packages.
 - **`cli-node24`:** the CLI's tests, then the built CLI (`--version`, `contracts export`, `skill add`) on Node 24, which the `isoloop` package supports beside Node 26.
