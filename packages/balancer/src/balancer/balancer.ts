@@ -15,11 +15,11 @@ import {
   movable,
   backlogNow,
   type Emit,
-  trim,
 } from './members';
 import { createMoves } from './moves';
 import { createOthers } from './others';
 import { createPools } from './pools';
+import { createSpikes } from './spikes';
 import {
   ATTRIBUTED_PCT,
   BACKLOG_WINDOW_MS,
@@ -33,22 +33,14 @@ import type {
   BalancerEvents,
   BalancerOf,
   BalancerOptions,
-  BeatLike,
   CrashLike,
   FailedLike,
   KernelLike,
   ManifestLike,
   MoveReason,
   Placement,
-  SpikeEvent,
 } from './types';
 
-/**
- * A pool's beat reaches the balancer as one `isolate:beat` per member, all
- * from the same worker message: events this close together are one beat.
- * Beats are 100 ms apart by default.
- */
-const BEAT_GAP_MS = 10;
 /** How often it decides. */
 const DECIDE_MS = 500;
 /** How often a changed load is written to the `loads` store. */
@@ -65,9 +57,6 @@ const valid = (x: unknown): boolean => typeof x === 'number' && Number.isFinite(
  * hysteresis.
  */
 const FULL_PCT = 80;
-
-/** A second spike from the same member (or unexplained one in the same pool) within this quarantines (M3i). */
-const SPIKE_REPEAT_MS = 60_000;
 
 /** Into a pool that stays under `PACK_PCT` with it, one every `PACK_EVERY_MS`. */
 const PACK_PCT = 40;
@@ -122,7 +111,7 @@ export function balance<M extends ManifestLike>(
   // until the first is disposed.
   const claim = claimPools(kernel, 'balancer');
   const settings = settingsOf(opts);
-  const { maxWorkers, spikeLag, sustainedLag, windowMs, headroom, steadyMs } = settings;
+  const { maxWorkers, sustainedLag, windowMs, headroom, steadyMs } = settings;
   const loads = opts.loads;
   const packing = opts.pack?.enabled ?? true;
 
@@ -156,9 +145,6 @@ export function balance<M extends ManifestLike>(
   };
   /** Pools the kernel killed since the last decision (an unnamed culprit). */
   const killed = new Set<string>();
-  /** Pools whose latest beat spiked, judged once all its members' events are in. */
-  const spiked = new Set<string>();
-  let judging: ReturnType<typeof setTimeout> | undefined;
   let lastSave = -Infinity;
   /** The last backlog move: rising is judged only on reports after it. */
   let lastBacklogMoveAt = -Infinity;
@@ -180,110 +166,18 @@ export function balance<M extends ManifestLike>(
     emit,
     disposed: () => disposed,
   });
-  const { inBudget, save, move, quarantine, revive, behind } = moves;
+  const { inBudget, save, move, quarantine, behind } = moves;
   const bisect = createBisect(pools, moves, settings);
   const others = createOthers(kernel, pools, settings, emit);
-
-  // ---- beats ----
-
-  /**
-   * Every heartbeat, as the kernel reports it (`isolate:beat`). A pool's
-   * beat comes as one event per member; its lag is recorded once, and a
-   * spike is judged once all of them are in.
-   */
-  const onBeat = (e: BeatLike): void => {
-    if (disposed) return;
-    const m = members.get(e.id);
-    if (!m) {
-      others.beat(e);
-      return;
-    }
-    if (m.state === 'moving' || e.pool !== m.pool) return;
-    if (m.state === 'failed') revive(m);
-    if (m.arrival) {
-      const { from, to, reason, at } = m.arrival;
-      delete m.arrival;
-      emit('arrived', { id: e.id, from, to, reason, costMs: e.at - at });
-    }
-    if (m.lastBeatAt !== undefined) {
-      m.beats.push({ at: e.at, busy: e.busyMs ?? 0, dur: e.at - m.lastBeatAt });
-      trim(m.beats, windowMs, e.at);
-    }
-    m.lastBeatAt = e.at;
-    const p = pool(m.pool);
-    if (p.beatAt === undefined || e.at - p.beatAt > BEAT_GAP_MS) {
-      p.beatAt = e.at;
-      p.beat = [];
-      p.lags.push({ at: e.at, lagMs: e.lagMs });
-      const cut = e.at - windowMs;
-      while ((p.lags[0]?.at ?? Infinity) <= cut) p.lags.shift();
-      if (e.lagMs > spikeLag) {
-        spiked.add(m.pool);
-        // After the rest of this worker message's events, which run in the same task.
-        judging ??= setTimeout(judge, 0);
-      }
-    }
-    p.beat.push(m);
-  };
-
-  const spike = (e: SpikeEvent): void => emit('spike', e);
-
-  /**
-   * A spike (Q6′, M3i): put on the member that was busiest in that beat. A
-   * first one is only noted; a second within `SPIKE_REPEAT_MS` sends it to
-   * quarantine. One long task is often the data, not the isolate (a file that
-   * blocks whichever member gets it), and by the time its beat arrives it's
-   * over: moving the member then protects nobody.
-   */
-  const judge = (): void => {
-    judging = undefined;
-    if (disposed) return;
-    const t = now();
-    for (const name of spiked) {
-      const p = pool(name);
-      const lagMs = p.lags.at(-1)?.lagMs ?? 0;
-      const beat = p.beat.filter(
-        (m) => members.get(m.manifest.id) === m && m.pool === name && m.state !== 'moving',
-      );
-      const dur = Math.max(0, ...beat.map((m) => m.beats.at(-1)?.dur ?? 0));
-      const busy = beat.reduce((sum, m) => sum + (m.beats.at(-1)?.busy ?? 0), 0);
-      if (dur > 0 && (busy / dur) * 100 < ATTRIBUTED_PCT) {
-        // Unexplained: the pool's second within the window (or any while a
-        // bisect is narrowing this pool down) bisects.
-        const narrowing = beat.some((m) => bisect.suspects(m.manifest.id));
-        if (narrowing || t - p.spikeNotedAt < SPIKE_REPEAT_MS) {
-          p.spikeNotedAt = -Infinity;
-          bisect.search(name, 'spike');
-        } else p.spikeNotedAt = t;
-        continue;
-      }
-      const culprit = beat
-        .filter((m) => m.beats.length > 0)
-        .toSorted((a, b) => (b.beats.at(-1)?.busy ?? 0) - (a.beats.at(-1)?.busy ?? 0))[0];
-      if (!culprit) continue;
-      const id = culprit.manifest.id;
-      const repeat = t - culprit.spikeNotedAt < SPIKE_REPEAT_MS;
-      if (isQuarantine(name) && culprit.offences > 0) {
-        // An offender in quarantine: its quiet window starts again.
-        culprit.lastSpikeAt = t;
-        spike({ id, pool: name, lagMs, action: 'quarantined' });
-        continue;
-      }
-      // Alone in its pool and never quarantined: it hurts nobody else, and
-      // nothing joins its pool while it spikes (`recentlySpiked`).
-      const harmless = !isQuarantine(name) && membersOf(name).length < 2 && culprit.offences === 0;
-      if (!repeat || !movable(culprit) || harmless) {
-        culprit.spikeNotedAt = t;
-        spike({ id, pool: name, lagMs, action: 'noted' });
-        continue;
-      }
-      culprit.spikeNotedAt = -Infinity;
-      // In quarantine only to be measured, it becomes an offender there.
-      quarantine(culprit, 'spike', true);
-      spike({ id, pool: name, lagMs, action: 'quarantined' });
-    }
-    spiked.clear();
-  };
+  const spikes = createSpikes({
+    pools,
+    moves,
+    bisect,
+    others,
+    settings,
+    emit,
+    disposed: () => disposed,
+  });
 
   // ---- deciding ----
 
@@ -636,7 +530,7 @@ export function balance<M extends ManifestLike>(
   const timer = setInterval(decide, DECIDE_MS);
   const offs = [
     kernel.on('isolate:crash', onCrash),
-    kernel.on('isolate:beat', onBeat),
+    kernel.on('isolate:beat', spikes.onBeat),
     kernel.on('isolate:failed', onFailed),
   ];
 
@@ -770,7 +664,7 @@ export function balance<M extends ManifestLike>(
       disposed = true;
       claim.release();
       clearInterval(timer);
-      if (judging !== undefined) clearTimeout(judging);
+      spikes.stop();
       for (const off of offs) off();
       for (const set of Object.values(listeners)) set.clear();
     },

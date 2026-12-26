@@ -296,6 +296,7 @@
     "values": ["50 %"],
     "code": [
       "packages/balancer/src/balancer/bisect.ts",
+      "packages/balancer/src/balancer/spikes.ts",
       "packages/balancer/src/balancer/balancer.ts"
     ],
     "since": "0.1.0",
@@ -364,7 +365,10 @@
     "status": "active",
     "experimental": true,
     "values": ["3 s window", "500 ms"],
-    "code": ["packages/balancer/src/balancer/balancer.ts"],
+    "code": [
+      "packages/balancer/src/balancer/spikes.ts",
+      "packages/balancer/src/balancer/balancer.ts"
+    ],
     "since": "0.1.0",
     "related": ["bal.beat-event"],
     "keywords": ["heartbeat", "pools"],
@@ -403,7 +407,10 @@
     "experimental": true,
     "values": ["100 ms", "60 s"],
     "knob": "`spike.lagMs`",
-    "code": ["packages/balancer/src/balancer/balancer.ts"],
+    "code": [
+      "packages/balancer/src/balancer/spikes.ts",
+      "packages/balancer/src/balancer/balancer.ts"
+    ],
     "since": "0.1.0",
     "related": ["bal.crash-quarantine", "bal.alone-spike"],
     "keywords": ["heartbeat"],
@@ -726,10 +733,7 @@
     "status": "active",
     "experimental": true,
     "values": ["30 s"],
-    "code": [
-      "packages/balancer/src/balancer/pools.ts",
-      "packages/balancer/src/balancer/balancer.ts"
-    ],
+    "code": ["packages/balancer/src/balancer/pools.ts", "packages/balancer/src/balancer/spikes.ts"],
     "since": "0.1.0",
     "related": ["bal.second-spike"],
     "keywords": ["placement", "pools"],
@@ -1217,10 +1221,7 @@
     "statement": "After a move, an `arrived { id, from, to, reason, costMs }` event reports the time from the stop to the isolate's first beat in its new place.",
     "status": "active",
     "experimental": true,
-    "code": [
-      "packages/balancer/src/balancer/moves.ts",
-      "packages/balancer/src/balancer/balancer.ts"
-    ],
+    "code": ["packages/balancer/src/balancer/moves.ts", "packages/balancer/src/balancer/spikes.ts"],
     "since": "0.1.0",
     "related": ["bal.move-is-restart"],
     "keywords": ["heartbeat", "placement"],

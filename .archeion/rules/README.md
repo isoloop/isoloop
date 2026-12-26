@@ -3193,7 +3193,7 @@ History:
 
 ### `bal.unexplained-lag`
 
-- **Code:** `packages/balancer/src/balancer/bisect.ts`, `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/bisect.ts`, `packages/balancer/src/balancer/spikes.ts`, `packages/balancer/src/balancer/balancer.ts`
 - **Related:** `bal.bisect`, `bal.reported-busy`
 - **Why:** The app can report busy time the wrapping misses, so the balancer bisects only when neither figure explains the lag.
 
@@ -3218,7 +3218,7 @@ History:
 
 ### `bal.decision-cadence`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/spikes.ts`, `packages/balancer/src/balancer/balancer.ts`
 - **Related:** `bal.beat-event`
 - **Why:** The window is fed by the beat event instead of polling.
 
@@ -3232,7 +3232,7 @@ History:
 ### `bal.second-spike`
 
 - **Change it:** `spike.lagMs`
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/spikes.ts`, `packages/balancer/src/balancer/balancer.ts`
 - **Related:** `bal.crash-quarantine`, `bal.alone-spike`
 - **Why:** A one-off block is over before the balancer sees it, and in the File processor most quarantines protected no one.
 
@@ -3346,7 +3346,7 @@ History:
 
 ### `bal.alone-spike`
 
-- **Code:** `packages/balancer/src/balancer/pools.ts`, `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/pools.ts`, `packages/balancer/src/balancer/spikes.ts`
 - **Related:** `bal.second-spike`
 - **Why:** Moving it can't spare anyone.
 
@@ -3523,7 +3523,7 @@ History:
 
 ### `bal.arrived`
 
-- **Code:** `packages/balancer/src/balancer/moves.ts`, `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/moves.ts`, `packages/balancer/src/balancer/spikes.ts`
 - **Related:** `bal.move-is-restart`
 - **Why:** The `move` event fires before the cost is known.
 
