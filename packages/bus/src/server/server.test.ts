@@ -1,7 +1,8 @@
 import type { BusToHost, BusToIsolate, CallResult, HostToBus } from '@isoloop/protocol';
 import { describe, expect, it, vi } from 'vitest';
 import list, { counts, notes } from '../__fixtures__/contracts';
-import { loadContracts, mismatchedTopics, serve } from './server';
+import { loadContracts, mismatchedTopics } from './load-contracts';
+import { serve } from './server';
 import { contracts, topic, topicConfig, unchecked } from '../contracts/topic';
 import type { StoredState } from '../engine/types';
 import { FakeDisk } from '../../test/fake-disk';

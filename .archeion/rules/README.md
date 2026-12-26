@@ -1713,7 +1713,7 @@ History:
 ### `con.contracts-module`
 
 - **Change it:** `KernelConfig.contracts`
-- **Code:** `packages/bus/src/contracts/topic.ts`, `packages/bus/src/server/server.ts`
+- **Code:** `packages/bus/src/contracts/topic.ts`, `packages/bus/src/server/load-contracts.ts`
 - **Related:** `con.boot-check`, `con.no-hot-swap`
 - **Why:** A schema is code, so the bus worker has to load the schemas itself; one module keeps host, isolates and bus on one source.
 
@@ -1726,7 +1726,7 @@ History:
 ### `con.boot-check`
 
 - **Errors and events:** `contracts_mismatch`
-- **Code:** `packages/bus/src/server/server.ts`
+- **Code:** `packages/bus/src/server/load-contracts.ts`
 - **Related:** `con.contracts-module`, `con.load-failures-fatal`
 - **Why:** A host bundled against one contracts version and a URL serving another should fail at start, not at the first publish.
 
@@ -1738,7 +1738,7 @@ History:
 ### `con.system-topics`
 
 - **Errors and events:** `reserved_topic`
-- **Code:** `packages/bus/src/contracts/topic.ts`, `packages/bus/src/server/server.ts`
+- **Code:** `packages/bus/src/contracts/topic.ts`, `packages/bus/src/server/load-contracts.ts`
 - **Why:** System topics such as `isoloop.route.v1` are defined in `@isoloop/protocol`, so an app can't redefine them.
 
 History:
@@ -1762,7 +1762,7 @@ History:
 ### `con.publish-buffer-at-boot`
 
 - **Errors and events:** `bus_unavailable`
-- **Code:** `packages/bus/src/server/server.ts`
+- **Code:** `packages/bus/src/server/held-port.ts`, `packages/bus/src/server/server.ts`
 - **Why:** The buffer is per port in the bus worker, apart from the isolate-side buffer used across a bus restart.
 
 History:

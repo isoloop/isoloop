@@ -92,7 +92,7 @@
     "statement": "The bus worker imports the module at `KernelConfig.contracts.url` and builds its topics only from that module's default export, `contracts(…)`, which rejects duplicate names. The host passes the same export as `list`.",
     "status": "active",
     "knob": "`KernelConfig.contracts`",
-    "code": ["packages/bus/src/contracts/topic.ts", "packages/bus/src/server/server.ts"],
+    "code": ["packages/bus/src/contracts/topic.ts", "packages/bus/src/server/load-contracts.ts"],
     "since": "0.1.0",
     "related": ["con.boot-check", "con.no-hot-swap"],
     "keywords": ["host-api"],
@@ -122,7 +122,7 @@
     "statement": "At start the host sends the cloneable part of each topic it was built with, and the bus fails if the module's topics differ, naming them.",
     "status": "active",
     "errors": ["contracts_mismatch"],
-    "code": ["packages/bus/src/server/server.ts"],
+    "code": ["packages/bus/src/server/load-contracts.ts"],
     "since": "0.1.0",
     "related": ["con.contracts-module", "con.load-failures-fatal"],
     "events": [
@@ -145,7 +145,7 @@
     "statement": "Topics named `isoloop.*` are built into the bus, and a contracts module that exports one fails.",
     "status": "active",
     "errors": ["reserved_topic"],
-    "code": ["packages/bus/src/contracts/topic.ts", "packages/bus/src/server/server.ts"],
+    "code": ["packages/bus/src/contracts/topic.ts", "packages/bus/src/server/load-contracts.ts"],
     "since": "0.1.0",
     "keywords": ["reserved-names"],
     "events": [
@@ -206,7 +206,7 @@
     "status": "active",
     "values": ["1,000 per port"],
     "errors": ["bus_unavailable"],
-    "code": ["packages/bus/src/server/server.ts"],
+    "code": ["packages/bus/src/server/held-port.ts", "packages/bus/src/server/server.ts"],
     "since": "0.1.0",
     "keywords": ["bus-restart", "schemas"],
     "events": [

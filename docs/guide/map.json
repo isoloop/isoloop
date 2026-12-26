@@ -214,6 +214,8 @@
         "packages/bus/src/broker/broker.ts",
         "packages/bus/src/broker/connection.ts",
         "packages/bus/src/server/server.ts",
+        "packages/bus/src/server/load-contracts.ts",
+        "packages/bus/src/server/held-port.ts",
         "packages/bus/src/engine/",
         "packages/bus/src/storage/",
         "packages/runtime/src/bus/bus-client.ts",
