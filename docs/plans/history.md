@@ -2,6 +2,11 @@
 
 What was decided and shipped, by date, newest first. The order ahead is in the [roadmap](roadmap.md), and each milestone's status in the [plans index](README.md#milestones). Until 2026-11-25 this was one paragraph in the plans index; it was split into dates with its wording kept.
 
+## 2026-12-26
+
+- [M9 Large-file editor](m9-large-file-editor.md): the plan follows how A9 was measured. A9 is two rows: A9a, the comparison's runner (isoloop/web#534, and a timing fix in isoloop/web#535), and A9b, the bench run and write-up (decision 34). Decided 2026-12-25: `parse.stats` goes out about 10 times a second, not thousands, so the write-up's reason for the watchers no longer rests on messages saved (decisions 10 and 19); the main-thread write has no figure, and CPU and memory are read in Chromium only (decision 15); a build for the comparison only opens the inspection feed, and the runner counts the messages itself (decisions 82 and 99).
+- [M9 Large-file editor](m9-large-file-editor.md): decision 15 also says which figures are measured at 60 and 200 MiB only, that typed text, page reads and the first output row have two times, with painted in the main tables, where page reads have a 95th percentile, which hand-off figures there are, what counts as a late frame, and that five rounds don't balance the order of three builds. Decision 96 names Zod beside the bus code in the native pages, and decision 99 says when a round of the two readers is left out.
+
 ## 2026-12-25
 
 - [M9 Large-file editor](m9-large-file-editor.md): decisions 78 and 79 are amended after web#510 (closing web#508): after a stop, an aggregate that hadn't read the whole file shows no lines, under the heading "Lines not shown". Progress records carry `aggregate: true`, and output pages a second code, `incomplete_aggregate`. Two follow-ups are filed in isoloop/web: #520 (a finished count can leave an empty row) and #526 (a count in view stays partial when the engine stops for good).
