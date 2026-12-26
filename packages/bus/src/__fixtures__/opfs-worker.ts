@@ -179,9 +179,42 @@ async function markers(dir: string): Promise<string[]> {
   return out;
 }
 
-/** Opens the storage alone after a crash (recovery runs in `open`); the files may still be held for a moment. */
-async function openAfterCrash(dir: string): Promise<OpfsStorage> {
+/** Names the step about to run; throws once the time is up, so work given up on stops there. */
+type Step = (name: string) => void;
+
+/**
+ * Runs `work` with one time limit over all of its steps. The error names the
+ * step it was in.
+ */
+async function within<T>(ms: number, work: (step: Step) => Promise<T>): Promise<T> {
+  let current = 'starting';
+  let late: Error | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      late = new Error(`not done after ${ms / 1000} s, while ${current}`);
+      reject(late);
+    }, ms);
+  });
+  const step: Step = (name) => {
+    if (late) throw late;
+    current = name;
+  };
+  try {
+    return await Promise.race([work(step), limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Opens the storage alone after a crash (recovery runs in `open`). The files
+ * may still be held for a moment; each of the 51 tries can wait 3 s for them
+ * (`syncHandle`), so `step` is what ends the retries in time.
+ */
+async function openAfterCrash(dir: string, step: Step, name: string): Promise<OpfsStorage> {
   for (let i = 0; ; i++) {
+    step(name);
     try {
       // oxlint-disable-next-line no-await-in-loop -- retried until the dead worker lets go
       const storage = new OpfsStorage({ root: await root(dir), segmentBytes: COMPACT_SEGMENT });
@@ -197,11 +230,35 @@ async function openAfterCrash(dir: string): Promise<OpfsStorage> {
   }
 }
 
+/** Time for all of `crashAt`: under the tests' 60 s, so a hang fails with its step's name. */
+const CRASH_MS = 45_000;
+
+/**
+ * The child workers still running. Firefox can collect a worker nothing
+ * refers to, even while a message from it is awaited: the message never comes.
+ */
+const children = new Set<Worker>();
+
+function kill(child: Worker): void {
+  child.terminate();
+  children.delete(child);
+}
+
 /**
  * Writes a compacted topic, has a child worker compact it and stop at
- * `step`, kills that worker, and reopens.
+ * `at`, kills that worker, and reopens. `CRASH_MS` covers every step, the
+ * wait for the child's message and both reopens included.
  */
-async function crashAt(dir: string, step: CompactionStep) {
+async function crashAt(dir: string, at: CompactionStep) {
+  try {
+    return await within(CRASH_MS, (step) => crash(dir, at, step));
+  } finally {
+    children.forEach(kill);
+  }
+}
+
+async function crash(dir: string, at: CompactionStep, step: Step) {
+  step('writing the topic');
   // Never compacts by itself: the child does it.
   const first = await compactedOn(dir, undefined, Number.MAX_SAFE_INTEGER);
   writeKeyed(first.engine);
@@ -210,25 +267,28 @@ async function crashAt(dir: string, step: CompactionStep) {
   first.engine.compact('saved.v1');
   const latest = JSON.stringify(first.engine.read('saved.v1', 0, 10_000).map(brief));
   await first.storage.close();
-  const before = await openAfterCrash(dir);
+  const before = await openAfterCrash(dir, step, 'reopening before the crash');
   const all = JSON.stringify((await readAll(before, 'saved.v1')).map(brief));
   await before.close();
 
+  step(`waiting for the child worker to stop at ${at}`);
   const child = new Worker(new URL('./opfs-worker.ts', import.meta.url), { type: 'module' });
+  children.add(child);
   await new Promise<void>((resolve, reject) => {
     child.addEventListener('error', (e) => reject(new Error(`child worker: ${e.message}`)));
     child.addEventListener('message', (e: MessageEvent<{ error?: string }>) => {
       if (e.data.error !== undefined) reject(new Error(e.data.error));
       else resolve();
     });
-    child.postMessage({ id: 1, scenario: `compaction: stop at ${step}`, dir });
+    child.postMessage({ id: 1, scenario: `compaction: stop at ${at}`, dir });
   });
-  child.terminate();
+  kill(child);
 
-  const storage = await openAfterCrash(dir);
+  const storage = await openAfterCrash(dir, step, 'reopening after the crash');
   const names = await storage.segments('saved.v1');
   const onDisk = JSON.stringify((await readAll(storage, 'saved.v1')).map(brief));
   await storage.close();
+  step('compacting again on the restore');
   // The bus's own reopen: the restore compacts in memory, and on disk again.
   const again = await compactedOn(dir);
   const restored = JSON.stringify(again.engine.read('saved.v1', 0, 10_000).map(brief));
