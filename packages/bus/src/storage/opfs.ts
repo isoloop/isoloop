@@ -1,6 +1,8 @@
 import type { LogStorage, StoredState } from '../engine/types';
-import { decodeFrame, frameOffset, pack, scanFrames, unpack } from './frame';
+import { defaultRoot, dirName, names, readAll, readFile, remove, writeFile } from './files';
+import { decodeFrame, frameOffset, pack } from './frame';
 import { syncHandle } from './handle';
+import { BEGIN, DONE, readMarker, readOffsets, SLOTS, type Commits } from './offsets';
 import { nextOffset, scanSegment } from './recover';
 import { quarantineNewest, quarantinedHead } from './safe-mode';
 
@@ -50,137 +52,11 @@ type TopicFiles = {
 // segment it replaces: `0000000000000000.3.seg`.
 const SEGMENT = /^(\d{16})(?:\.(\d+))?\.seg$/;
 
-// Compaction (M2b task 10) writes its output next to the segments it
-// replaces, then swaps. Two marker frames make a crash at any point safe:
-// `compact.begin` (the generation) is on disk before any output, and
-// `compact.done` (the generation and the replaced segments) once all output
-// is. On open, a `done` finishes the swap and a lone `begin` rolls it back by
-// deleting that generation's output, so a crash leaves the old segments or
-// the new ones, never both.
-const BEGIN = 'compact.begin';
-const DONE = 'compact.done';
-
-// Committed offsets: two slot files written in turn, each one frame holding a
-// generation and the offsets. A write killed halfway leaves a torn slot, and
-// the other one, a generation older, is read instead: the old offsets or the
-// new ones, never half. OPFS has no atomic rename for this.
-const SLOTS = ['offsets.0', 'offsets.1'] as const;
-
-type Commits = Record<string, number>;
-
-/** The file isn't there. Any other error (one still held, I/O) is not the same as missing. */
-const notFound = (e: unknown): boolean => e instanceof DOMException && e.name === 'NotFoundError';
-
 /** Whether compaction keeps a record, from its offset and key. */
 type Keep = (offset: number, key: string | undefined) => boolean;
 
-const isCommits = (x: unknown): x is Commits =>
-  typeof x === 'object' &&
-  x !== null &&
-  !Array.isArray(x) &&
-  Object.values(x).every((v) => typeof v === 'number');
-
-/** The newest intact slot of a topic: its generation and offsets. */
-async function readOffsets(
-  dir: FileSystemDirectoryHandle,
-): Promise<{ generation: number; commits: Commits }> {
-  let best = { generation: 0, commits: {} };
-  for (const slot of SLOTS) {
-    let bytes: Uint8Array;
-    try {
-      // oxlint-disable-next-line no-await-in-loop -- two small files
-      bytes = await readFile(dir, slot);
-    } catch (e) {
-      if (notFound(e)) continue;
-      throw e;
-    }
-    const frame = scanFrames(bytes).frames[0];
-    if (!frame) continue;
-    const generation = frameOffset(frame);
-    const commits = unpack(frame);
-    if (generation > best.generation && isCommits(commits)) best = { generation, commits };
-  }
-  return best;
-}
 const segmentName = (first: number, generation = 0): string =>
   `${String(first).padStart(16, '0')}${generation > 0 ? `.${generation}` : ''}.seg`;
-
-/** A marker frame: its generation and, for `done`, the segments it replaced. */
-async function readMarker(
-  dir: FileSystemDirectoryHandle,
-  name: string,
-): Promise<{ generation: number; replaced: string[] } | undefined> {
-  let bytes: Uint8Array;
-  try {
-    bytes = await readFile(dir, name);
-  } catch (e) {
-    if (notFound(e)) return undefined;
-    throw e;
-  }
-  const frame = scanFrames(bytes).frames[0];
-  if (!frame) return undefined;
-  const value = unpack(frame);
-  const replaced = Array.isArray(value) && value.every((v) => typeof v === 'string') ? value : [];
-  return { generation: frameOffset(frame), replaced };
-}
-
-/** Writes a whole small file and flushes it. */
-async function writeFile(
-  dir: FileSystemDirectoryHandle,
-  name: string,
-  bytes: Uint8Array,
-): Promise<void> {
-  const file = await dir.getFileHandle(name, { create: true });
-  const handle = await syncHandle(file);
-  try {
-    handle.write(bytes, { at: 0 });
-    handle.truncate(bytes.length);
-    handle.flush();
-  } finally {
-    handle.close();
-  }
-}
-
-/** Deletes a file; one already gone is fine. */
-async function remove(dir: FileSystemDirectoryHandle, name: string): Promise<void> {
-  try {
-    await dir.removeEntry(name);
-  } catch (e) {
-    if (!notFound(e)) throw e;
-  }
-}
-
-/** Topic names may hold characters a file name can't. */
-const dirName = (topic: string): string => encodeURIComponent(topic);
-
-async function defaultRoot(): Promise<FileSystemDirectoryHandle> {
-  const origin = await navigator.storage.getDirectory();
-  const isoloop = await origin.getDirectoryHandle('isoloop', { create: true });
-  return isoloop.getDirectoryHandle('topics', { create: true });
-}
-
-async function names(dir: FileSystemDirectoryHandle): Promise<string[]> {
-  const out: string[] = [];
-  for await (const name of dir.keys()) out.push(name);
-  return out;
-}
-
-/** Reads a whole file through a sync access handle, closing it after. */
-async function readFile(dir: FileSystemDirectoryHandle, name: string): Promise<Uint8Array> {
-  const file = await dir.getFileHandle(name);
-  const handle = await syncHandle(file);
-  try {
-    return readAll(handle);
-  } finally {
-    handle.close();
-  }
-}
-
-function readAll(handle: FileSystemSyncAccessHandle): Uint8Array {
-  const bytes = new Uint8Array(handle.getSize());
-  handle.read(bytes, { at: 0 });
-  return bytes;
-}
 
 /**
  * Persistent topics in the Origin Private File System (ADR 0007, design §6.2).

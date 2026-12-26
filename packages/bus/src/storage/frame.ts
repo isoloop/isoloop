@@ -13,7 +13,7 @@ import { isRequestVia, type BusRecord } from '@isoloop/protocol';
 // the file's end or whose CRC doesn't match; recovery truncates there.
 //
 // A topic's committed offsets use the same frame (`pack`), with a generation
-// number in place of the offset (opfs.ts).
+// number in place of the offset (offsets.ts).
 
 export const HEADER = 8;
 const OFFSET = 8;

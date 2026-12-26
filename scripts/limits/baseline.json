@@ -10,7 +10,6 @@
   "packages/bus/src/contracts/topic.ts": {"complexity":[27]},
   "packages/bus/src/server/preview.ts": {"complexity":[24]},
   "packages/bus/src/server/server.ts": {"max-lines":[588],"max-lines-per-function":[390],"complexity":[26,26]},
-  "packages/bus/src/storage/opfs.ts": {"max-lines":[589]},
   "packages/bus/src/testing.ts": {"complexity":[24]},
   "packages/cli/src/commands/migrate.ts": {"complexity":[21]},
   "packages/cli/src/mcp/mcp.test.ts": {"max-lines":[892]},
