@@ -24,7 +24,7 @@
 
 **Ships:** as `editor-v0.1.0` in `isoloop/web`, built on `0.3.0` with `mf:` from the start, and announced with it if it's ready (the [releases table](roadmap.md#releases); moved from `0.2.0` on 2026-12-02). `0.3.0` doesn't wait for it. Later stages land as new `editor-v*` tags after the milestones in [Later](#later).
 
-**Status:** the shop version was grilled 2026-11-26 (Q1–Q31). The first spike ran 2026-11-26 ([m9-spike.md](m9-spike.md), isoloop#471). On 2026-11-30 the example moved from the shop to this editor, grilled the same day (Q1–Q20, yes to all). The second spike ran 2026-11-30 ([m9-spike-2.md](m9-spike-2.md)): everything works on all three engines, and its changes were grilled 2026-12-02 (Q1–Q9, yes to all) and applied below (decisions 9, 10, 11, 15, 26 to 31). [ADR 0027](../adr/0027-source-schemes.md) was accepted on 2026-12-02, and the editor moved to `0.3.0` with it. The task list was written 2026-12-02 ([Tasks](#tasks)). The library rows, L1 to L7, merged by 2026-12-10, and A1 to A8 by 2026-12-19. A9 is two rows since 2026-12-26: the runner (A9a) merged that day, and the bench run and write-up (A9b) and A10 (site, README and tag) are left.
+**Status:** the shop version was grilled 2026-11-26 (Q1–Q31). The first spike ran 2026-11-26 ([m9-spike.md](m9-spike.md), isoloop#471). On 2026-11-30 the example moved from the shop to this editor, grilled the same day (Q1–Q20, yes to all). The second spike ran 2026-11-30 ([m9-spike-2.md](m9-spike-2.md)): everything works on all three engines, and its changes were grilled 2026-12-02 (Q1–Q9, yes to all) and applied below (decisions 9, 10, 11, 15, 26 to 31). [ADR 0027](../adr/0027-source-schemes.md) was accepted on 2026-12-02, and the editor moved to `0.3.0` with it. The task list was written 2026-12-02 ([Tasks](#tasks)). The library rows, L1 to L7, merged by 2026-12-10, and A1 to A8 by 2026-12-19. A9 is two rows (decision 34): the runner (A9a) merged 2026-12-26, and the bench run and write-up (A9b) and A10 (site, README and tag) are left.
 
 ## Decisions (2026-11-30, grilled; maintainer, yes to all)
 
@@ -50,7 +50,7 @@ The shop's decisions of 2026-11-26 are replaced by these, except those carried o
    - **Native + worker:** the engine remote loaded into a hand-written worker, with no Isoloop, as M3g's `native-mixed` did. What a careful team writes.
    - **Isoloop:** the editor and the engine as isolates, with a mode switch per remote.
 
-   Note (2026-12-13, decision 96): "no Isoloop" holds for the native shells, which carry no Isoloop code. The shared `./Editor` and `./Engine` remotes carry `@isoloop/bus` code, and Zod, for the app's topic definitions, which a native page loads and never uses; A9 gives their size.
+   Note (2026-12-13, decision 96): "no Isoloop" holds for the native shells, which carry no Isoloop code. The shared `./Editor` and `./Engine` remotes carry `@isoloop/*` code, and Zod, for the app's topic definitions, which a native page loads and never uses; A9 gives their size.
 
 ### Data and topics
 
@@ -108,7 +108,7 @@ The shop's decisions of 2026-11-26 are replaced by these, except those carried o
 
     Note (2026-12-13, decision 96): the generator's writes and the "keep for later" copy are measured in the Isoloop build only, since both need the kernel (decisions 5 and 84) and the native builds don't have them.
 
-    Note (2026-12-25): CPU and memory are read on the pages that only parse, and in Chromium only, since the shared benchmark code reads them through an interface only Chromium has. The write-up says so. `useWatch` and `useTopic` are measured on the app as it is, at about 10 records a second (decision 10). The write-up says so and links the markets dashboard's figures for a faster topic.
+    Note (2026-12-25): CPU and memory are read on the pages that only parse, and in Chromium only, since the shared benchmark code reads them through an interface only Chromium has. The write-up says so. Peak memory is the page's process. The browser's own process, which does the file storage work, has its CPU beside the page's and no memory figure. `useWatch` and `useTopic` are measured on the app as it is, at about 10 records a second (decision 10). The write-up says so and links the markets dashboard's figures for a faster topic.
 
     Note (2026-12-26), on how A9 measures:
     - **Sizes:** the parse alone, the two readers, the "keep for later" copy and the generator are measured at 1, 10, 60 and 200 MiB. Typing, scrolling, page reads and the crash are measured at 60 and 200 MiB only, chosen after a trial on bench machine 1. A shorter parse gives too few keys and page reads, and leaves little room to crash the engine at the set share of the file.
@@ -381,7 +381,7 @@ From the review of A7b, the two native builds (isoloop/web#447).
     - **Build links** (in A7c2): the status bar's "Build:" label becomes three links, one to each build, so the builds link to each other as in the plant dashboard's build switch.
       Note (2026-12-14, decision 99): two links and the current build's name as plain text, with no parameters carried over.
       *Amended 2026-12-15:* see decision 100.
-    - **Bus code** (kept, disclosed in A9): the native builds load the same `./Editor` and `./Engine` remotes (decision 8). These carry `@isoloop/bus` code and Zod, for the topic definitions in `editor-contracts` that the remotes' bus wiring uses: the topics' schemas are written with Zod (Zod added 2026-12-26). A native page downloads and evaluates both, and never publishes or reads a topic. The native shells carry no Isoloop code, and A7b checks their built files for it. A9's write-up says what each native page loads and never uses, with the measured size.
+    - **Bus code** (kept, disclosed in A9): the native builds load the same `./Editor` and `./Engine` remotes (decision 8). These carry `@isoloop/*` code (the bus and the protocol package it uses) and Zod, for the topic definitions in `editor-contracts` that the remotes' bus wiring uses: the topics' schemas are written with Zod (amended 2026-12-26: this named `@isoloop/bus` only). A native page downloads and evaluates both, and never publishes or reads a topic. The native shells carry no Isoloop code, and A7b checks their built files for it. A9's write-up says what each native page loads and never uses, with the measured size.
     - **Generate and keep** (Isoloop build only): the native builds have no "Generate logs" and no "Keep for later", since both need the kernel (decisions 5 and 84). A9 reports the generator's writes and the keep copy for the Isoloop build only and says why, as decision 93 does with "no restart".
 
 ### Decisions on A7c (2026-12-13; maintainer)
