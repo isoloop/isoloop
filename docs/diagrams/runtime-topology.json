@@ -310,15 +310,15 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 904,
-          "end_line": 960,
+          "line": 850,
+          "end_line": 906,
           "label": "publish gates",
           "anchor": "#publish("
         },
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 992,
-          "end_line": 1031,
+          "line": 938,
+          "end_line": 977,
           "label": "dedup, check, append, fan out",
           "anchor": "#finish(name: string, topic: Topic, p: Pending): void {"
         },

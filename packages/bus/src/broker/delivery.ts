@@ -3,6 +3,7 @@ import {
   matchAny,
   type BusRecord,
   type CallResult,
+  type IsolateToBus,
   type StartPosition,
 } from '@isoloop/protocol';
 import type { LogEngine } from '../engine/types';
@@ -20,6 +21,10 @@ import {
 } from './connection';
 import { newWindow, type Pacer } from './pacing';
 import type { RequestBook } from './requests';
+import type { WatchBook } from './watch';
+
+type Message<T extends IsolateToBus['t']> = Extract<IsolateToBus, { t: T }>['p'];
+type Reply = (r: CallResult) => void;
 
 /** What delivery needs from the broker. */
 export type DeliveryOptions = {
@@ -33,6 +38,9 @@ export type DeliveryOptions = {
   topics: ReadonlyMap<string, Topic>;
   conns: ReadonlyMap<string, Connection>;
   requests: RequestBook;
+  watches: WatchBook;
+  /** Dev builds warn about a repeated subscribe. */
+  dev: boolean;
 };
 
 /** Subscriptions, consumer groups and commits: who gets which record, under credit (design §6.3). */
@@ -46,6 +54,8 @@ export class Delivery {
   readonly #topics: ReadonlyMap<string, Topic>;
   readonly #conns: ReadonlyMap<string, Connection>;
   readonly #requests: RequestBook;
+  readonly #watches: WatchBook;
+  readonly #dev: boolean;
   readonly #groups = new Map<string, Group>();
   /** Consumers whose offsets were dropped by `detach { keepOffsets: false }`, per topic. */
   readonly #forgotten = new Set<string>();
@@ -59,6 +69,8 @@ export class Delivery {
     this.#topics = opts.topics;
     this.#conns = opts.conns;
     this.#requests = opts.requests;
+    this.#watches = opts.watches;
+    this.#dev = opts.dev;
   }
 
   /** Drops a consumer's offsets on every topic: it starts as if it never committed. */
@@ -66,9 +78,79 @@ export class Delivery {
     for (const name of this.#topics.keys()) this.#forgotten.add(`${name}\u0000${consumer}`);
   }
 
+  /** An isolate's `subscribe`: held while the topic seeds. */
+  onSubscribe(conn: Connection, p: Message<'subscribe'>, reply: Reply): void {
+    if (this.#dev) this.#warnRepeatSubscribe(conn, p.topic);
+    const held = this.#topics.get(p.topic)?.seeding;
+    if (held && (isSystemTopic(p.topic) || matchAny(conn.grants.subscribe, p.topic))) {
+      // Answered once the seed ends, so history comes before anything new.
+      held.push({ conn, from: p.from, group: p.group, reply });
+      return;
+    }
+    reply(this.subscribe(conn, p.topic, p.from, p.group));
+  }
+
+  /** An isolate's `unsubscribe`, which also answers the subscribes it had waiting on a seed. */
+  onUnsubscribe(conn: Connection, topic: string, reply: Reply): void {
+    const held = this.#topics.get(topic)?.seeding;
+    if (held) {
+      for (let i = held.length - 1; i >= 0; i--) {
+        const h = held[i];
+        if (h?.conn !== conn) continue;
+        held.splice(i, 1);
+        h.reply(fail('invalid', 'unsubscribed before the seed ended'));
+      }
+    }
+    const sub = conn.subs.get(topic);
+    if (sub) this.leave(sub);
+    conn.subs.delete(topic);
+    reply({ ok: true, value: null });
+  }
+
+  /** An isolate's `commits`: its subscriptions' offsets, and its watches' `seen`. */
+  onCommits(conn: Connection, p: Message<'commits'>, reply: Reply): void {
+    // Each entry stands alone (ADR 0016, decision 1): one that fails
+    // doesn't stop the others. With an id, the reply is the first failure.
+    const offsets: unknown = p.offsets;
+    if (!Array.isArray(offsets)) {
+      reply(fail('invalid', 'commits needs an offsets array'));
+      return;
+    }
+    let first: CallResult = { ok: true, value: null };
+    for (const e of offsets as unknown[]) {
+      const r =
+        typeof e === 'object' && e !== null && 'topic' in e && typeof e.topic === 'string'
+          ? this.#commit(
+              conn,
+              e.topic,
+              'offset' in e ? e.offset : undefined,
+              'seq' in e ? e.seq : undefined,
+              'partial' in e ? e.partial : undefined,
+            )
+          : fail('invalid', 'each commit needs a topic, an offset and a seq');
+      if (!r.ok && first.ok) first = r;
+    }
+    const seen = this.#seen(conn, p.seen);
+    reply(first.ok ? seen : first);
+  }
+
+  /** `seen` settles views (ADR 0023, point 13), each entry on its own too. */
+  #seen(conn: Connection, seen: unknown): CallResult {
+    if (seen !== undefined && !Array.isArray(seen)) return fail('invalid', 'seen must be an array');
+    let first: CallResult = { ok: true, value: null };
+    for (const e of (seen ?? []) as unknown[]) {
+      const r =
+        typeof e === 'object' && e !== null && 'topic' in e && typeof e.topic === 'string'
+          ? this.#watches.seen(conn, e.topic, 'vseq' in e ? e.vseq : undefined)
+          : fail('invalid', 'each seen needs a topic and a vseq');
+      if (!r.ok && first.ok) first = r;
+    }
+    return first;
+  }
+
   // Dev only: a second subscribe on one connection replaces the first: two
   // bus.subscribe calls on one topic, or one beside the adapters' useTopic.
-  warnRepeatSubscribe(conn: Connection, topic: string): void {
+  #warnRepeatSubscribe(conn: Connection, topic: string): void {
     if (conn.warned.has(topic)) return;
     const held = this.#topics.get(topic)?.seeding?.some((h) => h.conn === conn) ?? false;
     if (!held && !conn.subs.has(topic)) return;
@@ -212,7 +294,7 @@ export class Delivery {
    * stops partway through it (point 17). An own subscription's deliveries
    * are in order, so the offset alone decides there.
    */
-  commit(
+  #commit(
     conn: Connection,
     name: string,
     offset: unknown,

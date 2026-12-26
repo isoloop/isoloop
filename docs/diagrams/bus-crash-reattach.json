@@ -95,8 +95,8 @@
         },
         {
           "path": "packages/bus/src/broker/delivery.ts",
-          "line": 99,
-          "end_line": 102,
+          "line": 181,
+          "end_line": 184,
           "label": "one reset per memory topic",
           "anchor": "if (conn.reset && !conn.reset.has(name) && !this.#durable(name)) {"
         }

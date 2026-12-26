@@ -221,6 +221,13 @@ export class Broker {
       topics: this.#topics,
       conns: this.#conns,
     });
+    this.#watches = new WatchBook({
+      engine: this.#engine,
+      seeding: (topic) => this.#topics.get(topic)?.seeding !== undefined,
+      timers: this.#timers,
+      dev: this.#dev,
+      describe: (watcher, topic) => this.#describeWatcher(watcher.isolateId, topic),
+    });
     this.#delivery = new Delivery({
       engine: this.#engine,
       pacer,
@@ -230,13 +237,8 @@ export class Broker {
       topics: this.#topics,
       conns: this.#conns,
       requests: this.#requests,
-    });
-    this.#watches = new WatchBook({
-      engine: this.#engine,
-      seeding: (topic) => this.#topics.get(topic)?.seeding !== undefined,
-      timers: this.#timers,
+      watches: this.#watches,
       dev: this.#dev,
-      describe: (watcher, topic) => this.#describeWatcher(watcher.isolateId, topic),
     });
     for (const def of [...(opts.systemTopics ?? SYSTEM_TOPICS), ...opts.contracts.topics]) {
       this.#engine.createTopic(topicConfig(def));
@@ -796,33 +798,12 @@ export class Broker {
       case 'reply':
         this.#requests.reply(conn, msg.p.topic, msg.p.offset, msg.p.value, reply);
         return;
-      case 'subscribe': {
-        if (this.#dev) this.#delivery.warnRepeatSubscribe(conn, msg.p.topic);
-        const held = this.#topics.get(msg.p.topic)?.seeding;
-        if (held && (isSystemTopic(msg.p.topic) || matchAny(conn.grants.subscribe, msg.p.topic))) {
-          // Answered once the seed ends, so history comes before anything new.
-          held.push({ conn, from: msg.p.from, group: msg.p.group, reply });
-          return;
-        }
-        reply(this.#delivery.subscribe(conn, msg.p.topic, msg.p.from, msg.p.group));
+      case 'subscribe':
+        this.#delivery.onSubscribe(conn, msg.p, reply);
         return;
-      }
-      case 'unsubscribe': {
-        const held = this.#topics.get(msg.p.topic)?.seeding;
-        if (held) {
-          for (let i = held.length - 1; i >= 0; i--) {
-            const h = held[i];
-            if (h?.conn !== conn) continue;
-            held.splice(i, 1);
-            h.reply(fail('invalid', 'unsubscribed before the seed ended'));
-          }
-        }
-        const sub = conn.subs.get(msg.p.topic);
-        if (sub) this.#delivery.leave(sub);
-        conn.subs.delete(msg.p.topic);
-        reply({ ok: true, value: null });
+      case 'unsubscribe':
+        this.#delivery.onUnsubscribe(conn, msg.p.topic, reply);
         return;
-      }
       case 'watch':
         reply(this.#watch(conn, msg.p.topic, msg.p.keys, msg.p.have));
         return;
@@ -836,44 +817,9 @@ export class Broker {
       case 'leave':
         reply(this.#leaveTopic(conn, msg.p));
         return;
-      case 'commits': {
-        // Each entry stands alone (ADR 0016, decision 1): one that fails
-        // doesn't stop the others. With an id, the reply is the first failure.
-        const offsets: unknown = msg.p.offsets;
-        if (!Array.isArray(offsets)) {
-          reply(fail('invalid', 'commits needs an offsets array'));
-          return;
-        }
-        let first: CallResult = { ok: true, value: null };
-        for (const e of offsets as unknown[]) {
-          const r =
-            typeof e === 'object' && e !== null && 'topic' in e && typeof e.topic === 'string'
-              ? this.#delivery.commit(
-                  conn,
-                  e.topic,
-                  'offset' in e ? e.offset : undefined,
-                  'seq' in e ? e.seq : undefined,
-                  'partial' in e ? e.partial : undefined,
-                )
-              : fail('invalid', 'each commit needs a topic, an offset and a seq');
-          if (!r.ok && first.ok) first = r;
-        }
-        // `seen` settles views (ADR 0023, point 13), each entry on its own too.
-        const seen: unknown = msg.p.seen;
-        if (seen !== undefined && !Array.isArray(seen)) {
-          if (first.ok) first = fail('invalid', 'seen must be an array');
-        } else {
-          for (const e of (seen ?? []) as unknown[]) {
-            const r =
-              typeof e === 'object' && e !== null && 'topic' in e && typeof e.topic === 'string'
-                ? this.#watches.seen(conn, e.topic, 'vseq' in e ? e.vseq : undefined)
-                : fail('invalid', 'each seen needs a topic and a vseq');
-            if (!r.ok && first.ok) first = r;
-          }
-        }
-        reply(first);
+      case 'commits':
+        this.#delivery.onCommits(conn, msg.p, reply);
         return;
-      }
       default: {
         const never: never = msg;
         this.#dropped++;
