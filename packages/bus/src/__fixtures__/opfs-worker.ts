@@ -239,9 +239,9 @@ const CRASH_MS = 45_000;
  */
 const children = new Set<Worker>();
 
+/** Terminates a child once; a second call for it does nothing. */
 function kill(child: Worker): void {
-  child.terminate();
-  children.delete(child);
+  if (children.delete(child)) child.terminate();
 }
 
 /**
@@ -250,14 +250,16 @@ function kill(child: Worker): void {
  * wait for the child's message and both reopens included.
  */
 async function crashAt(dir: string, at: CompactionStep) {
+  // Only this call's child: another call may still be waiting for its own.
+  const own: { child?: Worker } = {};
   try {
-    return await within(CRASH_MS, (step) => crash(dir, at, step));
+    return await within(CRASH_MS, (step) => crash(dir, at, step, own));
   } finally {
-    children.forEach(kill);
+    if (own.child) kill(own.child);
   }
 }
 
-async function crash(dir: string, at: CompactionStep, step: Step) {
+async function crash(dir: string, at: CompactionStep, step: Step, own: { child?: Worker }) {
   step('writing the topic');
   // Never compacts by itself: the child does it.
   const first = await compactedOn(dir, undefined, Number.MAX_SAFE_INTEGER);
@@ -273,6 +275,7 @@ async function crash(dir: string, at: CompactionStep, step: Step) {
 
   step(`waiting for the child worker to stop at ${at}`);
   const child = new Worker(new URL('./opfs-worker.ts', import.meta.url), { type: 'module' });
+  own.child = child;
   children.add(child);
   await new Promise<void>((resolve, reject) => {
     child.addEventListener('error', (e) => reject(new Error(`child worker: ${e.message}`)));
