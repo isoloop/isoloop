@@ -1260,7 +1260,10 @@
     "experimental": true,
     "values": ["60 s steady", "under 40 %", "1 pack a minute"],
     "knob": "`pack.enabled`",
-    "code": ["packages/balancer/src/balancer/balancer.ts"],
+    "code": [
+      "packages/balancer/src/balancer/packing.ts",
+      "packages/balancer/src/balancer/balancer.ts"
+    ],
     "since": "0.1.0",
     "related": ["bal.predicted-load", "bal.move-budget"],
     "keywords": ["back-pressure", "measurement", "pools"],

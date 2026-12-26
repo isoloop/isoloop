@@ -2,7 +2,7 @@
   "bench/gate/compare.ts": {"complexity":[38]},
   "bench/gate/report.ts": {"complexity":[24]},
   "packages/balancer/src/balancer/balancer.test.ts": {"max-lines":[1294]},
-  "packages/balancer/src/balancer/balancer.ts": {"max-lines-per-function":[276],"complexity":[23]},
+  "packages/balancer/src/balancer/balancer.ts": {"max-lines-per-function":[224],"complexity":[23]},
   "packages/balancer/test/sim.ts": {"complexity":[26]},
   "packages/bus/src/broker/broker.test.ts": {"max-lines":[984]},
   "packages/bus/src/broker/delivery.ts": {"complexity":[22]},

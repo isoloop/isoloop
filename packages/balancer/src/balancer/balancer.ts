@@ -3,18 +3,17 @@ import { createBisect } from './bisect';
 import { claimPools } from './claim';
 import {
   average,
-  isOurs,
   isQuarantine,
   now,
   QUARANTINE,
   type Member,
   live,
-  movable,
   backlogNow,
   type Emit,
 } from './members';
 import { createMoves } from './moves';
 import { createOthers } from './others';
+import { createPacking } from './packing';
 import { createPools } from './pools';
 import { createRelease } from './release';
 import { createRelief } from './relief';
@@ -40,10 +39,6 @@ const SAVE_MS = 10_000;
 
 /** A report's figure: a finite number, 0 or more. */
 const valid = (x: unknown): boolean => typeof x === 'number' && Number.isFinite(x) && x >= 0;
-
-/** Into a pool that stays under `PACK_PCT` with it, one every `PACK_EVERY_MS`. */
-const PACK_PCT = 40;
-const PACK_EVERY_MS = 60_000;
 
 /** Worker crash reasons whose culprit the kernel can't name: every member of the pool crashes. */
 const POOL_KILL = new Set(['unresponsive', 'worker_error']);
@@ -96,18 +91,7 @@ export function balance<M extends ManifestLike>(
   const packing = opts.pack?.enabled ?? true;
 
   const pools = createPools(kernel, settings);
-  const {
-    members,
-    pool,
-    inPool,
-    changed,
-    reportedOf,
-    loadOf,
-    poolLoad,
-    ownPools,
-    recentlySpiked,
-    target,
-  } = pools;
+  const { members, changed, reportedOf, loadOf, target } = pools;
   const listeners: { [E in keyof BalancerEvents]: Set<(e: BalancerEvents[E]) => void> } = {
     move: new Set(),
     arrived: new Set(),
@@ -119,9 +103,6 @@ export function balance<M extends ManifestLike>(
   /** Pools the kernel killed since the last decision (an unnamed culprit). */
   const killed = new Set<string>();
   let lastSave = -Infinity;
-  let lastPackAt = -Infinity;
-  /** A pool being emptied into another by packing, one member at a time (M3j). */
-  let merging: { from: string; into: string } | undefined;
   let disposed = false;
 
   const emit: Emit = <E extends keyof BalancerEvents>(event: E, e: BalancerEvents[E]): void => {
@@ -137,12 +118,13 @@ export function balance<M extends ManifestLike>(
     emit,
     disposed: () => disposed,
   });
-  const { inBudget, save, move, quarantine } = moves;
+  const { save, quarantine } = moves;
   const bisect = createBisect(pools, moves, settings);
   const others = createOthers(kernel, pools, settings, emit);
   const { relieve } = createRelief(pools, moves, bisect, settings);
   const { backlogs } = createBacklog(pools, moves, bisect, settings);
   const { decay, release } = createRelease(pools, moves, bisect, settings);
+  const { pack } = createPacking(pools, moves);
   const spikes = createSpikes({
     pools,
     moves,
@@ -154,68 +136,6 @@ export function balance<M extends ManifestLike>(
   });
 
   // ---- deciding ----
-
-  /**
-   * Its backlog rose over the last `PACK_STEADY_MS` (M3j): the latest fresh
-   * report is higher than the one at or just before the window's start (or
-   * the oldest since it moved, when it hasn't reported that long). A
-   * queue that holds steady while work arrives doesn't count, nor does a
-   * stale report or none.
-   */
-  const roseLately = (m: Member<M>, t: number): boolean => {
-    const latest = backlogNow(m, t);
-    if (latest === undefined) return false;
-    // The report at or just before the window's start, or the oldest one since it moved.
-    const start =
-      m.backlogHistory.findLast((b) => b.at <= t - PACK_STEADY_MS) ?? m.backlogHistory[0];
-    return start !== undefined && latest > start.value;
-  };
-
-  /**
-   * Packing back (M3i; whole pools since M3j): the lightest pool whose
-   * members have all been quiet for `PACK_STEADY_MS` empties into the
-   * fullest other pool that stays under `PACK_PCT` with all of it, one
-   * member per pack, which frees its worker once the last one is in. A merge
-   * that has started is finished first. Never a pool with a member on hold,
-   * out of budget, whose backlog rose over the window (M3j), or a
-   * quarantine; never into a pool that's moving or whose members' backlog
-   * rose.
-   */
-  const pack = (t: number): void => {
-    const quiet = (since: number): boolean => t - since >= PACK_STEADY_MS;
-    const steady = (m: Member<M>): boolean =>
-      quiet(Math.max(m.arrivedAt, m.lastSpikeAt, m.spikeNotedAt, pool(m.pool).troubleAt)) &&
-      !roseLately(m, t);
-    const packable = (m: Member<M>): boolean =>
-      m.state === 'placed' && movable(m) && inBudget(m) && loadOf(m) !== undefined && steady(m);
-    const sources = ownPools()
-      .filter((n) => isOurs(n))
-      .map((n) => ({ n, all: inPool(n), load: poolLoad(n) }))
-      .filter((c) => c.all.length > 0 && c.all.every(packable))
-      // The merge already under way first, then the lightest.
-      .toSorted(
-        (a, b) => Number(b.n === merging?.from) - Number(a.n === merging?.from) || a.load - b.load,
-      );
-    for (const from of sources) {
-      const into = ownPools()
-        .filter((n) => n !== from.n && isOurs(n) && !recentlySpiked(n) && quiet(pool(n).troubleAt))
-        // Not into a pool that's busy moving, or whose members' work is piling up.
-        .filter((n) => inPool(n).every((o) => o.state !== 'moving' && !roseLately(o, t)))
-        .map((n) => ({ n, load: poolLoad(n) }))
-        .filter((c) => c.load + from.load < PACK_PCT)
-        .toSorted(
-          (a, b) =>
-            Number(b.n === merging?.into) - Number(a.n === merging?.into) || b.load - a.load,
-        )[0];
-      if (!into) continue;
-      const m = from.all.toSorted((a, b) => (loadOf(a) ?? 0) - (loadOf(b) ?? 0))[0];
-      if (!m) continue;
-      lastPackAt = t;
-      merging = from.all.length > 1 ? { from: from.n, into: into.n } : undefined;
-      move(m, into.n, 'pack', 'placed');
-      return;
-    }
-  };
 
   const decide = (): void => {
     const t = now();
@@ -229,7 +149,7 @@ export function balance<M extends ManifestLike>(
     decay(t);
     release(t);
 
-    if (packing && t - lastPackAt >= PACK_EVERY_MS) pack(t);
+    if (packing) pack(t);
 
     if (t - lastSave >= SAVE_MS) {
       lastSave = t;

@@ -3536,7 +3536,7 @@ History:
 ### `bal.pack`
 
 - **Change it:** `pack.enabled`
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/packing.ts`, `packages/balancer/src/balancer/balancer.ts`
 - **Related:** `bal.predicted-load`, `bal.move-budget`
 - **Why:** Two pools of four processors at about 16 % each never packed, since neither had a member alone.
 
