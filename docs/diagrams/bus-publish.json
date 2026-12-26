@@ -78,8 +78,8 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 938,
-          "end_line": 963,
+          "line": 923,
+          "end_line": 948,
           "label": "forbidden, unknown_topic, too_large",
           "anchor": "const system = isSystemTopic(name);"
         }
@@ -96,8 +96,8 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 980,
-          "end_line": 1011,
+          "line": 965,
+          "end_line": 996,
           "label": "validate, then drain in order",
           "anchor": "this.#enqueue(name, topic, pending, validate(topic.def.schema, value));"
         }
@@ -114,8 +114,8 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 934,
-          "end_line": 937,
+          "line": 919,
+          "end_line": 922,
           "label": "counted by error code",
           "anchor": "const settle = (r: CallResult): void => {"
         },
@@ -139,8 +139,8 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1013,
-          "end_line": 1023,
+          "line": 998,
+          "end_line": 1008,
           "label": "a re-send gets its old offset",
           "anchor": "#finish(name: string, topic: Topic, p: Pending): void {"
         }
@@ -163,8 +163,8 @@
         },
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 511,
-          "end_line": 520,
+          "line": 496,
+          "end_line": 505,
           "label": "released when the seed ends",
           "anchor": "* A seed ended: the topic takes its waiting publishes, then its waiting"
         }
@@ -181,15 +181,15 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1024,
-          "end_line": 1052,
+          "line": 1009,
+          "end_line": 1037,
           "label": "check, quota, append, fan out",
           "anchor": "const checked = check(name, p.result, this.#dev, topic.def.durability === 'persistent');"
         },
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1117,
-          "end_line": 1128,
+          "line": 1099,
+          "end_line": 1110,
           "label": "persistent: ack after flush",
           "anchor": "/** Acknowledged once its batch is on disk (ADR 0007, decision 2). */"
         }
@@ -214,8 +214,8 @@
         },
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1784,
-          "end_line": 1794,
+          "line": 1586,
+          "end_line": 1596,
           "label": "evicted records paged in",
           "anchor": "#pump(sub: Subscription): void {"
         }
@@ -232,8 +232,8 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1759,
-          "end_line": 1803,
+          "line": 1561,
+          "end_line": 1605,
           "label": "deliver under credit",
           "anchor": "#deliver(sub: Subscription, records: BusRecord[], gap?: { from: number; to: number }): number {"
         },
@@ -256,8 +256,8 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1808,
-          "end_line": 1826,
+          "line": 1610,
+          "end_line": 1628,
           "label": "by key hash or round-robin",
           "anchor": "/** The member a record goes to: by key hash, or round-robin when keyless. */"
         }
@@ -282,8 +282,8 @@
         },
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1630,
-          "end_line": 1646,
+          "line": 1432,
+          "end_line": 1448,
           "label": "commit per subscription",
           "anchor": "#commit("
         }

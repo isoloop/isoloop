@@ -1487,7 +1487,7 @@ History:
 
 ### `dur.dedupe`
 
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/broker.ts`, `packages/bus/src/broker/requests.ts`
 - **Related:** `dur.publish-buffer`
 - **Why:** The old bus may have flushed a record before it crashed, so a re-send isn't written twice. The rule said a re-sent request is answered with the original offset; it's answered with the reply to the original record, as the ADR says.
 
@@ -1500,7 +1500,7 @@ History:
 
 ### `dur.request-redelivered`
 
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/requests.ts`
 - **Related:** `bus.old-connection-replies`, `dur.dedupe`
 - **Why:** A responder that reattached first got the request again, but its answer was refused until the requester re-sent it, so the requester waited out its timeout (#663).
 
@@ -1872,7 +1872,7 @@ History:
 ### `con.reply-validated`
 
 - **Errors and events:** `invalid`, `reply_invalid`
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/requests.ts`
 - **Related:** `con.reply-schema`, `con.who-replies`
 - **Why:** Replies need a contract as much as requests. Only the reply that settles the request is checked: later and refused ones are rejected first.
 
@@ -1887,7 +1887,7 @@ History:
 ### `con.who-replies`
 
 - **Errors and events:** `already_replied`
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/requests.ts`
 - **Related:** `con.reply-validated`, `bus.respond-every-handler-runs`
 - **Why:** Responders can't be impersonated, and a request settles once: an invalid first reply settles it too, so the caller gets `reply_invalid` at once (#676).
 
@@ -3777,7 +3777,7 @@ History:
 
 ### `agent.request-timeout-default`
 
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/connection.ts`, `packages/bus/src/broker/broker.ts`
 - **Why:** The host's call mirrors `bus.request`.
 
 History:
@@ -3826,7 +3826,7 @@ History:
 ### `agent.dropped`
 
 - **Errors and events:** `dropped`
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/requests.ts`
 - **Related:** `agent.request-errors`
 - **Why:** Each such caller waited out its whole timeout; #288 measured 100 of 1,000 burst calls answered on a topic keeping 100 records.
 

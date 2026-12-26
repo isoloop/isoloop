@@ -197,6 +197,13 @@ export type Connection = {
   hub?: true;
 };
 
+/** Producer id for records the host publishes through `kernel.publish`. */
+export const HOST_PRODUCER = 'host';
+/** Producer id for records the kernel publishes to system topics. */
+export const KERNEL_PRODUCER = 'kernel';
+/** Requests are forgotten after this long when the caller gives no timeout. */
+export const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
+
 export const isObject = (x: unknown): x is Record<string, unknown> =>
   typeof x === 'object' && x !== null && !Array.isArray(x);
 

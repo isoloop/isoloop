@@ -382,7 +382,7 @@
     "status": "active",
     "experimental": true,
     "values": ["30 000 ms"],
-    "code": ["packages/bus/src/broker/broker.ts"],
+    "code": ["packages/bus/src/broker/connection.ts", "packages/bus/src/broker/broker.ts"],
     "since": "0.1.0",
     "keywords": ["requests", "timeouts", "host-api"],
     "events": [
@@ -509,7 +509,7 @@
     "statement": "When retention removes a request record before the bus delivered it to any subscriber, the bus answers that caller at once with `BusError('dropped')`. It applies to an isolate's `bus.request` too.",
     "status": "active",
     "errors": ["dropped"],
-    "code": ["packages/bus/src/broker/broker.ts"],
+    "code": ["packages/bus/src/broker/requests.ts"],
     "since": "0.1.0",
     "related": ["agent.request-errors"],
     "keywords": ["retention", "requests"],
