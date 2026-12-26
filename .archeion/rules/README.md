@@ -4815,7 +4815,7 @@ History:
 
 ### `watch.pool-join-token`
 
-- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/bus/controller.ts`, `packages/runtime/src/bus/hub.ts`
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/hub-joins.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/bus/controller.ts`, `packages/runtime/src/bus/hub.ts`
 - **Related:** `watch.pool-hub`, `watch.pool-member-grant`
 - **Why:** A pool hub adds `join` and `leave` to the bus port, and a member's `attach` gains its pool and a token.
 
@@ -4829,7 +4829,7 @@ History:
 
 ### `watch.pool-member-grant`
 
-- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/hub-joins.ts`
 - **Related:** `watch.subscribe-grant`, `watch.pool-join-token`
 - **Why:** It keeps `forbidden` and the per-member counts working as in an own worker; members already share a realm, so it adds no containment.
 
@@ -4840,7 +4840,7 @@ History:
 
 ### `watch.pool-join-leave`
 
-- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`, `packages/protocol/src/topics/watches.ts`, `packages/runtime/src/bus/hub.ts`, `packages/runtime/src/bootstrap.ts`
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/hub-joins.ts`, `packages/protocol/src/topics/watches.ts`, `packages/runtime/src/bus/hub.ts`, `packages/runtime/src/bootstrap.ts`
 - **Related:** `watch.pool-hub`, `watch.reattach-have`
 - **Why:** Balancer moves and quick restarts shouldn't make the hub drop and watch the same keys again, and no views should flow to a hub with no member granted.
 
@@ -4900,7 +4900,7 @@ History:
 
 ### `watch.pool-member-suspend`
 
-- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`, `packages/host/src/kernel/loader.ts`, `packages/runtime/src/bootstrap.ts`
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/hub-joins.ts`, `packages/host/src/kernel/loader.ts`, `packages/runtime/src/bootstrap.ts`
 - **Related:** `watch.wake-from-scratch`, `watch.keyed-wake`
 - **Why:** On suspend each member is detached before the pool's worker ends, so the hub can't carry what its members watched.
 

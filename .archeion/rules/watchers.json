@@ -1416,7 +1416,7 @@
     ],
     "code": [
       "packages/bus/src/broker/pools.ts",
-      "packages/bus/src/broker/broker.ts",
+      "packages/bus/src/broker/hub-joins.ts",
       "packages/host/src/kernel/kernel.ts",
       "packages/host/src/bus/controller.ts",
       "packages/runtime/src/bus/hub.ts"
@@ -1444,7 +1444,7 @@
         "why": "The bus checks each member's subscribe grant at its `join`; a refused member leaves the others as they were."
       }
     ],
-    "code": ["packages/bus/src/broker/pools.ts", "packages/bus/src/broker/broker.ts"]
+    "code": ["packages/bus/src/broker/pools.ts", "packages/bus/src/broker/hub-joins.ts"]
   },
   {
     "id": "watch.pool-join-leave",
@@ -1483,7 +1483,7 @@
     ],
     "code": [
       "packages/bus/src/broker/pools.ts",
-      "packages/bus/src/broker/broker.ts",
+      "packages/bus/src/broker/hub-joins.ts",
       "packages/protocol/src/topics/watches.ts",
       "packages/runtime/src/bus/hub.ts",
       "packages/runtime/src/bootstrap.ts"
@@ -1642,7 +1642,7 @@
     ],
     "code": [
       "packages/bus/src/broker/pools.ts",
-      "packages/bus/src/broker/broker.ts",
+      "packages/bus/src/broker/hub-joins.ts",
       "packages/host/src/kernel/loader.ts",
       "packages/runtime/src/bootstrap.ts"
     ]
