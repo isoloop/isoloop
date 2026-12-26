@@ -16,6 +16,7 @@ import {
 import { createMoves } from './moves';
 import { createOthers } from './others';
 import { createPools } from './pools';
+import { createRelease } from './release';
 import { createRelief } from './relief';
 import { createSpikes } from './spikes';
 import { BACKLOG_WINDOW_MS, PACK_STEADY_MS, STALE_MS, settingsOf } from './settings';
@@ -43,9 +44,6 @@ const valid = (x: unknown): boolean => typeof x === 'number' && Number.isFinite(
 /** Into a pool that stays under `PACK_PCT` with it, one every `PACK_EVERY_MS`. */
 const PACK_PCT = 40;
 const PACK_EVERY_MS = 60_000;
-
-/** An offender's quiet window doubles with each offence up to this, or `steadyMs` if longer (M3j). */
-const QUIET_CAP_MS = 120_000;
 
 /** Worker crash reasons whose culprit the kernel can't name: every member of the pool crashes. */
 const POOL_KILL = new Set(['unresponsive', 'worker_error']);
@@ -93,7 +91,7 @@ export function balance<M extends ManifestLike>(
   // until the first is disposed.
   const claim = claimPools(kernel, 'balancer');
   const settings = settingsOf(opts);
-  const { windowMs, steadyMs } = settings;
+  const { windowMs } = settings;
   const loads = opts.loads;
   const packing = opts.pack?.enabled ?? true;
 
@@ -144,6 +142,7 @@ export function balance<M extends ManifestLike>(
   const others = createOthers(kernel, pools, settings, emit);
   const { relieve } = createRelief(pools, moves, bisect, settings);
   const { backlogs } = createBacklog(pools, moves, bisect, settings);
+  const { decay, release } = createRelease(pools, moves, bisect, settings);
   const spikes = createSpikes({
     pools,
     moves,
@@ -218,25 +217,6 @@ export function balance<M extends ManifestLike>(
     }
   };
 
-  /** The quiet window: doubled per offence, capped at 2 minutes (or `steadyMs`, if longer; M3j). */
-  const steadyFor = (m: Member<M>): number =>
-    Math.min(Math.max(steadyMs, QUIET_CAP_MS), steadyMs * 2 ** Math.max(0, m.offences - 1));
-
-  /**
-   * Offences decay (M3j): an offender back in a balancer pool loses one for
-   * each quiet window it completes there, so one that stays quiet is back to
-   * the shortest window. One that offends again soon after leaving still
-   * gets a longer one, and `kept-apart` stays apart.
-   */
-  const decay = (t: number): void => {
-    for (const m of members.values()) {
-      if (m.state !== 'placed' || m.offences === 0) continue;
-      if (t - Math.max(m.decayAt, m.lastSpikeAt, m.spikeNotedAt) < steadyFor(m)) continue;
-      m.offences--;
-      m.decayAt = t;
-    }
-  };
-
   const decide = (): void => {
     const t = now();
     others.checkForeign();
@@ -247,36 +227,7 @@ export function balance<M extends ManifestLike>(
     relieve(t);
     backlogs(t);
     decay(t);
-
-    // Out of quarantine (Q18, Q19): an isolate only there to be measured
-    // (never measured, or moved there by a bisect that has ended) leaves as
-    // soon as it has a measurement taken there. An offender leaves after its quiet window (no
-    // spike, no crash), whatever its load. Either goes where the placement
-    // rule finds room; with none, it stays, flagged at the cap.
-    for (const m of members.values()) {
-      if (
-        (m.state !== 'quarantined' && m.state !== 'measuring') ||
-        !movable(m) ||
-        !(m.unmeasured || inBudget(m))
-      )
-        continue;
-      const fresh = average(m.beats, windowMs, t);
-      if (m.offences === 0) {
-        // Members a bisect moved stay until it ends (culprit found, or
-        // expired): "whichever half acts up again" needs them kept together.
-        if (fresh === undefined || bisect.moved(m.manifest.id)) continue;
-      } else if (t - Math.max(m.quarantinedAt, m.lastSpikeAt) < steadyFor(m)) continue;
-      const load = fresh ?? m.knownLoad;
-      if (load === undefined) continue;
-      const to = target(load, m.pool);
-      if (!to || to.atCap) {
-        m.atCap = true;
-        continue;
-      }
-      m.atCap = false;
-      m.decayAt = t;
-      move(m, to.pool, m.offences === 0 ? 'measured' : 'steady', 'placed');
-    }
+    release(t);
 
     if (packing && t - lastPackAt >= PACK_EVERY_MS) pack(t);
 

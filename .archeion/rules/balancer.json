@@ -800,7 +800,10 @@
     "status": "active",
     "experimental": true,
     "values": ["3 s"],
-    "code": ["packages/balancer/src/balancer/balancer.ts"],
+    "code": [
+      "packages/balancer/src/balancer/release.ts",
+      "packages/balancer/src/balancer/balancer.ts"
+    ],
     "since": "0.1.0",
     "related": ["bal.measure-loads", "bal.move-budget"],
     "keywords": ["measurement", "placement"],
@@ -1002,7 +1005,7 @@
     "statement": "An offender leaves the quarantine after a quiet window with no spike and no crash, whatever its load, to wherever the placement rule finds room; with no room anywhere it stays, flagged `atCap`.",
     "status": "active",
     "experimental": true,
-    "code": ["packages/balancer/src/balancer/balancer.ts"],
+    "code": ["packages/balancer/src/balancer/release.ts"],
     "since": "0.1.0",
     "related": ["bal.repeat-offenders"],
     "keywords": ["timeouts", "placement"],
@@ -1043,7 +1046,7 @@
     "knob": "`quarantine.steadyMs`, `quarantine.maxReturns`",
     "code": [
       "packages/balancer/src/balancer/moves.ts",
-      "packages/balancer/src/balancer/balancer.ts"
+      "packages/balancer/src/balancer/release.ts"
     ],
     "since": "0.1.0",
     "related": ["bal.leave-quarantine"],

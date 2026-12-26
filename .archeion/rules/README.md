@@ -3371,7 +3371,7 @@ History:
 
 ### `bal.unmeasured-quarantine`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/release.ts`, `packages/balancer/src/balancer/balancer.ts`
 - **Related:** `bal.measure-loads`, `bal.move-budget`
 - **Why:** A new widget's weight is unknown until it runs, and the quarantine never slows a healthy pool.
 
@@ -3445,7 +3445,7 @@ History:
 
 ### `bal.leave-quarantine`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/release.ts`
 - **Related:** `bal.repeat-offenders`
 - **Why:** The load bar kept steady heavy members in the quarantine for good.
 
@@ -3459,7 +3459,7 @@ History:
 ### `bal.repeat-offenders`
 
 - **Change it:** `quarantine.steadyMs`, `quarantine.maxReturns`
-- **Code:** `packages/balancer/src/balancer/moves.ts`, `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/moves.ts`, `packages/balancer/src/balancer/release.ts`
 - **Related:** `bal.leave-quarantine`
 - **Why:** After 60 s of faults and 60 s of calm, most processors were still waiting out doubled windows.
 
