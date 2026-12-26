@@ -33,4 +33,4 @@ export type {
   ToolSpec,
   TopicDef,
 } from './contracts/topic';
-export { DEFAULT_REQUEST_TIMEOUT_MS, HOST_PRODUCER, KERNEL_PRODUCER } from './broker/broker';
+export { DEFAULT_REQUEST_TIMEOUT_MS, HOST_PRODUCER, KERNEL_PRODUCER } from './broker/connection';

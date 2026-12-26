@@ -269,7 +269,7 @@
     "statement": "Topics under `isoloop.*` are system topics: every isolate may subscribe to them without a grant, and only the kernel publishes them. An isolate's publish is `forbidden` even with a matching grant, and `kernel.publish` from host code rejects too.",
     "status": "active",
     "errors": ["forbidden"],
-    "code": ["packages/bus/src/server/server.ts", "packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/bus/src/server/control.ts", "packages/host/src/kernel/kernel.ts"],
     "since": "0.1.0",
     "keywords": ["reserved-names", "grants", "host-api"],
     "events": [

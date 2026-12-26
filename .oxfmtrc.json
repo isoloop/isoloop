@@ -12,6 +12,7 @@
     ".mcp.json",
     "docs/diagrams/*.html",
     "docs/diagrams/viewer-*",
-    "packages/cli/src/migrate/*/fixtures/"
+    "packages/cli/src/migrate/*/fixtures/",
+    "scripts/limits/baseline.json"
   ]
 }

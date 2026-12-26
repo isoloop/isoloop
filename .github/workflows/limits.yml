@@ -1,0 +1,75 @@
+# A PR that records more code over the size and complexity limits, or changes
+# the check itself, needs the maintainer's `limits-raised` label (ADR 0032).
+# For each package and rule it compares the recorded figures
+# (scripts/limits/baseline.json) with the base's: neither the total over the
+# limit nor the largest figure may rise. A clean sync of main into a milestone
+# branch (ADR 0029, decision 8) isn't compared: main's changes were, on their
+# own PRs. Nor is a resolved one in the event that adds `sync-resolved`. A
+# milestone branch landing on main is.
+#
+# The label counts only in the event that adds it, like `sync-resolved`: add it
+# last, since any later push, edit or label runs the check without it.
+#
+# Its own workflow, like rules.yml, so a label re-runs only this check. ci.yml
+# checks on every run that the code is at or under its recorded figures. No
+# install: the script runs on the runner's Node.
+name: Limits
+
+on:
+  pull_request:
+    # `edited` for a retarget: the base's figures change with it.
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: limits-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  limits:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # HEAD^1 is the base branch's tip; the sync check needs the history.
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Is this a sync of main into a milestone branch?
+        id: sync
+        if: startsWith(github.base_ref, 'milestone/')
+        # main's copy of scripts/ci/sync-check.ts, so a PR can't change the
+        # script it's judged by (this YAML still comes from the PR). Without
+        # it, or without main, the PR isn't treated as a sync.
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          EVENT_ACTION: ${{ github.event.action }}
+          EVENT_LABEL: ${{ github.event.label.name }}
+        run: |
+          git fetch --no-tags --quiet origin +refs/heads/main:refs/remotes/origin/main || true
+          if git show refs/remotes/origin/main:scripts/ci/sync-check.ts > "$RUNNER_TEMP/sync-check.ts"; then
+            node "$RUNNER_TEMP/sync-check.ts"
+          else
+            echo "main has no sync check: not a sync."
+            echo "kind=none" >> "$GITHUB_OUTPUT"
+          fi
+      - name: No growth over the limits without the label
+        # main's copy of the script, for the same reason. The PR that adds the
+        # script runs its own.
+        env:
+          SYNC: ${{ steps.sync.outputs.sync }}
+          EVENT_ACTION: ${{ github.event.action }}
+          EVENT_LABEL: ${{ github.event.label.name }}
+        run: |
+          git fetch --no-tags --quiet origin +refs/heads/main:refs/remotes/origin/main
+          if ! git show refs/remotes/origin/main:scripts/limits/limits.ts > "$RUNNER_TEMP/limits.ts"; then
+            echo "main has no limits check yet: this PR's own copy runs."
+            cp scripts/limits/limits.ts "$RUNNER_TEMP/limits.ts"
+          fi
+          node "$RUNNER_TEMP/limits.ts" --growth HEAD^1

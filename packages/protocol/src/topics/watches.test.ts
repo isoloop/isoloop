@@ -8,13 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BusError } from '../errors/bus-error';
 import type { CallResult } from '../errors/errors';
 import type { BusToIsolate, IsolateToBus, WatchKey } from '../messages/bus';
-import {
-  createWatches,
-  LEAVE_GRACE_MS,
-  MEMBER_DEADLINE_MS,
-  type WatchMember,
-  type WatchMemberHooks,
-} from './watches';
+import type { WatchMember, WatchMemberHooks } from './watch-topic';
+import { createWatches, LEAVE_GRACE_MS, MEMBER_DEADLINE_MS } from './watches';
 
 const INTERVAL = 50;
 const OK: CallResult = { ok: true, value: undefined };

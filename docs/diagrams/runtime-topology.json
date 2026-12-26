@@ -292,11 +292,11 @@
           "anchor_offset": 1
         },
         {
-          "path": "packages/bus/src/broker/broker.ts",
-          "line": 1316,
-          "end_line": 1340,
+          "path": "packages/bus/src/broker/check.ts",
+          "line": 10,
+          "end_line": 34,
           "label": "persistent values must encode",
-          "anchor": "#check(name: string, r: Validated | undefined, persistent = false): CallResult {"
+          "anchor": "export function check("
         }
       ]
     },
@@ -309,23 +309,30 @@
       "size": [155, 66],
       "sources": [
         {
-          "path": "packages/bus/src/broker/broker.ts",
-          "line": 1122,
-          "end_line": 1178,
+          "path": "packages/bus/src/broker/publishing.ts",
+          "line": 172,
+          "end_line": 228,
           "label": "publish gates",
-          "anchor": "#publish("
+          "anchor": "publish("
         },
         {
-          "path": "packages/bus/src/broker/broker.ts",
-          "line": 1210,
-          "end_line": 1249,
-          "label": "dedup, check, append, fan out",
+          "path": "packages/bus/src/broker/publishing.ts",
+          "line": 260,
+          "end_line": 299,
+          "label": "dedup, check, append",
           "anchor": "#finish(name: string, topic: Topic, p: Pending): void {"
         },
         {
+          "path": "packages/bus/src/broker/broker.ts",
+          "line": 539,
+          "end_line": 545,
+          "label": "fan out",
+          "anchor": "#appended(name: string, rec: NewRecord, offset: number, bytes: number): void {"
+        },
+        {
           "path": "packages/bus/src/server/server.ts",
-          "line": 498,
-          "end_line": 505,
+          "line": 98,
+          "end_line": 105,
           "label": "the bus worker's beat",
           "anchor": "const startBeat = (everyMs: number): void => {"
         }
@@ -341,8 +348,8 @@
       "sources": [
         {
           "path": "packages/bus/src/server/server.ts",
-          "line": 587,
-          "end_line": 601,
+          "line": 141,
+          "end_line": 155,
           "label": "OPFS or the memory fallback",
           "anchor": "const persistent = p.topics.some((t) => t.durability === 'persistent');"
         },

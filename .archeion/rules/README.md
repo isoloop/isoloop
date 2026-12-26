@@ -681,7 +681,7 @@ History:
 
 ### `bus.grants-enforced`
 
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/broker.ts`, `packages/bus/src/broker/publishing.ts`, `packages/bus/src/broker/delivery.ts`
 - **Related:** `bus.direct-ports`
 - **Why:** The isolate is the code being contained, so the check has to sit on the other side of the port.
 
@@ -1124,7 +1124,7 @@ History:
 
 ### `bus.group-commit-seq`
 
-- **Code:** `packages/bus/src/broker/broker.ts`, `packages/protocol/src/topics/commits.ts`
+- **Code:** `packages/bus/src/broker/delivery.ts`, `packages/protocol/src/topics/commits.ts`
 - **Related:** `bus.combined-commits`, `bus.partial-delivery`, `bus.group-resume`
 - **Why:** A cumulative commit could cover a record redelivered to a member before its handler ran, and if the member then stopped, nobody got the record again (#211).
 
@@ -1136,7 +1136,7 @@ History:
 
 ### `bus.group-resume`
 
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/delivery.ts`
 - **Related:** `bus.group-commit-seq`
 - **Why:** An emptied group rejoining with `from: 'earliest'` replayed the whole topic: the File processor handled 117 files twice.
 
@@ -1183,7 +1183,7 @@ History:
 
 ### `bus.partial-delivery`
 
-- **Code:** `packages/bus/src/broker/broker.ts`, `packages/protocol/src/topics/commits.ts`
+- **Code:** `packages/bus/src/broker/delivery.ts`, `packages/protocol/src/topics/commits.ts`
 - **Related:** `bus.group-commit-seq`, `bus.no-attempt-limit`
 - **Why:** A batch went back to the group whole, so a file that crashed its processor came back to the next one, and two processors crashed in turn until the kernel gave up on both, losing about 480 files a run.
 
@@ -1367,7 +1367,7 @@ History:
 
 ### `dur.evict-replay`
 
-- **Code:** `packages/bus/src/storage/opfs.ts`
+- **Code:** `packages/bus/src/storage/opfs.ts`, `packages/bus/src/storage/segments.ts`
 - **Related:** `dur.per-topic`
 - **Why:** A durable log shouldn't be capped by the bus worker's memory.
 
@@ -1404,7 +1404,7 @@ History:
 ### `dur.codec-types`
 
 - **Errors and events:** `not_encodable`
-- **Code:** `packages/codec/src/codec/format.ts`, `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/codec/src/codec/format.ts`, `packages/bus/src/broker/check.ts`
 - **Related:** `dur.codec`
 - **Why:** The codec's type list settled: the other structured-clone types are in, and cycles fail.
 
@@ -1436,7 +1436,7 @@ History:
 
 ### `dur.resume-committed`
 
-- **Code:** `packages/runtime/src/bus/bus-client.ts`, `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/runtime/src/bus/bus-client.ts`, `packages/bus/src/broker/delivery.ts`
 - **Related:** `dur.reattach`
 - **Why:** A reattached `from: 'earliest'` subscription first replayed the whole log; the committed offset wins.
 
@@ -1449,7 +1449,7 @@ History:
 
 ### `dur.memory-reset`
 
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/delivery.ts`
 - **Related:** `dur.reattach`, `dur.on-reset-restart`
 - **Why:** The old log is gone, and a reset is cheaper than restarting every isolate.
 
@@ -1487,7 +1487,7 @@ History:
 
 ### `dur.dedupe`
 
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/publishing.ts`, `packages/bus/src/broker/requests.ts`
 - **Related:** `dur.publish-buffer`
 - **Why:** The old bus may have flushed a record before it crashed, so a re-send isn't written twice. The rule said a re-sent request is answered with the original offset; it's answered with the reply to the original record, as the ADR says.
 
@@ -1500,7 +1500,7 @@ History:
 
 ### `dur.request-redelivered`
 
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/requests.ts`
 - **Related:** `bus.old-connection-replies`, `dur.dedupe`
 - **Why:** A responder that reattached first got the request again, but its answer was refused until the requester re-sent it, so the requester waited out its timeout (#663).
 
@@ -1576,7 +1576,7 @@ History:
 ### `dur.quota`
 
 - **Errors and events:** `bus:quota`, `quota_exceeded`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/bus/src/broker/publishing.ts`
 - **Why:** OPFS quota and eviction apply to the origin, so the app needs to hear before writes fail.
 
 History:
@@ -1587,7 +1587,7 @@ History:
 
 ### `dur.flush-on-freeze`
 
-- **Code:** `packages/host/src/bus/controller.ts`, `packages/bus/src/server/server.ts`
+- **Code:** `packages/host/src/bus/controller.ts`, `packages/bus/src/server/control.ts`
 - **Related:** `dur.survives-reload`
 - **Why:** A frozen or closing tab may never run again, so nothing waits for the next group commit.
 
@@ -1700,7 +1700,7 @@ History:
 ### `con.reply-schema`
 
 - **Errors and events:** `not_requestable`
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/publishing.ts`
 - **Related:** `con.reply-validated`
 - **Why:** Half of every request and reply pair would otherwise have no contract.
 
@@ -1713,7 +1713,7 @@ History:
 ### `con.contracts-module`
 
 - **Change it:** `KernelConfig.contracts`
-- **Code:** `packages/bus/src/contracts/topic.ts`, `packages/bus/src/server/server.ts`
+- **Code:** `packages/bus/src/contracts/topic.ts`, `packages/bus/src/server/load-contracts.ts`
 - **Related:** `con.boot-check`, `con.no-hot-swap`
 - **Why:** A schema is code, so the bus worker has to load the schemas itself; one module keeps host, isolates and bus on one source.
 
@@ -1726,7 +1726,7 @@ History:
 ### `con.boot-check`
 
 - **Errors and events:** `contracts_mismatch`
-- **Code:** `packages/bus/src/server/server.ts`
+- **Code:** `packages/bus/src/server/load-contracts.ts`
 - **Related:** `con.contracts-module`, `con.load-failures-fatal`
 - **Why:** A host bundled against one contracts version and a URL serving another should fail at start, not at the first publish.
 
@@ -1738,7 +1738,7 @@ History:
 ### `con.system-topics`
 
 - **Errors and events:** `reserved_topic`
-- **Code:** `packages/bus/src/contracts/topic.ts`, `packages/bus/src/server/server.ts`
+- **Code:** `packages/bus/src/contracts/topic.ts`, `packages/bus/src/server/load-contracts.ts`
 - **Why:** System topics such as `isoloop.route.v1` are defined in `@isoloop/protocol`, so an app can't redefine them.
 
 History:
@@ -1762,7 +1762,7 @@ History:
 ### `con.publish-buffer-at-boot`
 
 - **Errors and events:** `bus_unavailable`
-- **Code:** `packages/bus/src/server/server.ts`
+- **Code:** `packages/bus/src/server/held-port.ts`, `packages/bus/src/server/early.ts`
 - **Why:** The buffer is per port in the bus worker, apart from the isolate-side buffer used across a bus restart.
 
 History:
@@ -1784,7 +1784,7 @@ History:
 ### `con.broker-validates`
 
 - **Errors and events:** `invalid`
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/check.ts`, `packages/bus/src/broker/publishing.ts`
 - **Related:** `con.no-isolate-validation`, `con.validate-on-publish-only`
 - **Why:** The broker is the one authoritative place, and isolate bundles stay free of a schema library.
 
@@ -1795,7 +1795,7 @@ History:
 
 ### `con.stores-output`
 
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/publishing.ts`
 - **Related:** `con.clone-check-dev`
 - **Why:** Storing the input would mean defaults and coercion never apply and subscribers see raw data.
 
@@ -1808,7 +1808,7 @@ History:
 
 - **Change it:** `KernelConfig.dev`
 - **Errors and events:** `not_encodable`
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/check.ts`
 - **Related:** `con.stores-output`, `con.test-contracts`
 - **Why:** The check follows the kernel's `dev` flag rather than the build.
 
@@ -1831,7 +1831,7 @@ History:
 
 ### `con.async-order`
 
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/publishing.ts`
 - **Why:** A slow validation must never reorder records.
 
 History:
@@ -1872,7 +1872,7 @@ History:
 ### `con.reply-validated`
 
 - **Errors and events:** `invalid`, `reply_invalid`
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/requests.ts`
 - **Related:** `con.reply-schema`, `con.who-replies`
 - **Why:** Replies need a contract as much as requests. Only the reply that settles the request is checked: later and refused ones are rejected first.
 
@@ -1887,7 +1887,7 @@ History:
 ### `con.who-replies`
 
 - **Errors and events:** `already_replied`
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/requests.ts`
 - **Related:** `con.reply-validated`, `bus.respond-every-handler-runs`
 - **Why:** Responders can't be impersonated, and a request settles once: an invalid first reply settles it too, so the caller gets `reply_invalid` at once (#676).
 
@@ -1911,7 +1911,7 @@ History:
 
 ### `con.seed`
 
-- **Code:** `packages/bus/src/broker/seed.ts`, `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/seed.ts`, `packages/bus/src/broker/seeding.ts`
 - **Related:** `con.seed-exactly-once`, `con.seed-map-sync`, `con.seed-rejects`, `con.seed-follow`, `con.major-in-name`
 - **Why:** History comes before new records. A subscriber that waited from `latest` gets the publishes that waited with it. The decision didn't say where it starts, and it started after them (#767).
 
@@ -1986,7 +1986,7 @@ History:
 ### `con.drop-topic`
 
 - **Errors and events:** `seed_pending`
-- **Code:** `packages/bus/src/broker/broker.ts`, `packages/host/src/bus/controller.ts`
+- **Code:** `packages/bus/src/broker/seeding.ts`, `packages/host/src/bus/controller.ts`
 - **Related:** `con.orphaned-topics`, `con.seed-rejects`
 - **Why:** Losing data a pending seed still needs is always deliberate.
 
@@ -2195,7 +2195,7 @@ History:
 ### `route.reserved-namespace`
 
 - **Errors and events:** `forbidden`
-- **Code:** `packages/bus/src/server/server.ts`, `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/bus/src/server/control.ts`, `packages/host/src/kernel/kernel.ts`
 - **Why:** The route topic must come from the kernel alone, or an isolate could fake a navigation.
 
 History:
@@ -2377,7 +2377,7 @@ History:
 
 ### `dom.dom-subset`
 
-- **Code:** `packages/dom/src/worker/dom.ts`
+- **Code:** `packages/dom/src/worker/dom.ts`, `packages/dom/src/worker/document.ts`, `packages/dom/src/worker/elements.ts`, `packages/dom/src/worker/event-target.ts`, `packages/dom/src/worker/style.ts`
 - **Related:** `dom.grows-on-evidence`, `dom.subset-additions`, `dom.not-supported-throws`
 - **Why:** It covers exactly what the Preact and React adapters call.
 
@@ -2541,7 +2541,7 @@ History:
 
 ### `dom.subset-additions`
 
-- **Code:** `packages/dom/src/worker/dom.ts`
+- **Code:** `packages/dom/src/worker/dom.ts`, `packages/dom/src/worker/document.ts`, `packages/dom/src/worker/elements.ts`, `packages/dom/src/worker/handlers.ts`, `packages/dom/src/worker/style.ts`
 - **Related:** `dom.dom-subset`, `dom.tolerated-missing`
 - **Why:** The DOM usage logs and smoke tests per framework major in M3a showed Preact and React call them.
 
@@ -2574,7 +2574,7 @@ History:
 ### `dom.not-supported-throws`
 
 - **Errors and events:** `NotSupportedError`
-- **Code:** `packages/dom/src/worker/dom.ts`
+- **Code:** `packages/dom/src/worker/handlers.ts`
 - **Related:** `dom.dom-subset`
 - **Why:** Layout reads stay out for the new adapters too, with no fake values, and the limits page lists them.
 
@@ -2865,7 +2865,7 @@ History:
 
 ### `pool.one-document`
 
-- **Code:** `packages/dom/src/worker/dom.ts`
+- **Code:** `packages/dom/src/worker/recorder.ts`
 - **Related:** `pool.records-per-member`, `pool.shared-dom`
 - **Why:** Frameworks and libraries see one global document, as on a page with several widgets, with no rebinding and no build step.
 
@@ -2877,7 +2877,7 @@ History:
 
 ### `pool.records-per-member`
 
-- **Code:** `packages/dom/src/worker/dom.ts`
+- **Code:** `packages/dom/src/worker/dom.ts`, `packages/dom/src/worker/recorder.ts`
 - **Related:** `pool.no-cross-member-move`, `pool.host-applier`
 - **Why:** Each surface must get only its own member's records.
 
@@ -2901,7 +2901,7 @@ History:
 
 ### `pool.host-applier`
 
-- **Code:** `packages/dom/src/worker/dom.ts`, `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/dom/src/worker/dom.ts`, `packages/dom/src/worker/recorder.ts`, `packages/host/src/kernel/kernel.ts`
 - **Related:** `pool.records-per-member`
 - **Why:** Written down as M2d built it, with the same effect.
 
@@ -2914,7 +2914,7 @@ History:
 
 ### `pool.events-per-member`
 
-- **Code:** `packages/dom/src/worker/dom.ts`, `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/dom/src/worker/recorder.ts`, `packages/host/src/kernel/kernel.ts`
 - **Why:** Events behave as on a page with several widgets.
 
 History:
@@ -2947,7 +2947,7 @@ History:
 
 ### `pool.stop-member`
 
-- **Code:** `packages/dom/src/worker/dom.ts`, `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/dom/src/worker/dom.ts`, `packages/dom/src/worker/recorder.ts`, `packages/host/src/kernel/kernel.ts`
 - **Related:** `pool.stopped-callbacks`
 - **Why:** A member can stop without restarting its neighbours.
 
@@ -3087,7 +3087,7 @@ History:
 
 ### `bal.own-pools`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/pools.ts`, `packages/balancer/src/balancer/balancer.ts`
 - **Related:** `bal.opt-in`, `bal.reserved-prefix`
 - **Why:** Apps keep full control of the isolates they place themselves.
 
@@ -3112,7 +3112,7 @@ History:
 
 ### `bal.hold`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/members.ts`, `packages/balancer/src/balancer/balancer.ts`
 - **Related:** `bal.move-is-restart`
 - **Why:** An editor drawer must not lose the widget it's editing to a move.
 
@@ -3125,7 +3125,7 @@ History:
 ### `bal.measure-loads`
 
 - **Change it:** `loads` option
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/moves.ts`, `packages/balancer/src/balancer/others.ts`, `packages/balancer/src/balancer/balancer.ts`
 - **Related:** `bal.unmeasured-quarantine`
 - **Why:** Measured loads survive a reload without the balancer owning a topic.
 
@@ -3193,7 +3193,7 @@ History:
 
 ### `bal.unexplained-lag`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/bisect.ts`, `packages/balancer/src/balancer/spikes.ts`, `packages/balancer/src/balancer/relief.ts`
 - **Related:** `bal.bisect`, `bal.reported-busy`
 - **Why:** The app can report busy time the wrapping misses, so the balancer bisects only when neither figure explains the lag.
 
@@ -3218,7 +3218,7 @@ History:
 
 ### `bal.decision-cadence`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/spikes.ts`, `packages/balancer/src/balancer/balancer.ts`
 - **Related:** `bal.beat-event`
 - **Why:** The window is fed by the beat event instead of polling.
 
@@ -3232,7 +3232,7 @@ History:
 ### `bal.second-spike`
 
 - **Change it:** `spike.lagMs`
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/spikes.ts`, `packages/balancer/src/balancer/balancer.ts`
 - **Related:** `bal.crash-quarantine`, `bal.alone-spike`
 - **Why:** A one-off block is over before the balancer sees it, and in the File processor most quarantines protected no one.
 
@@ -3246,7 +3246,7 @@ History:
 ### `bal.sustained`
 
 - **Change it:** `sustained.lagMs`
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/relief.ts`
 - **Related:** `bal.full`, `bal.predicted-load`
 - **Why:** A steady heavy member slows its neighbours without any single long task.
 
@@ -3258,7 +3258,7 @@ History:
 
 ### `bal.full`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/relief.ts`
 - **Related:** `bal.sustained`, `bal.predicted-load`
 - **Why:** Heavy tasks that yield often keep the lag low while a pool at 88 % starves its members.
 
@@ -3270,7 +3270,7 @@ History:
 
 ### `bal.backlog-trigger`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/backlog.ts`
 - **Related:** `bal.behind-event`, `bal.reported-busy`
 - **Why:** Single-window rises kept moving processors through five minutes of calm.
 
@@ -3284,7 +3284,7 @@ History:
 
 ### `bal.behind-event`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/moves.ts`, `packages/balancer/src/balancer/backlog.ts`
 - **Related:** `bal.backlog-trigger`
 - **Why:** The app can see a backlog the balancer can't fix.
 
@@ -3296,7 +3296,7 @@ History:
 
 ### `bal.reported-busy`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/pools.ts`, `packages/balancer/src/balancer/report.ts`
 - **Related:** `bal.shared-split`, `bal.unexplained-lag`
 - **Why:** Work that resumes after `await` measured 0 to 8 % of a core while its pool fell behind, and counting promise continuations needs `AsyncContext`.
 
@@ -3308,7 +3308,7 @@ History:
 
 ### `bal.crash-quarantine`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/moves.ts`, `packages/balancer/src/balancer/balancer.ts`
 - **Related:** `bal.second-spike`, `bal.bisect`
 - **Why:** The member that crashed is the known culprit.
 
@@ -3332,7 +3332,7 @@ History:
 
 ### `bal.bisect`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/bisect.ts`, `packages/balancer/src/balancer/balancer.ts`
 - **Related:** `bal.unexplained-lag`, `bal.no-quarantine-all-killed`
 - **Why:** Bisects at the cap kept adding suspects to one quarantine pool, where a poison file got the worker killed until the kernel gave up on every member.
 
@@ -3346,7 +3346,7 @@ History:
 
 ### `bal.alone-spike`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/pools.ts`, `packages/balancer/src/balancer/spikes.ts`
 - **Related:** `bal.second-spike`
 - **Why:** Moving it can't spare anyone.
 
@@ -3359,7 +3359,7 @@ History:
 ### `bal.predicted-load`
 
 - **Change it:** `headroom.loadPct`
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/pools.ts`, `packages/balancer/src/balancer/relief.ts`, `packages/balancer/src/balancer/balancer.ts`
 - **Related:** `bal.full`, `bal.cap`
 - **Why:** Placement stops adding at 60 % and moving starts at 80 %; the gap keeps pools from flapping.
 
@@ -3371,7 +3371,7 @@ History:
 
 ### `bal.unmeasured-quarantine`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/release.ts`, `packages/balancer/src/balancer/balancer.ts`
 - **Related:** `bal.measure-loads`, `bal.move-budget`
 - **Why:** A new widget's weight is unknown until it runs, and the quarantine never slows a healthy pool.
 
@@ -3384,7 +3384,7 @@ History:
 ### `bal.cap`
 
 - **Change it:** `maxWorkers`
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/settings.ts`, `packages/balancer/src/balancer/pools.ts`
 - **Related:** `bal.cap-claimed`, `bal.predicted-load`
 - **Why:** A page with about 13 workers left the balancer at its cap from the start, so a steady heavy widget was never separated.
 
@@ -3397,7 +3397,7 @@ History:
 
 ### `bal.cap-claimed`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/pools.ts`
 - **Related:** `bal.cap`
 - **Why:** Two moves in one decision each took the worker a fold had freed, one past the cap.
 
@@ -3419,7 +3419,7 @@ History:
 
 ### `bal.quarantine-split`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/relief.ts`
 - **Related:** `bal.backlog-outranks`, `bal.cap`
 - **Why:** Suspects can slow each other there but never a healthy pool, and the number of quarantine workers stays bounded.
 
@@ -3431,7 +3431,7 @@ History:
 
 ### `bal.backlog-outranks`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/backlog.ts`, `packages/balancer/src/balancer/pools.ts`
 - **Related:** `bal.quarantine-split`, `bal.backlog-trigger`
 - **Why:** The two pools can hold the halves of a bisect with no offenders, and an offenders-only fold left the second its worker.
 
@@ -3445,7 +3445,7 @@ History:
 
 ### `bal.leave-quarantine`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/release.ts`
 - **Related:** `bal.repeat-offenders`
 - **Why:** The load bar kept steady heavy members in the quarantine for good.
 
@@ -3459,7 +3459,7 @@ History:
 ### `bal.repeat-offenders`
 
 - **Change it:** `quarantine.steadyMs`, `quarantine.maxReturns`
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/moves.ts`, `packages/balancer/src/balancer/release.ts`
 - **Related:** `bal.leave-quarantine`
 - **Why:** After 60 s of faults and 60 s of calm, most processors were still waiting out doubled windows.
 
@@ -3473,7 +3473,7 @@ History:
 
 ### `bal.move-is-restart`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/moves.ts`
 - **Related:** `bal.cooldown`, `bal.arrived`
 - **Why:** There's no new kernel primitive; a make-before-break move is in would-like.
 
@@ -3485,7 +3485,7 @@ History:
 
 ### `bal.cooldown`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/pools.ts`, `packages/balancer/src/balancer/relief.ts`
 - **Related:** `bal.move-budget`
 - **Why:** The signals are noisy, and the cooldown bounds how often the balancer acts.
 
@@ -3497,7 +3497,7 @@ History:
 
 ### `bal.moves-that-help`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/relief.ts`
 - **Related:** `bal.move-budget`
 - **Why:** Moves that didn't help repeated work and kept files waiting: p95 latency was 16 to 18 s.
 
@@ -3509,7 +3509,7 @@ History:
 
 ### `bal.move-budget`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/moves.ts`
 - **Related:** `bal.moves-that-help`, `bal.cooldown`
 - **Why:** A processor's boot exit used up its budget, keeping it in the quarantine for about 250 s.
 
@@ -3523,7 +3523,7 @@ History:
 
 ### `bal.arrived`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/moves.ts`, `packages/balancer/src/balancer/spikes.ts`
 - **Related:** `bal.move-is-restart`
 - **Why:** The `move` event fires before the cost is known.
 
@@ -3536,7 +3536,7 @@ History:
 ### `bal.pack`
 
 - **Change it:** `pack.enabled`
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/packing.ts`, `packages/balancer/src/balancer/balancer.ts`
 - **Related:** `bal.predicted-load`, `bal.move-budget`
 - **Why:** Two pools of four processors at about 16 % each never packed, since neither had a member alone.
 
@@ -3777,7 +3777,7 @@ History:
 
 ### `agent.request-timeout-default`
 
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/connection.ts`, `packages/bus/src/broker/broker.ts`
 - **Why:** The host's call mirrors `bus.request`.
 
 History:
@@ -3813,7 +3813,7 @@ History:
 
 ### `agent.restart-wait`
 
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/delivery.ts`
 - **Related:** `agent.agent-timeout`, `agent.no-responder`, `bus.offsets-kept`, `bus.group-resume`
 - **Why:** A crashed responder answers after its restart instead of failing the call. The request is replayed from the log, so it reaches only a subscription that starts at or before it, and `latest` starts at the head.
 
@@ -3826,7 +3826,7 @@ History:
 ### `agent.dropped`
 
 - **Errors and events:** `dropped`
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/requests.ts`
 - **Related:** `agent.request-errors`
 - **Why:** Each such caller waited out its whole timeout; #288 measured 100 of 1,000 burst calls answered on a topic keeping 100 records.
 
@@ -4440,7 +4440,7 @@ History:
 
 ### `watch.bus-watch`
 
-- **Code:** `packages/runtime/src/bus/bus-client.ts`, `packages/protocol/src/topics/watches.ts`
+- **Code:** `packages/runtime/src/bus/bus-client.ts`, `packages/protocol/src/topics/watches.ts`, `packages/protocol/src/topics/watch-topic.ts`
 - **Related:** `watch.current-value`, `watch.kernel-watch`, `watch.many-watches`
 - **Why:** A watcher starts from a snapshot, never joins a consumer group and has nothing to commit.
 
@@ -4499,7 +4499,7 @@ History:
 
 ### `watch.many-watches`
 
-- **Code:** `packages/protocol/src/topics/watches.ts`, `packages/runtime/src/bus/bus-client.ts`, `packages/runtime/src/bus/hub.ts`
+- **Code:** `packages/protocol/src/topics/watches.ts`, `packages/protocol/src/topics/watch-topic.ts`, `packages/runtime/src/bus/bus-client.ts`, `packages/runtime/src/bus/hub.ts`
 - **Related:** `watch.use-watch-shared`, `watch.host-shares`, `watch.pool-hub`
 - **Why:** Per the 2026-12-07 decision, a pool's members watch through their worker's hub, so N members on one topic cost one bus watch and one view, not N (points 11 and 35).
 
@@ -4659,7 +4659,7 @@ History:
 
 ### `watch.settled`
 
-- **Code:** `packages/protocol/src/topics/watches.ts`, `packages/react/src/hooks/watch.ts`, `packages/react/src/hooks/shared-topic.ts`, `packages/preact/src/hooks/shared-topic.ts`, `packages/runtime/src/bus/hub.ts`
+- **Code:** `packages/protocol/src/topics/watches.ts`, `packages/protocol/src/topics/watch-topic.ts`, `packages/react/src/hooks/watch.ts`, `packages/react/src/hooks/shared-topic.ts`, `packages/preact/src/hooks/shared-topic.ts`, `packages/runtime/src/bus/hub.ts`
 - **Related:** `watch.burst-rule`, `watch.pool-deadline`
 - **Why:** Per the 2026-12-07 decision, a pool's members share one watch through their worker's hub, and a visual member on a hidden page gets no frames, so without a deadline it would stall the others (points 21 and 39). The deadline is a timer in the pool's worker, so it ends a wait and can't interrupt an `onView` that is running.
 
@@ -4737,7 +4737,7 @@ History:
 
 ### `watch.metrics-rows`
 
-- **Code:** `packages/bus/src/server/server.ts`, `packages/bus/src/broker/watch.ts`, `packages/devtools/src/views/bus-view.tsx`, `packages/devtools/src/views/format.ts`
+- **Code:** `packages/bus/src/server/metrics.ts`, `packages/bus/src/broker/watch.ts`, `packages/devtools/src/views/bus-view.tsx`, `packages/devtools/src/views/format.ts`
 - **Related:** `watch.host-shares`, `watch.pool-metrics`
 - **Why:** Per the 2026-12-07 decision, a pool's hub is one watch for `records` and `values`, so the ratio shows what reached the worker, and the member watches need a figure of their own (point 48).
 
@@ -4815,7 +4815,7 @@ History:
 
 ### `watch.pool-join-token`
 
-- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/bus/controller.ts`, `packages/runtime/src/bus/hub.ts`
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/hub-joins.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/bus/controller.ts`, `packages/runtime/src/bus/hub.ts`
 - **Related:** `watch.pool-hub`, `watch.pool-member-grant`
 - **Why:** A pool hub adds `join` and `leave` to the bus port, and a member's `attach` gains its pool and a token.
 
@@ -4829,7 +4829,7 @@ History:
 
 ### `watch.pool-member-grant`
 
-- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/hub-joins.ts`
 - **Related:** `watch.subscribe-grant`, `watch.pool-join-token`
 - **Why:** It keeps `forbidden` and the per-member counts working as in an own worker; members already share a realm, so it adds no containment.
 
@@ -4840,7 +4840,7 @@ History:
 
 ### `watch.pool-join-leave`
 
-- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`, `packages/protocol/src/topics/watches.ts`, `packages/runtime/src/bus/hub.ts`, `packages/runtime/src/bootstrap.ts`
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/hub-joins.ts`, `packages/protocol/src/topics/watches.ts`, `packages/protocol/src/topics/watch-topic.ts`, `packages/runtime/src/bus/hub.ts`, `packages/runtime/src/bootstrap.ts`
 - **Related:** `watch.pool-hub`, `watch.reattach-have`
 - **Why:** Balancer moves and quick restarts shouldn't make the hub drop and watch the same keys again, and no views should flow to a hub with no member granted.
 
@@ -4853,7 +4853,7 @@ History:
 
 ### `watch.pool-deadline`
 
-- **Code:** `packages/protocol/src/topics/watches.ts`, `packages/runtime/src/bus/hub.ts`
+- **Code:** `packages/protocol/src/topics/watches.ts`, `packages/protocol/src/topics/watch-topic.ts`, `packages/runtime/src/bus/hub.ts`
 - **Related:** `watch.settled`, `watch.pool-hub`, `watch.burst-after-seen`
 - **Why:** A visual member on a hidden page gets no frames, so without a deadline it would stall the headless members on the same topic. The deadline is a timer in the pool's worker, so it ends a wait and can't interrupt an `onView` that is running.
 
@@ -4900,7 +4900,7 @@ History:
 
 ### `watch.pool-member-suspend`
 
-- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`, `packages/host/src/kernel/loader.ts`, `packages/runtime/src/bootstrap.ts`
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/hub-joins.ts`, `packages/host/src/kernel/loader.ts`, `packages/runtime/src/bootstrap.ts`
 - **Related:** `watch.wake-from-scratch`, `watch.keyed-wake`
 - **Why:** On suspend each member is detached before the pool's worker ends, so the hub can't carry what its members watched.
 
@@ -4969,7 +4969,7 @@ History:
 
 ### `watch.pool-metrics`
 
-- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/stats.ts`
 - **Related:** `watch.metrics-rows`, `watch.snapshot-map-kept`
 - **Why:** Counting records per member against values per hub would skew the ratio.
 
@@ -5711,6 +5711,10 @@ Tools, source layout, checks and the repo's own process. Prefix `tool`.
 | `tool.bundle-budgets` | `bench/bundle-size` budgets each library entry's import-time code, seven app bundles and the four scripts, bundled with Vite's own `build()`. Each budget is its size at acceptance plus 5%, rounded up to the next 0.5 KB; a PR that crosses one raises it and says why. | `+5%`, `0.5 KB steps` | active, repo | in force since [#363](https://github.com/isoloop/isoloop/issues/363) |
 | `tool.layout-lint` | oxlint fails `export *` barrels, import cycles and file names that aren't kebab-case, through `oxc/no-barrel-file`, `import/no-cycle` and `unicorn/filename-case`. |  | active, repo | in force since [#349](https://github.com/isoloop/isoloop/issues/349) |
 | `tool.layout-test` | The layout test in `scripts/layout/`, run by `pnpm test`, checks the file tree: entries at the top, `index.ts` only as an entry, areas one level deep, fixtures and `test/` in their places, no relative escapes, every test in a Vitest project and every `./src/` `sideEffects` path existing. |  | active, repo | in force since [#349](https://github.com/isoloop/isoloop/issues/349) |
+| `tool.size-limits` | oxlint fails a file over 500 code lines (800 for tests, benches and fixtures), a function over 200, a complexity over 20 and blocks nested deeper than 4. Blank and comment-only lines don't count. Tests and the two shared suites have no function limit, and `docs/investigations/` has none of the four. | `500 lines`, `800 lines in tests`, `200 lines per function`, `complexity 20`, `depth 4` | active, repo | in force since [#791](https://github.com/isoloop/isoloop/issues/791) |
+| `tool.size-ceilings` | Code already over a limit is listed in `scripts/limits/baseline.json` with its figures. CI fails when one passes its ceiling (5% more lines, 2 more complexity, no more depth), when something unlisted is over a limit, when a figure has fallen by 5% or to the limit and wasn't recorded again, and when a recorded figure isn't over its limit. `pnpm limits --record` writes the figures; a figure lowered by hand within its room isn't caught by CI. | `+5% lines`, `+2 complexity` | active, repo | in force since [#791](https://github.com/isoloop/isoloop/issues/791) |
+| `tool.size-growth` | A PR that raises a package's recorded total over a limit, or its largest figure, needs the maintainer's `limits-raised` label, as does a change to the check itself. The label counts only in the event that adds it. A clean sync of `main` into a milestone branch isn't compared, nor is a resolved one in the event that adds `sync-resolved`. |  | active, repo | in force since [#791](https://github.com/isoloop/isoloop/issues/791) |
+| `tool.size-no-disables` | No comment turns off `max-lines`, `max-lines-per-function`, `complexity` or `max-depth`, or every rule at once. CI fails on one. |  | active, repo | in force since [#791](https://github.com/isoloop/isoloop/issues/791) |
 | `tool.dom-imports` | `runtime` may import only `@isoloop/dom/worker`, `host` only `@isoloop/dom/host` and only in `render/isoloop-dom.ts`, `protocol`, `bus` and `codec` never import `dom`, and `dom` imports no other `@isoloop/*` package. |  | active, repo | in force since [#29](https://github.com/isoloop/isoloop/issues/29) |
 | `tool.dom-halves` | `dom`'s four source folders (`shared`, `worker`, `host`, `testing`) are each type-checked with their own tsconfig and `lib`. `worker` and `host` import `shared` but not each other. |  | active, repo | in force since [#29](https://github.com/isoloop/isoloop/issues/29) |
 | `tool.rules-keyword-review` | The maintainer reviews the keywords on each concept's rules, one concept per PR. |  | decided, repo |  |
@@ -5742,7 +5746,7 @@ Tools, source layout, checks and the repo's own process. Prefix `tool`.
 | `tool.release-round-clean` | A release round is clean when it ran on one head commit, every check is green, and the steward's only open item is "Needs the maintainer". Any fix reruns the whole round; one rerun of a known flaky test with an open issue is allowed. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
 | `tool.milestone-landing` | A milestone lands on `main` as a merge commit, at the head commit its release round passed, and publishes nothing. Every other PR into `main` is squash-merged. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
 | `tool.milestone-branch-deletion` | A milestone branch is deleted after its landing, through the admin bypass of the `milestone/* deletion` ruleset, once no PR targets it and no preview of it waits for its finish. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
-| `tool.delivery-exempt-0-3` | `0.3` work started before the delivery workflow (M8 Watchers W2 and M9 Large-file editor) finishes PR by PR on `main`. M14 Big-file split is the first milestone on the workflow. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
+| `tool.delivery-exempt-0-3` | `0.3` work started before the delivery workflow (M8 Watchers W2 and M9 Large-file editor) finishes PR by PR on `main`. M14 Big-file split is one branch and one PR into `main`, landing as a merge commit. M11 Pure kernel core is the first milestone on the workflow. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
 
 ### `tool.rules-lines`
 
@@ -6339,6 +6343,54 @@ History:
 - 2026-11-21 · decided · [ADR 0021 · 8. Enforcement](../../docs/adr/0021-source-layout-and-entry-points.md#8-enforcement) · There's no custom lint rule, since oxlint's JS plugins are alpha, so a test checks the tree.
 - 2026-11-21 · built · [#349](https://github.com/isoloop/isoloop/issues/349) · The layout checks.
 
+### `tool.size-limits`
+
+- **Code:** `scripts/limits/limits.ts`, `.oxlintrc.json`
+- **Related:** `tool.lint-errors-only`, `tool.size-ceilings`
+- **Why:** The maintainer accepted ADR 0032 the day it was proposed.
+
+History:
+
+- 2026-12-26 · proposed · [ADR 0032 · 1. Four limits, as lint errors](../../docs/adr/0032-size-and-complexity-limits.md#1-four-limits-as-lint-errors) · Two files grew past 2,000 lines a feature at a time, and nothing said when a split was due.
+- 2026-12-26 · decided · [ADR 0032 · 1. Four limits, as lint errors](../../docs/adr/0032-size-and-complexity-limits.md#1-four-limits-as-lint-errors) · The maintainer accepted ADR 0032 the day it was proposed.
+- 2026-12-26 · built · [#791](https://github.com/isoloop/isoloop/issues/791) · In force from the ADR's PR: `.oxlintrc.json` has the four rules, and lint runs in CI.
+
+### `tool.size-ceilings`
+
+- **Code:** `scripts/limits/limits.ts`, `scripts/limits/baseline.json`, `.github/workflows/ci.yml`
+- **Related:** `tool.size-limits`, `tool.size-growth`
+- **Why:** The maintainer accepted ADR 0032 the day it was proposed.
+
+History:
+
+- 2026-12-26 · proposed · [ADR 0032 · 2. Code already over a limit is listed, with a ceiling](../../docs/adr/0032-size-and-complexity-limits.md#2-code-already-over-a-limit-is-listed-with-a-ceiling) · Fixes to listed code can't wait for its split, but it shouldn't keep growing.
+- 2026-12-26 · decided · [ADR 0032 · 2. Code already over a limit is listed, with a ceiling](../../docs/adr/0032-size-and-complexity-limits.md#2-code-already-over-a-limit-is-listed-with-a-ceiling) · The maintainer accepted ADR 0032 the day it was proposed.
+- 2026-12-26 · built · [#791](https://github.com/isoloop/isoloop/issues/791) · In force from the ADR's PR: `scripts/limits/limits.ts` checks the list in CI's `check` job.
+
+### `tool.size-growth`
+
+- **Code:** `scripts/limits/limits.ts`, `.github/workflows/limits.yml`
+- **Related:** `tool.size-ceilings`, `tool.milestone-sync`
+- **Why:** The maintainer accepted ADR 0032 the day it was proposed.
+
+History:
+
+- 2026-12-26 · proposed · [ADR 0032 · 3. Growth needs the maintainer](../../docs/adr/0032-size-and-complexity-limits.md#3-growth-needs-the-maintainer) · Totals let a split leave pieces that are still long, while any real growth reaches the maintainer.
+- 2026-12-26 · decided · [ADR 0032 · 3. Growth needs the maintainer](../../docs/adr/0032-size-and-complexity-limits.md#3-growth-needs-the-maintainer) · The maintainer accepted ADR 0032 the day it was proposed.
+- 2026-12-26 · built · [#791](https://github.com/isoloop/isoloop/issues/791) · In force from the ADR's PR: `limits.yml` compares the list with the base's on every pull request.
+
+### `tool.size-no-disables`
+
+- **Code:** `scripts/limits/limits.ts`
+- **Related:** `tool.size-ceilings`
+- **Why:** The maintainer accepted ADR 0032 the day it was proposed.
+
+History:
+
+- 2026-12-26 · proposed · [ADR 0032 · 4. No inline disables for these rules](../../docs/adr/0032-size-and-complexity-limits.md#4-no-inline-disables-for-these-rules) · A disable takes code out of the count; the list keeps its size in view.
+- 2026-12-26 · decided · [ADR 0032 · 4. No inline disables for these rules](../../docs/adr/0032-size-and-complexity-limits.md#4-no-inline-disables-for-these-rules) · The maintainer accepted ADR 0032 the day it was proposed.
+- 2026-12-26 · built · [#791](https://github.com/isoloop/isoloop/issues/791) · In force from the ADR's PR: `scripts/limits/limits.ts` fails on such a comment.
+
 ### `tool.dom-imports`
 
 - **Code:** `.oxlintrc.json`
@@ -6684,13 +6736,14 @@ History:
 ### `tool.delivery-exempt-0-3`
 
 - **Related:** `tool.delivery-scope`
-- **Why:** The maintainer accepted ADR 0029 the day it was proposed.
+- **Why:** The maintainer agreed to build M14 Big-file split as one PR reviewed whole, with nothing else in progress on `main`.
 
 History:
 
 - 2026-12-08 · proposed · [ADR 0029 · 11. Work already started](../../docs/adr/0029-delivery-workflow.md#11-work-already-started) · Moving running work onto a branch midway would cost more than finishing it as planned.
 - 2026-12-08 · decided · [ADR 0029 · 11. Work already started](../../docs/adr/0029-delivery-workflow.md#11-work-already-started) · The maintainer accepted ADR 0029 the day it was proposed.
 - 2026-12-09 · built · [#637](https://github.com/isoloop/isoloop/issues/637) · In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README.
+- 2026-12-26 · amended · [ADR 0029 · 11. Work already started](../../docs/adr/0029-delivery-workflow.md#11-work-already-started) · The maintainer agreed to build M14 Big-file split as one PR reviewed whole, with nothing else in progress on `main`. Before: M14 Big-file split is the first milestone on the workflow.
 
 ## Derived topics
 

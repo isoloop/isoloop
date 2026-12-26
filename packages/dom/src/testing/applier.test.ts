@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApplier, type SanitisePolicy } from '../host/applier';
 import type { DomBatch } from '../shared/records';
-import { createDom, WElement, WHTMLInputElement, type WNode } from '../worker/dom';
+import { WElement, type WNode } from '../worker/dom';
+import { WHTMLInputElement } from '../worker/elements';
+import { createDom } from '../worker/recorder';
 import { runBridgeConformance, type ConformanceEvent, type ConformanceHost } from './conformance';
 import { createIsoloopDomDriver } from './driver';
 

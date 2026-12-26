@@ -11,7 +11,8 @@
  */
 import type { CallResult } from '../errors/errors';
 import type { BusToIsolate, IsolateToBus } from '../messages/bus';
-import { createWatches, type WatchMember, type WatchMemberHooks, type Watches } from './watches';
+import type { WatchMember, WatchMemberHooks, Watches } from './watch-topic';
+import { createWatches } from './watches';
 
 /** The end of a bus port a watch connection writes to. @internal */
 export type WatchPort = { postMessage(msg: IsolateToBus): void };

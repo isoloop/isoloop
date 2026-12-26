@@ -215,7 +215,11 @@
     "statement": "`ctx.bus.watch(topic, onView, { keys? })` calls `onView(view, changed)` with the whole map and the keys added, updated or cleared, and returns `unwatch()`. It has no `from`, no group, no `onGap` and nothing to commit.",
     "status": "active",
     "experimental": true,
-    "code": ["packages/runtime/src/bus/bus-client.ts", "packages/protocol/src/topics/watches.ts"],
+    "code": [
+      "packages/runtime/src/bus/bus-client.ts",
+      "packages/protocol/src/topics/watches.ts",
+      "packages/protocol/src/topics/watch-topic.ts"
+    ],
     "keywords": ["keys", "commits"],
     "since": "0.2.0",
     "related": ["watch.current-value", "watch.kernel-watch", "watch.many-watches"],
@@ -372,6 +376,7 @@
     "experimental": true,
     "code": [
       "packages/protocol/src/topics/watches.ts",
+      "packages/protocol/src/topics/watch-topic.ts",
       "packages/runtime/src/bus/bus-client.ts",
       "packages/runtime/src/bus/hub.ts"
     ],
@@ -844,6 +849,7 @@
     "experimental": true,
     "code": [
       "packages/protocol/src/topics/watches.ts",
+      "packages/protocol/src/topics/watch-topic.ts",
       "packages/react/src/hooks/watch.ts",
       "packages/react/src/hooks/shared-topic.ts",
       "packages/preact/src/hooks/shared-topic.ts",
@@ -1123,7 +1129,7 @@
     "status": "active",
     "experimental": true,
     "code": [
-      "packages/bus/src/server/server.ts",
+      "packages/bus/src/server/metrics.ts",
       "packages/bus/src/broker/watch.ts",
       "packages/devtools/src/views/bus-view.tsx",
       "packages/devtools/src/views/format.ts"
@@ -1416,7 +1422,7 @@
     ],
     "code": [
       "packages/bus/src/broker/pools.ts",
-      "packages/bus/src/broker/broker.ts",
+      "packages/bus/src/broker/hub-joins.ts",
       "packages/host/src/kernel/kernel.ts",
       "packages/host/src/bus/controller.ts",
       "packages/runtime/src/bus/hub.ts"
@@ -1444,7 +1450,7 @@
         "why": "The bus checks each member's subscribe grant at its `join`; a refused member leaves the others as they were."
       }
     ],
-    "code": ["packages/bus/src/broker/pools.ts", "packages/bus/src/broker/broker.ts"]
+    "code": ["packages/bus/src/broker/pools.ts", "packages/bus/src/broker/hub-joins.ts"]
   },
   {
     "id": "watch.pool-join-leave",
@@ -1483,8 +1489,9 @@
     ],
     "code": [
       "packages/bus/src/broker/pools.ts",
-      "packages/bus/src/broker/broker.ts",
+      "packages/bus/src/broker/hub-joins.ts",
       "packages/protocol/src/topics/watches.ts",
+      "packages/protocol/src/topics/watch-topic.ts",
       "packages/runtime/src/bus/hub.ts",
       "packages/runtime/src/bootstrap.ts"
     ]
@@ -1495,7 +1502,11 @@
     "status": "decided",
     "experimental": true,
     "values": ["100 ms"],
-    "code": ["packages/protocol/src/topics/watches.ts", "packages/runtime/src/bus/hub.ts"],
+    "code": [
+      "packages/protocol/src/topics/watches.ts",
+      "packages/protocol/src/topics/watch-topic.ts",
+      "packages/runtime/src/bus/hub.ts"
+    ],
     "related": ["watch.settled", "watch.pool-hub", "watch.burst-after-seen"],
     "target": "0.3.0",
     "keywords": ["pools", "timeouts", "tabs"],
@@ -1642,7 +1653,7 @@
     ],
     "code": [
       "packages/bus/src/broker/pools.ts",
-      "packages/bus/src/broker/broker.ts",
+      "packages/bus/src/broker/hub-joins.ts",
       "packages/host/src/kernel/loader.ts",
       "packages/runtime/src/bootstrap.ts"
     ]
@@ -1812,7 +1823,7 @@
         "why": "The feed's `snapshotKeys` per topic, and the devtools watcher table's pool members, ratio from the hub's totals and kept snapshot maps."
       }
     ],
-    "code": ["packages/bus/src/broker/pools.ts", "packages/bus/src/broker/broker.ts"]
+    "code": ["packages/bus/src/broker/pools.ts", "packages/bus/src/broker/stats.ts"]
   },
   {
     "id": "watch.w3-shared-slots",

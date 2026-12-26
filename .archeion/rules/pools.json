@@ -290,7 +290,7 @@
     "id": "pool.one-document",
     "statement": "A pool worker has one `isoloop-dom` document, with one render root per visual member. That root is the member's `ctx.root`, and node ids are unique across the worker.",
     "status": "active",
-    "code": ["packages/dom/src/worker/dom.ts"],
+    "code": ["packages/dom/src/worker/recorder.ts"],
     "since": "0.1.0",
     "related": ["pool.records-per-member", "pool.shared-dom"],
     "keywords": ["rendering"],
@@ -319,7 +319,7 @@
     "id": "pool.records-per-member",
     "statement": "The worker attributes each DOM record to the member whose root holds the node, and posts each member's batch on its own envelope.",
     "status": "active",
-    "code": ["packages/dom/src/worker/dom.ts"],
+    "code": ["packages/dom/src/worker/dom.ts", "packages/dom/src/worker/recorder.ts"],
     "since": "0.1.0",
     "related": ["pool.no-cross-member-move", "pool.host-applier"],
     "keywords": ["own-stack", "rendering"],
@@ -377,7 +377,11 @@
     "id": "pool.host-applier",
     "statement": "The host keeps one applier per surface, as for an own worker. The worker writes each member's root as the standard root id on the way out and maps it back on the way in, and frame budgets, update counts and timings stay per isolate.",
     "status": "active",
-    "code": ["packages/dom/src/worker/dom.ts", "packages/host/src/kernel/kernel.ts"],
+    "code": [
+      "packages/dom/src/worker/dom.ts",
+      "packages/dom/src/worker/recorder.ts",
+      "packages/host/src/kernel/kernel.ts"
+    ],
     "since": "0.1.0",
     "related": ["pool.records-per-member"],
     "keywords": ["budgets", "placement", "rendering"],
@@ -413,7 +417,7 @@
     "id": "pool.events-per-member",
     "statement": "Events and host calls such as `measure` and `focus` carry the member. An event is delivered to the node it names, and capture and bubble run through the member's root to the shared document.",
     "status": "active",
-    "code": ["packages/dom/src/worker/dom.ts", "packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/dom/src/worker/recorder.ts", "packages/host/src/kernel/kernel.ts"],
     "since": "0.1.0",
     "keywords": ["measurement"],
     "events": [
@@ -497,7 +501,11 @@
     "id": "pool.stop-member",
     "statement": "Stopping one member unmounts its root, removes it from the document and forgets its nodes, while the rest of the pool keeps running.",
     "status": "active",
-    "code": ["packages/dom/src/worker/dom.ts", "packages/host/src/kernel/kernel.ts"],
+    "code": [
+      "packages/dom/src/worker/dom.ts",
+      "packages/dom/src/worker/recorder.ts",
+      "packages/host/src/kernel/kernel.ts"
+    ],
     "since": "0.1.0",
     "related": ["pool.stopped-callbacks"],
     "events": [

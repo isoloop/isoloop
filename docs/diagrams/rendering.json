@@ -57,15 +57,15 @@
         {
           "path": "packages/dom/src/worker/dom.ts",
           "line": 1,
-          "end_line": 11,
+          "end_line": 12,
           "label": "what Preact and React call, recorded",
           "anchor": "* The worker-side DOM subset (ADR 0010 point 2): exactly what Preact and",
           "anchor_offset": 1
         },
         {
           "path": "packages/dom/src/worker/install.ts",
-          "line": 40,
-          "end_line": 64,
+          "line": 36,
+          "end_line": 60,
           "label": "installed as document and window",
           "anchor": "* Exposes `dom` as the worker's `document`, `window` and DOM classes, so",
           "anchor_offset": 1
@@ -81,9 +81,9 @@
       "size": [155, 66],
       "sources": [
         {
-          "path": "packages/dom/src/worker/dom.ts",
-          "line": 1309,
-          "end_line": 1344,
+          "path": "packages/dom/src/worker/recorder.ts",
+          "line": 147,
+          "end_line": 182,
           "label": "records batched per microtask",
           "anchor": "/** A root's recorder: records batched per microtask (or `schedule`) into `onBatch`. */"
         },
@@ -252,9 +252,9 @@
           "anchor": "receive(e) {"
         },
         {
-          "path": "packages/dom/src/worker/dom.ts",
-          "line": 1297,
-          "end_line": 1307,
+          "path": "packages/dom/src/worker/recorder.ts",
+          "line": 135,
+          "end_line": 145,
           "label": "dispatched to the node it names",
           "anchor": "function deliverTo(node: WNode | undefined, event: DomEvent): void {"
         }

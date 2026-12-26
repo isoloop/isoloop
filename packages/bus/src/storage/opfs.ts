@@ -1,8 +1,21 @@
 import type { LogStorage, StoredState } from '../engine/types';
-import { decodeFrame, frameOffset, pack, scanFrames, unpack } from './frame';
+import { defaultRoot, dirName, names, readFile, writeFile } from './files';
+import { decodeFrame, frameOffset, pack } from './frame';
 import { syncHandle } from './handle';
-import { nextOffset, scanSegment } from './recover';
+import { BEGIN, DONE, readOffsets, SLOTS, type Commits } from './offsets';
+import { scanSegment } from './recover';
 import { quarantineNewest, quarantinedHead } from './safe-mode';
+import {
+  SEGMENT,
+  dropBelow,
+  readFrom,
+  recoverNewest,
+  segmentName,
+  settleCompaction,
+  type Active,
+  type Seg,
+  type TopicFiles,
+} from './segments';
 
 /** Segment files roll over past this size (design §6.2). */
 export const SEGMENT_BYTES: number = 4 * 1024 * 1024;
@@ -24,163 +37,8 @@ export type OpfsStorageOptions = {
   onCompactionStep?: (step: CompactionStep) => void | Promise<void>;
 };
 
-/** A segment file: its first offset, and its name. */
-type Seg = { first: number; name: string };
-
-/** The segment being appended to, held open: sync access handles are exclusive. */
-type Active = { name: string; handle: FileSystemSyncAccessHandle; size: number };
-
-type TopicFiles = {
-  dir: FileSystemDirectoryHandle;
-  /** Generation of the newest offsets slot written; 0 before the first. */
-  generation: number;
-  /** Ascending by first offset; ranges never overlap. */
-  segments: Seg[];
-  active: Active | undefined;
-  /** Highest compaction generation in a segment name. */
-  compactions: number;
-  /** Retention waiting for a running compaction to finish. */
-  deferredDrop: number | undefined;
-  /** The offset after every segment safe mode set aside; 0 when none is. */
-  quarantined: number;
-};
-
-// A segment is named after its first offset. A compaction's output also
-// carries the compaction's generation, so it never takes the name of a
-// segment it replaces: `0000000000000000.3.seg`.
-const SEGMENT = /^(\d{16})(?:\.(\d+))?\.seg$/;
-
-// Compaction (M2b task 10) writes its output next to the segments it
-// replaces, then swaps. Two marker frames make a crash at any point safe:
-// `compact.begin` (the generation) is on disk before any output, and
-// `compact.done` (the generation and the replaced segments) once all output
-// is. On open, a `done` finishes the swap and a lone `begin` rolls it back by
-// deleting that generation's output, so a crash leaves the old segments or
-// the new ones, never both.
-const BEGIN = 'compact.begin';
-const DONE = 'compact.done';
-
-// Committed offsets: two slot files written in turn, each one frame holding a
-// generation and the offsets. A write killed halfway leaves a torn slot, and
-// the other one, a generation older, is read instead: the old offsets or the
-// new ones, never half. OPFS has no atomic rename for this.
-const SLOTS = ['offsets.0', 'offsets.1'] as const;
-
-type Commits = Record<string, number>;
-
-/** The file isn't there. Any other error (one still held, I/O) is not the same as missing. */
-const notFound = (e: unknown): boolean => e instanceof DOMException && e.name === 'NotFoundError';
-
 /** Whether compaction keeps a record, from its offset and key. */
 type Keep = (offset: number, key: string | undefined) => boolean;
-
-const isCommits = (x: unknown): x is Commits =>
-  typeof x === 'object' &&
-  x !== null &&
-  !Array.isArray(x) &&
-  Object.values(x).every((v) => typeof v === 'number');
-
-/** The newest intact slot of a topic: its generation and offsets. */
-async function readOffsets(
-  dir: FileSystemDirectoryHandle,
-): Promise<{ generation: number; commits: Commits }> {
-  let best = { generation: 0, commits: {} };
-  for (const slot of SLOTS) {
-    let bytes: Uint8Array;
-    try {
-      // oxlint-disable-next-line no-await-in-loop -- two small files
-      bytes = await readFile(dir, slot);
-    } catch (e) {
-      if (notFound(e)) continue;
-      throw e;
-    }
-    const frame = scanFrames(bytes).frames[0];
-    if (!frame) continue;
-    const generation = frameOffset(frame);
-    const commits = unpack(frame);
-    if (generation > best.generation && isCommits(commits)) best = { generation, commits };
-  }
-  return best;
-}
-const segmentName = (first: number, generation = 0): string =>
-  `${String(first).padStart(16, '0')}${generation > 0 ? `.${generation}` : ''}.seg`;
-
-/** A marker frame: its generation and, for `done`, the segments it replaced. */
-async function readMarker(
-  dir: FileSystemDirectoryHandle,
-  name: string,
-): Promise<{ generation: number; replaced: string[] } | undefined> {
-  let bytes: Uint8Array;
-  try {
-    bytes = await readFile(dir, name);
-  } catch (e) {
-    if (notFound(e)) return undefined;
-    throw e;
-  }
-  const frame = scanFrames(bytes).frames[0];
-  if (!frame) return undefined;
-  const value = unpack(frame);
-  const replaced = Array.isArray(value) && value.every((v) => typeof v === 'string') ? value : [];
-  return { generation: frameOffset(frame), replaced };
-}
-
-/** Writes a whole small file and flushes it. */
-async function writeFile(
-  dir: FileSystemDirectoryHandle,
-  name: string,
-  bytes: Uint8Array,
-): Promise<void> {
-  const file = await dir.getFileHandle(name, { create: true });
-  const handle = await syncHandle(file);
-  try {
-    handle.write(bytes, { at: 0 });
-    handle.truncate(bytes.length);
-    handle.flush();
-  } finally {
-    handle.close();
-  }
-}
-
-/** Deletes a file; one already gone is fine. */
-async function remove(dir: FileSystemDirectoryHandle, name: string): Promise<void> {
-  try {
-    await dir.removeEntry(name);
-  } catch (e) {
-    if (!notFound(e)) throw e;
-  }
-}
-
-/** Topic names may hold characters a file name can't. */
-const dirName = (topic: string): string => encodeURIComponent(topic);
-
-async function defaultRoot(): Promise<FileSystemDirectoryHandle> {
-  const origin = await navigator.storage.getDirectory();
-  const isoloop = await origin.getDirectoryHandle('isoloop', { create: true });
-  return isoloop.getDirectoryHandle('topics', { create: true });
-}
-
-async function names(dir: FileSystemDirectoryHandle): Promise<string[]> {
-  const out: string[] = [];
-  for await (const name of dir.keys()) out.push(name);
-  return out;
-}
-
-/** Reads a whole file through a sync access handle, closing it after. */
-async function readFile(dir: FileSystemDirectoryHandle, name: string): Promise<Uint8Array> {
-  const file = await dir.getFileHandle(name);
-  const handle = await syncHandle(file);
-  try {
-    return readAll(handle);
-  } finally {
-    handle.close();
-  }
-}
-
-function readAll(handle: FileSystemSyncAccessHandle): Uint8Array {
-  const bytes = new Uint8Array(handle.getSize());
-  handle.read(bytes, { at: 0 });
-  return bytes;
-}
 
 /**
  * Persistent topics in the Origin Private File System (ADR 0007, design §6.2).
@@ -251,7 +109,7 @@ export class OpfsStorage implements LogStorage {
       (await names(root)).map(async (entry) => {
         const topic = decodeURIComponent(entry);
         const files = await this.#files(topic);
-        await this.#settleCompaction(files);
+        await settleCompaction(files);
         const saved = await readOffsets(files.dir);
         files.generation = saved.generation;
         if (Object.keys(saved.commits).length > 0) state.offsets[topic] = saved.commits;
@@ -261,29 +119,13 @@ export class OpfsStorage implements LogStorage {
         const floor = files.quarantined;
         if (first === undefined || last === undefined)
           return floor > 0 ? { topic, tail: floor, head: floor } : undefined;
-        const head = Math.max(floor, await this.#recoverNewest(files, last));
+        const head = Math.max(floor, await recoverNewest(files, last));
         return { topic, tail: first.first, head };
       }),
     );
     for (const t of found) if (t) state.topics.push(t);
     state.topics.sort((a, b) => (a.topic < b.topic ? -1 : 1));
     return state;
-  }
-
-  /** Truncates the newest segment after its last intact frame; returns the head. */
-  async #recoverNewest(files: TopicFiles, seg: Seg): Promise<number> {
-    const handle = await syncHandle(await files.dir.getFileHandle(seg.name));
-    try {
-      const bytes = readAll(handle);
-      const scan = scanSegment(bytes);
-      if (scan.valid < bytes.length) {
-        handle.truncate(scan.valid);
-        handle.flush();
-      }
-      return nextOffset(scan, seg.first);
-    } finally {
-      handle.close();
-    }
   }
 
   async #files(topic: string): Promise<TopicFiles> {
@@ -396,7 +238,7 @@ export class OpfsStorage implements LogStorage {
           continue;
         }
         // oxlint-disable-next-line no-await-in-loop
-        await this.#drop(files, tail);
+        await dropBelow(files, tail);
       }
       for (const w of waiters) w.resolve();
     } catch (e) {
@@ -475,17 +317,6 @@ export class OpfsStorage implements LogStorage {
     this.#commitSoon(this.#opts.commitMs);
   }
 
-  /** Deletes a topic's segments whose records all sit below `tail`. */
-  async #drop(files: TopicFiles, tail: number): Promise<void> {
-    // A segment's records all sit below the next segment's first offset.
-    let n = 0;
-    while (n + 1 < files.segments.length && (files.segments[n + 1]?.first ?? 0) <= tail) n++;
-    for (const seg of files.segments.splice(0, n)) {
-      // oxlint-disable-next-line no-await-in-loop -- one file at a time
-      await remove(files.dir, seg.name);
-    }
-  }
-
   /**
    * Compaction on disk (M2b task 10): rewrites a topic's sealed segments,
    * keeping the records `keep` accepts, and swaps the output in. The newest
@@ -548,7 +379,7 @@ export class OpfsStorage implements LogStorage {
     // What was appended before the call is compacted too: on disk first.
     await this.flush();
     // A compaction an earlier failure left behind is finished or undone first.
-    await this.#step(() => this.#settleCompaction(files));
+    await this.#step(() => settleCompaction(files));
     // Sealed segments only: the newest one is where appends go.
     const inputs = files.segments.slice(0, -1);
     if (inputs.length === 0) return;
@@ -633,9 +464,9 @@ export class OpfsStorage implements LogStorage {
         segments.push(...outputs);
         segments.sort((a, b) => a.first - b.first);
         files.segments = segments;
-        await this.#settleCompaction(files);
+        await settleCompaction(files);
         if (files.deferredDrop !== undefined) {
-          await this.#drop(files, files.deferredDrop);
+          await dropBelow(files, files.deferredDrop);
           files.deferredDrop = undefined;
         }
       });
@@ -644,38 +475,11 @@ export class OpfsStorage implements LogStorage {
       if (!done && begun) {
         await this.#step(async () => {
           closeOut();
-          await this.#settleCompaction(files);
+          await settleCompaction(files);
         }).catch(() => {});
       }
       throw e;
     }
-  }
-
-  /**
-   * Finishes or undoes a compaction from its markers (see BEGIN): with `done`,
-   * deletes the segments it replaced; with only `begin`, deletes its output.
-   */
-  async #settleCompaction(files: TopicFiles): Promise<void> {
-    const done = await readMarker(files.dir, DONE);
-    const begin = done ? undefined : await readMarker(files.dir, BEGIN);
-    const replaced = new Set(done?.replaced);
-    const suffix = begin ? `.${begin.generation}.seg` : undefined;
-    // With `done`, its replaced segments go; with only `begin`, its output.
-    const drop = (s: Seg): boolean =>
-      replaced.has(s.name) || (suffix !== undefined && s.name.endsWith(suffix));
-    for (const s of files.segments.filter(drop)) {
-      // oxlint-disable-next-line no-await-in-loop -- one file at a time
-      await remove(files.dir, s.name);
-    }
-    if (done)
-      for (const name of done.replaced) {
-        // A replaced segment no longer listed may still be on disk.
-        // oxlint-disable-next-line no-await-in-loop
-        await remove(files.dir, name);
-      }
-    files.segments = files.segments.filter((s) => !drop(s));
-    await remove(files.dir, DONE);
-    await remove(files.dir, BEGIN);
   }
 
   /**
@@ -686,23 +490,7 @@ export class OpfsStorage implements LogStorage {
   async readSegment(topic: string, fromOffset: number): Promise<Uint8Array[]> {
     const files = await this.#files(topic);
     // In the chain, so a compaction's swap never deletes a file mid-read.
-    return this.#step(() => this.#readFrom(files, fromOffset));
-  }
-
-  async #readFrom(files: TopicFiles, fromOffset: number): Promise<Uint8Array[]> {
-    let i = 0;
-    while (i + 1 < files.segments.length && (files.segments[i + 1]?.first ?? 0) <= fromOffset) i++;
-    for (; i < files.segments.length; i++) {
-      const name = files.segments[i]?.name ?? '';
-      const bytes =
-        files.active?.name === name
-          ? readAll(files.active.handle)
-          : // oxlint-disable-next-line no-await-in-loop -- usually the first segment answers
-            await readFile(files.dir, name);
-      const frames = scanSegment(bytes).frames.filter((f) => frameOffset(f) >= fromOffset);
-      if (frames.length > 0) return frames;
-    }
-    return [];
+    return this.#step(() => readFrom(files, fromOffset));
   }
 
   /** Safe mode: call before `open`. See safe-mode.ts. */

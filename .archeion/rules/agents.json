@@ -382,7 +382,7 @@
     "status": "active",
     "experimental": true,
     "values": ["30 000 ms"],
-    "code": ["packages/bus/src/broker/broker.ts"],
+    "code": ["packages/bus/src/broker/connection.ts", "packages/bus/src/broker/broker.ts"],
     "since": "0.1.0",
     "keywords": ["requests", "timeouts", "host-api"],
     "events": [
@@ -473,7 +473,7 @@
     "statement": "A request waits in its topic's log, so an isolate that restarts within the timeout gets the call when it subscribes again from `committed` or `earliest`, and replies. From `latest`, the default, it gets only requests appended after it subscribes. A consumer group that has committed resumes after its last commit, whatever `from` says.",
     "status": "active",
     "experimental": true,
-    "code": ["packages/bus/src/broker/broker.ts"],
+    "code": ["packages/bus/src/broker/delivery.ts"],
     "since": "0.1.0",
     "related": [
       "agent.agent-timeout",
@@ -509,7 +509,7 @@
     "statement": "When retention removes a request record before the bus delivered it to any subscriber, the bus answers that caller at once with `BusError('dropped')`. It applies to an isolate's `bus.request` too.",
     "status": "active",
     "errors": ["dropped"],
-    "code": ["packages/bus/src/broker/broker.ts"],
+    "code": ["packages/bus/src/broker/requests.ts"],
     "since": "0.1.0",
     "related": ["agent.request-errors"],
     "keywords": ["retention", "requests"],
