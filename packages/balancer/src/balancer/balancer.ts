@@ -9,14 +9,15 @@ import {
   POOLS,
   QUARANTINE,
   QUARANTINES,
-  type Beat,
   type Member,
   live,
   movable,
   backlogNow,
   type Emit,
+  trim,
 } from './members';
 import { createMoves } from './moves';
+import { createOthers } from './others';
 import { createPools } from './pools';
 import {
   ATTRIBUTED_PCT,
@@ -152,10 +153,6 @@ export function balance<M extends ManifestLike>(
     failed: new Set(),
     foreign: new Set(),
   };
-  /** Beats of isolates the balancer didn't place, for `measure` (previews included). */
-  const seen = new Map<string, { lastBeatAt: number; beats: Beat[] }>();
-  /** Isolates in our pools we didn't place, by id: their pool. */
-  const foreign = new Map<string, string>();
   /** Pools the kernel killed since the last decision (an unnamed culprit). */
   const killed = new Set<string>();
   /** An unfinished search for the member that kills its pool (Q20). */
@@ -190,25 +187,9 @@ export function balance<M extends ManifestLike>(
     disposed: () => disposed,
   });
   const { inBudget, save, move, stateFor, quarantine, revive, behind } = moves;
+  const others = createOthers(kernel, pools, settings, emit);
 
   // ---- beats ----
-
-  const trim = (beats: Beat[], at: number): void => {
-    const cut = at - windowMs;
-    while ((beats[0]?.at ?? Infinity) <= cut) beats.shift();
-  };
-
-  /** A beat of an isolate the balancer doesn't place, for `measure`. */
-  const watchOther = (e: BeatLike): void => {
-    const w = seen.get(e.id);
-    if (!w) {
-      seen.set(e.id, { lastBeatAt: e.at, beats: [] });
-      return;
-    }
-    w.beats.push({ at: e.at, busy: e.busyMs ?? 0, dur: e.at - w.lastBeatAt });
-    w.lastBeatAt = e.at;
-    trim(w.beats, e.at);
-  };
 
   /**
    * Every heartbeat, as the kernel reports it (`isolate:beat`). A pool's
@@ -219,7 +200,7 @@ export function balance<M extends ManifestLike>(
     if (disposed) return;
     const m = members.get(e.id);
     if (!m) {
-      watchOther(e);
+      others.beat(e);
       return;
     }
     if (m.state === 'moving' || e.pool !== m.pool) return;
@@ -231,7 +212,7 @@ export function balance<M extends ManifestLike>(
     }
     if (m.lastBeatAt !== undefined) {
       m.beats.push({ at: e.at, busy: e.busyMs ?? 0, dur: e.at - m.lastBeatAt });
-      trim(m.beats, e.at);
+      trim(m.beats, windowMs, e.at);
     }
     m.lastBeatAt = e.at;
     const p = pool(m.pool);
@@ -307,21 +288,6 @@ export function balance<M extends ManifestLike>(
       spike({ id, pool: name, lagMs, action: 'quarantined' });
     }
     spiked.clear();
-  };
-
-  /** Defensive: the host reserves our pools, so nobody else should be in them. */
-  const checkForeign = (): void => {
-    const present = new Map<string, string>();
-    for (const p of kernel.pools()) {
-      if (!isOurs(p.name)) continue;
-      for (const id of p.members) if (!members.has(id)) present.set(id, p.name);
-    }
-    for (const [id, name] of present) {
-      if (foreign.get(id) === name) continue;
-      foreign.set(id, name);
-      for (const fn of listeners.foreign) fn({ id, pool: name });
-    }
-    for (const id of foreign.keys()) if (!present.has(id)) foreign.delete(id);
   };
 
   // ---- deciding ----
@@ -614,9 +580,8 @@ export function balance<M extends ManifestLike>(
 
   const decide = (): void => {
     const t = now();
-    checkForeign();
-    // Beats of isolates that stopped (a closed preview) are forgotten.
-    for (const [id, w] of seen) if (t - w.lastBeatAt > windowMs * 2) seen.delete(id);
+    others.checkForeign();
+    others.forget(t);
     for (const name of killed) search(name, 'crash');
     killed.clear();
     if (bisect && t - bisect.at > steadyMs * 2) bisect = undefined;
@@ -819,14 +784,7 @@ export function balance<M extends ManifestLike>(
     },
     placements() {
       const ours = [...members.values()].map(placement);
-      const others = [...foreign].map(([id, name]): Placement => ({
-        id,
-        pool: name,
-        state: 'placed',
-        loadPct: average(seen.get(id)?.beats ?? [], windowMs, now()),
-        foreign: true,
-      }));
-      return [...ours, ...others];
+      return [...ours, ...others.placements()];
     },
     hold(id) {
       const m = members.get(id);
@@ -872,8 +830,7 @@ export function balance<M extends ManifestLike>(
     measure(id) {
       const m = members.get(id);
       if (m) return average(m.beats, windowMs, now());
-      const s = seen.get(id);
-      return s && average(s.beats, windowMs, now());
+      return others.measure(id);
     },
     on(event, fn) {
       const set = listeners[event] as Set<typeof fn>;

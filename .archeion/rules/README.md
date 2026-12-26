@@ -3125,7 +3125,7 @@ History:
 ### `bal.measure-loads`
 
 - **Change it:** `loads` option
-- **Code:** `packages/balancer/src/balancer/moves.ts`, `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/moves.ts`, `packages/balancer/src/balancer/others.ts`, `packages/balancer/src/balancer/balancer.ts`
 - **Related:** `bal.unmeasured-quarantine`
 - **Why:** Measured loads survive a reload without the balancer owning a topic.
 

@@ -113,3 +113,9 @@ export const movable = <M>(m: Member<M>): boolean => live(m) && m.holds === 0;
 /** The latest report, if fresh. */
 export const backlogNow = <M>(m: Member<M>, t: number): number | undefined =>
   m.backlog && t - m.backlog.at <= STALE_MS ? m.backlog.value : undefined;
+
+/** Drops the beats that left the window ending at `at`. */
+export const trim = (beats: Beat[], windowMs: number, at: number): void => {
+  const cut = at - windowMs;
+  while ((beats[0]?.at ?? Infinity) <= cut) beats.shift();
+};

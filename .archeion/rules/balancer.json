@@ -131,6 +131,7 @@
     "knob": "`loads` option",
     "code": [
       "packages/balancer/src/balancer/moves.ts",
+      "packages/balancer/src/balancer/others.ts",
       "packages/balancer/src/balancer/balancer.ts"
     ],
     "since": "0.1.0",
