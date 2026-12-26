@@ -4737,7 +4737,7 @@ History:
 
 ### `watch.metrics-rows`
 
-- **Code:** `packages/bus/src/server/server.ts`, `packages/bus/src/broker/watch.ts`, `packages/devtools/src/views/bus-view.tsx`, `packages/devtools/src/views/format.ts`
+- **Code:** `packages/bus/src/server/metrics.ts`, `packages/bus/src/broker/watch.ts`, `packages/devtools/src/views/bus-view.tsx`, `packages/devtools/src/views/format.ts`
 - **Related:** `watch.host-shares`, `watch.pool-metrics`
 - **Why:** Per the 2026-12-07 decision, a pool's hub is one watch for `records` and `values`, so the ratio shows what reached the worker, and the member watches need a figure of their own (point 48).
 

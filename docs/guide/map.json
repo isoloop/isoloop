@@ -216,6 +216,7 @@
         "packages/bus/src/server/server.ts",
         "packages/bus/src/server/load-contracts.ts",
         "packages/bus/src/server/held-port.ts",
+        "packages/bus/src/server/metrics.ts",
         "packages/bus/src/engine/",
         "packages/bus/src/storage/",
         "packages/runtime/src/bus/bus-client.ts",

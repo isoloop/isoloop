@@ -13,7 +13,6 @@ import {
   isRequestVia,
   REQUEST_VIA,
   isSystemTopic,
-  type BusMetrics,
   type BusToHost,
   type BusToIsolate,
   type CallResult,
@@ -22,10 +21,8 @@ import {
   type ErrorCode,
   type HostToBus,
   MAX_READ,
-  type TopicWatchMetrics,
 } from '@isoloop/protocol';
-import { Broker, publishId, type BrokerStats } from '../broker/broker';
-import type { WatchStats } from '../broker/watch';
+import { Broker, publishId } from '../broker/broker';
 import { MemoryStorage } from '../engine/memory-storage';
 import { TsEngine } from '../engine/ts-engine';
 import type { LogStorage, StoredState } from '../engine/types';
@@ -33,9 +30,9 @@ import { takeBusLock } from '../storage/lock';
 import { OpfsStorage } from '../storage/opfs';
 import { holdPort, unavailable, type HeldPort } from './held-port';
 import { BootError, loadContracts } from './load-contracts';
+import { startMetrics } from './metrics';
 import { recordPreview } from './preview';
 import { openTap } from './tap';
-import { deliveryRates } from './rates';
 import type { Contracts } from '../contracts/topic';
 
 /** The part of a worker scope the bus uses. */
@@ -60,37 +57,14 @@ export type ServeOptions = {
   estimate?: () => Promise<StorageEstimate>;
 };
 
-/** Storage use at or past this share of the quota counts as full (M2b task 14). */
-const FULL = 1;
-
 /** How long a restarting bus waits for the worker it replaces to release the files' lock. */
 const RESTART_LOCK_WAIT_MS = 2000;
-
-/** How often metrics are sampled and retention runs (design §6.2, §6.3). */
-const METRICS_MS = 1000;
 
 /**
  * Why the bus can't go on. With a contracts `code` the host doesn't restart it
  * (ADR 0003, decision 7); without one it does, as after a crash.
  */
 type Failure = { code?: ErrorCode; message: string };
-
-/** A topic row's watcher figures (ADR 0023, point 25), once it has had a watch. */
-function watchRow(w: WatchStats | undefined): { watch?: TopicWatchMetrics } {
-  if (!w) return {};
-  const { watches, liveKeys, records, values, members, snapshotKeys } = w;
-  return {
-    watch: {
-      watches,
-      liveKeys,
-      transport: 'messages',
-      records,
-      values,
-      ...(members === undefined ? {} : { members }),
-      ...(snapshotKeys === undefined ? {} : { snapshotKeys }),
-    },
-  };
-}
 
 /** Wires the control port of a bus worker. Call once, with the worker's scope. */
 export function serve(scope: BusScope, opts: ServeOptions = {}): void {
@@ -345,52 +319,6 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
     }, everyMs);
   };
 
-  const startMetrics = (b: Broker, kind: LogStorage['kind']): void => {
-    let prev: BrokerStats = b.stats();
-    let at = now();
-    let storage: BusMetrics['storage'];
-    const estimate = opts.estimate ?? (() => navigator.storage.estimate());
-    /** Reads the origin's storage use: it goes into the next metrics, and tells the broker when it's full. */
-    const sample = (): void => {
-      if (kind !== 'opfs') return;
-      estimate().then(
-        (e) => {
-          const usage = e.usage ?? 0;
-          const quota = e.quota ?? 0;
-          storage = { usage, quota };
-          b.setStorageFull(quota > 0 && usage >= quota * FULL);
-        },
-        () => {},
-      );
-    };
-    sample();
-    setInterval(() => {
-      sample();
-      b.compact();
-      const stats = b.stats();
-      const t = now();
-      const secs = Math.max(0.001, (t - at) / 1000);
-      const before = new Map(prev.topics.map((x) => [x.topic, x]));
-      const watched = new Map(stats.watches.map((x) => [x.topic, x]));
-      const metrics: BusMetrics = {
-        topics: stats.topics.map((x) => ({
-          topic: x.topic,
-          recordsPerSec: (x.records - (before.get(x.topic)?.records ?? 0)) / secs,
-          bytesPerSec: (x.bytes - (before.get(x.topic)?.bytes ?? 0)) / secs,
-          head: x.head,
-          retained: x.retained,
-          ...watchRow(watched.get(x.topic)),
-        })),
-        ...deliveryRates(prev, stats, secs),
-        rejected: stats.rejected,
-        ...(storage ? { storage } : {}),
-      };
-      prev = stats;
-      at = t;
-      post({ v: 1, t: 'metrics', p: metrics });
-    }, METRICS_MS);
-  };
-
   /** An engine and broker on `storage`, with persistent topics restored from `stored`. */
   const build = async (
     list: Contracts,
@@ -512,7 +440,7 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
       },
     });
     for (const msg of early.splice(0)) control(msg, b);
-    startMetrics(b, storage.kind);
+    startMetrics(b, storage.kind, { now, post, estimate: opts.estimate });
   };
 
   scope.addEventListener('message', (e) => {

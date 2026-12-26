@@ -1123,7 +1123,7 @@
     "status": "active",
     "experimental": true,
     "code": [
-      "packages/bus/src/server/server.ts",
+      "packages/bus/src/server/metrics.ts",
       "packages/bus/src/broker/watch.ts",
       "packages/devtools/src/views/bus-view.tsx",
       "packages/devtools/src/views/format.ts"
