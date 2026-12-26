@@ -1,12 +1,6 @@
 import type { DomBatch } from '../shared/records';
-import {
-  createDom,
-  WCharacterData,
-  WElement,
-  WNode,
-  WParentNode,
-  type WorkerDom,
-} from '../worker/dom';
+import { WCharacterData, WElement, WNode, WParentNode } from '../worker/dom';
+import { createDom, type WorkerDom } from '../worker/recorder';
 import type { Handle, IsolateDriver } from './conformance';
 
 const noop = (): void => {};

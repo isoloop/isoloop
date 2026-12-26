@@ -22,7 +22,7 @@
   "packages/devtools/src/views/views.tsx": {"max-lines":[517]},
   "packages/dom/src/host/applier.ts": {"max-lines-per-function":[206],"complexity":[24,21]},
   "packages/dom/src/shared/records.ts": {"complexity":[25]},
-  "packages/dom/src/worker/dom.ts": {"max-lines":[1136],"complexity":[21]},
+  "packages/dom/src/worker/dom.ts": {"complexity":[21]},
   "packages/host/src/bus/controller-respond.test.ts": {"max-lines":[941],"reason":"M11 Pure kernel core splits it."},
   "packages/host/src/bus/controller.ts": {"max-lines":[903],"max-lines-per-function":[733],"complexity":[25,21],"reason":"M11 Pure kernel core splits it."},
   "packages/host/src/inspect/inspect.ts": {"complexity":[21]},

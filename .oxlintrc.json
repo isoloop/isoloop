@@ -500,7 +500,6 @@
         "packages/cli/src/mcp/mcp.test.ts",
         "packages/cli/src/migrate/0.2/publish.ts",
         "packages/devtools/src/views/views.tsx",
-        "packages/dom/src/worker/dom.ts",
         "packages/host/src/bus/controller-respond.test.ts",
         "packages/host/src/bus/controller.ts",
         "packages/host/src/kernel/kernel.ts",

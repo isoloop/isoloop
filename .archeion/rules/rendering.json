@@ -61,7 +61,13 @@
     "id": "dom.dom-subset",
     "statement": "Isolates with a surface get a DOM subset as `document` and the DOM globals: nodes and elements, tree reads and writes, attributes, `style`, synced form properties, events and the input `instanceof` classes. Headless isolates get none.",
     "status": "active",
-    "code": ["packages/dom/src/worker/dom.ts"],
+    "code": [
+      "packages/dom/src/worker/dom.ts",
+      "packages/dom/src/worker/document.ts",
+      "packages/dom/src/worker/elements.ts",
+      "packages/dom/src/worker/event-target.ts",
+      "packages/dom/src/worker/style.ts"
+    ],
     "since": "0.1.0",
     "related": ["dom.grows-on-evidence", "dom.subset-additions", "dom.not-supported-throws"],
     "events": [
@@ -423,7 +429,13 @@
     "id": "dom.subset-additions",
     "statement": "The subset also has event handler properties, `select.options` and its option members, `document.head` (detached), type-only `document.querySelector`, `classList`, `dataset`, `id`, `getElementById`, `contains`, `DocumentFragment` and `Comment`.",
     "status": "active",
-    "code": ["packages/dom/src/worker/dom.ts"],
+    "code": [
+      "packages/dom/src/worker/dom.ts",
+      "packages/dom/src/worker/document.ts",
+      "packages/dom/src/worker/elements.ts",
+      "packages/dom/src/worker/handlers.ts",
+      "packages/dom/src/worker/style.ts"
+    ],
     "since": "0.1.0",
     "related": ["dom.dom-subset", "dom.tolerated-missing"],
     "events": [
@@ -491,7 +503,7 @@
     "statement": "Layout reads and other synchronous answers only the page has (`getBoundingClientRect`, `getComputedStyle`, sizes, scrolling, selection) aren't in the worker, and a missing member throws `NotSupportedError`. They stay asynchronous host calls such as `measure`, `focus` and `scrollIntoView`.",
     "status": "active",
     "errors": ["NotSupportedError"],
-    "code": ["packages/dom/src/worker/dom.ts"],
+    "code": ["packages/dom/src/worker/handlers.ts"],
     "since": "0.1.0",
     "related": ["dom.dom-subset"],
     "keywords": ["measurement", "errors"],

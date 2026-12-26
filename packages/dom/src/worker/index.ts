@@ -11,17 +11,13 @@ export {
   type SerializedNode,
   type SyncedProp,
 } from '../shared/records';
+export { WDocument } from './document';
+export { WComment, WDocumentFragment, WElement, WNode, WText } from './dom';
 export {
   createDom,
-  WComment,
-  WDocument,
-  WDocumentFragment,
-  WElement,
-  WNode,
-  WText,
   type RenderRoot,
   type RootOptions,
   type WorkerDom,
   type WorkerDomOptions,
-} from './dom';
+} from './recorder';
 export { DOM_GLOBALS, install } from './install';

@@ -2377,7 +2377,7 @@ History:
 
 ### `dom.dom-subset`
 
-- **Code:** `packages/dom/src/worker/dom.ts`
+- **Code:** `packages/dom/src/worker/dom.ts`, `packages/dom/src/worker/document.ts`, `packages/dom/src/worker/elements.ts`, `packages/dom/src/worker/event-target.ts`, `packages/dom/src/worker/style.ts`
 - **Related:** `dom.grows-on-evidence`, `dom.subset-additions`, `dom.not-supported-throws`
 - **Why:** It covers exactly what the Preact and React adapters call.
 
@@ -2541,7 +2541,7 @@ History:
 
 ### `dom.subset-additions`
 
-- **Code:** `packages/dom/src/worker/dom.ts`
+- **Code:** `packages/dom/src/worker/dom.ts`, `packages/dom/src/worker/document.ts`, `packages/dom/src/worker/elements.ts`, `packages/dom/src/worker/handlers.ts`, `packages/dom/src/worker/style.ts`
 - **Related:** `dom.dom-subset`, `dom.tolerated-missing`
 - **Why:** The DOM usage logs and smoke tests per framework major in M3a showed Preact and React call them.
 
@@ -2574,7 +2574,7 @@ History:
 ### `dom.not-supported-throws`
 
 - **Errors and events:** `NotSupportedError`
-- **Code:** `packages/dom/src/worker/dom.ts`
+- **Code:** `packages/dom/src/worker/handlers.ts`
 - **Related:** `dom.dom-subset`
 - **Why:** Layout reads stay out for the new adapters too, with no fake values, and the limits page lists them.
 
@@ -2865,7 +2865,7 @@ History:
 
 ### `pool.one-document`
 
-- **Code:** `packages/dom/src/worker/dom.ts`
+- **Code:** `packages/dom/src/worker/recorder.ts`
 - **Related:** `pool.records-per-member`, `pool.shared-dom`
 - **Why:** Frameworks and libraries see one global document, as on a page with several widgets, with no rebinding and no build step.
 
@@ -2877,7 +2877,7 @@ History:
 
 ### `pool.records-per-member`
 
-- **Code:** `packages/dom/src/worker/dom.ts`
+- **Code:** `packages/dom/src/worker/dom.ts`, `packages/dom/src/worker/recorder.ts`
 - **Related:** `pool.no-cross-member-move`, `pool.host-applier`
 - **Why:** Each surface must get only its own member's records.
 
@@ -2901,7 +2901,7 @@ History:
 
 ### `pool.host-applier`
 
-- **Code:** `packages/dom/src/worker/dom.ts`, `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/dom/src/worker/dom.ts`, `packages/dom/src/worker/recorder.ts`, `packages/host/src/kernel/kernel.ts`
 - **Related:** `pool.records-per-member`
 - **Why:** Written down as M2d built it, with the same effect.
 
@@ -2914,7 +2914,7 @@ History:
 
 ### `pool.events-per-member`
 
-- **Code:** `packages/dom/src/worker/dom.ts`, `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/dom/src/worker/recorder.ts`, `packages/host/src/kernel/kernel.ts`
 - **Why:** Events behave as on a page with several widgets.
 
 History:
@@ -2947,7 +2947,7 @@ History:
 
 ### `pool.stop-member`
 
-- **Code:** `packages/dom/src/worker/dom.ts`, `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/dom/src/worker/dom.ts`, `packages/dom/src/worker/recorder.ts`, `packages/host/src/kernel/kernel.ts`
 - **Related:** `pool.stopped-callbacks`
 - **Why:** A member can stop without restarting its neighbours.
 

@@ -1,20 +1,16 @@
+import { WComment, WDocumentFragment, WElement, WNode, WText } from './dom';
 import {
-  WComment,
-  WDocumentFragment,
-  WDOMTokenList,
-  WElement,
   WHTMLElement,
   WHTMLIFrameElement,
   WHTMLInputElement,
   WHTMLOptionElement,
   WHTMLSelectElement,
   WHTMLTextAreaElement,
-  WNode,
   WSVGElement,
-  WText,
-  layoutError,
-  type WorkerDom,
-} from './dom';
+} from './elements';
+import { layoutError } from './handlers';
+import type { WorkerDom } from './recorder';
+import { WDOMTokenList } from './style';
 
 /**
  * The DOM globals the subset provides, by their DOM names.

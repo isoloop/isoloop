@@ -21,15 +21,10 @@
  */
 import { DOM_GLOBALS } from '../worker/install';
 import type { DomBatch, DomEvent } from '../shared/records';
-import {
-  createDom,
-  WCharacterData,
-  WDocument,
-  WElement,
-  WEventTarget,
-  WParentNode,
-  type WorkerDom,
-} from '../worker/dom';
+import { WDocument } from '../worker/document';
+import { WCharacterData, WElement, WParentNode } from '../worker/dom';
+import { WEventTarget } from '../worker/event-target';
+import { createDom, type WorkerDom } from '../worker/recorder';
 import { install } from '../worker/install';
 
 /** One framework major's log, as `packages/dom/usage/<project>.json` stores it. */

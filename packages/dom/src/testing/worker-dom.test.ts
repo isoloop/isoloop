@@ -1,15 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { isDomBatch, ROOT_ID, type DomBatch, type DomRecord } from '../shared/records';
+import { WElement, type WNode } from '../worker/dom';
 import {
-  createDom,
-  WElement,
   WHTMLInputElement,
   WHTMLOptionElement,
   WHTMLSelectElement,
   WHTMLTextAreaElement,
   WSVGElement,
-  type WNode,
-} from '../worker/dom';
+} from '../worker/elements';
+import { createDom } from '../worker/recorder';
 import { DOM_GLOBALS, install } from '../worker/install';
 
 const noop = (): void => {};

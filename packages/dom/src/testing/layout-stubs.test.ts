@@ -1,7 +1,8 @@
 // Layout members throw NotSupportedError with a hint (ADR 0010, amended
 // 2026-11-16, point 5): no fake values, and no bare `undefined`.
 import { describe, expect, it } from 'vitest';
-import { createDom, LAYOUT_METHODS, LAYOUT_PROPERTIES } from '../worker/dom';
+import { LAYOUT_METHODS, LAYOUT_PROPERTIES } from '../worker/handlers';
+import { createDom } from '../worker/recorder';
 import { install } from '../worker/install';
 
 const setup = () => {
