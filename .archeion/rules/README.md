@@ -3270,7 +3270,7 @@ History:
 
 ### `bal.backlog-trigger`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/backlog.ts`
 - **Related:** `bal.behind-event`, `bal.reported-busy`
 - **Why:** Single-window rises kept moving processors through five minutes of calm.
 
@@ -3284,7 +3284,7 @@ History:
 
 ### `bal.behind-event`
 
-- **Code:** `packages/balancer/src/balancer/moves.ts`, `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/moves.ts`, `packages/balancer/src/balancer/backlog.ts`
 - **Related:** `bal.backlog-trigger`
 - **Why:** The app can see a backlog the balancer can't fix.
 
@@ -3431,7 +3431,7 @@ History:
 
 ### `bal.backlog-outranks`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/backlog.ts`, `packages/balancer/src/balancer/pools.ts`
 - **Related:** `bal.quarantine-split`, `bal.backlog-trigger`
 - **Why:** The two pools can hold the halves of a bisect with no offenders, and an offenders-only fold left the second its worker.
 

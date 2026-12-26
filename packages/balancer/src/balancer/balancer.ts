@@ -1,3 +1,4 @@
+import { createBacklog } from './backlog';
 import { createBisect } from './bisect';
 import { claimPools } from './claim';
 import {
@@ -6,7 +7,6 @@ import {
   isQuarantine,
   median,
   now,
-  offender,
   POOLS,
   QUARANTINE,
   QUARANTINES,
@@ -128,12 +128,10 @@ export function balance<M extends ManifestLike>(
     windowFull,
     ownWorkers,
     ownPools,
-    roomForPool,
     roomForQuarantine,
     freshName,
     recentlySpiked,
     target,
-    starved,
   } = pools;
   const listeners: { [E in keyof BalancerEvents]: Set<(e: BalancerEvents[E]) => void> } = {
     move: new Set(),
@@ -146,8 +144,6 @@ export function balance<M extends ManifestLike>(
   /** Pools the kernel killed since the last decision (an unnamed culprit). */
   const killed = new Set<string>();
   let lastSave = -Infinity;
-  /** The last backlog move: rising is judged only on reports after it. */
-  let lastBacklogMoveAt = -Infinity;
   let lastPackAt = -Infinity;
   /** A pool being emptied into another by packing, one member at a time (M3j). */
   let merging: { from: string; into: string } | undefined;
@@ -166,9 +162,10 @@ export function balance<M extends ManifestLike>(
     emit,
     disposed: () => disposed,
   });
-  const { inBudget, save, move, quarantine, behind } = moves;
+  const { inBudget, save, move, quarantine } = moves;
   const bisect = createBisect(pools, moves, settings);
   const others = createOthers(kernel, pools, settings, emit);
+  const { backlogs } = createBacklog(pools, moves, bisect, settings);
   const spikes = createSpikes({
     pools,
     moves,
@@ -219,105 +216,6 @@ export function balance<M extends ManifestLike>(
       first ??= { member: m, to };
     }
     return left < line ? first : undefined;
-  };
-
-  /**
-   * Rising (M3i; two windows since M3j): the latest fresh report is above 0
-   * and higher than one taken at least a window before it, which is itself
-   * higher than one taken at least a window before that, all since it last
-   * moved and since the last backlog move. A queue at a steady rate that
-   * jumps once and holds isn't falling behind.
-   */
-  const rising = (m: Member<M>, t: number): boolean => {
-    const latest = m.backlog;
-    if (backlogNow(m, t) === undefined || !latest || latest.value <= 0) return false;
-    const before = (at: number) =>
-      m.backlogs.findLast((b) => b.at >= lastBacklogMoveAt && b.at <= at - BACKLOG_WINDOW_MS);
-    const mid = before(latest.at);
-    if (mid === undefined || latest.value <= mid.value) return false;
-    const early = before(mid.at);
-    return early !== undefined && mid.value > early.value;
-  };
-
-  /**
-   * Somewhere with more CPU for `m` (M3i): a pool of its own if the cap
-   * allows, else the balancer's pool with the least load that stays under
-   * `headroom` with it and has less load than its own pool-mates.
-   */
-  const roomier = (m: Member<M>): string | undefined => {
-    if (roomForPool()) return freshName(POOLS, 1);
-    const load = loadOf(m) ?? 0;
-    const mates = poolLoad(m.pool) - load;
-    return ownPools()
-      .filter((n) => n !== m.pool && !recentlySpiked(n))
-      .map((n) => ({ n, load: poolLoad(n) }))
-      .filter((c) => c.load + load < headroom && c.load < mates)
-      .toSorted((a, b) => a.load - b.load)[0]?.n;
-  };
-
-  /**
-   * Makes room for a backlog (M3j): the quarantine pool beyond the first
-   * with the fewest members folds into the first, all of it, which frees
-   * its worker. Only like into like: offenders into a first quarantine that
-   * holds only offenders (or none), or members that never offended into one
-   * that holds none, such as a bisect's two halves meeting again. Anyone
-   * who hasn't offended never joins an offender (decision 3). A bisect
-   * whose halves meet ends. False when there's no such pool.
-   */
-  const fold = (): boolean => {
-    const first = membersOf(QUARANTINE);
-    const fits = (here: Member<M>[]): boolean =>
-      here.every(offender) ? first.every(offender) : !here.some(offender) && !first.some(offender);
-    const extra = [...new Set([...members.values()].map((m) => m.pool))]
-      .filter((n) => isQuarantine(n) && n !== QUARANTINE)
-      .map((n) => ({ n, here: membersOf(n) }))
-      .filter((c) => c.here.length > 0 && c.here.every(movable) && fits(c.here))
-      .toSorted((a, b) => a.here.length - b.here.length)[0];
-    if (!extra) return false;
-    for (const m of extra.here) {
-      if (bisect.moved(m.manifest.id)) bisect.end();
-      move(m, QUARANTINE, 'room', m.state);
-    }
-    return true;
-  };
-
-  /**
-   * Backlog (M3i): of the members whose backlog is rising, the one in the
-   * busiest pool (the heaviest there first) moves somewhere with more CPU;
-   * one move per fresh window across the balancer, so members of one
-   * consumer group move one at a time. One that can't get more CPU is
-   * `behind`, unless a quarantine beyond the first holds the worker it
-   * needs: that one folds into the first, and the move follows once its
-   * worker has stopped (M3j).
-   */
-  const backlogs = (t: number): void => {
-    const up = [...members.values()].filter((m) => {
-      const r = m.state === 'placed' && !isQuarantine(m.pool) && rising(m, t);
-      if (r) m.risingAt = t;
-      // `behind` for a bisect with nowhere to go lasts while that does.
-      else if (t - m.stuckAt >= windowMs) m.behind = false;
-      return r;
-    });
-    const order = up.toSorted(
-      (a, b) => poolLoad(b.pool) - poolLoad(a.pool) || (loadOf(b) ?? 0) - (loadOf(a) ?? 0),
-    );
-    for (const m of order) {
-      if (!movable(m) || !inBudget(m)) continue;
-      const shared = membersOf(m.pool).length >= 2;
-      const to = shared ? roomier(m) : undefined;
-      if (to === undefined) {
-        if (shared) {
-          starved(t);
-          if (fold()) return;
-        }
-        behind(m, t);
-        continue;
-      }
-      m.atCap = false;
-      lastBacklogMoveAt = t;
-      move(m, to, 'backlog', 'placed');
-      return;
-    }
   };
 
   /**

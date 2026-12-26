@@ -511,7 +511,7 @@
     "status": "active",
     "experimental": true,
     "values": ["10 s windows", "2 rising windows"],
-    "code": ["packages/balancer/src/balancer/balancer.ts"],
+    "code": ["packages/balancer/src/balancer/backlog.ts"],
     "since": "0.1.0",
     "related": ["bal.behind-event", "bal.reported-busy"],
     "keywords": ["back-pressure", "budgets", "own-stack", "placement"],
@@ -557,7 +557,7 @@
     "values": ["every 30 s"],
     "code": [
       "packages/balancer/src/balancer/moves.ts",
-      "packages/balancer/src/balancer/balancer.ts"
+      "packages/balancer/src/balancer/backlog.ts"
     ],
     "since": "0.1.0",
     "related": ["bal.backlog-trigger"],
@@ -955,7 +955,10 @@
     "status": "active",
     "experimental": true,
     "values": ["10 s"],
-    "code": ["packages/balancer/src/balancer/balancer.ts"],
+    "code": [
+      "packages/balancer/src/balancer/backlog.ts",
+      "packages/balancer/src/balancer/pools.ts"
+    ],
     "since": "0.1.0",
     "related": ["bal.quarantine-split", "bal.backlog-trigger"],
     "keywords": ["back-pressure", "placement", "pools"],
