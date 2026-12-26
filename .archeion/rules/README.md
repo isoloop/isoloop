@@ -3193,7 +3193,7 @@ History:
 
 ### `bal.unexplained-lag`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/bisect.ts`, `packages/balancer/src/balancer/balancer.ts`
 - **Related:** `bal.bisect`, `bal.reported-busy`
 - **Why:** The app can report busy time the wrapping misses, so the balancer bisects only when neither figure explains the lag.
 
@@ -3332,7 +3332,7 @@ History:
 
 ### `bal.bisect`
 
-- **Code:** `packages/balancer/src/balancer/balancer.ts`
+- **Code:** `packages/balancer/src/balancer/bisect.ts`, `packages/balancer/src/balancer/balancer.ts`
 - **Related:** `bal.unexplained-lag`, `bal.no-quarantine-all-killed`
 - **Why:** Bisects at the cap kept adding suspects to one quarantine pool, where a poison file got the worker killed until the kernel gave up on every member.
 

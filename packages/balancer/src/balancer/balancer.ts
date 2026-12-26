@@ -1,3 +1,4 @@
+import { createBisect } from './bisect';
 import { claimPools } from './claim';
 import {
   average,
@@ -155,13 +156,6 @@ export function balance<M extends ManifestLike>(
   };
   /** Pools the kernel killed since the last decision (an unnamed culprit). */
   const killed = new Set<string>();
-  /** An unfinished search for the member that kills its pool (Q20). */
-  /**
-   * `suspects` narrows with each step; `moved` is everyone it has moved so
-   * far, kept in quarantine until it ends so a culprit that only shows with
-   * company still meets the members it was moved with.
-   */
-  let bisect: { suspects: Set<string>; moved: Set<string>; at: number } | undefined;
   /** Pools whose latest beat spiked, judged once all its members' events are in. */
   const spiked = new Set<string>();
   let judging: ReturnType<typeof setTimeout> | undefined;
@@ -186,7 +180,8 @@ export function balance<M extends ManifestLike>(
     emit,
     disposed: () => disposed,
   });
-  const { inBudget, save, move, stateFor, quarantine, revive, behind } = moves;
+  const { inBudget, save, move, quarantine, revive, behind } = moves;
+  const bisect = createBisect(pools, moves, settings);
   const others = createOthers(kernel, pools, settings, emit);
 
   // ---- beats ----
@@ -255,10 +250,10 @@ export function balance<M extends ManifestLike>(
       if (dur > 0 && (busy / dur) * 100 < ATTRIBUTED_PCT) {
         // Unexplained: the pool's second within the window (or any while a
         // bisect is narrowing this pool down) bisects.
-        const narrowing = bisect && beat.some((m) => bisect?.suspects.has(m.manifest.id));
+        const narrowing = beat.some((m) => bisect.suspects(m.manifest.id));
         if (narrowing || t - p.spikeNotedAt < SPIKE_REPEAT_MS) {
           p.spikeNotedAt = -Infinity;
-          search(name, 'spike');
+          bisect.search(name, 'spike');
         } else p.spikeNotedAt = t;
         continue;
       }
@@ -291,72 +286,6 @@ export function balance<M extends ManifestLike>(
   };
 
   // ---- deciding ----
-
-  /**
-   * A quarantine pool a bisect from `name` can have to itself (M3j): the
-   * first quarantine if it holds only members this bisect moved (or none), else a
-   * new quarantine pool if the cap allows. Never one that holds offenders.
-   */
-  const bisectPool = (name: string): string | undefined => {
-    const free = membersOf(QUARANTINE).every(
-      (o) => o.offences === 0 && bisect?.moved.has(o.manifest.id) === true,
-    );
-    if (!isQuarantine(name) && free) return QUARANTINE;
-    return roomForQuarantine() ? freshName(QUARANTINES, 2) : undefined;
-  };
-
-  /**
-   * Finds the member behind a pool's trouble when the kernel or `busyMs`
-   * can't name it (Q20): the heavier half of the suspects moves, and
-   * whichever half acts up again holds the culprit. Only into a quarantine
-   * pool of its own (M3j); with none free, the pool stays as it is and its
-   * members are `behind`.
-   */
-  const search = (name: string, reason: 'spike' | 'sustained' | 'crash'): void => {
-    const here = membersOf(name).filter((m) => m.holds === 0);
-    if (here.length === 0) return;
-    const ids = new Set(here.map((m) => m.manifest.id));
-    const prior = bisect && [...bisect.suspects].filter((id) => ids.has(id));
-    const suspects = prior && prior.length > 0 ? prior : [...ids];
-    if (suspects.length === 1) {
-      const culprit = members.get(suspects[0] ?? '');
-      bisect = undefined;
-      if (!culprit) return;
-      // Alone and never quarantined: a lag of its own hurts nobody else.
-      if (reason !== 'crash' && membersOf(name).length === 1 && culprit.offences === 0) return;
-      // Found: a worker of its own in quarantine when the cap allows (Q18),
-      // so it stops taking the other suspects down with it.
-      if (membersOf(name).length > 1 && roomForQuarantine()) {
-        culprit.offences++;
-        culprit.lastSpikeAt = culprit.quarantinedAt = now();
-        move(culprit, freshName(QUARANTINES, 2), reason, stateFor(culprit));
-      } else quarantine(culprit, reason, true);
-      return;
-    }
-    const sorted = suspects
-      .map((id) => members.get(id))
-      .filter((m): m is Member<M> => m !== undefined)
-      .toSorted((a, b) => (loadOf(b) ?? 0) - (loadOf(a) ?? 0));
-    const to = bisectPool(name);
-    if (to === undefined) {
-      const t = now();
-      for (const m of here) {
-        m.stuckAt = t;
-        behind(m, t);
-      }
-      return;
-    }
-    const half = sorted.slice(0, Math.ceil(sorted.length / 2));
-    bisect = {
-      suspects: new Set(suspects),
-      moved: new Set([...(bisect?.moved ?? []), ...half.map((m) => m.manifest.id)]),
-      at: now(),
-    };
-    for (const m of half) {
-      if (!isQuarantine(name)) m.quarantinedAt = now();
-      move(m, to, 'bisect', stateFor(m));
-    }
-  };
 
   /**
    * The moves that would bring pool `name` back under (M3i): the heaviest
@@ -452,7 +381,7 @@ export function balance<M extends ManifestLike>(
       .toSorted((a, b) => a.here.length - b.here.length)[0];
     if (!extra) return false;
     for (const m of extra.here) {
-      if (bisect?.moved.has(m.manifest.id)) bisect = undefined;
+      if (bisect.moved(m.manifest.id)) bisect.end();
       move(m, QUARANTINE, 'room', m.state);
     }
     return true;
@@ -582,9 +511,9 @@ export function balance<M extends ManifestLike>(
     const t = now();
     others.checkForeign();
     others.forget(t);
-    for (const name of killed) search(name, 'crash');
+    for (const name of killed) bisect.search(name, 'crash');
     killed.clear();
-    if (bisect && t - bisect.at > steadyMs * 2) bisect = undefined;
+    bisect.expire(t);
 
     // Sustained (Q6′, Q18) or full (Q15): the heaviest member moves
     // somewhere with room. After a move out, the same check on the pool's
@@ -607,7 +536,7 @@ export function balance<M extends ManifestLike>(
       p.troubleAt = t;
       if (here.length < 2) continue;
       if (lagging && !full && busy < ATTRIBUTED_PCT) {
-        search(name, 'sustained');
+        bisect.search(name, 'sustained');
         continue;
       }
       const byLoad = here.toSorted((a, b) => (loadOf(b) ?? 0) - (loadOf(a) ?? 0));
@@ -650,7 +579,7 @@ export function balance<M extends ManifestLike>(
       if (m.offences === 0) {
         // Members a bisect moved stay until it ends (culprit found, or
         // expired): "whichever half acts up again" needs them kept together.
-        if (fresh === undefined || bisect?.moved.has(m.manifest.id)) continue;
+        if (fresh === undefined || bisect.moved(m.manifest.id)) continue;
       } else if (t - Math.max(m.quarantinedAt, m.lastSpikeAt) < steadyFor(m)) continue;
       const load = fresh ?? m.knownLoad;
       if (load === undefined) continue;
@@ -699,8 +628,7 @@ export function balance<M extends ManifestLike>(
     m.behind = false;
     m.busyReports = [];
     delete m.arrival;
-    bisect?.suspects.delete(e.id);
-    bisect?.moved.delete(e.id);
+    bisect.forget(e.id);
     changed(m.pool);
     emit('failed', { id: e.id, pool: m.pool, reason: e.reason });
   };

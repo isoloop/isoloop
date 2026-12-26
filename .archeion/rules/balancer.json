@@ -294,7 +294,10 @@
     "status": "active",
     "experimental": true,
     "values": ["50 %"],
-    "code": ["packages/balancer/src/balancer/balancer.ts"],
+    "code": [
+      "packages/balancer/src/balancer/bisect.ts",
+      "packages/balancer/src/balancer/balancer.ts"
+    ],
     "since": "0.1.0",
     "related": ["bal.bisect", "bal.reported-busy"],
     "keywords": ["measurement", "placement", "pools"],
@@ -676,7 +679,10 @@
     "status": "active",
     "experimental": true,
     "values": ["forgotten after 60 s"],
-    "code": ["packages/balancer/src/balancer/balancer.ts"],
+    "code": [
+      "packages/balancer/src/balancer/bisect.ts",
+      "packages/balancer/src/balancer/balancer.ts"
+    ],
     "since": "0.1.0",
     "related": ["bal.unexplained-lag", "bal.no-quarantine-all-killed"],
     "keywords": ["blocked-worker", "budgets", "restart", "pools"],
