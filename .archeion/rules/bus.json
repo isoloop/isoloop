@@ -26,7 +26,11 @@
     "id": "bus.grants-enforced",
     "statement": "The kernel hands an isolate's grants from its manifest to the bus worker when it attaches the isolate, and the bus worker enforces them. An isolate can't widen its own grants.",
     "status": "active",
-    "code": ["packages/bus/src/broker/broker.ts", "packages/bus/src/broker/delivery.ts"],
+    "code": [
+      "packages/bus/src/broker/broker.ts",
+      "packages/bus/src/broker/publishing.ts",
+      "packages/bus/src/broker/delivery.ts"
+    ],
     "since": "0.1.0",
     "related": ["bus.direct-ports"],
     "keywords": ["grants", "own-stack"],

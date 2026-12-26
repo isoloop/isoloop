@@ -73,8 +73,8 @@
       "sources": [
         {
           "path": "packages/bus/src/server/server.ts",
-          "line": 313,
-          "end_line": 320,
+          "line": 314,
+          "end_line": 321,
           "label": "the bus beats",
           "anchor": "const startBeat = (everyMs: number): void => {"
         }
@@ -88,15 +88,15 @@
       "sources": [
         {
           "path": "packages/bus/src/server/server.ts",
-          "line": 342,
-          "end_line": 370,
+          "line": 343,
+          "end_line": 371,
           "label": "boot: lock, OPFS or memory",
           "anchor": "const boot = async (p: Extract<HostToBus, { t: 'boot' }>['p']): Promise<void> => {"
         },
         {
           "path": "packages/bus/src/broker/delivery.ts",
-          "line": 181,
-          "end_line": 184,
+          "line": 179,
+          "end_line": 182,
           "label": "one reset per memory topic",
           "anchor": "if (conn.reset && !conn.reset.has(name) && !this.#durable(name)) {"
         }

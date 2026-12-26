@@ -3,7 +3,6 @@ import {
   matchAny,
   type BusRecord,
   type CallResult,
-  type IsolateToBus,
   type StartPosition,
 } from '@isoloop/protocol';
 import type { LogEngine } from '../engine/types';
@@ -16,15 +15,14 @@ import {
   type Connection,
   type Delivered,
   type Group,
+  type Message,
+  type Reply,
   type Subscription,
   type Topic,
 } from './connection';
 import { newWindow, type Pacer } from './pacing';
 import type { RequestBook } from './requests';
 import type { WatchBook } from './watch';
-
-type Message<T extends IsolateToBus['t']> = Extract<IsolateToBus, { t: T }>['p'];
-type Reply = (r: CallResult) => void;
 
 /** What delivery needs from the broker. */
 export type DeliveryOptions = {

@@ -681,7 +681,7 @@ History:
 
 ### `bus.grants-enforced`
 
-- **Code:** `packages/bus/src/broker/broker.ts`, `packages/bus/src/broker/delivery.ts`
+- **Code:** `packages/bus/src/broker/broker.ts`, `packages/bus/src/broker/publishing.ts`, `packages/bus/src/broker/delivery.ts`
 - **Related:** `bus.direct-ports`
 - **Why:** The isolate is the code being contained, so the check has to sit on the other side of the port.
 
@@ -1487,7 +1487,7 @@ History:
 
 ### `dur.dedupe`
 
-- **Code:** `packages/bus/src/broker/broker.ts`, `packages/bus/src/broker/requests.ts`
+- **Code:** `packages/bus/src/broker/publishing.ts`, `packages/bus/src/broker/requests.ts`
 - **Related:** `dur.publish-buffer`
 - **Why:** The old bus may have flushed a record before it crashed, so a re-send isn't written twice. The rule said a re-sent request is answered with the original offset; it's answered with the reply to the original record, as the ADR says.
 
@@ -1576,7 +1576,7 @@ History:
 ### `dur.quota`
 
 - **Errors and events:** `bus:quota`, `quota_exceeded`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/bus/src/broker/publishing.ts`
 - **Why:** OPFS quota and eviction apply to the origin, so the app needs to hear before writes fail.
 
 History:
@@ -1700,7 +1700,7 @@ History:
 ### `con.reply-schema`
 
 - **Errors and events:** `not_requestable`
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/publishing.ts`
 - **Related:** `con.reply-validated`
 - **Why:** Half of every request and reply pair would otherwise have no contract.
 
@@ -1784,7 +1784,7 @@ History:
 ### `con.broker-validates`
 
 - **Errors and events:** `invalid`
-- **Code:** `packages/bus/src/broker/check.ts`, `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/check.ts`, `packages/bus/src/broker/publishing.ts`
 - **Related:** `con.no-isolate-validation`, `con.validate-on-publish-only`
 - **Why:** The broker is the one authoritative place, and isolate bundles stay free of a schema library.
 
@@ -1795,7 +1795,7 @@ History:
 
 ### `con.stores-output`
 
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/publishing.ts`
 - **Related:** `con.clone-check-dev`
 - **Why:** Storing the input would mean defaults and coercion never apply and subscribers see raw data.
 
@@ -1831,7 +1831,7 @@ History:
 
 ### `con.async-order`
 
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/publishing.ts`
 - **Why:** A slow validation must never reorder records.
 
 History:

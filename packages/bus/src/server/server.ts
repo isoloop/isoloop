@@ -22,7 +22,8 @@ import {
   type HostToBus,
   MAX_READ,
 } from '@isoloop/protocol';
-import { Broker, publishId } from '../broker/broker';
+import { Broker } from '../broker/broker';
+import { publishId } from '../broker/publishing';
 import { MemoryStorage } from '../engine/memory-storage';
 import { TsEngine } from '../engine/ts-engine';
 import type { LogStorage, StoredState } from '../engine/types';

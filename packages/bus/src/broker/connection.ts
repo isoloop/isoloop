@@ -5,6 +5,7 @@ import type {
   CallResult,
   ErrorCode,
   Grants,
+  IsolateToBus,
   RequestVia,
   StartPosition,
   WatchKey,
@@ -196,6 +197,11 @@ export type Connection = {
   /** Set on a pool's hub connection (point 35). */
   hub?: true;
 };
+
+/** What an isolate's message carries, by its type. */
+export type Message<T extends IsolateToBus['t']> = Extract<IsolateToBus, { t: T }>['p'];
+/** Answers a message, if it asked for an answer. */
+export type Reply = (r: CallResult) => void;
 
 /** Producer id for records the host publishes through `kernel.publish`. */
 export const HOST_PRODUCER = 'host';

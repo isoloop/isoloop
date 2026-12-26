@@ -20,7 +20,6 @@ import type { AppendId, LogEngine, NewRecord } from '../engine/types';
 import {
   DEFAULT_REQUEST_TIMEOUT_MS,
   HOST_PRODUCER,
-  KERNEL_PRODUCER,
   fail,
   hasTopic,
   isHave,
@@ -39,8 +38,8 @@ import {
 } from './connection';
 import { check } from './check';
 import { Delivery } from './delivery';
+import { Publishing, type Publisher } from './publishing';
 import { createPacer } from './pacing';
-import { estimateSize } from './size';
 import { PoolBook } from './pools';
 import { RequestBook } from './requests';
 import { Sleepers } from './sleepers';
@@ -113,16 +112,6 @@ export type BrokerOptions = {
 export type TapSink = (topic: string, rec: BusRecord, bytes: number) => void;
 
 /**
- * Who is publishing: an isolate (grants apply), the host (`kernel.publish`), or the kernel itself (system topics).
- *
- * @internal
- */
-export type Publisher =
-  | { kind: 'isolate'; isolateId: string }
-  | { kind: 'host' }
-  | { kind: 'kernel' };
-
-/**
  * Cumulative counters for metrics (design §6.3); the bus worker turns them into rates.
  *
  * @internal
@@ -154,16 +143,6 @@ export type BrokerStats = {
 };
 
 /**
- * A message's `(epoch, seq)`, when it carries both as numbers.
- *
- * @internal
- */
-export function publishId(p: { epoch?: unknown; seq?: unknown }): AppendId | undefined {
-  const { epoch, seq } = p;
-  return typeof epoch === 'number' && typeof seq === 'number' ? { epoch, seq } : undefined;
-}
-
-/**
  * The bus core (design §6.3): runs the publish pipeline, keeps subscriptions
  * and consumer groups, delivers from the log under credit, and routes
  * request replies. Knows nothing about workers; the bus worker entry wires
@@ -177,12 +156,11 @@ export class Broker {
   readonly #dev: boolean;
   readonly #timers: Timers;
   readonly #durable: (topic: string) => boolean;
-  #storageFull = false;
   readonly #topics = new Map<string, Topic>();
   readonly #conns = new Map<string, Connection>();
   readonly #requests: RequestBook;
+  readonly #publishing: Publishing;
   readonly #delivery: Delivery;
-  readonly #rejected: Partial<Record<ErrorCode, number>> = {};
   /** Suspended isolates by topic, and by key for keyed watches: who a record wakes. */
   readonly #sleepers = new Sleepers();
   readonly #onWake: (isolateId: string, topic: string) => void;
@@ -220,6 +198,18 @@ export class Broker {
       dev: this.#dev,
       topics: this.#topics,
       conns: this.#conns,
+    });
+    this.#publishing = new Publishing({
+      engine: this.#engine,
+      now: this.#now,
+      dev: this.#dev,
+      topics: this.#topics,
+      conns: this.#conns,
+      requests: this.#requests,
+      onAppended: (topic, rec, offset, bytes) => this.#appended(topic, rec, offset, bytes),
+      onDropped: () => {
+        this.#dropped++;
+      },
     });
     this.#watches = new WatchBook({
       engine: this.#engine,
@@ -326,7 +316,7 @@ export class Broker {
         retained: this.#engine.retained(topic),
       })),
       subscriptions,
-      rejected: { ...this.#rejected },
+      rejected: { ...this.#publishing.rejected },
       watches: this.#watchStats(),
     };
   }
@@ -336,7 +326,7 @@ export class Broker {
    * topics reject with `quota_exceeded`, memory topics carry on.
    */
   setStorageFull(full: boolean): void {
-    this.#storageFull = full;
+    this.#publishing.storageFull = full;
   }
 
   /**
@@ -440,7 +430,7 @@ export class Broker {
           }
         },
       };
-      this.#enqueue(name, topic, pending, validate(topic.def.schema, mapped.value));
+      this.#publishing.enqueue(name, topic, pending, validate(topic.def.schema, mapped.value));
     }
   }
 
@@ -500,7 +490,7 @@ export class Broker {
     const held = topic.seeding ?? [];
     topic.seeding = undefined;
     const latest = this.#engine.head(name);
-    this.#drain(name, topic);
+    this.#publishing.drain(name, topic);
     this.#watches.opened(name);
     for (const h of held) {
       if (this.#conns.get(h.conn.isolateId) !== h.conn) continue; // detached meanwhile
@@ -643,7 +633,9 @@ export class Broker {
     value: unknown,
     id?: AppendId,
   ): Promise<CallResult> {
-    return new Promise((resolve) => this.#publish(from, topic, key, value, undefined, resolve, id));
+    return new Promise((resolve) =>
+      this.#publishing.publish(from, topic, key, value, undefined, resolve, id),
+    );
   }
 
   /**
@@ -693,7 +685,7 @@ export class Broker {
       ...(opts.via === undefined ? {} : { via: opts.via }),
     };
     // Only failures answer here; success is the reply.
-    this.#publish(
+    this.#publishing.publish(
       { kind: 'host' },
       topic,
       key,
@@ -725,76 +717,16 @@ export class Broker {
   }
 
   #handle(conn: Connection, msg: IsolateToBus, reply: (r: CallResult) => void): void {
-    const self: Publisher = { kind: 'isolate', isolateId: conn.isolateId };
     switch (msg.t) {
-      case 'publish': {
-        conn.counts.publish++;
-        const key: unknown = msg.p.key;
-        if (key !== undefined && typeof key !== 'string') {
-          reply(fail('invalid', 'key must be a string'));
-          return;
-        }
-        this.#publish(self, msg.p.topic, key, msg.p.value, undefined, reply, publishId(msg.p));
+      case 'publish':
+        this.#publishing.onPublish(conn, msg.p, reply);
         return;
-      }
-      case 'publishes': {
-        conn.counts.publishes++;
-        // Each record goes through the publish pipeline in order, as if sent
-        // alone; the answers settled together go back in one `results`.
-        const records: unknown = msg.p.records;
-        if (!Array.isArray(records)) {
-          this.#dropped++;
-          return;
-        }
-        for (const e of records as unknown[]) {
-          if (!isObject(e) || typeof e['id'] !== 'string') {
-            this.#dropped++;
-            continue;
-          }
-          const id = e['id'];
-          const answer = (r: CallResult): void => this.#queueResult(conn, id, r);
-          const { topic, key } = e;
-          if (typeof topic !== 'string') {
-            answer(fail('invalid', 'each record needs a topic'));
-            continue;
-          }
-          if (key !== undefined && typeof key !== 'string') {
-            answer(fail('invalid', 'key must be a string'));
-            continue;
-          }
-          this.#publish(self, topic, key, e['value'], undefined, answer, publishId(e));
-        }
+      case 'publishes':
+        this.#publishing.onPublishes(conn, msg.p);
         return;
-      }
-      case 'request': {
-        const { id } = msg;
-        const key: unknown = msg.p.key;
-        const timeoutMs: unknown = msg.p.timeoutMs;
-        if (id === undefined) {
-          this.#dropped++; // nowhere to send the answer
-          return;
-        }
-        if (key !== undefined && typeof key !== 'string') {
-          reply(fail('invalid', 'key must be a string'));
-          return;
-        }
-        const ms =
-          typeof timeoutMs === 'number' && timeoutMs > 0 ? timeoutMs : DEFAULT_REQUEST_TIMEOUT_MS;
-        // Only failures answer the request here; success is the reply.
-        const onFail = (r: CallResult): void => {
-          if (!r.ok) reply(r);
-        };
-        this.#publish(
-          self,
-          msg.p.topic,
-          key,
-          msg.p.value,
-          { from: conn, id, timeoutMs: ms },
-          onFail,
-          publishId(msg.p),
-        );
+      case 'request':
+        this.#publishing.onRequest(conn, msg.id, msg.p, reply);
         return;
-      }
       case 'reply':
         this.#requests.reply(conn, msg.p.topic, msg.p.offset, msg.p.value, reply);
         return;
@@ -828,155 +760,13 @@ export class Broker {
     }
   }
 
-  /** Answers to `publishes` records, per connection, sent together at the end of the microtask. */
-  readonly #results = new Map<Connection, { re: string; p: CallResult }[]>();
-
-  #queueResult(conn: Connection, re: string, p: CallResult): void {
-    const queued = this.#results.get(conn);
-    if (queued) {
-      queued.push({ re, p });
-      return;
-    }
-    const results = [{ re, p }];
-    this.#results.set(conn, results);
-    queueMicrotask(() => {
-      this.#results.delete(conn);
-      conn.counts.results++;
-      conn.port.post({ v: 1, t: 'results', p: { results } });
-    });
-  }
-
-  // Publish pipeline (design §6.3): ACL, topic, size, schema, append, reply, fan-out.
-  #publish(
-    from: Publisher,
-    name: string,
-    key: string | undefined,
-    value: unknown,
-    req: Pending['req'],
-    done: (r: CallResult) => void,
-    id?: AppendId,
-  ): void {
-    const settle = (r: CallResult): void => {
-      if (!r.ok) this.#rejected[r.error.code] = (this.#rejected[r.error.code] ?? 0) + 1;
-      done(r);
-    };
-    const system = isSystemTopic(name);
-    if (from.kind === 'kernel' ? !system : system) {
-      settle(fail('forbidden', `${from.kind} may not publish to ${name}`));
-      return;
-    }
-    if (from.kind === 'isolate') {
-      const conn = this.#conns.get(from.isolateId);
-      if (!conn || !matchAny(conn.grants.publish, name)) {
-        settle(fail('forbidden', `no publish grant for ${name}`));
-        return;
-      }
-    }
-    const topic = this.#topics.get(name);
-    if (!topic) {
-      settle(fail('unknown_topic', `unknown topic ${name}`));
-      return;
-    }
-    if (req && !topic.def.reply) {
-      settle(fail('not_requestable', `${name} has no reply schema`));
-      return;
-    }
-    const bytes = estimateSize(value, topic.maxBytes);
-    if (bytes > topic.maxBytes) {
-      settle(fail('too_large', `record is over ${topic.maxBytes} bytes`));
-      return;
-    }
-
-    const pending: Pending = {
-      bytes,
-      producer:
-        from.kind === 'isolate'
-          ? from.isolateId
-          : from.kind === 'host'
-            ? HOST_PRODUCER
-            : KERNEL_PRODUCER,
-      key,
-      req,
-      ...(id ? { id } : {}),
-      done: false,
-      result: undefined,
-      settle,
-    };
-    this.#enqueue(name, topic, pending, validate(topic.def.schema, value));
-  }
-
-  /** Appends `pending` once its validation is done and everything ahead of it on the topic is. */
-  #enqueue(
-    name: string,
-    topic: Topic,
-    pending: Pending,
-    result: Validated | Promise<Validated>,
-  ): void {
-    if (!(result instanceof Promise) && topic.queue.length === 0 && !topic.seeding) {
-      // Fast path: nothing ahead of this publish on the topic.
-      pending.result = result;
-      this.#finish(name, topic, pending);
-      return;
-    }
-    topic.queue.push(pending);
-    void Promise.resolve(result).then((r) => {
-      pending.result = r;
-      pending.done = true;
-      this.#drain(name, topic);
-    });
-  }
-
-  /** Finishes queued publishes in order, stopping at the first still validating. */
-  #drain(name: string, topic: Topic): void {
-    if (topic.seeding) return;
-    while (topic.queue[0]?.done) {
-      const next = topic.queue.shift();
-      if (next) this.#finish(name, topic, next);
-    }
-  }
-
-  #finish(name: string, topic: Topic, p: Pending): void {
-    if (p.id && this.#engine.durable(name)) {
-      // A re-send after a bus crash of a publish already on disk (ADR 0007,
-      // step 5): answered with the original offset, not appended again.
-      const prior = this.#engine.appended(name, p.producer, p.id);
-      if (prior !== undefined) {
-        if (p.req) this.#requests.open(name, prior, p.req);
-        this.#ackDurable(name, prior, p);
-        return;
-      }
-    }
-    const checked = check(name, p.result, this.#dev, topic.def.durability === 'persistent');
-    if (!checked.ok) {
-      p.settle(checked);
-      return;
-    }
-    if (this.#storageFull && this.#engine.durable(name)) {
-      p.settle(fail('quota_exceeded', `${name}: the origin's storage is full`));
-      return;
-    }
-    let rec: NewRecord = { value: checked.value, ts: p.ts ?? this.#now(), producer: p.producer };
-    if (p.key !== undefined) rec = { ...rec, key: p.key };
-    if (p.req) {
-      const { via } = p.req;
-      rec = {
-        ...rec,
-        req: { from: p.req.from.isolateId, id: p.req.id, ...(via === undefined ? {} : { via }) },
-      };
-    }
-    const offset = this.#engine.append(name, rec, p.id);
-    this.#requests.appended(name, offset);
-    topic.records++;
-    topic.bytes += p.bytes;
-    if (p.req) this.#requests.open(name, offset, p.req);
-    if (this.#engine.durable(name)) this.#ackDurable(name, offset, p);
-    else p.settle({ ok: true, value: { offset } });
-    this.#requests.dropEvicted(name);
+  /** A record is in the log: everyone who waits for it hears of it, in this order. */
+  #appended(name: string, rec: NewRecord, offset: number, bytes: number): void {
     this.#delivery.fanOut(name);
     this.#watches.appended(name);
     this.#wake(name, rec.key ?? null);
     this.#follow(name, { ...rec, offset });
-    if (this.#taps.size > 0) this.#toTaps(name, { ...rec, offset }, p.bytes);
+    if (this.#taps.size > 0) this.#toTaps(name, { ...rec, offset }, bytes);
   }
 
   #toTaps(name: string, rec: BusRecord, bytes: number): void {
@@ -1034,19 +824,6 @@ export class Broker {
         return { ok: true, records: got.slice(-last) };
       span *= 2;
     }
-  }
-
-  /** Acknowledged once its batch is on disk (ADR 0007, decision 2). */
-  #ackDurable(name: string, offset: number, p: Pending): void {
-    this.#engine.flush().then(
-      () => p.settle({ ok: true, value: { offset } }),
-      (e: unknown) =>
-        p.settle(
-          e instanceof DOMException && e.name === 'QuotaExceededError'
-            ? fail('quota_exceeded', `${name}: the origin's storage is full`)
-            : fail('bus_unavailable', `${name}: write failed: ${String(e)}`),
-        ),
-    );
   }
 
   // Watches (ADR 0023).

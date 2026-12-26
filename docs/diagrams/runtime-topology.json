@@ -309,23 +309,30 @@
       "size": [155, 66],
       "sources": [
         {
-          "path": "packages/bus/src/broker/broker.ts",
-          "line": 850,
-          "end_line": 906,
+          "path": "packages/bus/src/broker/publishing.ts",
+          "line": 172,
+          "end_line": 228,
           "label": "publish gates",
-          "anchor": "#publish("
+          "anchor": "publish("
         },
         {
-          "path": "packages/bus/src/broker/broker.ts",
-          "line": 938,
-          "end_line": 977,
-          "label": "dedup, check, append, fan out",
+          "path": "packages/bus/src/broker/publishing.ts",
+          "line": 260,
+          "end_line": 299,
+          "label": "dedup, check, append",
           "anchor": "#finish(name: string, topic: Topic, p: Pending): void {"
         },
         {
+          "path": "packages/bus/src/broker/broker.ts",
+          "line": 764,
+          "end_line": 770,
+          "label": "fan out",
+          "anchor": "#appended(name: string, rec: NewRecord, offset: number, bytes: number): void {"
+        },
+        {
           "path": "packages/bus/src/server/server.ts",
-          "line": 313,
-          "end_line": 320,
+          "line": 314,
+          "end_line": 321,
           "label": "the bus worker's beat",
           "anchor": "const startBeat = (everyMs: number): void => {"
         }
@@ -341,8 +348,8 @@
       "sources": [
         {
           "path": "packages/bus/src/server/server.ts",
-          "line": 356,
-          "end_line": 370,
+          "line": 357,
+          "end_line": 371,
           "label": "OPFS or the memory fallback",
           "anchor": "const persistent = p.topics.some((t) => t.durability === 'persistent');"
         },
