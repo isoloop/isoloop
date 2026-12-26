@@ -94,9 +94,9 @@
           "anchor": "const boot = async (p: Extract<HostToBus, { t: 'boot' }>['p']): Promise<void> => {"
         },
         {
-          "path": "packages/bus/src/broker/broker.ts",
-          "line": 1316,
-          "end_line": 1319,
+          "path": "packages/bus/src/broker/delivery.ts",
+          "line": 99,
+          "end_line": 102,
           "label": "one reset per memory topic",
           "anchor": "if (conn.reset && !conn.reset.has(name) && !this.#durable(name)) {"
         }

@@ -681,7 +681,7 @@ History:
 
 ### `bus.grants-enforced`
 
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/broker.ts`, `packages/bus/src/broker/delivery.ts`
 - **Related:** `bus.direct-ports`
 - **Why:** The isolate is the code being contained, so the check has to sit on the other side of the port.
 
@@ -1124,7 +1124,7 @@ History:
 
 ### `bus.group-commit-seq`
 
-- **Code:** `packages/bus/src/broker/broker.ts`, `packages/protocol/src/topics/commits.ts`
+- **Code:** `packages/bus/src/broker/delivery.ts`, `packages/protocol/src/topics/commits.ts`
 - **Related:** `bus.combined-commits`, `bus.partial-delivery`, `bus.group-resume`
 - **Why:** A cumulative commit could cover a record redelivered to a member before its handler ran, and if the member then stopped, nobody got the record again (#211).
 
@@ -1136,7 +1136,7 @@ History:
 
 ### `bus.group-resume`
 
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/delivery.ts`
 - **Related:** `bus.group-commit-seq`
 - **Why:** An emptied group rejoining with `from: 'earliest'` replayed the whole topic: the File processor handled 117 files twice.
 
@@ -1183,7 +1183,7 @@ History:
 
 ### `bus.partial-delivery`
 
-- **Code:** `packages/bus/src/broker/broker.ts`, `packages/protocol/src/topics/commits.ts`
+- **Code:** `packages/bus/src/broker/delivery.ts`, `packages/protocol/src/topics/commits.ts`
 - **Related:** `bus.group-commit-seq`, `bus.no-attempt-limit`
 - **Why:** A batch went back to the group whole, so a file that crashed its processor came back to the next one, and two processors crashed in turn until the kernel gave up on both, losing about 480 files a run.
 
@@ -1436,7 +1436,7 @@ History:
 
 ### `dur.resume-committed`
 
-- **Code:** `packages/runtime/src/bus/bus-client.ts`, `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/runtime/src/bus/bus-client.ts`, `packages/bus/src/broker/delivery.ts`
 - **Related:** `dur.reattach`
 - **Why:** A reattached `from: 'earliest'` subscription first replayed the whole log; the committed offset wins.
 
@@ -1449,7 +1449,7 @@ History:
 
 ### `dur.memory-reset`
 
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/delivery.ts`
 - **Related:** `dur.reattach`, `dur.on-reset-restart`
 - **Why:** The old log is gone, and a reset is cheaper than restarting every isolate.
 
@@ -3813,7 +3813,7 @@ History:
 
 ### `agent.restart-wait`
 
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/delivery.ts`
 - **Related:** `agent.agent-timeout`, `agent.no-responder`, `bus.offsets-kept`, `bus.group-resume`
 - **Why:** A crashed responder answers after its restart instead of failing the call. The request is replayed from the log, so it reaches only a subscription that starts at or before it, and `latest` starts at the head.
 
