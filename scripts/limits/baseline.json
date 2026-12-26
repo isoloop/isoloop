@@ -19,7 +19,6 @@
   "packages/cli/src/migrate/parser.test.ts": {"complexity":[24]},
   "packages/cli/src/migrate/parser.ts": {"max-depth":[5]},
   "packages/devtools/src/views/events-view.tsx": {"max-lines-per-function":[251]},
-  "packages/devtools/src/views/views.tsx": {"max-lines":[517]},
   "packages/dom/src/host/applier.ts": {"max-lines-per-function":[206],"complexity":[24,21]},
   "packages/dom/src/shared/records.ts": {"complexity":[25]},
   "packages/dom/src/worker/dom.ts": {"complexity":[21]},
