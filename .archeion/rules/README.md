@@ -5711,10 +5711,10 @@ Tools, source layout, checks and the repo's own process. Prefix `tool`.
 | `tool.bundle-budgets` | `bench/bundle-size` budgets each library entry's import-time code, seven app bundles and the four scripts, bundled with Vite's own `build()`. Each budget is its size at acceptance plus 5%, rounded up to the next 0.5 KB; a PR that crosses one raises it and says why. | `+5%`, `0.5 KB steps` | active, repo | in force since [#363](https://github.com/isoloop/isoloop/issues/363) |
 | `tool.layout-lint` | oxlint fails `export *` barrels, import cycles and file names that aren't kebab-case, through `oxc/no-barrel-file`, `import/no-cycle` and `unicorn/filename-case`. |  | active, repo | in force since [#349](https://github.com/isoloop/isoloop/issues/349) |
 | `tool.layout-test` | The layout test in `scripts/layout/`, run by `pnpm test`, checks the file tree: entries at the top, `index.ts` only as an entry, areas one level deep, fixtures and `test/` in their places, no relative escapes, every test in a Vitest project and every `./src/` `sideEffects` path existing. |  | active, repo | in force since [#349](https://github.com/isoloop/isoloop/issues/349) |
-| `tool.size-limits` | oxlint fails a file over 500 code lines (800 for tests, benches and fixtures), a function over 200, a complexity over 20 and blocks nested deeper than 4. Blank and comment-only lines don't count. Tests and the two shared suites have no function limit, and `docs/investigations/` has none of the four. | `500 lines`, `800 lines in tests`, `200 lines per function`, `complexity 20`, `depth 4` | proposed, repo |  |
-| `tool.size-ceilings` | Code already over a limit is listed in `scripts/limits/baseline.json` with its figures. CI fails when one passes its ceiling (5% more lines, 2 more complexity, no more depth), when something unlisted is over a limit, when a figure has fallen by 5% or to the limit and wasn't recorded again, and when a recorded figure isn't over its limit. `pnpm limits --record` writes the figures; a figure lowered by hand within its room isn't caught by CI. | `+5% lines`, `+2 complexity` | proposed, repo |  |
-| `tool.size-growth` | A PR that raises a package's recorded total over a limit, or its largest figure, needs the maintainer's `limits-raised` label, as does a change to the check itself. The label counts only in the event that adds it. A clean sync of `main` into a milestone branch isn't compared, nor is a resolved one in the event that adds `sync-resolved`. |  | proposed, repo |  |
-| `tool.size-no-disables` | No comment turns off `max-lines`, `max-lines-per-function`, `complexity` or `max-depth`, or every rule at once. CI fails on one. |  | proposed, repo |  |
+| `tool.size-limits` | oxlint fails a file over 500 code lines (800 for tests, benches and fixtures), a function over 200, a complexity over 20 and blocks nested deeper than 4. Blank and comment-only lines don't count. Tests and the two shared suites have no function limit, and `docs/investigations/` has none of the four. | `500 lines`, `800 lines in tests`, `200 lines per function`, `complexity 20`, `depth 4` | active, repo | in force since [#791](https://github.com/isoloop/isoloop/issues/791) |
+| `tool.size-ceilings` | Code already over a limit is listed in `scripts/limits/baseline.json` with its figures. CI fails when one passes its ceiling (5% more lines, 2 more complexity, no more depth), when something unlisted is over a limit, when a figure has fallen by 5% or to the limit and wasn't recorded again, and when a recorded figure isn't over its limit. `pnpm limits --record` writes the figures; a figure lowered by hand within its room isn't caught by CI. | `+5% lines`, `+2 complexity` | active, repo | in force since [#791](https://github.com/isoloop/isoloop/issues/791) |
+| `tool.size-growth` | A PR that raises a package's recorded total over a limit, or its largest figure, needs the maintainer's `limits-raised` label, as does a change to the check itself. The label counts only in the event that adds it. A clean sync of `main` into a milestone branch isn't compared, nor is a resolved one in the event that adds `sync-resolved`. |  | active, repo | in force since [#791](https://github.com/isoloop/isoloop/issues/791) |
+| `tool.size-no-disables` | No comment turns off `max-lines`, `max-lines-per-function`, `complexity` or `max-depth`, or every rule at once. CI fails on one. |  | active, repo | in force since [#791](https://github.com/isoloop/isoloop/issues/791) |
 | `tool.dom-imports` | `runtime` may import only `@isoloop/dom/worker`, `host` only `@isoloop/dom/host` and only in `render/isoloop-dom.ts`, `protocol`, `bus` and `codec` never import `dom`, and `dom` imports no other `@isoloop/*` package. |  | active, repo | in force since [#29](https://github.com/isoloop/isoloop/issues/29) |
 | `tool.dom-halves` | `dom`'s four source folders (`shared`, `worker`, `host`, `testing`) are each type-checked with their own tsconfig and `lib`. `worker` and `host` import `shared` but not each other. |  | active, repo | in force since [#29](https://github.com/isoloop/isoloop/issues/29) |
 | `tool.rules-keyword-review` | The maintainer reviews the keywords on each concept's rules, one concept per PR. |  | decided, repo |  |
@@ -6347,37 +6347,49 @@ History:
 
 - **Code:** `scripts/limits/limits.ts`, `.oxlintrc.json`
 - **Related:** `tool.lint-errors-only`, `tool.size-ceilings`
+- **Why:** The maintainer accepted ADR 0032 the day it was proposed.
 
 History:
 
 - 2026-12-26 · proposed · [ADR 0032 · 1. Four limits, as lint errors](../../docs/adr/0032-size-and-complexity-limits.md#1-four-limits-as-lint-errors) · Two files grew past 2,000 lines a feature at a time, and nothing said when a split was due.
+- 2026-12-26 · decided · [ADR 0032 · 1. Four limits, as lint errors](../../docs/adr/0032-size-and-complexity-limits.md#1-four-limits-as-lint-errors) · The maintainer accepted ADR 0032 the day it was proposed.
+- 2026-12-26 · built · [#791](https://github.com/isoloop/isoloop/issues/791) · In force from the ADR's PR: `.oxlintrc.json` has the four rules, and lint runs in CI.
 
 ### `tool.size-ceilings`
 
 - **Code:** `scripts/limits/limits.ts`, `scripts/limits/baseline.json`, `.github/workflows/ci.yml`
 - **Related:** `tool.size-limits`, `tool.size-growth`
+- **Why:** The maintainer accepted ADR 0032 the day it was proposed.
 
 History:
 
 - 2026-12-26 · proposed · [ADR 0032 · 2. Code already over a limit is listed, with a ceiling](../../docs/adr/0032-size-and-complexity-limits.md#2-code-already-over-a-limit-is-listed-with-a-ceiling) · Fixes to listed code can't wait for its split, but it shouldn't keep growing.
+- 2026-12-26 · decided · [ADR 0032 · 2. Code already over a limit is listed, with a ceiling](../../docs/adr/0032-size-and-complexity-limits.md#2-code-already-over-a-limit-is-listed-with-a-ceiling) · The maintainer accepted ADR 0032 the day it was proposed.
+- 2026-12-26 · built · [#791](https://github.com/isoloop/isoloop/issues/791) · In force from the ADR's PR: `scripts/limits/limits.ts` checks the list in CI's `check` job.
 
 ### `tool.size-growth`
 
 - **Code:** `scripts/limits/limits.ts`, `.github/workflows/limits.yml`
 - **Related:** `tool.size-ceilings`, `tool.milestone-sync`
+- **Why:** The maintainer accepted ADR 0032 the day it was proposed.
 
 History:
 
 - 2026-12-26 · proposed · [ADR 0032 · 3. Growth needs the maintainer](../../docs/adr/0032-size-and-complexity-limits.md#3-growth-needs-the-maintainer) · Totals let a split leave pieces that are still long, while any real growth reaches the maintainer.
+- 2026-12-26 · decided · [ADR 0032 · 3. Growth needs the maintainer](../../docs/adr/0032-size-and-complexity-limits.md#3-growth-needs-the-maintainer) · The maintainer accepted ADR 0032 the day it was proposed.
+- 2026-12-26 · built · [#791](https://github.com/isoloop/isoloop/issues/791) · In force from the ADR's PR: `limits.yml` compares the list with the base's on every pull request.
 
 ### `tool.size-no-disables`
 
 - **Code:** `scripts/limits/limits.ts`
 - **Related:** `tool.size-ceilings`
+- **Why:** The maintainer accepted ADR 0032 the day it was proposed.
 
 History:
 
 - 2026-12-26 · proposed · [ADR 0032 · 4. No inline disables for these rules](../../docs/adr/0032-size-and-complexity-limits.md#4-no-inline-disables-for-these-rules) · A disable takes code out of the count; the list keeps its size in view.
+- 2026-12-26 · decided · [ADR 0032 · 4. No inline disables for these rules](../../docs/adr/0032-size-and-complexity-limits.md#4-no-inline-disables-for-these-rules) · The maintainer accepted ADR 0032 the day it was proposed.
+- 2026-12-26 · built · [#791](https://github.com/isoloop/isoloop/issues/791) · In force from the ADR's PR: `scripts/limits/limits.ts` fails on such a comment.
 
 ### `tool.dom-imports`
 

@@ -6,7 +6,7 @@ A few source files have grown until a change to one of them is hard to read and 
 
 The milestone does two things: it sets limits on size and complexity that CI holds every file to ([ADR 0032](../adr/0032-size-and-complexity-limits.md)), and it splits the files outside `@isoloop/host` that are over them. It's in `0.3`, after the library work of [M9 Large-file editor](m9-large-file-editor.md) and [M8 Watchers](m8-watchers.md) W2 ([ADR 0029](../adr/0029-delivery-workflow.md), decision 11), and changes no version. Agreed on 2026-12-26.
 
-**Status (2026-12-26):** tasks 1 to 12 are done. Task 13 has a reason for every item still listed; accepting ADR 0032 and its rules waits for the maintainer's review, and the release round follows.
+**Status (2026-12-26):** tasks 1 to 13 are done; the release round follows.
 
 ## Goal
 

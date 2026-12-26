@@ -1334,7 +1334,7 @@
   {
     "id": "tool.size-limits",
     "statement": "oxlint fails a file over 500 code lines (800 for tests, benches and fixtures), a function over 200, a complexity over 20 and blocks nested deeper than 4. Blank and comment-only lines don't count. Tests and the two shared suites have no function limit, and `docs/investigations/` has none of the four.",
-    "status": "proposed",
+    "status": "active",
     "repo": true,
     "values": [
       "500 lines",
@@ -1352,13 +1352,25 @@
         "date": "2026-12-26",
         "ref": "adr/0032#1-four-limits-as-lint-errors",
         "why": "Two files grew past 2,000 lines a feature at a time, and nothing said when a split was due."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-26",
+        "ref": "adr/0032#1-four-limits-as-lint-errors",
+        "why": "The maintainer accepted ADR 0032 the day it was proposed."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-26",
+        "ref": "#791",
+        "why": "In force from the ADR's PR: `.oxlintrc.json` has the four rules, and lint runs in CI."
       }
     ]
   },
   {
     "id": "tool.size-ceilings",
     "statement": "Code already over a limit is listed in `scripts/limits/baseline.json` with its figures. CI fails when one passes its ceiling (5% more lines, 2 more complexity, no more depth), when something unlisted is over a limit, when a figure has fallen by 5% or to the limit and wasn't recorded again, and when a recorded figure isn't over its limit. `pnpm limits --record` writes the figures; a figure lowered by hand within its room isn't caught by CI.",
-    "status": "proposed",
+    "status": "active",
     "repo": true,
     "values": ["+5% lines", "+2 complexity"],
     "code": [
@@ -1374,13 +1386,25 @@
         "date": "2026-12-26",
         "ref": "adr/0032#2-code-already-over-a-limit-is-listed-with-a-ceiling",
         "why": "Fixes to listed code can't wait for its split, but it shouldn't keep growing."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-26",
+        "ref": "adr/0032#2-code-already-over-a-limit-is-listed-with-a-ceiling",
+        "why": "The maintainer accepted ADR 0032 the day it was proposed."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-26",
+        "ref": "#791",
+        "why": "In force from the ADR's PR: `scripts/limits/limits.ts` checks the list in CI's `check` job."
       }
     ]
   },
   {
     "id": "tool.size-growth",
     "statement": "A PR that raises a package's recorded total over a limit, or its largest figure, needs the maintainer's `limits-raised` label, as does a change to the check itself. The label counts only in the event that adds it. A clean sync of `main` into a milestone branch isn't compared, nor is a resolved one in the event that adds `sync-resolved`.",
-    "status": "proposed",
+    "status": "active",
     "repo": true,
     "code": ["scripts/limits/limits.ts", ".github/workflows/limits.yml"],
     "related": ["tool.size-ceilings", "tool.milestone-sync"],
@@ -1391,13 +1415,25 @@
         "date": "2026-12-26",
         "ref": "adr/0032#3-growth-needs-the-maintainer",
         "why": "Totals let a split leave pieces that are still long, while any real growth reaches the maintainer."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-26",
+        "ref": "adr/0032#3-growth-needs-the-maintainer",
+        "why": "The maintainer accepted ADR 0032 the day it was proposed."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-26",
+        "ref": "#791",
+        "why": "In force from the ADR's PR: `limits.yml` compares the list with the base's on every pull request."
       }
     ]
   },
   {
     "id": "tool.size-no-disables",
     "statement": "No comment turns off `max-lines`, `max-lines-per-function`, `complexity` or `max-depth`, or every rule at once. CI fails on one.",
-    "status": "proposed",
+    "status": "active",
     "repo": true,
     "code": ["scripts/limits/limits.ts"],
     "related": ["tool.size-ceilings"],
@@ -1408,6 +1444,18 @@
         "date": "2026-12-26",
         "ref": "adr/0032#4-no-inline-disables-for-these-rules",
         "why": "A disable takes code out of the count; the list keeps its size in view."
+      },
+      {
+        "type": "decided",
+        "date": "2026-12-26",
+        "ref": "adr/0032#4-no-inline-disables-for-these-rules",
+        "why": "The maintainer accepted ADR 0032 the day it was proposed."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-26",
+        "ref": "#791",
+        "why": "In force from the ADR's PR: `scripts/limits/limits.ts` fails on such a comment."
       }
     ]
   },

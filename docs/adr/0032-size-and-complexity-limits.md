@@ -1,6 +1,6 @@
 # ADR 0032: Size and complexity limits
 
-- **Status:** Proposed (2026-12-26)
+- **Status:** Accepted (2026-12-26, proposed the same day, #791)
 - **Date:** 2026-12-26
 - **Amends:** [ADR 0021](0021-source-layout-and-entry-points.md#alternatives-considered), which rejected a line cap.
 - **Builds on:** [ADR 0009](0009-toolchain.md#rules) rule 5 (every lint rule is an error or off; others are added by name), and the bundle budgets of ADR 0021, decision 7 (a recorded size plus 5%), and the sync of [ADR 0029](0029-delivery-workflow.md), decision 8.
