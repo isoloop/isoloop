@@ -2268,7 +2268,7 @@
   },
   {
     "id": "tool.delivery-exempt-0-3",
-    "statement": "`0.3` work started before the delivery workflow (M8 Watchers W2 and M9 Large-file editor) finishes PR by PR on `main`. M14 Big-file split is the first milestone on the workflow.",
+    "statement": "`0.3` work started before the delivery workflow (M8 Watchers W2 and M9 Large-file editor) finishes PR by PR on `main`. M14 Big-file split is one branch and one PR into `main`, landing as a merge commit. M11 Pure kernel core is the first milestone on the workflow.",
     "status": "active",
     "repo": true,
     "related": ["tool.delivery-scope"],
@@ -2290,6 +2290,13 @@
         "date": "2026-12-09",
         "ref": "#637",
         "why": "In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-26",
+        "ref": "adr/0029#11-work-already-started",
+        "why": "The maintainer agreed to build M14 Big-file split as one PR reviewed whole, with nothing else in progress on `main`.",
+        "prev": "M14 Big-file split is the first milestone on the workflow."
       }
     ]
   }

@@ -5746,7 +5746,7 @@ Tools, source layout, checks and the repo's own process. Prefix `tool`.
 | `tool.release-round-clean` | A release round is clean when it ran on one head commit, every check is green, and the steward's only open item is "Needs the maintainer". Any fix reruns the whole round; one rerun of a known flaky test with an open issue is allowed. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
 | `tool.milestone-landing` | A milestone lands on `main` as a merge commit, at the head commit its release round passed, and publishes nothing. Every other PR into `main` is squash-merged. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
 | `tool.milestone-branch-deletion` | A milestone branch is deleted after its landing, through the admin bypass of the `milestone/* deletion` ruleset, once no PR targets it and no preview of it waits for its finish. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
-| `tool.delivery-exempt-0-3` | `0.3` work started before the delivery workflow (M8 Watchers W2 and M9 Large-file editor) finishes PR by PR on `main`. M14 Big-file split is the first milestone on the workflow. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
+| `tool.delivery-exempt-0-3` | `0.3` work started before the delivery workflow (M8 Watchers W2 and M9 Large-file editor) finishes PR by PR on `main`. M14 Big-file split is one branch and one PR into `main`, landing as a merge commit. M11 Pure kernel core is the first milestone on the workflow. |  | active, repo | in force since [#637](https://github.com/isoloop/isoloop/issues/637) |
 
 ### `tool.rules-lines`
 
@@ -6724,13 +6724,14 @@ History:
 ### `tool.delivery-exempt-0-3`
 
 - **Related:** `tool.delivery-scope`
-- **Why:** The maintainer accepted ADR 0029 the day it was proposed.
+- **Why:** The maintainer agreed to build M14 Big-file split as one PR reviewed whole, with nothing else in progress on `main`.
 
 History:
 
 - 2026-12-08 · proposed · [ADR 0029 · 11. Work already started](../../docs/adr/0029-delivery-workflow.md#11-work-already-started) · Moving running work onto a branch midway would cost more than finishing it as planned.
 - 2026-12-08 · decided · [ADR 0029 · 11. Work already started](../../docs/adr/0029-delivery-workflow.md#11-work-already-started) · The maintainer accepted ADR 0029 the day it was proposed.
 - 2026-12-09 · built · [#637](https://github.com/isoloop/isoloop/issues/637) · In force from the ADR's PR, which put the rule in `AGENTS.md`, `CONTRIBUTING.md` and the plans README.
+- 2026-12-26 · amended · [ADR 0029 · 11. Work already started](../../docs/adr/0029-delivery-workflow.md#11-work-already-started) · The maintainer agreed to build M14 Big-file split as one PR reviewed whole, with nothing else in progress on `main`. Before: M14 Big-file split is the first milestone on the workflow.
 
 ## Derived topics
 
