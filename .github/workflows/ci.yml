@@ -88,6 +88,9 @@ jobs:
       # label change re-runs it (decision 11, amended 2026-11-29).
       - run: pnpm rules:check --base HEAD
       - run: pnpm lint
+      # Listed code stays at or under its recorded size and complexity
+      # (ADR 0032). limits.yml checks the growth a pull request records.
+      - run: node scripts/limits/limits.ts
       - run: pnpm typecheck
       - run: pnpm test:node
       - run: pnpm build

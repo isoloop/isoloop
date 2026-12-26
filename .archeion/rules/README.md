@@ -6345,7 +6345,7 @@ History:
 
 ### `tool.size-limits`
 
-- **Code:** `.oxlintrc.json`
+- **Code:** `scripts/limits/limits.ts`, `.oxlintrc.json`
 - **Related:** `tool.lint-errors-only`, `tool.size-ceilings`
 
 History:
@@ -6354,6 +6354,7 @@ History:
 
 ### `tool.size-ceilings`
 
+- **Code:** `scripts/limits/limits.ts`, `scripts/limits/baseline.json`, `.github/workflows/ci.yml`
 - **Related:** `tool.size-limits`, `tool.size-growth`
 
 History:
@@ -6362,6 +6363,7 @@ History:
 
 ### `tool.size-growth`
 
+- **Code:** `scripts/limits/limits.ts`, `.github/workflows/limits.yml`
 - **Related:** `tool.size-ceilings`, `tool.milestone-sync`
 
 History:
@@ -6370,6 +6372,7 @@ History:
 
 ### `tool.size-no-disables`
 
+- **Code:** `scripts/limits/limits.ts`
 - **Related:** `tool.size-ceilings`
 
 History:

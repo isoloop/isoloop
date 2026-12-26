@@ -1343,7 +1343,7 @@
       "complexity 20",
       "depth 4"
     ],
-    "code": [".oxlintrc.json"],
+    "code": ["scripts/limits/limits.ts", ".oxlintrc.json"],
     "related": ["tool.lint-errors-only", "tool.size-ceilings"],
     "keywords": ["ci", "source-layout"],
     "events": [
@@ -1361,6 +1361,11 @@
     "status": "proposed",
     "repo": true,
     "values": ["+5% lines", "+2 complexity"],
+    "code": [
+      "scripts/limits/limits.ts",
+      "scripts/limits/baseline.json",
+      ".github/workflows/ci.yml"
+    ],
     "related": ["tool.size-limits", "tool.size-growth"],
     "keywords": ["ci", "source-layout"],
     "events": [
@@ -1377,6 +1382,7 @@
     "statement": "A PR that raises a package's recorded total over a limit, or its largest figure, needs the maintainer's `limits-raised` label, as does a change to the check itself. The label counts only in the event that adds it. A clean sync of `main` into a milestone branch isn't compared, nor is a resolved one in the event that adds `sync-resolved`.",
     "status": "proposed",
     "repo": true,
+    "code": ["scripts/limits/limits.ts", ".github/workflows/limits.yml"],
     "related": ["tool.size-ceilings", "tool.milestone-sync"],
     "keywords": ["ci", "source-layout"],
     "events": [
@@ -1393,6 +1399,7 @@
     "statement": "No comment turns off `max-lines`, `max-lines-per-function`, `complexity` or `max-depth`, or every rule at once. CI fails on one.",
     "status": "proposed",
     "repo": true,
+    "code": ["scripts/limits/limits.ts"],
     "related": ["tool.size-ceilings"],
     "keywords": ["ci", "source-layout"],
     "events": [
