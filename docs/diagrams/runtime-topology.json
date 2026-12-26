@@ -292,11 +292,11 @@
           "anchor_offset": 1
         },
         {
-          "path": "packages/bus/src/broker/broker.ts",
-          "line": 1120,
-          "end_line": 1144,
+          "path": "packages/bus/src/broker/check.ts",
+          "line": 10,
+          "end_line": 34,
           "label": "persistent values must encode",
-          "anchor": "#check(name: string, r: Validated | undefined, persistent = false): CallResult {"
+          "anchor": "export function check("
         }
       ]
     },
@@ -310,15 +310,15 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 926,
-          "end_line": 982,
+          "line": 925,
+          "end_line": 981,
           "label": "publish gates",
           "anchor": "#publish("
         },
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 1014,
-          "end_line": 1053,
+          "line": 1013,
+          "end_line": 1052,
           "label": "dedup, check, append, fan out",
           "anchor": "#finish(name: string, topic: Topic, p: Pending): void {"
         },

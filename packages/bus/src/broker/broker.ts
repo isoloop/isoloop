@@ -1,4 +1,3 @@
-import { CodecError, encode } from '@isoloop/codec';
 import {
   DEFAULT_DELIVERY_MAX,
   DEFAULT_DELIVERY_WINDOW_MS,
@@ -44,6 +43,7 @@ import {
   type Topic,
   type Validated,
 } from './connection';
+import { check } from './check';
 import { createPacer, newWindow, type Pacer } from './pacing';
 import { estimateSize } from './size';
 import { PoolBook } from './pools';
@@ -59,7 +59,6 @@ import {
   seedPending,
   type SeedVerdict,
 } from './seed';
-import { toIssues } from '../contracts/standard-schema';
 import {
   DEFAULT_MAX_RECORD_BYTES,
   topicConfig,
@@ -397,7 +396,7 @@ export class Broker {
             accept: (value) => {
               const v = validate(def.schema, value);
               const verdict = (r: Validated): SeedVerdict => {
-                const c = this.#check(def.name, r, def.durability === 'persistent');
+                const c = check(def.name, r, this.#dev, def.durability === 'persistent');
                 if (c.ok) return { ok: true, value: c.value };
                 return {
                   ok: false,
@@ -1022,7 +1021,7 @@ export class Broker {
         return;
       }
     }
-    const checked = this.#check(name, p.result, topic.def.durability === 'persistent');
+    const checked = check(name, p.result, this.#dev, topic.def.durability === 'persistent');
     if (!checked.ok) {
       p.settle(checked);
       return;
@@ -1111,36 +1110,6 @@ export class Broker {
         return { ok: true, records: got.slice(-last) };
       span *= 2;
     }
-  }
-
-  /**
-   * Turns a schema result into the value to store, or the error to send. A
-   * persistent topic's value must also encode (ADR 0007, consequences).
-   */
-  #check(name: string, r: Validated | undefined, persistent = false): CallResult {
-    if (!r || 'thrown' in r) {
-      const thrown = r ? String(r.thrown) : 'no result';
-      return fail('invalid', `schema threw: ${thrown}`, {
-        issues: [{ message: thrown, path: [] }],
-      });
-    }
-    if (r.issues)
-      return fail('invalid', `invalid value for ${name}`, { issues: toIssues(r.issues) });
-    if (persistent) {
-      try {
-        encode(r.value);
-      } catch (e) {
-        if (e instanceof CodecError) return fail('not_encodable', `${name}: ${e.message}`);
-        throw e;
-      }
-    } else if (this.#dev) {
-      try {
-        structuredClone(r.value);
-      } catch (e) {
-        return fail('not_encodable', `schema output can't be cloned: ${String(e)}`);
-      }
-    }
-    return { ok: true, value: r.value };
   }
 
   // Request/response (design §6.3, ADR 0003 decisions 15–16).
@@ -1308,7 +1277,7 @@ export class Broker {
     // still gets already_replied, and this check's result is the answer.
     req.done = true;
     const answer = (r: Validated): void => {
-      const checked = this.#check(name, r);
+      const checked = check(name, r, this.#dev);
       let forCaller: CallResult = checked;
       if (!checked.ok) {
         settle(checked);

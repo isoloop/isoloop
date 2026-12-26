@@ -1404,7 +1404,7 @@ History:
 ### `dur.codec-types`
 
 - **Errors and events:** `not_encodable`
-- **Code:** `packages/codec/src/codec/format.ts`, `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/codec/src/codec/format.ts`, `packages/bus/src/broker/check.ts`
 - **Related:** `dur.codec`
 - **Why:** The codec's type list settled: the other structured-clone types are in, and cycles fail.
 
@@ -1784,7 +1784,7 @@ History:
 ### `con.broker-validates`
 
 - **Errors and events:** `invalid`
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/check.ts`, `packages/bus/src/broker/broker.ts`
 - **Related:** `con.no-isolate-validation`, `con.validate-on-publish-only`
 - **Why:** The broker is the one authoritative place, and isolate bundles stay free of a schema library.
 
@@ -1808,7 +1808,7 @@ History:
 
 - **Change it:** `KernelConfig.dev`
 - **Errors and events:** `not_encodable`
-- **Code:** `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/bus/src/broker/check.ts`
 - **Related:** `con.stores-output`, `con.test-contracts`
 - **Why:** The check follows the kernel's `dev` flag rather than the build.
 

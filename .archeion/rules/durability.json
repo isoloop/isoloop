@@ -178,7 +178,7 @@
     "statement": "A persistent topic accepts objects, arrays, strings, numbers, booleans, `null`, `undefined`, `bigint`, `Date`, `Map`, `Set`, typed arrays and `ArrayBuffer`. A `publish` of a function, a symbol, a class instance or a cycle rejects with `not_encodable`. Memory topics don't check.",
     "status": "active",
     "errors": ["not_encodable"],
-    "code": ["packages/codec/src/codec/format.ts", "packages/bus/src/broker/broker.ts"],
+    "code": ["packages/codec/src/codec/format.ts", "packages/bus/src/broker/check.ts"],
     "since": "0.1.0",
     "related": ["dur.codec"],
     "keywords": ["memory-topic", "errors"],
