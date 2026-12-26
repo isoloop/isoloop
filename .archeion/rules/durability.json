@@ -650,7 +650,7 @@
     "id": "dur.flush-on-freeze",
     "statement": "On the Page Lifecycle `freeze` event and on `pagehide`, the kernel asks the bus to flush persistent topics at once.",
     "status": "active",
-    "code": ["packages/host/src/bus/controller.ts", "packages/bus/src/server/server.ts"],
+    "code": ["packages/host/src/bus/controller.ts", "packages/bus/src/server/control.ts"],
     "since": "0.1.0",
     "related": ["dur.survives-reload"],
     "keywords": ["browsers", "trust-boundary"],

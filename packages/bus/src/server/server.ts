@@ -10,30 +10,22 @@
  */
 import {
   isHostToBus,
-  isRequestVia,
-  REQUEST_VIA,
-  isSystemTopic,
   type BusToHost,
-  type BusToIsolate,
-  type CallResult,
   type DeliveryConfig,
   type DurabilityDegraded,
   type ErrorCode,
   type HostToBus,
-  MAX_READ,
 } from '@isoloop/protocol';
 import { Broker } from '../broker/broker';
-import { publishId } from '../broker/publishing';
 import { MemoryStorage } from '../engine/memory-storage';
 import { TsEngine } from '../engine/ts-engine';
 import type { LogStorage, StoredState } from '../engine/types';
 import { takeBusLock } from '../storage/lock';
 import { OpfsStorage } from '../storage/opfs';
-import { holdPort, unavailable, type HeldPort } from './held-port';
+import { control, type ControlTarget } from './control';
+import { createEarly } from './early';
 import { BootError, loadContracts } from './load-contracts';
 import { startMetrics } from './metrics';
-import { recordPreview } from './preview';
-import { openTap } from './tap';
 import type { Contracts } from '../contracts/topic';
 
 /** The part of a worker scope the bus uses. */
@@ -78,21 +70,9 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
 
   let booted = false;
   let failed = false;
-  let broker: Broker | undefined;
-  /** The storage the broker's engine writes to, once booted. */
-  let currentStorage: LogStorage | undefined;
-  /** Control messages that arrived before the broker, replayed in order. */
-  const early: HostToBus[] = [];
-  /**
-   * Ports attached before the broker, by the port each `attach` brought: they
-   * buffer what their isolate sends. Keyed by port, not id, so a replayed
-   * `attach` takes its own port even when the id was detached and attached
-   * again before boot (#648).
-   */
-  const heldPorts = new Map<MessagePort, HeldPort>();
-  /** Each id's latest port attached before the broker, closed by a `detach` or a later `attach`. */
-  const ports = new Map<string, HeldPort>();
-  let earlyPublishes = 0;
+  /** What control messages act on, once booted. */
+  let target: ControlTarget | undefined;
+  const early = createEarly(limit, post);
   /** The heartbeat's interval, once `boot` starts it. */
   let beat: ReturnType<typeof setInterval> | undefined;
 
@@ -112,203 +92,7 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
       t: 'error',
       p: { message: f.message, fatal: true, ...(f.code ? { code: f.code } : {}) },
     });
-    for (const p of heldPorts.values()) p.close();
-    heldPorts.clear();
-    ports.clear();
-    early.length = 0;
-  };
-
-  const control = (msg: HostToBus, b: Broker): void => {
-    switch (msg.t) {
-      case 'boot':
-        return;
-      case 'attach': {
-        const port = heldPorts.get(msg.p.port) ?? held(msg.p.port);
-        heldPorts.delete(msg.p.port);
-        if (ports.get(msg.p.isolateId) === port) ports.delete(msg.p.isolateId);
-        b.attach(msg.p.isolateId, msg.p.grants, port, {
-          reattach: msg.p.reattach ?? false,
-          ...(msg.p.pool === undefined ? {} : { pool: msg.p.pool }),
-          ...(msg.p.token === undefined ? {} : { token: msg.p.token }),
-          ...(msg.p.hub ? { hub: true } : {}),
-        });
-        return;
-      }
-      case 'detach':
-        b.detach(msg.p.isolateId, msg.p.keepOffsets, {
-          wake: msg.p.wake ?? false,
-          suspended: msg.p.suspended ?? false,
-        });
-        return;
-      case 'publish': {
-        const { id } = msg;
-        // Only the main thread holds the control port. `kernel.publish` refuses
-        // isoloop.* there, so a system-topic publish here is the kernel's own.
-        const from = isSystemTopic(msg.p.topic)
-          ? ({ kind: 'kernel' } as const)
-          : ({ kind: 'host' } as const);
-        void b.publish(from, msg.p.topic, msg.p.key, msg.p.value, publishId(msg.p)).then((r) => {
-          if (id !== undefined) post({ v: 1, t: 'result', re: id, p: r });
-        });
-        return;
-      }
-      case 'request': {
-        const { id } = msg;
-        if (id === undefined) return; // nowhere to send the answer
-        const answer = (p: CallResult): void => post({ v: 1, t: 'result', re: id, p });
-        const key: unknown = msg.p.key;
-        const via: unknown = msg.p.via;
-        const timeoutMs: unknown = msg.p.timeoutMs;
-        if (key !== undefined && typeof key !== 'string')
-          return answer({ ok: false, error: { code: 'invalid', message: 'key must be a string' } });
-        if (via !== undefined && !isRequestVia(via))
-          return answer({
-            ok: false,
-            error: { code: 'invalid', message: `via must be one of ${REQUEST_VIA.join(', ')}` },
-          });
-        b.request(
-          msg.p.topic,
-          key,
-          msg.p.value,
-          {
-            id,
-            timeoutMs: typeof timeoutMs === 'number' ? timeoutMs : 0,
-            ...(via === undefined ? {} : { via }),
-          },
-          answer,
-          publishId(msg.p),
-        );
-        return;
-      }
-      case 'flush': {
-        const { id } = msg;
-        void b.flush().then(
-          () =>
-            id !== undefined && post({ v: 1, t: 'result', re: id, p: { ok: true, value: null } }),
-          (e: unknown) =>
-            id !== undefined &&
-            post({
-              v: 1,
-              t: 'result',
-              re: id,
-              p: {
-                ok: false,
-                error: { code: 'bus_unavailable', message: `flush: write failed: ${String(e)}` },
-              },
-            }),
-        );
-        return;
-      }
-      case 'drop': {
-        const { id } = msg;
-        const answer = (p: CallResult): void => {
-          if (id !== undefined) post({ v: 1, t: 'result', re: id, p });
-        };
-        const refusal = b.dropRefusal(msg.p.topic, msg.p.force);
-        if (refusal) return answer(refusal);
-        void currentStorage?.deleteTopic(msg.p.topic).then(
-          (deleted) =>
-            answer(
-              deleted
-                ? { ok: true, value: null }
-                : {
-                    ok: false,
-                    error: { code: 'unknown_topic', message: `no stored topic ${msg.p.topic}` },
-                  },
-            ),
-          (e: unknown) =>
-            answer({
-              ok: false,
-              error: { code: 'bus_unavailable', message: `drop ${msg.p.topic}: ${String(e)}` },
-            }),
-        );
-        return;
-      }
-      case 'tap':
-        openTap(b, {
-          topics: Array.isArray(msg.p.topics)
-            ? msg.p.topics.filter((x) => typeof x === 'string')
-            : [],
-          ...(msg.p.maxPerSec === undefined ? {} : { maxPerSec: msg.p.maxPerSec }),
-          port: msg.p.port,
-          now,
-        });
-        return;
-      case 'read': {
-        const { id } = msg;
-        if (id === undefined) return;
-        const answer = (p: CallResult): void => post({ v: 1, t: 'result', re: id, p });
-        const topic = msg.p.topic;
-        const last: unknown = msg.p.last;
-        if (typeof last !== 'number' || !Number.isInteger(last) || last < 1)
-          return answer({
-            ok: false,
-            error: { code: 'invalid', message: 'last must be a positive whole number' },
-          });
-        void b.read(topic, Math.min(last, MAX_READ)).then(
-          (r) =>
-            answer(
-              r.ok
-                ? { ok: true, value: r.records.map((rec) => recordPreview(topic, rec)) }
-                : { ok: false, error: r.error },
-            ),
-          (e: unknown) =>
-            answer({
-              ok: false,
-              error: { code: 'bus_unavailable', message: `read ${topic}: ${String(e)}` },
-            }),
-        );
-        return;
-      }
-      default: {
-        const never: never = msg;
-        return never;
-      }
-    }
-  };
-
-  const held = (port: MessagePort): HeldPort =>
-    holdPort(port, limit, (p, re) => {
-      p.postMessage({ v: 1, t: 'result', re, p: unavailable('publish') } satisfies BusToIsolate);
-    });
-
-  /** Before the broker: keep what can wait, hold ports, reject publishes past the limit. */
-  const wait = (msg: HostToBus): void => {
-    switch (msg.t) {
-      case 'attach': {
-        ports.get(msg.p.isolateId)?.close();
-        const port = held(msg.p.port);
-        heldPorts.set(msg.p.port, port);
-        ports.set(msg.p.isolateId, port);
-        break;
-      }
-      case 'detach':
-        ports.get(msg.p.isolateId)?.close();
-        ports.delete(msg.p.isolateId);
-        break;
-      case 'publish':
-      case 'request':
-        if (earlyPublishes >= limit) {
-          if (msg.id !== undefined)
-            post({ v: 1, t: 'result', re: msg.id, p: unavailable(`kernel.${msg.t}`) });
-          return;
-        }
-        earlyPublishes++;
-        break;
-      case 'drop':
-      case 'tap':
-      case 'read':
-        early.push(msg);
-        return;
-      case 'flush':
-        // Nothing is written before the broker exists.
-        if (msg.id !== undefined)
-          post({ v: 1, t: 'result', re: msg.id, p: { ok: true, value: null } });
-        return;
-      case 'boot':
-        return;
-    }
-    early.push(msg);
+    early.close();
   };
 
   const startBeat = (everyMs: number): void => {
@@ -407,8 +191,7 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
       degraded = 'open_failed';
     }
     const { b, restored } = built;
-    broker = b;
-    currentStorage = storage;
+    target = { b, storage, claim: early.claim, post, now };
     // On disk but no longer in the contracts, nor read by a seed: kept, not opened.
     const opened = new Set([...list.topics.map((t) => t.name), ...b.seedSources]);
     const orphanNames =
@@ -440,7 +223,7 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
         ...(orphaned ? { orphaned } : {}),
       },
     });
-    for (const msg of early.splice(0)) control(msg, b);
+    for (const msg of early.take()) control(msg, target);
     startMetrics(b, storage.kind, { now, post, estimate: opts.estimate });
   };
 
@@ -453,7 +236,7 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
       void boot(msg.p);
       return;
     }
-    if (broker) control(msg, broker);
-    else wait(msg);
+    if (target) control(msg, target);
+    else early.wait(msg);
   });
 }

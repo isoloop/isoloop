@@ -73,8 +73,8 @@
       "sources": [
         {
           "path": "packages/bus/src/server/server.ts",
-          "line": 314,
-          "end_line": 321,
+          "line": 98,
+          "end_line": 105,
           "label": "the bus beats",
           "anchor": "const startBeat = (everyMs: number): void => {"
         }
@@ -88,8 +88,8 @@
       "sources": [
         {
           "path": "packages/bus/src/server/server.ts",
-          "line": 343,
-          "end_line": 371,
+          "line": 127,
+          "end_line": 155,
           "label": "boot: lock, OPFS or memory",
           "anchor": "const boot = async (p: Extract<HostToBus, { t: 'boot' }>['p']): Promise<void> => {"
         },

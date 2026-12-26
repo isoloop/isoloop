@@ -206,7 +206,7 @@
     "status": "active",
     "values": ["1,000 per port"],
     "errors": ["bus_unavailable"],
-    "code": ["packages/bus/src/server/held-port.ts", "packages/bus/src/server/server.ts"],
+    "code": ["packages/bus/src/server/held-port.ts", "packages/bus/src/server/early.ts"],
     "since": "0.1.0",
     "keywords": ["bus-restart", "schemas"],
     "events": [

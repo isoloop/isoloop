@@ -1587,7 +1587,7 @@ History:
 
 ### `dur.flush-on-freeze`
 
-- **Code:** `packages/host/src/bus/controller.ts`, `packages/bus/src/server/server.ts`
+- **Code:** `packages/host/src/bus/controller.ts`, `packages/bus/src/server/control.ts`
 - **Related:** `dur.survives-reload`
 - **Why:** A frozen or closing tab may never run again, so nothing waits for the next group commit.
 
@@ -1762,7 +1762,7 @@ History:
 ### `con.publish-buffer-at-boot`
 
 - **Errors and events:** `bus_unavailable`
-- **Code:** `packages/bus/src/server/held-port.ts`, `packages/bus/src/server/server.ts`
+- **Code:** `packages/bus/src/server/held-port.ts`, `packages/bus/src/server/early.ts`
 - **Why:** The buffer is per port in the bus worker, apart from the isolate-side buffer used across a bus restart.
 
 History:
@@ -2195,7 +2195,7 @@ History:
 ### `route.reserved-namespace`
 
 - **Errors and events:** `forbidden`
-- **Code:** `packages/bus/src/server/server.ts`, `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/bus/src/server/control.ts`, `packages/host/src/kernel/kernel.ts`
 - **Why:** The route topic must come from the kernel alone, or an isolate could fake a navigation.
 
 History:

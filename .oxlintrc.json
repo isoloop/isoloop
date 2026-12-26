@@ -507,7 +507,6 @@
     {
       "files": [
         "packages/balancer/src/balancer/balancer.ts",
-        "packages/bus/src/server/server.ts",
         "packages/cli/src/migrate/0.2/publish.ts",
         "packages/devtools/src/views/events-view.tsx",
         "packages/dom/src/host/applier.ts",
@@ -527,6 +526,7 @@
         "packages/bus/src/broker/delivery.ts",
         "packages/bus/src/broker/watch.ts",
         "packages/bus/src/contracts/topic.ts",
+        "packages/bus/src/server/control.ts",
         "packages/bus/src/server/preview.ts",
         "packages/bus/src/server/server.ts",
         "packages/bus/src/testing.ts",
