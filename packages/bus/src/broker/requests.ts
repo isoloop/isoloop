@@ -60,10 +60,9 @@ export class RequestBook {
     this.#conns = opts.conns;
   }
 
-  /** Notes where this bus's own records start on a persistent topic. */
+  /** Notes where this bus's own records start. For a persistent topic only: the caller checks. */
   appended(topic: string, offset: number): void {
-    if (!this.#firstAppended.has(topic) && this.#engine.durable(topic))
-      this.#firstAppended.set(topic, offset);
+    if (!this.#firstAppended.has(topic)) this.#firstAppended.set(topic, offset);
   }
 
   /** Opens the request a record carries: its first reply goes to `req.from`. */

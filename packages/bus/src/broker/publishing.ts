@@ -287,11 +287,12 @@ export class Publishing {
       };
     }
     const offset = this.#engine.append(name, rec, p.id);
-    this.#requests.appended(name, offset);
+    const durable = this.#engine.durable(name);
+    if (durable) this.#requests.appended(name, offset);
     topic.records++;
     topic.bytes += p.bytes;
     if (p.req) this.#requests.open(name, offset, p.req);
-    if (this.#engine.durable(name)) this.#ackDurable(name, offset, p);
+    if (durable) this.#ackDurable(name, offset, p);
     else p.settle({ ok: true, value: { offset } });
     this.#requests.dropEvicted(name);
     this.#onAppended(name, rec, offset, p.bytes);

@@ -195,8 +195,8 @@
         },
         {
           "path": "packages/bus/src/broker/publishing.ts",
-          "line": 300,
-          "end_line": 311,
+          "line": 301,
+          "end_line": 312,
           "label": "persistent: ack after flush",
           "anchor": "/** Acknowledged once its batch is on disk (ADR 0007, decision 2). */"
         }
