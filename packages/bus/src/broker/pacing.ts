@@ -15,7 +15,7 @@
  * busy, so browsers raise it to about 4 ms after a few rounds (the HTML
  * timer nesting rule). The bench figures behind ADR 0028 were measured that way.
  */
-import type { Timers } from './broker';
+import type { Timers } from './connection';
 
 /** One subscription's or group's window. */
 export type Window = {

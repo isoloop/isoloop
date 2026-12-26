@@ -1,6 +1,7 @@
 import type { BusToIsolate } from '@isoloop/protocol';
 import { expect, it } from 'vitest';
-import { Broker, type BusPort } from '../../packages/bus/src/broker/broker.ts';
+import { Broker } from '../../packages/bus/src/broker/broker.ts';
+import type { BusPort } from '../../packages/bus/src/broker/connection.ts';
 import { contracts, topic, unchecked } from '../../packages/bus/src/contracts/topic.ts';
 import { TsEngine } from '../../packages/bus/src/engine/ts-engine.ts';
 

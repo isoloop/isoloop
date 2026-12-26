@@ -212,6 +212,7 @@
         "packages/bus/src/broker/pacing.ts",
         "packages/bus/src/contracts/topic.ts",
         "packages/bus/src/broker/broker.ts",
+        "packages/bus/src/broker/connection.ts",
         "packages/bus/src/server/server.ts",
         "packages/bus/src/engine/",
         "packages/bus/src/storage/",

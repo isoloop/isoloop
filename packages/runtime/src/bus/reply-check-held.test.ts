@@ -3,7 +3,8 @@
 // never finishes.
 import type { Grants, TopicRef } from '@isoloop/protocol';
 import { describe, expect, it, vi } from 'vitest';
-import { Broker, type BusPort } from '../../../bus/src/broker/broker';
+import { Broker } from '../../../bus/src/broker/broker';
+import type { BusPort } from '../../../bus/src/broker/connection';
 import { contracts, topic, unchecked } from '../../../bus/src/contracts/topic';
 import { TsEngine } from '../../../bus/src/engine/ts-engine';
 import { createBusClient } from './bus-client';

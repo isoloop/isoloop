@@ -25,7 +25,8 @@ import {
   type TopicConfig,
   type TopicWatchMetrics,
 } from '@isoloop/protocol';
-import { Broker, publishId, type BrokerStats, type BusPort } from '../broker/broker';
+import { Broker, publishId, type BrokerStats } from '../broker/broker';
+import type { BusPort } from '../broker/connection';
 import type { WatchStats } from '../broker/watch';
 import { MemoryStorage } from '../engine/memory-storage';
 import { TsEngine } from '../engine/ts-engine';

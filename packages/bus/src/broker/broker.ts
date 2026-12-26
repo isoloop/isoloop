@@ -7,7 +7,6 @@ import {
   isSystemTopic,
   matchAny,
   type BusRecord,
-  type BusToIsolate,
   type CallError,
   type CallResult,
   type DeliveryConfig,
@@ -20,7 +19,32 @@ import {
   type WatchKey,
 } from '@isoloop/protocol';
 import type { AppendId, LogEngine, NewRecord } from '../engine/types';
-import { createPacer, newWindow, type Pacer, type Window } from './pacing';
+import {
+  fail,
+  hash,
+  hasTopic,
+  isHave,
+  isObject,
+  isOffset,
+  isSeq,
+  isStartPosition,
+  isWatchKey,
+  newCounts,
+  reqKey,
+  validate,
+  type BusPort,
+  type Connection,
+  type Delivered,
+  type Group,
+  type Pending,
+  type PortCounts,
+  type Request,
+  type Subscription,
+  type Timers,
+  type Topic,
+  type Validated,
+} from './connection';
+import { createPacer, newWindow, type Pacer } from './pacing';
 import { estimateSize } from './size';
 import { PoolBook } from './pools';
 import { Sleepers } from './sleepers';
@@ -35,35 +59,13 @@ import {
   seedPending,
   type SeedVerdict,
 } from './seed';
-import { toIssues, type StandardSchemaV1 } from '../contracts/standard-schema';
+import { toIssues } from '../contracts/standard-schema';
 import {
   DEFAULT_MAX_RECORD_BYTES,
   topicConfig,
   type AnyTopicDef,
   type Contracts,
 } from '../contracts/topic';
-
-/**
- * One isolate's bus connection, as the broker sees it. The bus worker wraps a
- * `MessagePort`; tests use in-memory ports.
- *
- * @internal
- */
-export interface BusPort {
-  post(msg: BusToIsolate): void;
-  /** Sets the handler for messages from the isolate. */
-  onMessage(handler: (msg: unknown) => void): void;
-  close(): void;
-}
-
-/**
- * Timer functions, injectable for tests.
- *
- * @internal
- */
-export type Timers = {
-  set(fn: () => void, ms: number): void;
-};
 
 /** @internal */
 export type BrokerOptions = {
@@ -125,20 +127,6 @@ export type Publisher =
   | { kind: 'host' }
   | { kind: 'kernel' };
 
-type Topic = {
-  def: AnyTopicDef;
-  maxBytes: number;
-  queue: Pending[];
-  /**
-   * Set while the topic seeds from an older one (ADR 0003, decision 18): its
-   * publishes wait in `queue`, and subscribes wait here, until the seed ends.
-   */
-  seeding: HeldSubscribe[] | undefined;
-  /** Records appended since the broker started, and their estimated bytes. */
-  records: number;
-  bytes: number;
-};
-
 /**
  * Cumulative counters for metrics (design §6.3); the bus worker turns them into rates.
  *
@@ -169,190 +157,6 @@ export type BrokerStats = {
   /** Topics watched now or since the broker started (ADR 0023, point 25). */
   watches: WatchStats[];
 };
-
-/** Messages counted on one port: the ones the bus sends and receives most. */
-export type PortCounts = {
-  deliver: number;
-  publish: number;
-  publishes: number;
-  result: number;
-  results: number;
-};
-
-const newCounts = (): PortCounts => ({
-  deliver: 0,
-  publish: 0,
-  publishes: 0,
-  result: 0,
-  results: 0,
-});
-
-type Validated = StandardSchemaV1.Result<unknown> | { thrown: unknown };
-
-/** A subscribe to a seeding topic, answered when the seed ends. */
-type HeldSubscribe = {
-  conn: Connection;
-  from: unknown;
-  group: unknown;
-  reply: (r: CallResult) => void;
-};
-
-/** A publish waiting for its (possibly async) validation, in publish order per topic. */
-type Pending = {
-  producer: string;
-  /** Estimated size of the published value. */
-  bytes: number;
-  key: string | undefined;
-  req: { from: Connection; id: string; timeoutMs: number; via?: RequestVia } | undefined;
-  /** A record `follow` forwards keeps its source's `ts`; publishes get the time of append. */
-  ts?: number;
-  /** The publisher's `(epoch, seq)`, for deduplicating re-sends on persistent topics. */
-  id?: AppendId;
-  done: boolean;
-  result: Validated | undefined;
-  settle: (r: CallResult) => void;
-};
-
-/** A request record waiting for its first reply (design §6.3). */
-type Request = {
-  /**
-   * Undefined for a request an earlier bus wrote, delivered again after a
-   * restart before its caller re-sent it (ADR 0007, step 5).
-   */
-  caller: Connection | undefined;
-  id: string;
-  /** Isolates the record was delivered to: only they may reply. */
-  recipients: Set<string>;
-  done: boolean;
-  /** The answer for a caller that hasn't re-sent its request yet. */
-  held?: CallResult | undefined;
-  /** The timeout that forgets this request; an earlier one no longer does. */
-  timer: object;
-};
-
-/** One isolate's subscription to one topic, on its own or as a group member. */
-type Subscription = {
-  conn: Connection;
-  topic: string;
-  group: Group | undefined;
-  /** Next offset to read from the log (own subscriptions; a group keeps its own). */
-  cursor: number;
-  /** Records that may still be delivered before the next commit. */
-  credit: number;
-  /**
-   * Records delivered to this isolate and not yet committed, with the `seq`
-   * of the delivery each went out in. Ascending by offset, except in a
-   * group, where a redelivered record can follow higher ones.
-   */
-  unacked: Delivered[];
-  /** `deliver`s sent on this subscription: the last one's `seq` (ADR 0016, point 10). */
-  seq: number;
-  /** A pump is queued for the next microtask. */
-  scheduled: boolean;
-  /** Adaptive delivery's window (own subscriptions; a group keeps its own). */
-  win: Window;
-  /** The delivery counter: `deliver`s sent, and the records in them (a group member counts in its group). */
-  tally: Tally;
-};
-
-/** Plain counters behind `BusMetrics`' deliveries a second and records per delivery. */
-type Tally = { deliveries: number; records: number };
-
-/** A delivered record's offset, the `seq` of the delivery it went out in, and its place in it. */
-type Delivered = { offset: number; seq: number; i: number };
-
-/**
- * Subscribers sharing a group name on a topic: each record goes to one
- * member, by hash of key (round-robin when keyless), so per-key order holds
- * while membership is stable. Offsets belong to the group.
- */
-type Group = {
-  topic: string;
-  name: string;
-  consumer: string;
-  cursor: number;
-  /** Sorted by isolate id, so the key → member mapping is deterministic. */
-  members: Subscription[];
-  /** The group's delivery counter, kept across member changes. */
-  tally: Tally;
-  rr: number;
-  /**
-   * Delivered and not yet committed, ascending. `member` is unset while
-   * waiting for redelivery; `seq` is that of the delivery it last went out
-   * in, to its current member.
-   */
-  unacked: { offset: number; member: Subscription | undefined; seq: number; i: number }[];
-  /** Offsets a departed member left uncommitted, delivered again before anything new. */
-  redeliver: number[];
-  scheduled: boolean;
-  /** Adaptive delivery's window, shared by the members. */
-  win: Window;
-};
-
-type Connection = {
-  isolateId: string;
-  grants: Grants;
-  port: BusPort;
-  subs: Map<string, Subscription>;
-  /** Messages by type, for the metrics. */
-  counts: PortCounts;
-  /** Topics already warned about in dev for a repeated subscribe, so each warns once. */
-  warned: Set<string>;
-  /** Set when attached after a bus restart: memory topics not yet reset on this connection. */
-  reset: Set<string> | undefined;
-  /**
-   * Set when attached after a bus restart: memory topics not yet watched on
-   * this connection, whose `have` names records of the bus that lost them.
-   */
-  rewatch: Set<string> | undefined;
-  /**
-   * A `kernel.request`'s caller (ADR 0018): not attached, answered through
-   * the control port, and alive as long as the bus is.
-   */
-  host?: true;
-  /** A pool member's pool and instance token (ADR 0023, point 36). */
-  pool?: string;
-  token?: string;
-  /** Set on a pool's hub connection (point 35). */
-  hub?: true;
-};
-
-const isObject = (x: unknown): x is Record<string, unknown> =>
-  typeof x === 'object' && x !== null && !Array.isArray(x);
-
-const fail = (code: ErrorCode, message: string, extra?: Partial<CallError>): CallResult => ({
-  ok: false,
-  error: { code, message, ...extra },
-});
-
-const isStartPosition = (x: unknown): x is StartPosition =>
-  x === 'latest' || x === 'earliest' || x === 'committed';
-
-const hasTopic = (p: unknown): boolean =>
-  typeof p === 'object' && p !== null && 'topic' in p && typeof p.topic === 'string';
-
-const isOffset = (x: unknown): x is number =>
-  typeof x === 'number' && Number.isInteger(x) && x >= 0;
-
-/** A commit's `seq`: a non-negative integer, 0 before any delivery is settled whole. */
-const isSeq = isOffset;
-
-const isWatchKey = (x: unknown): x is WatchKey => x === null || typeof x === 'string';
-
-const isHave = (x: unknown): x is [WatchKey, number] =>
-  Array.isArray(x) && x.length === 2 && isWatchKey(x[0]) && isOffset(x[1]);
-
-/** FNV-1a: a small, stable string hash for key → group member. */
-function hash(s: string): number {
-  let h = 0x81_1c_9d_c5;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 0x01_00_01_93);
-  }
-  return h >>> 0;
-}
-
-const reqKey = (topic: string, offset: number): string => `${topic}\u0000${offset}`;
 
 /**
  * A message's `(epoch, seq)`, when it carries both as numbers.
@@ -2130,19 +1934,4 @@ export class Broker {
     }
     for (const m of batches.keys()) flush(m);
   }
-}
-
-/** Runs a Standard Schema, turning a throw or a rejection into a result. */
-function validate(schema: StandardSchemaV1, value: unknown): Validated | Promise<Validated> {
-  let r: StandardSchemaV1.Result<unknown> | Promise<StandardSchemaV1.Result<unknown>>;
-  try {
-    r = schema['~standard'].validate(value);
-  } catch (thrown) {
-    return { thrown };
-  }
-  if (!(r instanceof Promise)) return r;
-  return r.then(
-    (x): Validated => x,
-    (thrown: unknown): Validated => ({ thrown }),
-  );
 }

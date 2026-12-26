@@ -25,7 +25,8 @@ import { FakeDisk } from '../../test/fake-disk';
 import { connect, flush } from '../../test/memory-port';
 import { contracts, topic, unchecked } from '../contracts/topic';
 import { TsEngine } from '../engine/ts-engine';
-import { Broker, type BusPort } from './broker';
+import { Broker } from './broker';
+import type { BusPort } from './connection';
 
 const TOPICS = [
   topic('lastn.v1', { schema: unchecked<number>(), retention: { kind: 'last-n', n: 4 } }),
