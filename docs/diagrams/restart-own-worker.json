@@ -22,8 +22,8 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 247,
-          "end_line": 256,
+          "line": 254,
+          "end_line": 263,
           "label": "init, protocol check, heartbeat",
           "anchor": "async function boot(m: Member, init: InitPayload): Promise<void> {"
         }
@@ -44,15 +44,15 @@
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1607,
-          "end_line": 1643,
+          "line": 1610,
+          "end_line": 1646,
           "label": "attach before init",
           "anchor": "const start = (slot: Slot, o: { wake?: boolean } = {}): void => {"
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1508,
-          "end_line": 1525,
+          "line": 1511,
+          "end_line": 1528,
           "label": "ready: format and version check",
           "anchor": "case 'ready': {"
         }
