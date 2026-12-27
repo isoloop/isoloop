@@ -81,6 +81,24 @@ describe('a value that can’t be copied to the bus', () => {
     expect(handle.idle().inFlight).toBe(0);
   });
 
+  it('rejects a value whose getter throws, whatever it throws', async () => {
+    const { handle, bus } = setup();
+    const { client } = handle;
+    const value = {
+      get n(): number {
+        throw new TypeError('no n');
+      },
+    };
+    const all = [1, value, 2].map((v) => client.publish(told, v));
+    await expect(all[1]).rejects.toMatchObject({
+      ...rejected,
+      message: "the value can't be copied to the bus worker: TypeError: no n",
+    });
+    await Promise.all([all[0], all[2]]);
+    expect(bus.values).toEqual([1, 2]);
+    expect(handle.idle().inFlight).toBe(0);
+  });
+
   it('frees the slots of the calls it rejects', async () => {
     const { client } = setup({ inboxLimit: 3 }).handle;
     const all = [bad(), bad(), bad()].map((v) => client.publish(told, v));
