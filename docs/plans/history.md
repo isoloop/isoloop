@@ -2,8 +2,13 @@
 
 What was decided and shipped, by date, newest first. The order ahead is in the [roadmap](roadmap.md), and each milestone's status in the [plans index](README.md#milestones). Until 2026-11-25 this was one paragraph in the plans index; it was split into dates with its wording kept.
 
+## 2026-12-27
+
+- [M9 Large-file editor](m9-large-file-editor.md): row A10 is two rows (decision 34). A10a (the Editor tab, the features section, the "many teams" sentence, the diagrams and the READMEs) lands on isoloop/web's `main` and shows on `next.isoloop.dev`. A10b (the tag and the post) stays after `0.3.0`, since app tags go on `release/0.N`.
+
 ## 2026-12-26
 
+- [M9 Large-file editor](m9-large-file-editor.md): A9b, the bench run and write-up, is done (isoloop/web#537). The [write-up](https://github.com/isoloop/web/blob/main/apps/editor/shell/comparison/results/README.md) measures the three builds on bench machine 1, at isoloop/web `3612937`. A10 (site, README and tag) is left.
 - [M14 Big-file split](m14-big-file-split.md) is done: it merged into `main` as one PR (#791), with [ADR 0032](../adr/0032-size-and-complexity-limits.md) accepted.
 - [M9 Large-file editor](m9-large-file-editor.md): the plan follows how A9 was measured. A9 is two rows: A9a, the comparison's runner (isoloop/web#534, and a timing fix in isoloop/web#535), and A9b, the bench run and write-up (decision 34). Decided 2026-12-25: `parse.stats` goes out at most about 10 times a second, not thousands, so the write-up's reason for the watchers no longer rests on messages saved (decisions 10 and 19); the main-thread write has no figure, and CPU and memory are read in Chromium only (decision 15); a build for the comparison only opens the inspection feed, and the runner counts the messages itself (decisions 82 and 99).
 - [M9 Large-file editor](m9-large-file-editor.md): decision 15 also says which figures are measured at 60 and 200 MiB only, that typed text, page reads and the first output row have two times, with painted in the main tables, where page reads have a 95th percentile, which hand-off figures there are, what counts as a late frame, and that five rounds don't balance the order of three builds. Decision 96 names Zod beside the bus code in the native pages, and decision 99 says when a round of the two readers is left out. The maintainer agreed to these points the same day, with the sizes left to a trial on bench machine 1; the order of the builds is a note on how the run was made.
