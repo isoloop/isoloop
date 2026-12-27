@@ -180,6 +180,31 @@ describe('a persistent topic after a bus restart', () => {
     expect(kinds(a)).not.toContain('reset');
   });
 
+  // Known limitation: the bus can't tell whose commit is under the id.
+  it.each([
+    ['earliest', [4, 5]],
+    ['latest', [4, 5]],
+  ])(
+    'one that hasn’t committed yet resumes after an earlier instance’s commit, from %s',
+    async (from, want) => {
+      const disk = new FakeDisk();
+      const before = await boot(disk);
+      const p = connect(before, 'P', all);
+      const first = connect(before, 'A', all);
+      await first.call('subscribe', { topic: saved.name, from: 'earliest' });
+      await publish(p, saved.name, 1, 2, 3, 4);
+      const offsets = [{ topic: saved.name, offset: 2, seq: first.seq(saved.name) }];
+      await first.call('commits', { offsets });
+      await connect(before, 'A', all).call('subscribe', { topic: saved.name, from, resent: false });
+
+      const after = await boot(disk);
+      const a = reattach(after, 'A');
+      await a.call('subscribe', { topic: saved.name, from, resent: true });
+      await publish(connect(after, 'P', all), saved.name, 5);
+      expect(a.values(saved.name)).toEqual(want);
+    },
+  );
+
   it('a new subscription from earliest gets every key of a compacted topic', async () => {
     const a = reattach(await restarted(), 'A');
     await a.call('subscribe', { topic: kept.name, from: 'earliest', resent: false });

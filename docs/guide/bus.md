@@ -475,6 +475,7 @@ If the new bus crashes while it loads, or within 2 s of becoming ready, twice in
 - **One bus per tab.** Tabs don't share a bus, and only one tab's bus owns the files. Persistent topics in other tabs run in memory.
 - **Memory topics are lost** on a reload, a discarded tab and a bus restart.
 - **A subscription that starts while the bus restarts is a new one.** From `latest` it can miss records published before the new bus has it. The same goes for one made right before the crash, if the old bus hadn't answered it yet. A consumer group on a memory topic can miss records from the restart when a new member reaches the new bus before the members that were running.
+- **A subscription that hasn't committed yet can resume after an earlier commit.** If an earlier instance of the isolate committed on a persistent topic, and the bus restarts after the new subscription was answered and before its first commit, it resumes after that older commit. From `earliest` it skips the records before it; from `latest` it gets older ones.
 - **A new subscription can get `onReset`.** In an isolate that was running or loading when the bus went down, the first subscription to each memory topic after the restart gets `onReset`, even when it's new. One spawned while the bus is down gets none.
 - **Retention drops records.** A subscription that falls behind, a request that waits too long, and a late reader all miss what retention removed. `onGap` reports it.
 - **A compacted topic keeps keyless records forever.**
