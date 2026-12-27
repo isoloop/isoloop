@@ -158,9 +158,11 @@ function write(v: unknown, depth: number): void {
   if (pos + SLACK > buf.length) room(0);
   switch (typeof v) {
     case 'number':
-      return number(v);
+      number(v);
+      return;
     case 'string':
-      return string(v);
+      string(v);
+      return;
     case 'boolean':
       buf[pos++] = v ? TRUE : FALSE;
       return;
@@ -175,11 +177,13 @@ function write(v: unknown, depth: number): void {
       if (depth >= MAX_DEPTH) {
         throw new CodecError('not_encodable', `nested deeper than ${MAX_DEPTH}, or a cycle`);
       }
-      if (Array.isArray(v)) return array(v, depth + 1);
-      if (isPlainObject(v)) return object(v, depth + 1);
-      return special(v, depth + 1);
+      if (Array.isArray(v)) array(v, depth + 1);
+      else if (isPlainObject(v)) object(v, depth + 1);
+      else special(v, depth + 1);
+      return;
     case 'bigint':
-      return bigint(v);
+      bigint(v);
+      return;
     case 'function':
     case 'symbol':
       throw new CodecError('not_encodable', `${describe(v)} can't be encoded`);
