@@ -102,10 +102,14 @@ export function kindOf(flags: number): ExportKind {
 /** Whether exports of this kind count as covered when a covered export refers to them (decision 41). */
 export const isTypeKind = (k: ExportKind): boolean => k === 'interface' || k === 'type';
 
-/** The declaration a symbol stands for: its first declaration, as `path#index`. */
+/** The name of a declaration's file. Its `path` is that in lower case where file names ignore case, as on a Mac. */
+const fileOf = (d: Symbol['declarations'][number]): string =>
+  d.resolve()?.getSourceFile().fileName ?? d.path;
+
+/** The declaration a symbol stands for: its first declaration, as `file#index`. */
 const keyOf = (s: Symbol): string | undefined => {
   const d = s.declarations[0];
-  return d ? `${d.path}#${d.index}` : undefined;
+  return d ? `${fileOf(d)}#${d.index}` : undefined;
 };
 
 /** The package folder (`…/packages/host/`) of a `dist/*.d.ts` file. */
@@ -132,8 +136,8 @@ function referencedName(n: Node): Node | undefined {
  * package that isn't read, such as `@isoloop/protocol`) the first entry point
  * that exports it, in the order given.
  */
-export function readApi(files: readonly EntryFile[], cwd: string): ApiModel {
-  return withProgram(files, cwd, (program, checker, target) => {
+export function readApi(files: readonly EntryFile[], ...place: Place): ApiModel {
+  return withProgram(files, place, (program, checker, target) => {
     const raw: { entry: string; name: string; sym: Symbol; key: string }[] = [];
     const exporters = new Map<string, string[]>();
     for (const f of files) {
@@ -171,7 +175,7 @@ export function readApi(files: readonly EntryFile[], cwd: string): ApiModel {
           .map((t) => ({ name: t.name, text: t.text ?? '' })),
         documented: checker.getDocumentationCommentOfSymbol(r.sym).trim() !== '',
         decls: r.sym.declarations.flatMap((d) => {
-          const decl = declOf(d.resolve(), d.path);
+          const decl = declOf(d.resolve(), fileOf(d));
           return decl ? [decl] : [];
         }),
       });
@@ -181,13 +185,16 @@ export function readApi(files: readonly EntryFile[], cwd: string): ApiModel {
   });
 }
 
+/** Where to read. The system says whether file names there ignore case, unless it's given (read-api.test.ts). */
+type Place = [cwd: string, useCaseSensitiveFileNames?: boolean];
+
 /** Opens one program over the entry points, runs `read`, and closes it. */
 function withProgram<T>(
   files: readonly EntryFile[],
-  cwd: string,
+  [cwd, useCaseSensitiveFileNames]: Place,
   read: (program: Program, checker: Checker, target: (s: Symbol) => Symbol) => T,
 ): T {
-  const api = new API({ cwd });
+  const api = new API({ cwd, useCaseSensitiveFileNames });
   try {
     const program = api.createProgram(
       files.map((f) => f.file),
@@ -299,8 +306,8 @@ export type DocExport = DocComment & {
 const VOID = new Set(['void', 'undefined', 'never', 'Promise<void>', 'Promise<undefined>']);
 
 /** Reads the TSDoc of every exported declaration, `@internal` ones left out. */
-export function readDocs(files: readonly EntryFile[], cwd: string): DocExport[] {
-  return withProgram(files, cwd, (program, checker, target) => {
+export function readDocs(files: readonly EntryFile[], ...place: Place): DocExport[] {
+  return withProgram(files, place, (program, checker, target) => {
     const dirs = files.map((f) => packageDir(f.file));
     const comment = (s: Symbol): DocComment => ({
       doc: checker.getDocumentationCommentOfSymbol(s).trim(),
@@ -456,7 +463,7 @@ type Placed = { node: Node; path: string };
 const placed = (s: Symbol): Placed[] =>
   s.declarations.flatMap((d) => {
     const node = d.resolve();
-    return node ? [{ node, path: d.path }] : [];
+    return node ? [{ node, path: fileOf(d) }] : [];
   });
 
 /** The declarations that aren't `@internal`: an overload can be, on its own. */
@@ -558,8 +565,8 @@ function augmentations(files: readonly EntryFile[], program: Program, checker: C
  * `@internal` is still read when an export's type leads to it, without its
  * `@internal` members: whoever has the export has those too.
  */
-export function readSurface(files: readonly EntryFile[], cwd: string): SurfaceExport[] {
-  return withProgram(files, cwd, (program, checker, target) => {
+export function readSurface(files: readonly EntryFile[], ...place: Place): SurfaceExport[] {
+  return withProgram(files, place, (program, checker, target) => {
     const found: Found[] = [];
     const ambient: Ambient[] = [];
     for (const { entry, file } of files) {
