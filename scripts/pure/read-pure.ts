@@ -1,13 +1,16 @@
 // Reads the files a tsconfig lists, for pure.ts. TypeScript's API stays in this
 // file, as scripts/docs/read-api.ts keeps it for the published `.d.ts`.
 // pure.test.ts covers it.
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import {
   isCallExpression,
   isExportDeclaration,
   isImportDeclaration,
   isNamedExports,
   isNamedImports,
+  isJsxText,
+  isLiteralLikeNode,
+  isTemplateLiteralToken,
   SyntaxKind,
   type ExportDeclaration,
   type ImportDeclaration,
@@ -60,6 +63,8 @@ export function readPure(
     if (wrong) return fault(wrong.text);
     const gone = files.find((f) => !existsSync(f));
     if (gone !== undefined) return fault(`lists ${gone}, which doesn't exist`);
+    const other = files.find((f) => !/\.[cm]?tsx?$/.test(f) || !statSync(f).isFile());
+    if (other !== undefined) return fault(`lists ${other}, which isn't a TypeScript file`);
     const program = api.createProgram(files, options);
     const checker = program.getProject().checker;
     const diagnostics = [
@@ -102,6 +107,44 @@ export function readPure(
   }
 }
 
+/** What the comments of each file say, without `//`, `/*` and the stars, and on one line. */
+export function readComments(files: string[], cwd: string): Map<string, string> {
+  const api = new API({ cwd });
+  try {
+    // Only parsed: nothing they import is read.
+    const program = api.createProgram(files, { allowJs: true, noResolve: true, noLib: true });
+    return new Map(
+      files.map((file) => {
+        const sf = program.getSourceFile(file);
+        if (!sf) throw new Error(`readComments: ${file} isn't in the program`);
+        const said = commentsIn(sf).map((c) => c.text.replaceAll(/^[\s/*]+/gm, ' '));
+        return [file, said.join(' ').replaceAll(/\s+/g, ' ')];
+      }),
+    );
+  } finally {
+    api.close();
+  }
+}
+
+/**
+ * The comments of a file, of every style and wherever they stand. TypeScript
+ * finds the strings, templates, regular expressions and JSX text; in what's
+ * left, `//` and `/*` can only start a comment.
+ */
+function commentsIn(sf: SourceFile): { pos: number; text: string }[] {
+  let code = sf.text;
+  const visit = (n: Node): undefined => {
+    if (isLiteralLikeNode(n) || isTemplateLiteralToken(n)) {
+      const start = isJsxText(n) ? n.pos : n.getStart(sf);
+      code = code.slice(0, start) + '_'.repeat(n.end - start) + code.slice(n.end);
+    }
+    n.forEachChild(visit);
+    return undefined;
+  };
+  visit(sf);
+  return [...code.matchAll(/\/\/.*|\/\*[^]*?\*\//g)].map((m) => ({ pos: m.index, text: m[0] }));
+}
+
 /** The lines of a file that would keep a browser name from being an error. */
 function hides(sf: SourceFile, listed: boolean): { pos: number; text: string }[] {
   const references = [
@@ -114,16 +157,18 @@ function hides(sf: SourceFile, listed: boolean): { pos: number; text: string }[]
   }));
   if (!listed) return references;
   // As TypeScript finds them: first in a comment or on a line of one, in any case.
-  const comments = [
-    ...sf.text.matchAll(/(?:^|\/\/|\/\*)[\s/*]*(@ts-(?:ignore|expect-error|nocheck))/gim),
-  ].map((m) => ({
-    pos: m.index + m[0].length,
-    text: `\`${m[1]}\` hides what this check looks for`,
-  }));
+  const comments = commentsIn(sf).flatMap(({ pos, text }) =>
+    [...text.matchAll(/(?:^|\/\/|\/\*)[\s/*]*(@ts-(?:ignore|expect-error|nocheck))/gim)].map(
+      (m) => ({
+        pos: pos + m.index + m[0].length,
+        text: `\`${m[1]}\` hides what this check looks for`,
+      }),
+    ),
+  );
   const declared = sf.statements.flatMap((s) => {
     const word = s.getModifiers()?.find((m) => m.kind === SyntaxKind.DeclareKeyword);
     // The usual way to brand a type, which gives no value anything.
-    const brand = /\bdeclare const \w+: unique symbol;?$/.test(sf.text.slice(s.pos, s.end));
+    const brand = /\bdeclare const [^\s:]+: unique symbol;?$/.test(sf.text.slice(s.pos, s.end));
     return word && !brand
       ? [{ pos: word.end, text: "`declare` names something this file doesn't have" }]
       : [];

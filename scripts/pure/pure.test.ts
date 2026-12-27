@@ -71,6 +71,23 @@ describe('what a pure module may use', () => {
     expect(found[0]).not.toContain('lib');
   });
 
+  it("leaves out TypeScript's advice to add the browser for a property too", () => {
+    const [found = ''] = check(
+      'interface HTMLElement {}\nexport const s = (e: HTMLElement) => e.style;',
+    );
+    expect(found).toContain("Property 'style' does not exist on type 'HTMLElement'. A pure module");
+    expect(found).not.toContain('lib');
+  });
+
+  it.each([
+    ['strict', 'export const f = (a) => a;'],
+    ['noUncheckedIndexedAccess', 'export const f = (a: number[]): number => a[0];'],
+    ['exactOptionalPropertyTypes', 'export const o: { a?: 1 } = { a: undefined };'],
+    ['verbatimModuleSyntax', "import { Plain } from './plain';\nexport type P = Plain;"],
+  ])('checks with `%s`, as the packages are', (_, code) => {
+    expect(check(code)).toHaveLength(1);
+  });
+
   it('passes the supervisor, and every module the host lists', () => {
     const root = resolve(import.meta.dirname, '../..');
     expect(impurities(join(root, 'packages/host/tsconfig.pure.json'), root)).toEqual([]);
@@ -178,6 +195,12 @@ describe('what would hide a browser name', () => {
     );
   });
 
+  it('fails on one in a later line of a block', () => {
+    expect(check('/* Why.\n * @ts-ignore */\nexport const t = document.title;')).toEqual([
+      'src/rules.ts:2 `@ts-ignore` hides what this check looks for',
+    ]);
+  });
+
   it.each([
     'declare const document: { title: string };',
     'declare function setTimeout(f: () => void): void;',
@@ -195,10 +218,12 @@ describe('what only looks like it', () => {
   it.each([
     ['a comment about `@ts-ignore`', '// We never use a @ts-ignore here.\nexport {};'],
     ['a string with it', "export const s = 'use @ts-ignore';"],
+    ['a template with it', 'export const s = `\n// @ts-ignore\n@ts-nocheck ${1}\n@ts-ignore`;'],
     [
       'a branded type',
       'declare const brand: unique symbol;\nexport type Id = string & { [brand]: 1 };',
     ],
+    ['one named with a `$`', 'declare const $b: unique symbol;\nexport type Id = { [$b]: 1 };'],
     ['`export type … from` an unlisted file', "export type { Shape } from './page';"],
   ])('passes %s', (_, code) => {
     expect(check(code)).toEqual([]);
@@ -251,9 +276,74 @@ describe('the list', () => {
     expect(found[0]).toContain("src/e.d.ts:2 Cannot find name 'HTMLElement'");
   });
 
-  it('does not take the mark from a string', () => {
-    const text = `export const s =\n  '${MARK}';\n`;
-    expect(check('', { 'src/rules.ts': text })).toHaveLength(1);
+  const UNMARKED = `src/rules.ts:1 is listed as pure, but has no comment \`${MARK}\``;
+
+  it.each([
+    ['a line comment', `// ${MARK}.\nexport {};`],
+    ['the first line of a block', `/* ${MARK}.\n * More. */\nexport {};`],
+    ['a line of a block', `/*\n * What it decides.\n * ${MARK}.\n */\nexport {};`],
+    ['a JSDoc block', `/**\n * ${MARK}.\n */\nexport const n = 1;`],
+    ['an indented line without a star', `/*\n  What it decides.\n    ${MARK}.\n*/\nexport {};`],
+    ['a comment after code', `export const n = 1; // ${MARK}`],
+    ['a block after code', `export const n = 1; /* ${MARK} */`],
+    ['a comment that wraps', `// What it decides. ${MARK.replace(' in ', ' in\n// ')}\nexport {};`],
+    ['a comment in a function', `export const f = () => {\n  // ${MARK}\n};`],
+    ['a comment in a template', `export const s = \`a\${/* ${MARK} */ 1}b\`;`],
+    [
+      'one after strings that look like comments',
+      `export const s = ['/*', "//", \`//\${1}/*\`, /[/*]/]; // ${MARK}`,
+    ],
+    ['one after characters beyond ASCII', `export const s = '\u{1F600} \u2014 //'; // ${MARK}`],
+  ])('finds the mark in %s, in a listed file and in an unlisted one', (_, text) => {
+    expect(check('', { 'src/rules.ts': text })).toEqual([]);
+    expect(check('', { ...lists(['src/plain.ts']), 'src/rules.ts': text })).toEqual([DROPPED]);
+  });
+
+  it.each([
+    ['a string', `export const s =\n  '${MARK}';`],
+    ['a string that looks like a comment', `export const s = '// ${MARK}';`],
+    ['a template', `export const s = \`\n// ${MARK}\n/* ${MARK} */\`;`],
+    ['the end of a template', `export const s = \`\${1}\n// ${MARK}\n\`;`],
+    ['a regular expression', `export const s = /[/*] ${MARK.replaceAll('/', '\\/')}/;`],
+  ])('does not take the mark from %s', (_, text) => {
+    expect(check('', { 'src/rules.ts': text })).toEqual([UNMARKED]);
+    expect(check('', { ...lists(['src/plain.ts']), 'src/rules.ts': text })).toEqual([]);
+  });
+
+  it('does not take the mark from the text of an element', () => {
+    const text = `export const e = <p>// ${MARK}</p>;`;
+    expect(check('', { 'src/e.tsx': text })).toEqual([]);
+  });
+
+  it.each(['host/src/a.tsx', 'host/src/a.mts', 'host/src/a.js', 'protocol/src/a.ts'])(
+    'finds a marked file that was never listed: %s',
+    (file) => {
+      expect(check('', { [`../${file}`]: `// ${MARK}\nexport {};\n` })).toEqual([
+        `packages/${file}:1 is marked as pure, but isn't in packages/host/tsconfig.pure.json`.replace(
+          'packages/host/src/',
+          'src/',
+        ),
+      ]);
+    },
+  );
+
+  it.each(['src/folder', 'src/a.js'])('fails when it has %s, and names the config', (file) => {
+    const found = check('', {
+      ...lists(['src/rules.ts', file]),
+      'src/folder/x.ts': '',
+      'src/a.js': '',
+    });
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatch(
+      /^packages\/host\/tsconfig\.pure\.json:1 lists .*, which isn't a TypeScript file$/,
+    );
+  });
+
+  it('names the line of a fault in it', () => {
+    const found = check('', {
+      'tsconfig.pure.json': '{\n  "files": [\n    "src/rules.ts" 1\n  ]\n}',
+    });
+    expect(found[0]).toMatch(/^packages\/host\/tsconfig\.pure\.json:3 /);
   });
 
   it('fails when the config is gone', () => {
@@ -270,9 +360,7 @@ describe('the list', () => {
   });
 
   it('fails when a listed file has no mark', () => {
-    expect(check('', { 'src/rules.ts': 'export const n = 1;\n' })).toEqual([
-      `src/rules.ts:1 is listed as pure, but has no comment \`${MARK}\``,
-    ]);
+    expect(check('', { 'src/rules.ts': 'export const n = 1;\n' })).toEqual([UNMARKED]);
   });
 
   it('names the config when a listed file was renamed or deleted', () => {
