@@ -36,6 +36,7 @@ import {
   isBusToHost,
   isBusToIsolate,
   isBusToTap,
+  notEncodable,
 } from '@isoloop/protocol';
 import type { createWatchConnection, WatchConnection } from '@isoloop/protocol/watches';
 import {
@@ -375,9 +376,25 @@ export function createBusController(o: BusControllerOptions): BusController {
   /** The watch code's `import()` while it's in flight; cleared when it fails, so the next watch retries. */
   let watchLoad: Promise<void> | undefined;
 
+  /**
+   * Sends to the bus worker, or queues while none runs. A call whose value
+   * can't be copied (a function, a getter that throws...) rejects here and is
+   * forgotten, so that it stops neither the messages behind it nor a restart.
+   */
   const send = (msg: HostToBus, transfer: Transferable[] = []): void => {
-    if (worker) worker.postMessage(msg, transfer);
-    else queue.push({ msg, transfer });
+    if (!worker) {
+      queue.push({ msg, transfer });
+      return;
+    }
+    try {
+      worker.postMessage(msg, transfer);
+    } catch (err) {
+      if (msg.id === undefined) throw err;
+      // No entry: a getter ended the bus, which queued the call again after it rejected.
+      const call = results.get(msg.id);
+      results.delete(msg.id);
+      call?.resolve(notEncodable(err));
+    }
   };
 
   const down = (): boolean => fatal || sup.state === 'failed';
@@ -542,7 +559,7 @@ export function createBusController(o: BusControllerOptions): BusController {
     for (const [id, r] of responders) if (!r.stopped && r.gen < mine) bindRespond(id, r.gen >= 0);
     // A host request for one of them waits for its subscribe (decision 10).
     for (const q of queue.splice(0))
-      if (!holdForResponder(q.msg, responders)) w.postMessage(q.msg, q.transfer);
+      if (!holdForResponder(q.msg, responders)) send(q.msg, q.transfer);
     for (const p of results.values()) p.sentTo ??= mine;
     feed({ k: 'spawned', at: performance.now() });
     if (mine > 0) {
