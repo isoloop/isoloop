@@ -1,9 +1,11 @@
 // A headless isolate on the real runtime whose module keeps loading until a
 // test lets it go: it says `loading` on the BroadcastChannel its URL names
 // (`?gate=<name>`), then waits for `go` there. Started, it subscribes to a
-// memory topic and a persistent one, watches a third, and reports what it
-// has. Typed structurally: host may not import @isoloop/runtime.
-import { count, notes, report, saved } from './contracts';
+// memory topic and two persistent ones (from `?from=`, if given), watches a
+// fourth, and reports what it has. What came of its first publish it says on
+// the gate too, which works with no bus. Typed structurally: host may not
+// import @isoloop/runtime.
+import { count, kept, notes, report, saved } from './contracts';
 
 type Ctx = {
   id: string;
@@ -12,13 +14,15 @@ type Ctx = {
     subscribe(
       topic: unknown,
       fn: (r: { value: unknown }) => void,
-      opts?: { from?: string },
+      opts?: { from?: string; onReset?: () => void },
     ): () => void;
     watch(topic: unknown, onView: (view: ReadonlyMap<string | null, unknown>) => void): () => void;
   };
 };
 
-const gate = new BroadcastChannel(new URL(import.meta.url).searchParams.get('gate') ?? '');
+const params = new URL(import.meta.url).searchParams;
+const from = params.get('from');
+const gate = new BroadcastChannel(params.get('gate') ?? '');
 const go = new Promise<void>((resolve) => {
   gate.addEventListener('message', () => {
     resolve();
@@ -26,26 +30,46 @@ const go = new Promise<void>((resolve) => {
 });
 gate.postMessage('loading');
 await go;
-gate.close();
 
 export default {
   start(ctx: Ctx): void {
-    const got: Record<string, unknown[]> = { count: [], saved: [], notes: [] };
-    const send = (): void => {
-      void ctx.bus.publish(report, { id: ctx.id, got: structuredClone(got) });
+    const got = {
+      count: [] as unknown[],
+      saved: [] as unknown[],
+      kept: [] as unknown[],
+      notes: [] as unknown[],
+      resets: [] as string[],
     };
-    ctx.bus.subscribe(count, (r) => {
-      got['count']?.push(r.value);
-      send();
-    });
-    ctx.bus.subscribe(saved, (r) => {
-      got['saved']?.push(r.value);
-      send();
-    });
+    const send = (): Promise<void> =>
+      ctx.bus.publish(report, { id: ctx.id, got: structuredClone(got) });
+    for (const [name, topic] of Object.entries({ count, saved, kept })) {
+      const values = name === 'count' ? got.count : name === 'saved' ? got.saved : got.kept;
+      ctx.bus.subscribe(
+        topic,
+        (r) => {
+          values.push(r.value);
+          void send();
+        },
+        {
+          ...(from === null ? {} : { from }),
+          onReset: () => {
+            got.resets.push(name);
+            void send();
+          },
+        },
+      );
+    }
     ctx.bus.watch(notes, (view) => {
-      got['notes'] = [...view.values()];
-      send();
+      got.notes = [...view.values()];
+      void send();
     });
-    send();
+    void send().then(
+      () => {
+        gate.postMessage('published');
+      },
+      (e: unknown) => {
+        gate.postMessage(e instanceof Error ? Reflect.get(e, 'code') : String(e));
+      },
+    );
   },
 };

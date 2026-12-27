@@ -1,7 +1,7 @@
 // The bus restarts while an isolate is still loading: once started, the
 // isolate is on the new bus, on the real runtime and bus worker.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import list, { count, notes, report, saved } from '../__fixtures__/contracts';
+import list, { count, kept, notes, report, saved } from '../__fixtures__/contracts';
 import { createKernel, type Kernel } from '../index';
 
 const worker = (path: string): string =>
@@ -25,20 +25,24 @@ afterEach(async () => {
 
 const LONG = { timeout: 10_000 };
 
-async function setup() {
+async function setup(supervisor: { maxRestarts?: number } = {}) {
   const kernel = createKernel({
     contracts: { url: new URL('../__fixtures__/contracts.ts', import.meta.url).href, list },
     workers: {
       isolateBootstrap: worker('../../../runtime/src/bootstrap.ts'),
       bus: worker('../../../bus/src/worker.ts'),
     },
-    supervisor: { backoff: { initialMs: 50 } },
+    supervisor: { backoff: { initialMs: 50 }, ...supervisor },
   });
   kernels.push(kernel);
   let busReady = 0;
   kernel.on('bus:ready', () => busReady++);
-  const ready: string[] = [];
-  kernel.on('isolate:ready', (e) => ready.push(e.id));
+  let busFailed = false;
+  kernel.on('bus:failed', () => {
+    busFailed = true;
+  });
+  const ready = new Set<string>();
+  kernel.on('isolate:ready', (e) => ready.add(e.id));
   /** What each isolate last reported it got. */
   const latest = new Map<string, unknown>();
   kernel.subscribe(
@@ -50,24 +54,32 @@ async function setup() {
   );
   await vi.waitUntil(() => busReady === 1, LONG);
 
-  /** Spawns an isolate and returns once its module is loading; `go` lets it start. */
-  const load = async (id: string, pool?: string) => {
+  /**
+   * Spawns an isolate and returns once its module is loading. `go` lets it
+   * start, and gives what came of its first publish: `published` or a code.
+   */
+  const load = async (id: string, o: { pool?: string; from?: string } = {}) => {
+    latest.delete(id);
+    ready.delete(id);
     const name = crypto.randomUUID();
     const gate = new BroadcastChannel(name);
     gates.push(gate);
-    let loading = false;
-    gate.addEventListener('message', () => {
-      loading = true;
-    });
+    const said: unknown[] = [];
+    gate.addEventListener('message', (e: MessageEvent<unknown>) => said.push(e.data));
     const src = new URL('../__fixtures__/gated-isolate.ts', import.meta.url);
     src.searchParams.set('gate', name);
-    kernel.spawn({ id, src: src.href, grants: ALL, ...(pool === undefined ? {} : { pool }) });
-    await vi.waitUntil(() => loading, LONG);
-    return async () => {
+    if (o.from !== undefined) src.searchParams.set('from', o.from);
+    kernel.spawn({
+      id,
+      src: src.href,
+      grants: ALL,
+      ...(o.pool === undefined ? {} : { pool: o.pool }),
+    });
+    await vi.waitUntil(() => said.length === 1, LONG);
+    return async (): Promise<unknown> => {
       gate.postMessage('go');
-      await vi.waitUntil(() => ready.includes(id), LONG);
-      // Its first report: it's subscribed, as that went out before.
-      await vi.waitUntil(() => latest.has(id), LONG);
+      await vi.waitUntil(() => ready.has(id) && said.length === 2, LONG);
+      return said[1];
     };
   };
   const restartBus = async (): Promise<void> => {
@@ -83,11 +95,52 @@ async function setup() {
     for (const id of ids)
       // oxlint-disable-next-line no-await-in-loop -- one after the other reads best on a failure
       await vi.waitFor(() => {
-        expect(latest.get(id)).toEqual({ count: [7], saved: [8], notes: ['n'] });
+        expect(latest.get(id)).toMatchObject({ count: [7], saved: [8], notes: ['n'] });
       }, LONG);
   };
-  return { load, restartBus, reaches };
+  const failBus = async (): Promise<void> => {
+    kernel.debug.crashBus();
+    await vi.waitUntil(() => busFailed, LONG);
+  };
+  return { kernel, latest, load, restartBus, failBus, reaches };
 }
+
+type Setup = Awaited<ReturnType<typeof setup>>;
+
+/** An instance of X that read and committed 1, 2, 3 and `a`, then stopped. */
+const earlier = async (s: Setup): Promise<void> => {
+  await (
+    await s.load('X', { from: 'earliest' })
+  )();
+  for (const v of [1, 2, 3]) {
+    // oxlint-disable-next-line no-await-in-loop -- in order
+    await s.kernel.publish(saved, v);
+  }
+  await s.kernel.publish(kept, 'a', { key: 'k' });
+  await vi.waitFor(() => {
+    expect(s.latest.get('X')).toMatchObject({ saved: [1, 2, 3], kept: ['a'], resets: [] });
+  }, LONG);
+  // A stop sends the commits still pending; the bus writes them within
+  // milliseconds, and nothing says when.
+  await s.kernel.stop('X');
+  await new Promise((r) => setTimeout(r, 300));
+};
+/** Starts X, with a bus restart while it loads or without; what it then gets. */
+const next = async (s: Setup, restart: boolean): Promise<unknown> => {
+  const go = await s.load('X', { from: 'earliest' });
+  if (restart) await s.restartBus();
+  await go();
+  // Last on each topic, so all X was due before it has arrived.
+  await s.kernel.publish(saved, 4);
+  await s.kernel.publish(kept, 'b', { key: 'other' });
+  await vi.waitFor(() => {
+    expect(s.latest.get('X')).toMatchObject({
+      saved: expect.arrayContaining([4]) as unknown,
+      kept: expect.arrayContaining(['b']) as unknown,
+    });
+  }, LONG);
+  return s.latest.get('X');
+};
 
 describe('a bus restart while an isolate loads', () => {
   it('leaves it publishing, subscribed and watching on the new bus', async () => {
@@ -109,11 +162,54 @@ describe('a bus restart while an isolate loads', () => {
 
   it('does so for the members of a pool, one running and one loading', async () => {
     const { load, restartBus, reaches } = await setup();
-    const goA = await load('A', 'p');
+    const goA = await load('A', { pool: 'p' });
     await goA();
-    const goB = await load('B', 'p');
+    const goB = await load('B', { pool: 'p' });
     await restartBus();
     await goB();
     await reaches('A', 'B');
   }, 40_000);
+
+  it('rejects a publish when the bus fails for good meanwhile', async () => {
+    const { load, failBus } = await setup({ maxRestarts: 0 });
+    const go = await load('X');
+    await failBus();
+    expect(await go()).toBe('bus_unavailable');
+  }, 40_000);
+});
+
+// A known limitation, in the guide's limits (docs/guide/bus.md): the bus takes
+// the isolate's first connection for a reconnected one, so `from` doesn't
+// count where the isolate id has a commit. These tests say what happens today,
+// not what should: a fix changes them on purpose.
+describe('known limitation: `earliest` after a bus restart while an isolate loads', () => {
+  const ALL_OF_IT = { saved: [1, 2, 3, 4], kept: ['a', 'b'], resets: [] };
+  const AFTER_THE_COMMIT = { saved: [4], kept: ['b'], resets: ['count'] };
+
+  it.each([
+    [false, ALL_OF_IT],
+    [true, AFTER_THE_COMMIT],
+  ])(
+    'for an isolate started again (bus restart: %s)',
+    async (restart, expected) => {
+      const s = await setup();
+      await earlier(s);
+      expect(await next(s, restart)).toMatchObject(expected);
+    },
+    40_000,
+  );
+
+  it.each([
+    [false, ALL_OF_IT],
+    [true, AFTER_THE_COMMIT],
+  ])(
+    'for the first start of a new kernel on the same files, as after a page reload (bus restart: %s)',
+    async (restart, expected) => {
+      const before = await setup();
+      await earlier(before);
+      await before.kernel.destroy();
+      expect(await next(await setup(), restart)).toMatchObject(expected);
+    },
+    40_000,
+  );
 });
