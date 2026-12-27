@@ -1,4 +1,4 @@
-/*
+/* Pure: listed in packages/host/tsconfig.pure.json.
  * Per-isolate supervision as a pure state machine (design §4.3). It only
  * decides: workers, timers and the DOM live in the kernel, which feeds inputs
  * in and carries the effects out. Every event the kernel emits about an
