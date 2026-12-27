@@ -35,7 +35,7 @@ Checked on the npm registry, 2026-11-04:
 | --- | --- |
 | Package manager, monorepo | **pnpm 12 workspaces**, with plain `pnpm -r` (dependency order) and no task runner on top. |
 | Node (development and CI only) | **26 LTS**, pinned in `.nvmrc`. |
-| Language, type checking, editor | **TypeScript 7** (`typescript@7.0.2`). `typecheck` runs `tsc --noEmit` in every package, and editors use the same version's language server. Checker, editor and tsgolint are all on 7.0.2. |
+| Language, type checking, editor | **TypeScript 7** (`typescript@7.1.2`; 7.0.2 until 2026-12-27). `typecheck` runs `tsc --noEmit` in every package, and editors use the same version's language server. Checker, editor and tsgolint are all on 7.1.2. |
 | Lint | **oxlint** with `oxlint-tsgolint`, type-aware on every run. |
 | Format | **oxfmt**. |
 | Package builds (JS + `.d.ts`) | **tsdown**. OXC writes `.d.ts` files through `isolatedDeclarations`, with no type checker in the build. |
@@ -104,7 +104,7 @@ Rules: `tool.supply-chain`
 **Good**
 
 - The checker, linter, formatter, bundler and dev server all run on Go or Rust (TS 7, OXC, Rolldown), so feedback takes seconds even as the repo grows.
-- One TypeScript version (7.0.2) for the checker, the editor and type-aware lint, so they can't disagree.
+- One TypeScript version for the checker, the editor and type-aware lint, so they can't disagree.
 - Releases don't depend on any type checker: `.d.ts` output is mechanical, and the checker only gates CI.
 - Each tool sits behind a root script and a pinned catalog version, so a swap or an upgrade touches one place.
 - No task runner, no git hooks and no paid services: fewer moving parts to learn and keep updated.

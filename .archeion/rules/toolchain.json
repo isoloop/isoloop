@@ -571,7 +571,7 @@
     "statement": "Type checking runs `tsc --noEmit` from TypeScript 7 in every package, and editors, the checker and tsgolint use the same version.",
     "status": "active",
     "repo": true,
-    "values": ["typescript@7.0.2"],
+    "values": ["typescript@7.1.2"],
     "code": ["package.json", "pnpm-workspace.yaml"],
     "related": ["tool.isolated-declarations"],
     "events": [
@@ -586,6 +586,13 @@
         "date": "2026-11-04",
         "ref": "#1",
         "why": "The workspace skeleton."
+      },
+      {
+        "type": "clarified",
+        "date": "2026-12-27",
+        "ref": "adr/0009#tools",
+        "why": "The checker, the editors and tsgolint moved to 7.1.2 together. The rule is the same.",
+        "prev": "Value: `typescript@7.0.2`."
       }
     ]
   },

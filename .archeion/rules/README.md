@@ -5678,7 +5678,7 @@ Tools, source layout, checks and the repo's own process. Prefix `tool`.
 | `tool.no-ci-paths-ignore` | We don't use `paths-ignore` or a path-filter action to skip CI for docs. |  | rejected, repo |  |
 | `tool.pnpm-workspaces` | The repo is a pnpm 12 workspace, run with plain `pnpm -r` in dependency order and no task runner on top. | `pnpm@12.16.1` | active, repo | in force since [#1](https://github.com/isoloop/isoloop/issues/1) |
 | `tool.node-version` | Development and CI run on Node 26 LTS, pinned in `.nvmrc`. | `Node 26` | active, repo | in force since [#1](https://github.com/isoloop/isoloop/issues/1) |
-| `tool.typescript` | Type checking runs `tsc --noEmit` from TypeScript 7 in every package, and editors, the checker and tsgolint use the same version. | `typescript@7.0.2` | active, repo | in force since [#1](https://github.com/isoloop/isoloop/issues/1) |
+| `tool.typescript` | Type checking runs `tsc --noEmit` from TypeScript 7 in every package, and editors, the checker and tsgolint use the same version. | `typescript@7.1.2` | active, repo | in force since [#1](https://github.com/isoloop/isoloop/issues/1) |
 | `tool.oxc-lint-format` | Lint is oxlint with `oxlint-tsgolint`, type-aware on every run, and formatting is oxfmt. |  | active, repo | in force since [#3](https://github.com/isoloop/isoloop/issues/3) |
 | `tool.no-eslint` | The repo doesn't use ESLint, typescript-eslint or Prettier. |  | rejected |  |
 | `tool.tsdown-builds` | Packages are built with tsdown, which writes the `.d.ts` files through `isolatedDeclarations` with no type checker in the build. Apps and the dev server use Vite 8. |  | active, repo | in force since [#1](https://github.com/isoloop/isoloop/issues/1) |
@@ -5998,12 +5998,13 @@ History:
 
 - **Code:** `package.json`, `pnpm-workspace.yaml`
 - **Related:** `tool.isolated-declarations`
-- **Why:** One TypeScript version, so the checker, the editor and lint never disagree.
+- **Why:** The checker, the editors and tsgolint moved to 7.1.2 together. The rule is the same.
 
 History:
 
 - 2026-11-04 · decided · [ADR 0009 · Tools](../../docs/adr/0009-toolchain.md#tools) · One TypeScript version, so the checker, the editor and lint never disagree.
 - 2026-11-04 · built · [#1](https://github.com/isoloop/isoloop/issues/1) · The workspace skeleton.
+- 2026-12-27 · clarified · [ADR 0009 · Tools](../../docs/adr/0009-toolchain.md#tools) · The checker, the editors and tsgolint moved to 7.1.2 together. The rule is the same. Before: Value: `typescript@7.0.2`.
 
 ### `tool.oxc-lint-format`
 
