@@ -95,3 +95,14 @@ export function compareSurfaces(
   // A name that means another type now can leave every text as it was.
   return shown.added.length + shown.removed.length > 0 ? shown : diff('text');
 }
+
+/** The packages whose exports changed. `gone`: no longer published, so every export is gone with it. */
+export function changedPackages(
+  before: ReadonlyMap<string, readonly SurfaceExport[]>,
+  now: ReadonlyMap<string, readonly SurfaceExport[]>,
+): (SurfaceChange & { name: string; gone: boolean })[] {
+  return [...new Set([...before.keys(), ...now.keys()])].flatMap((name) => {
+    const change = compareSurfaces(before.get(name) ?? [], now.get(name) ?? []);
+    return change ? [{ name, gone: !now.has(name), ...change }] : [];
+  });
+}

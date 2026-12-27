@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { plainText, readSurface, type SurfaceExport } from '../docs/read-api.ts';
-import { compareSurfaces, namesOf, typedEntries } from './api-surface.ts';
+import { changedPackages, compareSurfaces, namesOf, typedEntries } from './api-surface.ts';
 
 /** A package's declaration files, as tsdown writes them. `index.d.ts` is the entry point. */
 type Files = Record<string, string>;
@@ -301,6 +301,25 @@ describe('compareSurfaces', () => {
     const change = compared("another package's type switched to its namesake");
     expect(change?.added).toEqual(['const #0:«other/extra other:Id»']);
     expect(change?.removed).toEqual(['const #0:«other/index other:Id»']);
+  });
+});
+
+describe('changedPackages', () => {
+  const kept = { entry: '@x/a', name: 'a', decls: [{ text: '1', shown: '1' }] };
+  const other = { entry: '@x/b', name: 'b', decls: [{ text: '2', shown: '2' }] };
+  it('reports a package that is gone, one that is new, and none that is the same', () => {
+    const both = new Map([
+      ['@x/a', [kept]],
+      ['@x/b', [other]],
+    ]);
+    const without = new Map([['@x/a', [kept]]]);
+    expect(changedPackages(both, both)).toEqual([]);
+    expect(changedPackages(both, without)).toMatchObject([
+      { name: '@x/b', gone: true, exports: ['@x/b: b (gone)'] },
+    ]);
+    expect(changedPackages(without, both)).toMatchObject([
+      { name: '@x/b', gone: false, exports: ['@x/b: b (new)'] },
+    ]);
   });
 });
 

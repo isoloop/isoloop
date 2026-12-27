@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { changedJs, isSource, normaliseJs, removedNames, unannouncedJs } from './api-check.ts';
+import {
+  bumpOf,
+  changedJs,
+  isSource,
+  normaliseJs,
+  removedNames,
+  unannouncedJs,
+} from './api-check.ts';
 
 describe('removedNames (docs:check item 5)', () => {
   it('reports a name gone from every package, not one that moved', () => {
@@ -16,12 +23,28 @@ describe('removedNames (docs:check item 5)', () => {
 });
 
 describe('isSource', () => {
-  it("is a package's source and its hand-written types, not its tests", () => {
+  it("is a package's source, its hand-written types and its package.json, not its tests", () => {
     expect(isSource('packages/host/src/kernel/kernel.ts')).toBe(true);
     expect(isSource('packages/vite/client.d.ts')).toBe(true);
+    expect(isSource('packages/vite/package.json')).toBe(true);
+    expect(isSource('packages/vite/src/__fixtures__/app/package.json')).toBe(true);
+    expect(isSource('packages/vite/tsdown.config.ts')).toBe(false);
     expect(isSource('packages/host/src/kernel/kernel.test.ts')).toBe(false);
     expect(isSource('packages/host/README.md')).toBe(false);
     expect(isSource('')).toBe(false);
+  });
+});
+
+describe('bumpOf', () => {
+  const bumped = new Map([
+    ['@x/a', 'patch'],
+    ['@x/b', 'minor'],
+  ]);
+  it("is the package's own bump, or for a package that is gone the strongest of any", () => {
+    expect(bumpOf(bumped, { name: '@x/a', gone: false })).toBe('patch');
+    expect(bumpOf(bumped, { name: '@x/c', gone: false })).toBeUndefined();
+    expect(bumpOf(bumped, { name: '@x/c', gone: true })).toBe('minor');
+    expect(bumpOf(new Map(), { name: '@x/c', gone: true })).toBeUndefined();
   });
 });
 

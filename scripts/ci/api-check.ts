@@ -7,7 +7,8 @@
 // such as `@isoloop/vite/client`, are compared too.
 // A changed package needs (a) a changeset bumping it at least `minor`,
 // (b) a change under docs/ or to its TSDoc, and (c) a "Site impact:"
-// other than `none`. The changed declarations go to the job summary.
+// other than `none`. A package that is gone can't be in a changeset, so for it
+// a `minor` for any package counts. The changed declarations go to the job summary.
 //
 // A sync of `main` into a milestone branch (scripts/ci/sync-check.ts, ADR 0029,
 // decision 8) needs none of (a) to (c): each change in it passed this check on
@@ -176,9 +177,10 @@ function bumps(root: string, base: string): Map<string, string> {
 }
 
 /** True when the PR touches docs/ or adds TSDoc lines in the package's src/ or its hand-written types. */
-function documented(root: string, base: string, pkgDir: string): boolean {
+function documented(root: string, base: string, pkgDir: string | undefined): boolean {
   const changed = sh(root, 'git', ['diff', '--name-only', base, 'HEAD']).split('\n');
   if (changed.some((f) => f.startsWith('docs/'))) return true;
+  if (pkgDir === undefined) return false;
   const diff = sh(root, 'git', [
     'diff',
     '-U0',
@@ -199,8 +201,8 @@ export interface Requirement {
 
 /**
  * What a package whose declarations changed needs: a changeset bumping it at
- * least `minor`, docs, and a Site impact other than `none`. A sync of `main`
- * needs none of them.
+ * least `minor` (`bumpOf`: any package's, when it is gone), docs, and a Site
+ * impact other than `none`. A sync of `main` needs none of them.
  */
 export function requirements(input: {
   level: string | undefined;
@@ -216,10 +218,19 @@ export function requirements(input: {
   };
 }
 
-/** Whether a file under `packages/` can change what its package publishes: its source, or types written by hand. */
+/** Whether a file under `packages/` can change what its package publishes: its source, types written by hand, or the entry points in its package.json. */
 export const isSource = (file: string): boolean =>
-  /^packages\/[^/]+\/(?:src\/|[^/]+\.d\.ts$)/.test(file) &&
+  /^packages\/[^/]+\/(?:src\/|[^/]+\.d\.ts$|package\.json$)/.test(file) &&
   !/\.(test|spec|browser\.test)\.[jt]sx?$/.test(file);
+
+/** The changeset bump that counts for a package. One that is gone can't be in a changeset, so the strongest bump of any counts. */
+export function bumpOf(
+  bumped: ReadonlyMap<string, string>,
+  pkg: { name: string; gone: boolean },
+): string | undefined {
+  if (!pkg.gone) return bumped.get(pkg.name);
+  return ['major', 'minor', 'patch'].find((level) => [...bumped.values()].includes(level));
+}
 
 type Say = (text: string) => void;
 
@@ -257,14 +268,16 @@ async function main(): Promise<void> {
   const base = sh(root, 'git', ['merge-base', baseRef, 'HEAD']).trim();
   const touched = sh(root, 'git', ['diff', '--name-only', base, 'HEAD', '--', 'packages']);
   if (!touched.split('\n').some(isSource)) {
-    say('## API check\n\nNo package source changed: nothing to compare.');
+    say(
+      '## API check\n\nNo package source, hand-written types or package.json changed: nothing to compare.',
+    );
     return;
   }
 
   build(root);
   // Loaded here, since it needs TypeScript, which the build above installs: the
   // workflow has no install step of its own.
-  const { compareSurfaces, namesOf, surfaces } = await import('./api-surface.ts');
+  const { changedPackages, namesOf, surfaces } = await import('./api-surface.ts');
   const names = (all: ReadonlyMap<string, readonly SurfaceExport[]>): Map<string, Set<string>> => {
     const out = new Map<string, Set<string>>();
     for (const [name, exports] of all) out.set(name, namesOf(exports));
@@ -286,12 +299,9 @@ async function main(): Promise<void> {
     }
 
     const quiet = unannouncedJs(beforeJs, headJs, bumped);
-    const changes = [...head].flatMap(([name, now]) => {
-      const change = compareSurfaces(before.get(name) ?? [], now);
-      return change ? [{ name, ...change }] : [];
-    });
+    const changes = changedPackages(before, head);
     if (changes.length === 0) {
-      say('## API check\n\nThe published declarations are unchanged.');
+      say('## API check\n\nThe public API is unchanged.');
       sayQuiet(say, quiet);
       return;
     }
@@ -309,8 +319,8 @@ async function main(): Promise<void> {
         '\nThis PR merges `main` into a milestone branch and nothing else: each change below passed this check on its PR into `main`, so it needs no changeset, docs or Site impact here.',
       );
     for (const c of changes) {
-      const level = bumped.get(c.name);
-      const okDocs = sync || documented(root, base, dirs.get(c.name) ?? '');
+      const level = bumpOf(bumped, c);
+      const okDocs = sync || documented(root, base, dirs.get(c.name));
       const { okBump, okImpact } = requirements({ level, documented: okDocs, impact, sync });
       failed ||= !okBump || !okDocs || !okImpact;
       say(`\n### \`${c.name}\`\n`);
