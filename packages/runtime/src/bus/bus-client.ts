@@ -41,6 +41,7 @@ import {
   DEFAULT_COMMIT_INTERVAL_MS,
   deliveryPoints,
   isBusToIsolate,
+  notEncodable,
   type BusRecord,
   type BusToIsolate,
   type CallResult,
@@ -291,7 +292,10 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
   /** Counts bus ports: a new one after each bus restart. */
   let ports = 0;
 
-  /** Sends a call. A value that can't be copied to the bus rejects this call only (#738). */
+  /**
+   * Sends a call. A value that can't be copied to the bus rejects this call only (#738).
+   * Any throw counts: a deeply nested value is a `RangeError` in Chromium (#762).
+   */
   const post = (msg: Pending['msg']): void => {
     try {
       port.postMessage(msg);
@@ -659,12 +663,3 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
 // Below the client so the line numbers the diagrams cite stay put.
 const tooManyCalls = (limit: number): string =>
   `Too many bus calls waiting for an answer (limit ${limit.toLocaleString('en-US')}): await publishes or keep fewer in flight`;
-
-/** Any throw counts: a deeply nested value is a `RangeError` in Chromium, not a `DataCloneError` (#762). */
-const notEncodable = (err: unknown): CallResult => ({
-  ok: false,
-  error: {
-    code: 'not_encodable',
-    message: `the value can't be copied to the bus worker: ${String(err)}`,
-  },
-});

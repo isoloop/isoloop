@@ -89,8 +89,8 @@
         },
         {
           "path": "packages/runtime/src/bus/bus-client.ts",
-          "line": 647,
-          "end_line": 651,
+          "line": 651,
+          "end_line": 655,
           "label": "close awaits the last commits",
           "anchor": "async close() {"
         },
