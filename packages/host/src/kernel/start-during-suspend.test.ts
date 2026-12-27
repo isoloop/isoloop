@@ -192,10 +192,20 @@ describe('started again while its old worker shuts down for suspension', () => {
   });
 
   it.each([
-    ['two wakes', (k: Kernel): void => void [k.resume('A'), k.resume('A')], []],
+    [
+      'two wakes',
+      (k: Kernel): void => {
+        void k.resume('A');
+        void k.resume('A');
+      },
+      [],
+    ],
     [
       'a wake and a restart',
-      (k: Kernel): void => void [k.resume('A'), k.restart('A')],
+      (k: Kernel): void => {
+        void k.resume('A');
+        void k.restart('A');
+      },
       ['restarting'],
     ],
   ] as const)('%s during the wait: one worker', async (_name, act, before) => {
