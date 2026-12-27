@@ -709,7 +709,9 @@ export interface Kernel {
   /**
    * Listens to one of the kernel's events.
    * @param event The event's name, a key of `KernelEvents`.
-   * @param fn Called with each event's data.
+   * @param fn Called with each event's data. If it throws, the error is logged
+   *   with `console.error`: the other listeners still run, and the kernel
+   *   carries on.
    * @returns The function that stops listening.
    */
   on<E extends KernelEvent>(event: E, fn: (e: KernelEvents[E]) => void): () => void;
@@ -1131,7 +1133,14 @@ export function createKernel(config: KernelConfig): Kernel {
 
   const emit = <E extends KernelEvent>(event: E, data: KernelEvents[E]): void => {
     inspectFeed.event(event, data);
-    for (const fn of listeners[event]) fn(data);
+    for (const fn of listeners[event]) {
+      try {
+        fn(data);
+      } catch (err) {
+        // A listener's bug mustn't stop the other listeners or the kernel.
+        console.error(`[isoloop] kernel.on('${event}') listener threw`, err);
+      }
+    }
   };
 
   if (unmatched.length > 0) {

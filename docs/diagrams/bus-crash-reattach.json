@@ -29,8 +29,8 @@
         },
         {
           "path": "packages/runtime/src/bus/bus-client.ts",
-          "line": 587,
-          "end_line": 616,
+          "line": 607,
+          "end_line": 636,
           "label": "reattach in order",
           "anchor": "reattach(next) {"
         }
@@ -51,15 +51,15 @@
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1721,
-          "end_line": 1729,
+          "line": 1730,
+          "end_line": 1738,
           "label": "ready again: wake headless",
           "anchor": "ready: (first) => {"
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1771,
-          "end_line": 1782,
+          "line": 1780,
+          "end_line": 1791,
           "label": "a new port per isolate",
           "anchor": "reattach: (id) => {"
         }
