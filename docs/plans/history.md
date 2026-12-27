@@ -4,6 +4,7 @@ What was decided and shipped, by date, newest first. The order ahead is in the [
 
 ## 2026-12-27
 
+- [M11 Pure kernel core](m11-pure-kernel-core.md) is planned, and its outline is now a full plan. Bus recovery and the wake queue become step functions, and the other decisions in `kernel.ts` and `bus/controller.ts` become plain functions in pure modules. Each host page may grow by at most 6,656 B. It needs no decision record. The fixes in the code to be split, the API check and new tests come before the split, which happens on `milestone/m11-pure-kernel-core`. M17 Sandboxed isolates waits for it, so the roadmap's diagram has an arrow between them.
 - [M9 Large-file editor](m9-large-file-editor.md): row A10 is two rows (decision 34). A10a (the Editor tab, the features section, the "many teams" sentence, the diagrams and the READMEs) lands on isoloop/web's `main` and shows on `next.isoloop.dev`. A10b (the tag and the post) stays after `0.3.0`, since app tags go on `release/0.N`.
 
 ## 2026-12-26

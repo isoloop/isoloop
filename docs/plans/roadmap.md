@@ -2,7 +2,7 @@
 
 What comes after `0.1.0`, in order. Each milestone's status is in the [plans index](README.md#milestones); what was decided and when is in the [history](history.md).
 
-Last changed 2026-12-26, in [history](history.md#2026-12-26).
+Last changed 2026-12-27, in [history](history.md#2026-12-27).
 
 ## Releases
 
@@ -45,6 +45,7 @@ flowchart LR
   V03 --> M17
   M9 -. "kernel.respond (L6)" .-> M17
   M17 -- "release order" --> M12
+  M11 --> M17
   M11 --> M12
   M5 -. "segment code reused" .-> M12
   M17 --> M6a

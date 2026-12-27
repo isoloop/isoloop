@@ -1,41 +1,247 @@
-# M11: Pure kernel core (outline)
+# M11: Pure kernel core
 
-**Goal:** the kernel's decisions written as pure steps, `step(state, input) → [state, effects]`, with a thin shell that owns workers, ports, timers and the DOM and carries the effects out.
+## Why and where
 
-**Done when:** `createKernel`'s decisions live in pure modules inside `@isoloop/host`, each tested with synthetic clocks and no workers; `kernel.ts` and the bus controller (`bus/controller.ts`) are split along them, and the controller's long test file (`controller-respond.test.ts`) with it; each is within the file-length limit of [ADR 0032](../adr/0032-size-and-complexity-limits.md), and anything still over another limit stays listed with its reason; and the API check reports no change, so it ships as a refactor with no changeset.
+`packages/host/src/kernel/kernel.ts` has about 1,610 lines, leaving out blank lines and comments, 1,230 of them in one function, `createKernel`. `packages/host/src/bus/controller.ts` has about 900, with 730 in `createBusController`. Almost everything the host decides happens inside these two functions, next to the workers, ports and timers it acts on. So a rule such as "which sleeping isolate starts next" can only be tested in a browser, with real workers, and a change to it is hard to review. When 38 small faulty edits were made to these files, 22 that change behaviour passed every test that was run.
 
-**Depends on:** 0.1.1 being out, so the split doesn't collide with the host fixes. Runs after `0.2.0` ships, alongside `0.3.0`, and is done before [M12 Tauri](m12-tauri.md) starts (the [releases table](roadmap.md#releases)). Runs after [M14 Big-file split](m14-big-file-split.md), which splits the large files outside `@isoloop/host`, sets the limits and leaves the host's three long files to this milestone.
+[ADR 0032](../adr/0032-size-and-complexity-limits.md) sets limits that both files are over. [M14 Big-file split](m14-big-file-split.md) split the large files outside `@isoloop/host` and left these two, and the controller's long test file, to this milestone.
 
-Added 2026-11-24 from a design exploration on 2026-11-20. Grilled before it gets a task list.
+Later milestones build on the result. [M17 Sandboxed isolates](m17-sandboxed-isolates.md) changes worker start-up and pools, [M12 Tauri](m12-tauri.md) puts a second shell around the kernel, and [M16 Native runtimes](m16-native-runtimes.md) needs restarts and replay that match the kernel's.
 
-## What
+It comes after M14 Big-file split and before M17 Sandboxed isolates and M12 Tauri. App developers get no new feature from it, and each host page grows by a few KB ([The size ceiling](#the-size-ceiling)).
 
-The supervisor already works this way: `supervisor/machine.ts` only decides, and the kernel feeds it inputs and runs its effects, so its transition table is tested with plain numbers. The same split would cover the rest of `createKernel` (about 1,240 lines in one closure): spawn, stop and restart bookkeeping, pools and suspension, the router's decisions, the bus controller's state, and the balancer's choices.
+**Status:** Planned. No task on the milestone branch has started.
 
-## Why
+## Goal
 
-- **Tests:** each part tested like the supervisor, with synthetic clocks and no workers.
-- **The seam for splitting `kernel.ts` and the bus controller.** The limits of ADR 0032 say both are due for a split; the pure steps say where to cut.
-- **Other shells:** [M12 Tauri](m12-tauri.md) and Node or Bun ([Towards 2.0](roadmap.md#towards-20-node-bun-and-server-side-rendering)) reuse the core with their own shell. A Rust port of the core becomes possible later, and isn't a goal.
+The decisions in `kernel.ts` and `bus/controller.ts` live in pure modules inside `@isoloop/host`, tested without workers, and both files are split along them. Bus recovery and the wake queue become step functions, `step(state, input) → [state, effects]`, as `supervisor/machine.ts` is today. The other decisions become plain functions. A thin shell owns the workers, ports, timers and the DOM, and carries the effects out. The router and the balancer don't change.
 
-**Not WASM:** nearly all of the kernel's work is Web API calls (workers, `MessageChannel`, timers, the DOM), which WASM can't make directly, so moving the kernel to WASM gains nothing. The bus broker already has no DOM and runs its tests in Node ([design §6](../design/system-design.md#6-isoloopbus)), so the bus side is mostly there.
+Nothing a page or an isolate can observe changes, odd cases included: the order of events, which calls reject and with what, and what happens when a listener calls back into the kernel. The comparison is with `main` as last merged into the branch, so a fix that arrives from `main` counts as `main`'s behaviour.
 
-## In steps
+**Done when:**
 
-1. The API check, before any split of `kernel.ts` ([below](#the-api-check-first)).
-2. Pure modules inside `@isoloop/host`, next to `machine.ts`, with the API check reporting no change.
-3. A separate `@isoloop/core` package only when a second shell needs it, with an ADR, since it's a new published package.
+- Each decision in [the table](#the-decisions-and-their-modules) lives in the module named there, with a test file beside it that runs in Node.
+- Those modules use no worker, port, timer, clock or DOM. A type check without browser types shows it for everything it can see. A search for `Date`, `Math.random` and `globalThis`, which it can't, finds nothing in them. The search is part of each task's verification and of the release round.
+- `kernel.ts`, `bus/controller.ts` and `bus/controller-respond.test.ts` are split and within the file-length limit of ADR 0032. For `packages/host`, no total over a limit is higher than at the start, and neither is the largest figure. Everything still listed has a reason that no longer points at this milestone ([What stays listed](#what-stays-listed)).
+- The tests written before the split (tasks 1a to 1c) pass on the split code with their assertions untouched, and so do the existing ones. In the release round, the faulty edits are written again for the final code, and each fails a test, apart from any that a task PR set aside with its reason.
+- In the release round, the host tests pass in Firefox, one file at a time. They also run there 5 times in parallel with longer waits, and any failure is traced to a cause that was there before the split.
+- The API check, fixed first (task 0b), reports no change between `main` and the milestone branch.
+- Every bundle is within its budget. Each of the three host pages is at most 6,656 B larger, minified, than the same page at the `main` commit last merged into the branch ([The size ceiling](#the-size-ceiling)).
+- The benchmark gate has passed. Its figures and the host bench's are reported for the `main` commit last merged into the branch and for the branch's head.
+- The design document, the diagrams, `docs/guide/map.json` and the rules' code paths match the new files, and so do the guides, READMEs, `CONTRIBUTING.md` and the skills where they name the two files. ADRs, plans, posts and investigations keep the paths of their day (ADR 0021, decision 5).
+- It ships as a refactor with no changeset.
 
-## The API check first
+**Depends on:** M14 Big-file split (done) and the tasks on `main` below (0a to 0e). The branch, `milestone/m11-pure-kernel-core`, is cut once 0a to 0e are merged.
 
-`scripts/ci/api-check.ts` has two problems that a split of `kernel.ts` runs into:
+**Touches:** `packages/host` (restructuring); repo tooling (additive: a test config switch for the engine and longer waits, a Node test project and a type check for the pure modules; figures in `bench/bundle-size/budgets.json` and `scripts/limits/baseline.json`); `docs/diagrams/` (additive: citations, and one test's type import).
 
-- **A false alarm.** Moving types out of `kernel.ts` makes the check report a change, although the exported names and the `createKernel` declaration are the same.
-- **A missed change.** The check doesn't report a change to `createKernel`'s signature, because it reads a member's `@internal` comment too far.
+This is also the milestone's first call on additive or restructuring, since it was placed in the roadmap before [ADR 0029](../adr/0029-delivery-workflow.md) asked for one.
 
-A fix must still catch a type re-pointed to a different type of the same name: in the same file, where a `Report` of the package's own becomes the DOM library's, and across files. Comparing declarations by bare name isn't enough, since both types have the same name.
+- **No exports move,** so the packages that import the host aren't listed.
+- **The repo tooling entry covers 0c and 0e.** They land on `main`, and are listed because the milestone's tasks rely on them and add to them.
+- **The API check and the host bench** (0b, 0d) also change repo tooling, on `main` and before the branch is cut. The branch doesn't change them, so they aren't part of this line. Each is checked against the open Touches lines as a chore on `main`.
+- **The fixes** (0a) are exempt from the parallel-work rule.
+- **Overlaps:** M17 Sandboxed isolates changes the same package and waits until this milestone has landed. So does any other milestone whose Touches line names `packages/host`. The library tasks of [M9 Large-file editor](m9-large-file-editor.md), which touched it, are merged; the rest of that milestone is in `isoloop/web`. No `milestone/*` branch exists.
 
-## Open questions
+**No decision record.** Public API, packages and behaviour stay as they are, and the step functions follow a pattern the supervisor already uses. So no ADR number is reserved, and gate 2 is about this plan alone. On the branch, the milestone changes the rules' code paths and nothing else in them. Three PRs on `main` change decision text, and each is reviewed there: 0b amends ADR 0021 (decision 5, and the public API row of decision 8's table) with rule `tool.moves-keep-names`, adds rule `tool.api-check` and amends `ver.codemod-rule`, with a dated note in ADR 0019 (decision 10). The fix for #814 adds dated notes to ADR 0007 (decision 4) and changes rules `dur.memory-reset` and `dur.resume-committed`. The fix for #812 adds a dated line to ADR 0001 and to rule `iso.wake`.
 
-- How effects are ordered against microtasks and port messages.
-- Whether the balancer's decisions move with the kernel's or stay in `@isoloop/balancer`.
+## Design
+
+### The decisions and their modules
+
+Paths are under `packages/host/src/`. File names may still change in review.
+
+| Decision | Shape | Module | Task |
+| --- | --- | --- | --- |
+| Config and manifest checks | functions | `kernel/config-rules.ts` | 2b |
+| Which bus worker is live; what is held, sent again and reconnected, and in which order | step | `bus/recovery.ts` | 5 |
+| Whether an isolate is idle | functions | `kernel/idle.ts` | 6 |
+| Which sleeping isolates start next | step | `kernel/wake-queue.ts` | 6 |
+| Whether a host call or a message from an isolate is accepted | functions | `kernel/message-rules.ts` | 7a |
+| Whether an isolate may start, waits for its old worker, or restarts | functions | `kernel/lifecycle.ts` | 8a |
+| Which pool members crash or sleep together | functions | `kernel/pool-rules.ts` | 8b |
+
+### Rules for the split
+
+- **Effects run at once and in order,** as the supervisor's do today. Nothing is moved to a microtask, because a page can see the order and a listener can call the kernel in the middle of it.
+- **Each variable has one owner,** and other parts read it through a function. No context object is shared between modules.
+- **Records don't go through a step.** `kernel.subscribe` deliveries and isolates' DOM patches are the busiest paths, and they stay direct calls.
+- **A pure module takes values only from modules that pass the same type check.** From anywhere else it imports types. Setup that needs the browser, if a config check turns out to include any, stays in the shell.
+- **A split isn't a move.** `kernel.ts` and `controller.ts` keep their names, and the code taken out of them goes to new files. So the proof ADR 0021, decision 5 asks of a move, identical `.d.ts` files and JS, isn't asked here: each task shows that the API check reports no change and that every test that ran before still runs. Task 0b's PR amends the decision to say so.
+- **A bug found on the way** isn't fixed on the branch. It goes to the maintainer, and a fix goes to `main` first and arrives with a sync (ADR 0029, decision 8).
+
+### The size ceiling
+
+Each of the three host pages in the bundle report (plain, with devtools, with the balancer) may be at most **6,656 B** larger, minified, than the same page at the `main` commit last merged into the branch. A trial of the whole split, at an earlier commit, added up to 5,557 B per page (5,545 B with the balancer) and left some work out.
+
+- **Checked by hand.** CI holds a page to its bundle budget, not to the ceiling: a PR may raise a budget, and a raised budget is the new size plus 5% (ADR 0021, decision 7). So each task PR states the growth so far, and its verification and the release round check it against the ceiling.
+- **Checked per task.** The growth so far is also compared with the trial's, below. If it's more than 500 B over the running total, the next task doesn't start until the reason is known and the rest still fits under the ceiling.
+- **If the work can't stay under it,** the work stops and the maintainer decides.
+- **Budgets:** a PR that crosses one raises it and says why (ADR 0021, decision 7). `pnpm bench:bundle --record` rewrites every budget, so the PR restores the ones it doesn't mean to change.
+- **The watch chunk** isn't meant to grow and keeps its budget.
+
+| Task | Trial, plain host page | Running total |
+| --- | --: | --: |
+| 2a | −11 B | −11 B |
+| 2b | 207 B | 196 B |
+| 4a | 580 B | 776 B |
+| 4b | 609 B | 1,385 B |
+| 5 | 1,749 B | 3,134 B |
+| 6 | 1,138 B | 4,272 B |
+| 7a | 306 B | 4,578 B |
+| 7b | −135 B | 4,443 B |
+| 8a | 741 B | 5,184 B |
+| 8b | 373 B | 5,557 B |
+
+The trial did these steps in another order, so a single figure can come out differently. In 7b, bus calls and inspection add 413 B, and sharing their error messages takes 548 B off.
+
+### What stays listed
+
+"Today" is the figure recorded in `scripts/limits/baseline.json`. "Expected" is from the same trial.
+
+| Function | Limit | Today | Expected | Reason |
+| --- | --- | --: | --: | --- |
+| `createKernel` | 200 lines | 1,231 | 333 | It builds the shell and returns the public object. One more cut brings it to 234, still over, and adds 365 B to each page |
+| `createBusController` | 200 lines | 731 | 300 | The same, for the bus worker's shell |
+| `readConfig` | complexity 20 | in `createKernel` | 40 | One check per config field |
+| The isolate message handler | complexity 20 | 36 | 32 | A case per message type |
+| `start` | complexity 20 | 24 | 24 | Not broken up |
+| `createKernel` | complexity 20 | 65 | 23 | What is left is optional parts being set up or left out |
+| `validate` | complexity 20 | 23 | 23 | One check per manifest field |
+| One function in `bus/responders.ts` | complexity 20 | 21 | 21 | Moves as it is from `controller.ts` |
+
+`kernel.ts` is expected to end at about 390 lines and `controller.ts` at about 330. `step` in `supervisor/machine.ts` (40), one function in `inspect/inspect.ts` (21) and `simulate` in `supervisor/host-lag.test.ts` (23) are also listed, and this milestone doesn't touch them.
+
+## Tasks
+
+One PR per row, except 0a, where each bug has a PR of its own.
+
+| # | Task | Where | Site impact |
+| --- | --- | --- | --- |
+| 0a | **Fixes in the code to be split.** An isolate that starts again while it shuts down to sleep loses its new worker (#813). A record that arrives as an isolate falls asleep doesn't wake it (#812), after or together with #813. A `latest` subscriber on a memory topic misses records published while the bus restarts, and so can a consumer group there (#814), in one PR with a new subscription that starts at the wrong record after a restart. | `main` | decided in each PR |
+| 0b | **The API check** follows each exported name to its declaration, through TypeScript's own API, and compares that declaration and the package's own ones it uses. It also runs when only a `package.json` changes. Rule `tool.api-check` says what it compares. It starts from the dependency updates in #815 | `main` | none |
+| 0c | **A switch in the test config** for the browser engine and for longer waits, off by default | `main` | none |
+| 0d | **The host bench,** with its own command, in the gate's image | `main` | none |
+| 0e | **A Node test project** for the pure modules, and a type check without browser types | `main` | none |
+| 1a | **Tests of today's behaviour:** the order of events, and calls from inside a listener | branch | none |
+| 1b | **The same for bus recovery,** start-up and `destroy()` | branch | none |
+| 1c | **The same for sleep,** wake, pools and routing | branch | none |
+| 2a | Kernel types to their own file | branch | update needed |
+| 2b | Kernel: config and manifest rules to their own file, as functions | branch | none |
+| 3 | Split `controller-respond.test.ts` | branch | none |
+| 4a | Controller: responders, host subscriptions and the watch connection to their own files | branch | none |
+| 4b | Controller: taps, pool hubs and queued calls to their own files | branch | none |
+| 5 | Controller: bus recovery as a step | branch | none |
+| 6 | Kernel: the idle check as functions, the wake queue as a step, and the code that puts isolates to sleep and wakes them to its own file | branch | none |
+| 7a | Kernel: host calls and isolate messages to their own files, their rules as functions | branch | none |
+| 7b | Kernel: bus calls and inspection to their own files | branch | none |
+| 8a | Kernel: start, stop and restart to their own files, their rules as functions, with the code that runs the supervisor's effects | branch | none |
+| 8b | Kernel: pool rules as functions, bus events to their own file, and the final wiring | branch | none |
+| 9 | Close: the reasons in the limits list, the design document, this plan's status, the plans index and the history | branch | none |
+
+- **Order:** the controller comes before tasks 6 to 8b, because the kernel's wiring depends on it. 1a to 1c come before any code moves. Task 3 can run beside 4a and 4b.
+- **Task 5 stays whole,** since half a step would leave the same state with two owners. If it grows too large, there is one safe seam: first `bus/recovery.ts` with its tables, not used yet, then the wiring.
+- **`main` is merged into the branch every day** (ADR 0029, decision 8).
+- **Task 2a's Site impact:** two feature pages in `isoloop/web`, placement and restart, cite `kernel.ts` for types that move. The follow-up PR there is opened with task 2a, and stays unmerged until the milestone has landed and a `next` version from `main` is published.
+
+## Test plan
+
+### Every task that moves code
+
+- The full `host` suite and the tests of 1a to 1c pass with their assertions untouched. Only imports may change.
+- Each Vitest project runs the tests it ran before, plus the new ones.
+- The API check reports no change.
+- The PR states each bundle's change and the growth against the ceiling so far.
+- `pnpm limits --record <milestone branch>` has written the figures that fell, and `node scripts/limits/limits.ts --growth <milestone branch>` shows no higher total and no higher largest figure for `packages/host`.
+- The layout test and `import/no-cycle` pass. Diagram citations, `docs/guide/map.json` and the rules' code paths follow the code in the same PR.
+- For a new pure module: its tests run in the Node project, the type check without browser types passes, and the search for `Date`, `Math.random` and `globalThis` finds nothing.
+- **Firefox, before the merge of tasks 4a, 4b, 5, 6, 8a and 8b,** and of the fixes in 0a that touch bus recovery: the host tests once, one file at a time, which must pass, and 5 times in parallel with longer waits. A failure is explained before the merge.
+
+### Task by task
+
+| # | Files | Tests |
+| --- | --- | --- |
+| 0a | `packages/host`, `packages/runtime`, `packages/bus`, `packages/protocol`, `docs/adr/`, `.archeion/rules/` | Each fix has a test that fails without it. For #813: restart, resume and a bus restart while the old worker shuts down. For #812: a record published from the `suspended` event. For #814 and the wrong starting record: `earliest`, `latest`, consumer groups and compacted topics, and the first start after a page reload |
+| 0b | `scripts/ci/api-check.ts`, `scripts/ci/api-surface.ts`, `scripts/docs/read-api.ts`, `CONTRIBUTING.md`, `docs/adr/`, `.archeion/rules/` | Nothing reported when nothing changed, when types move out of `kernel.ts`, when a re-export moves, when a private type is renamed, or when an `@internal` member changes. Reported: a parameter of `createKernel` added, retyped or removed; `createKernel` renamed or removed; a type switched to another of the same name, in one file and across files; one real change made together with a move; a field removed from `client.d.ts` in `packages/vite`; a type marked `@internal` that a public export leads to; an entry point or a package that is gone |
+| 0c | `vitest.config.ts` | With the switch off, the same projects, engines and tests run as before |
+| 0d | `bench/` | A short run gives every figure. It reports only, and nothing fails on it. It measures `kernel.request`, `kernel.respond` and `kernel.subscribe` under load; spawning, restarting and waking an isolate; the 50 ms check with many isolates; many publishes while no bus runs; and many wakes when no start is free |
+| 0e | `vitest.config.ts`, a `tsconfig` for the pure modules, `package.json` (`test:node`, `typecheck`), `CONTRIBUTING.md` | A planted `setTimeout`, `performance`, `MessageChannel`, `Worker` or `document` fails the type check, and `supervisor/machine.ts` passes it. The Node project takes `*.node.test.ts` and the browser project leaves them out, so no test runs twice. `pnpm typecheck` and `pnpm test:node` run them, so CI does, and the Node project has a test from the start. A value imported from a module outside the checked list fails the check; only type imports may come from elsewhere. Before the branch is cut, the check is also tried on sketches of the rules the trial didn't check: config, "may it start", and "is this message accepted". If one can't pass, the maintainer sees the change to the module table first |
+| 1a to 1c | test files in `src/kernel/` and `src/bus/` | [Tests before the split](#tests-before-the-split) |
+| 2a | `kernel/kernel-types.ts` | Existing tests |
+| 2b | `kernel/config-rules.ts` | Every config error code, and which one wins when a config has two faults |
+| 3 | `bus/controller-respond.test.ts` and the files split from it | The same test names and the same count, all passing, before and after |
+| 4a | `bus/controller-types.ts`, `bus/responders.ts`, `bus/host-subscriptions.ts`, `bus/host-watch.ts` | Existing tests. The tests that call `createBusController` directly keep doing so, with the same options |
+| 4b | `bus/taps.ts`, `bus/hubs.ts`, `bus/calls.ts` | As 4a |
+| 5 | `bus/recovery.ts` | Tables of state, input and effects: a crash while loading, with calls waiting and with subscriptions; a second crash before the first restart; giving up for good; `destroy()` during a restart; the order in which responders, subscriptions and publishes go out. `createBusController` keeps its options here too |
+| 6 | `kernel/idle.ts`, `kernel/wake-queue.ts`, `kernel/sleep.ts` | Tables with synthetic clocks: start order, the limit of concurrent wakes, an isolate stopped or restarted while it waits, and one that waits for its old worker, counted as the fix for #813 counts it |
+| 7a | `kernel/message-rules.ts`, which includes whether the host accepts an isolate's `ready`, `kernel/host-calls.ts`, `kernel/messages.ts` | Every refusal code of a host call, late messages from an old worker, and a call from an isolate that is stopping |
+| 7b | `kernel/bus-calls.ts`, `kernel/inspection.ts` | Existing tests, which cover the order of `kernel.request`'s checks. Every message text of an error stays the same |
+| 8a | `kernel/lifecycle.ts`, `kernel/workers.ts`, `kernel/feed.ts` | Tables: start while the old worker is closing, after a stop and after a suspend; restart in each state |
+| 8b | `kernel/pool-rules.ts`, `kernel/bus-events.ts`, `kernel/kernel.ts`, and `kernel/sleep.ts` and `kernel/feed.ts`, which start using the pool rules | Tables: which members a pool crash takes along; which wake together; when a pool may sleep. The initialisation order in `createKernel`, with a bus worker that fails to start |
+| 9 | `scripts/limits/baseline.json`, `docs/design/system-design.md`, this plan, `docs/plans/README.md`, `docs/plans/history.md` | `pnpm limits` and `pnpm docs:check` |
+
+### Tests before the split
+
+**The proof for each test is that it fails on its faulty edit.** The 22 edits below passed every test when they were tried at 4f4a9f01. Fixes merged since then brought tests of their own, so each edit is tried again on the branch first. One that already fails a host test needs no new one. If an edit can't be tested sensibly, the PR says why.
+
+| Task | Faulty edits, in words |
+| --- | --- |
+| 1a | Event listeners run before the inspection feed. Isolates are judged before the bus in one tick. An isolate's `spawned` input is handled before its worker is stored. `bus:ready` comes after `bus:recovered` and the other start-up events. `bus:restart` comes after the isolates are connected again. `bus:failed` comes after the isolates are told that the bus is gone. An error in a `kernel.subscribe` callback isn't caught (7) |
+| 1b | `destroy()` ends the bus before the isolates have stopped. A pending bus restart survives `destroy()`. An isolate that is gone keeps its queued connection. A cancelled request stays queued. Requests queued while no bus runs have no limit. Isolates aren't told when the bus fails for good (6) |
+| 1c | Host lag is counted after the isolates are judged. Sleeping headless isolates aren't woken by a new bus. A failed spawn doesn't put idle isolates to sleep. The bus isn't told that a sleeping isolate was stopped. Clocks don't restart on the page's `resume` event. The fallback of a removed isolate can still respawn it. Canvas resize observers, the page's listeners or the 50 ms check stay after they should end (9) |
+
+Two more edits were caught, but not by a host test about them: events delivered in a microtask instead of at once (1a), and the current route not published again after a bus restart (1c). They get a host test too.
+
+**Also covered:**
+
+- **1a, calls from inside a listener:** `stop()` from the `loading` event, `stop()` and `restart()` from `isolate:crash`, and stopping and spawning the same id from `isolate:crash`.
+- **1a:** an isolate's bus connection is closed before `isolate:failed` is reported.
+- **1b:** after a second bus restart, every host call still reaches the live bus worker; the order in which publishes go out after a bus crash; the bus worker failing to start while `createKernel` is still running; `bus:seed_rejected`.
+- **1c:** after an isolate's second restart, every host call and message still reaches its live worker; an isolate that is started again while its old worker is still shutting down to sleep, as the fix for #813 leaves it on `main`. Also `route:state_dropped`.
+
+**What these tests must not pin.** A later fix shouldn't have to change a test that is meant to stay as it is, so they leave known bugs out:
+
+- an isolate's last record, published just before `destroy()` ends the bus. The test that the bus outlives the isolates publishes early in `onShutdown` and keeps the handler running until the record has arrived
+- `spawn()` and pending publishes after `destroy()` (#810)
+- calling `destroy()` or `stop()` from a listener while `destroy()` is stopping the isolates
+- what an isolate publishes while it stops, if the bus restarts in that time
+- publishes an isolate makes together once the bus has failed for good. The test that isolates are told uses a single publish
+- restarting an isolate from its own `stopped` event
+- stopping and respawning, from a listener, an isolate that waits to wake
+- waking an isolate from a listener while waiting ones are being started, which can start more at once than `maxConcurrentWakes`
+- an isolate refused for its version, whose start code runs first (#750)
+
+One known bug is pinned on purpose: `stop()` from `isolate:crash` reports `isolate:state` events out of order (#809). The split has to keep today's order, and the later fix changes that test.
+
+## Release round
+
+On one head commit, with `main` merged in (ADR 0029, decision 9):
+
+- [ ] full CI is green, with the end-to-end tests in all three engines;
+- [ ] every per-PR check is green, and the steward's only open item is the maintainer's review;
+- [ ] independent verification of the whole milestone passes;
+- [ ] **the benchmark gate and the host bench,** each for the `main` commit last merged into the branch and for the branch's head, in one session on bench machine 1, started only on the maintainer's word. The gate run of the head decides; the host bench reports only;
+- [ ] the host tests in Firefox: one file at a time, all passing, and 5 times in parallel with longer waits, with any failure traced to a cause from before the split;
+- [ ] the faulty edits, written again for the final code, each fail a test, apart from any that a task PR set aside with its reason;
+- [ ] each host page is within the size ceiling, counted from the `main` commit last merged into the branch;
+- [ ] the search for `Date`, `Math.random` and `globalThis` finds nothing in the pure modules, and the type check without browser types passes;
+- [ ] the API check reports no change between `main` and the branch;
+- [ ] the done-when above is checked line by line, with the totals over each limit in `packages/host` before and after.
+
+**Write-up:** the landing PR's description has the before and after tables: bundle sizes, the benchmark gate, the host bench and the limits. There is no demo, since users see nothing new.
+
+## Risks
+
+- **Order.** A page can see the order of events, and engines differ in how they interleave ports and timers. Tasks 1a to 1c and the Firefox runs are there for this.
+- **Initialisation order.** `createBusController` starts its worker while `createKernel` is still setting up. Moving code into factories can break the case where the worker fails to start.
+- **Size.** The split adds code to every host page. Work that can't stay under the ceiling stops.
+- **Speed.** Bus recovery and wakes make a few more calls and objects than today. What that costs isn't known until the release round.
+- **Fixes on `main` meanwhile.** A fix to code that has moved conflicts with the branch and is carried over by hand. A fix that changes behaviour the new tests pin turns a sync red without any conflict.
+- **The rules' README is generated,** and each task that moves code rewrites it. So a rule change on `main` conflicts with the branch.
+- **Backports.** After the split, a cherry-pick to a release branch that touches these files has to be redone by hand.
+
+## Not in this milestone
+
+- **A separate `@isoloop/core` package.** It waits for a second shell that needs it, and for an ADR, since it would be a new published package.
+- **The router and the balancer.** The router is one file within every limit, and [ADR 0017](../adr/0017-opt-in-balancer.md) keeps placement policy out of the kernel.
+- **WASM.** Nearly all of the kernel's work is Web API calls (workers, `MessageChannel`, timers, the DOM), which WASM can't make directly.
