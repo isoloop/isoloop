@@ -5705,7 +5705,7 @@ Tools, source layout, checks and the repo's own process. Prefix `tool`.
 | `tool.no-barrels` | `index.ts` is only ever an entry, a module imports the file that defines what it needs, and entries list what they export instead of `export *`. |  | active, repo | in force since [#352](https://github.com/isoloop/isoloop/issues/352) |
 | `tool.tests-next-to-code` | A test sits next to the code it tests. Files tests load by URL live in `src/__fixtures__/`, and helpers tests import live in `test/` at the package root, which holds no test files. |  | active, repo | in force since [#360](https://github.com/isoloop/isoloop/issues/360) |
 | `tool.no-relative-escape` | Shipped code never uses a relative path to leave its package; it imports other packages by name. Tests and fixtures may, for example to start another package's worker or to import its source. |  | active, repo | in force since [#349](https://github.com/isoloop/isoloop/issues/349) |
-| `tool.moves-keep-names` | A file that moves keeps its name, and a move changes nothing in `dist` except tsdown's source-path comments. A split, which takes declarations from one file to another, isn't a move: it proves that the API check reports no change. |  | active, repo | in force since [#347](https://github.com/isoloop/isoloop/issues/347) |
+| `tool.moves-keep-names` | A file that moves keeps its name, and a move changes nothing in `dist` except tsdown's source-path comments. A split, which takes declarations from one file to another, isn't a move: its PR shows that the API check reports no change and that every test that ran before still runs and passes. |  | active, repo | in force since [#347](https://github.com/isoloop/isoloop/issues/347) |
 | `tool.api-check` | The API check compares what each published entry point exports: every name is followed to the declaration it means, and on to the declarations of the same package that one uses. Files, chunks, the names of private declarations, comments, and `@internal` exports and members don't count. A declaration marked `@internal` still counts where the type of a public export leads to it. |  | active, repo | in force since [#817](https://github.com/isoloop/isoloop/issues/817) |
 | `tool.docs-paths` | History docs (ADRs, plans, posts, investigations) keep the paths of their day, living docs follow the code, and no living doc carries a folder map. |  | active, repo | in force since [#347](https://github.com/isoloop/isoloop/issues/347) |
 | `tool.esm-only` | Packages ship ESM only, one bundled file per entry plus tsdown's shared chunks. |  | active | since `0.1.0` |
@@ -6274,13 +6274,13 @@ History:
 
 ### `tool.moves-keep-names`
 
-- **Why:** A file that keeps its name leaves `dist` as it was, which is how a move is shown to change nothing. The API check no longer reads the chunks' file names.
+- **Why:** A file that keeps its name leaves `dist` as it was, which is how a move is shown to change nothing. A split can't be shown that way, since tsdown may arrange the files differently. The API check no longer reads the chunks' file names.
 
 History:
 
 - 2026-11-21 · decided · [ADR 0021 · 5. Moving files](../../docs/adr/0021-source-layout-and-entry-points.md#5-moving-files) · tsdown names shared declaration chunks after their first module, and the API check reads those names.
 - 2026-11-21 · built · [#347](https://github.com/isoloop/isoloop/issues/347) · In force from the ADR's PR.
-- 2026-12-27 · amended · [ADR 0021 · 5. Moving files](../../docs/adr/0021-source-layout-and-entry-points.md#5-moving-files) · A file that keeps its name leaves `dist` as it was, which is how a move is shown to change nothing. The API check no longer reads the chunks' file names. Before: A file that moves keeps its name, and a move changes nothing in `dist` except tsdown's source-path comments.
+- 2026-12-27 · amended · [ADR 0021 · 5. Moving files](../../docs/adr/0021-source-layout-and-entry-points.md#5-moving-files) · A file that keeps its name leaves `dist` as it was, which is how a move is shown to change nothing. A split can't be shown that way, since tsdown may arrange the files differently. The API check no longer reads the chunks' file names. Before: A file that moves keeps its name, and a move changes nothing in `dist` except tsdown's source-path comments.
 
 ### `tool.api-check`
 

@@ -86,7 +86,7 @@ Rules: `tool.tests-next-to-code`, `tool.no-relative-escape`
   - the JS is identical apart from the `// src/<path>` comments
   - the API check reports no change
   - each Vitest project has the same test files
-- **A split isn't a move** (amended 2026-12-27). When declarations go from one file to another, tsdown may arrange the `.d.ts` files and the JS differently. The PR proves that the API check reports no change, and that each Vitest project runs the same tests.
+- **A split isn't a move** (amended 2026-12-27). A split takes declarations out of one file and puts them in another. tsdown may then arrange the `.d.ts` files and the JS differently, so `dist` can't be compared file by file. The PR shows instead that the API check reports no change, and that every test that ran before still runs in the same Vitest project and passes.
 - **History docs keep the paths of their day:** ADRs, plans, posts and investigations.
 - **Living docs follow the code:** the system design, the guides and `map.json`, the diagrams, the READMEs, `CONTRIBUTING.md` and the skills.
 - **No living doc carries a folder map.** It would drift, and the tree shows the layout anyway. Decision 9 records the map as it was accepted.
