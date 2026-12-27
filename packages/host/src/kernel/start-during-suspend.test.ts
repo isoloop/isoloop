@@ -92,14 +92,14 @@ const hide = (el: HTMLElement, hidden: boolean): void => {
   el.style.display = hidden ? 'none' : '';
 };
 
-/** Makes every worker for `A` fail for 100 ms from the first try: returns when each was tried. */
-const failWorkers = (): number[] => {
+/** Makes every worker called `name` fail for 100 ms from the first try: returns when each was tried. */
+const failWorkers = (name: string): number[] => {
   const tries: number[] = [];
   vi.stubGlobal(
     'Worker',
     class extends Worker {
       constructor(src: string | URL, o?: WorkerOptions) {
-        if (o?.name === 'A') {
+        if (o?.name === name) {
           const at = performance.now();
           tries.push(at);
           if (at - (tries[0] ?? at) < 100) throw new Error('no worker');
@@ -227,7 +227,7 @@ describe('started again while its old worker shuts down for suspension', () => {
     ] as const)('%s: each try waits for the backoff, and the isolate runs', async (_name, acts) => {
       const { kernel, state, reach, spawn, asleep } = setup();
       await asleep({ A: { stopMs: 500, ...held } });
-      const tries = failWorkers();
+      const tries = failWorkers('A');
       for (const act of acts) {
         act(kernel);
         if (act === respawn) spawn('A', { stopMs: 0, awakeUntil: -2 });
@@ -242,6 +242,30 @@ describe('started again while its old worker shuts down for suspension', () => {
         if (i > 0) expect(at - (tries[i - 1] ?? 0)).toBeGreaterThan(40); // 50 ms, then longer
       }
       await reach('running', 'A');
+      expect(kernel.debug.workers().live).toBe(1);
+    });
+
+    it("four restarts of a pool's last member: each try waits for the backoff, and it runs", async () => {
+      const { kernel, events, state, asleep } = setup();
+      await asleep({
+        A: { stopMs: 0, pool: 'p', ...held },
+        B: { stopMs: 500, pool: 'p', ...held },
+      });
+      await sleep(60); // `A` is gone, so the pool's worker ends with `B`
+      const tries = failWorkers('pool:p');
+      for (let i = 0; i < 4; i++) {
+        void kernel.restart('B');
+        // oxlint-disable-next-line no-await-in-loop -- one after the other, as above
+        await sleep(20);
+      }
+      expect(tries).toEqual([]);
+      await until(() => state('B') === 'running' || state('B') === 'failed');
+      expect(state('B')).toBe('running');
+      expect(tries.length).toBeGreaterThan(1);
+      for (const [i, at] of tries.entries()) {
+        if (i > 0) expect(at - (tries[i - 1] ?? 0)).toBeGreaterThan(40);
+      }
+      expect(events.filter((e) => e.id === 'A')).toEqual([]);
       expect(kernel.debug.workers().live).toBe(1);
     });
   });
