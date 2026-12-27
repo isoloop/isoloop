@@ -51,15 +51,15 @@
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1499,
-          "end_line": 1507,
+          "line": 1504,
+          "end_line": 1512,
           "label": "ready again: wake headless",
           "anchor": "ready: (first) => {"
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1549,
-          "end_line": 1560,
+          "line": 1554,
+          "end_line": 1565,
           "label": "a new port per isolate",
           "anchor": "reattach: (id) => {"
         }
