@@ -745,11 +745,11 @@ export interface Kernel {
    * {@link Kernel.respond} handler before its first `await`, it hands out none
    * of the records after it in the same delivery. The bus runs until the
    * isolates have stopped, those already stopping included. Records that reach
-   * the page in that time, such as what their `onShutdown` handlers publish or
-   * request, are still handed to `subscribe` callbacks and `respond` handlers,
-   * the one that called `destroy()` included. A record published shortly before
-   * the last isolate stops can be lost, even when the isolate awaits the
-   * publish. Once it has resolved, no topic counts as
+   * the page in that time, requests included, are still handed to `subscribe`
+   * callbacks and `respond` handlers, the one that called `destroy()` included.
+   * A record published shortly before the last isolate stops, such as the last
+   * one an `onShutdown` handler publishes, can be lost, even when the isolate
+   * awaits the publish. Once `destroy()` has resolved, no topic counts as
    * answered by the host for `no_responder`.
    * @returns Resolves once every isolate's worker is gone.
    */
