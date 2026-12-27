@@ -44,6 +44,14 @@ export const saved: Topic<number> = {
   durability: 'persistent',
 };
 
+/** The current value per key, kept in OPFS. */
+export const kept: Topic<string> = {
+  name: 'kept.v1',
+  schema: schema((v): v is string => typeof v === 'string'),
+  retention: { kind: 'compacted' },
+  durability: 'persistent',
+};
+
 /** What the test bootstrap reports about itself. */
 export type Report = {
   id: string;
@@ -77,7 +85,7 @@ export const items: Topic<{ n: number; m?: Map<string, { y: number }> }> = {
   retention: { kind: 'compacted' },
 };
 
-const topics = [count, notes, report, small, saved, items];
+const topics = [count, notes, report, small, saved, kept, items];
 
 const list: {
   '~isoloop': 'contracts';
