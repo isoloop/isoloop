@@ -526,8 +526,9 @@ export interface Kernel {
    * @param opts The record's `key`. Default: none.
    * @returns Resolves once the bus has appended the record.
    * @throws Rejects with a `BusError`: `forbidden` for `isoloop.*` topics,
-   *   `bus_unavailable` without contracts, or the broker's code (`invalid`,
-   *   `quota_exceeded`, …).
+   *   `bus_unavailable` without contracts, `not_encodable` for a value that
+   *   can't be copied to the bus worker (a function, a DOM node), or the
+   *   broker's code (`invalid`, `quota_exceeded`, …).
    */
   publish<In>(
     topic: TopicRef<In, any, any, any>,
@@ -569,6 +570,8 @@ export interface Kernel {
    * - `dropped` at once when the topic's retention removed the request
    *   before the bus delivered it to any subscriber (a burst of more calls
    *   than the topic keeps);
+   * - `not_encodable` when the value can't be copied to the bus worker (a
+   *   function, a DOM node);
    * - `forbidden` for `isoloop.*` topics, `unknown_topic`, `not_requestable`,
    *   `invalid`, `reply_invalid` and `bus_unavailable`, as `bus.request` does.
    * @example

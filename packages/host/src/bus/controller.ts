@@ -375,9 +375,26 @@ export function createBusController(o: BusControllerOptions): BusController {
   /** The watch code's `import()` while it's in flight; cleared when it fails, so the next watch retries. */
   let watchLoad: Promise<void> | undefined;
 
+  /**
+   * Sends to the bus worker, or queues while none runs. A call whose value
+   * can't be copied (a function, a getter that throws...) rejects here and is
+   * forgotten, so that it stops neither the messages behind it nor a restart.
+   */
   const send = (msg: HostToBus, transfer: Transferable[] = []): void => {
-    if (worker) worker.postMessage(msg, transfer);
-    else queue.push({ msg, transfer });
+    if (!worker) {
+      queue.push({ msg, transfer });
+      return;
+    }
+    try {
+      worker.postMessage(msg, transfer);
+    } catch (err) {
+      const { id } = msg;
+      const call = id === undefined ? undefined : results.get(id);
+      if (id === undefined || !call) throw err;
+      results.delete(id);
+      const message = `the value can't be copied to the bus worker: ${String(err)}`;
+      call.resolve({ ok: false, error: { code: 'not_encodable', message } });
+    }
   };
 
   const down = (): boolean => fatal || sup.state === 'failed';
@@ -538,7 +555,7 @@ export function createBusController(o: BusControllerOptions): BusController {
     for (const [id, r] of responders) if (!r.stopped && r.gen < mine) bindRespond(id, r.gen >= 0);
     // A host request for one of them waits for its subscribe (decision 10).
     for (const q of queue.splice(0))
-      if (!holdForResponder(q.msg, responders)) w.postMessage(q.msg, q.transfer);
+      if (!holdForResponder(q.msg, responders)) send(q.msg, q.transfer);
     for (const p of results.values()) p.sentTo ??= mine;
     feed({ k: 'spawned', at: performance.now() });
     if (mine > 0) {
