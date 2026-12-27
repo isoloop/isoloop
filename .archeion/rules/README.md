@@ -6274,13 +6274,13 @@ History:
 
 ### `tool.moves-keep-names`
 
-- **Why:** The API check follows names to their declarations and no longer reads the chunks' file names. A renamed file still changes the names of the files we publish, and a split can change how tsdown arranges them.
+- **Why:** A file that keeps its name leaves `dist` as it was, which is how a move is shown to change nothing. The API check no longer reads the chunks' file names.
 
 History:
 
 - 2026-11-21 · decided · [ADR 0021 · 5. Moving files](../../docs/adr/0021-source-layout-and-entry-points.md#5-moving-files) · tsdown names shared declaration chunks after their first module, and the API check reads those names.
 - 2026-11-21 · built · [#347](https://github.com/isoloop/isoloop/issues/347) · In force from the ADR's PR.
-- 2026-12-27 · amended · [ADR 0021 · 5. Moving files](../../docs/adr/0021-source-layout-and-entry-points.md#5-moving-files) · The API check follows names to their declarations and no longer reads the chunks' file names. A renamed file still changes the names of the files we publish, and a split can change how tsdown arranges them. Before: A file that moves keeps its name, and a move changes nothing in `dist` except tsdown's source-path comments.
+- 2026-12-27 · amended · [ADR 0021 · 5. Moving files](../../docs/adr/0021-source-layout-and-entry-points.md#5-moving-files) · A file that keeps its name leaves `dist` as it was, which is how a move is shown to change nothing. The API check no longer reads the chunks' file names. Before: A file that moves keeps its name, and a move changes nothing in `dist` except tsdown's source-path comments.
 
 ### `tool.api-check`
 

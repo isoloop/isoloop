@@ -80,7 +80,7 @@ Rules: `tool.tests-next-to-code`, `tool.no-relative-escape`
 
 ### 5. Moving files
 
-- **A move keeps the file's name.** tsdown names a shared declaration chunk after its first module (`kernel-<hash>.d.ts`), so another name changes the files we publish. *(Amended 2026-12-27: the reason was that the API check read that name. It no longer does.)*
+- **A move keeps the file's name.** tsdown names a shared declaration chunk after its first module (`kernel-<hash>.d.ts`), so a renamed file can rename a file in `dist`, and the comparison below would no longer show that nothing changed. *(Amended 2026-12-27: the reason was that the API check read that name. It no longer does.)*
 - **A move changes nothing in `dist` except tsdown's source-path comments.** The trial proved it for four packages, and each move PR proves it again:
   - every `.d.ts` is identical
   - the JS is identical apart from the `// src/<path>` comments
