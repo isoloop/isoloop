@@ -44,15 +44,15 @@
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1633,
-          "end_line": 1680,
+          "line": 1634,
+          "end_line": 1681,
           "label": "attach before init",
           "anchor": "const start = (slot: Slot, o: { wake?: boolean } = {}): void => {"
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1517,
-          "end_line": 1534,
+          "line": 1518,
+          "end_line": 1535,
           "label": "ready: format and version check",
           "anchor": "case 'ready': {"
         }

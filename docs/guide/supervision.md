@@ -132,7 +132,7 @@ off();
 declare function showToast(text: string): void;
 ```
 
-`kernel.on(event, fn)` returns the function that stops listening. A listener that throws is logged with `console.error`: the other listeners still run, and the kernel carries on. The page's `error` event doesn't fire for it, so an error monitor that relies on that event doesn't see it. The events about isolates, which every `KernelEvent` of the form `isolate:*` names:
+`kernel.on(event, fn)` returns the function that stops listening. A listener that throws is logged with `console.error`: the other listeners still run, and the kernel carries on. The page's `error` event doesn't fire for it, so an error monitor that relies on that event doesn't see it. When an `async` listener rejects, the kernel neither catches nor logs it, and the page's `unhandledrejection` event fires. The events about isolates, which every `KernelEvent` of the form `isolate:*` names:
 
 | Event | Payload | When |
 | --- | --- | --- |
