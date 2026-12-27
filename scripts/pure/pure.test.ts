@@ -240,6 +240,7 @@ describe('the list', () => {
   it.each([
     ['is empty', config([]), "The 'files' list in config file"],
     ['is missing', '{}', "The 'files' list in config file"],
+    ['is `null`', '{ "files": null }', "The 'files' list in config file"],
     ['is no JSON', '{ "files": ["src/rules.ts", }', 'expected'],
     [
       'comes with `DOM`',

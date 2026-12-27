@@ -8,7 +8,6 @@ import {
   isImportDeclaration,
   isNamedExports,
   isNamedImports,
-  isJsxText,
   isLiteralLikeNode,
   isTemplateLiteralToken,
   SyntaxKind,
@@ -55,7 +54,7 @@ export function readPure(
     if (others.length > 0)
       return fault(`has \`${others.join('`, `')}\`, but may only have \`files\``);
     const parsed = api.parseJsonConfigFileContent(
-      { files: [], ...list, compilerOptions },
+      { files: list && 'files' in list ? (list.files ?? []) : [], compilerOptions },
       { configFileName: config },
     );
     const { fileNames: files, options } = parsed;
@@ -135,7 +134,7 @@ function commentsIn(sf: SourceFile): { pos: number; text: string }[] {
   let code = sf.text;
   const visit = (n: Node): undefined => {
     if (isLiteralLikeNode(n) || isTemplateLiteralToken(n)) {
-      const start = isJsxText(n) ? n.pos : n.getStart(sf);
+      const start = n.getStart(sf);
       code = code.slice(0, start) + '_'.repeat(n.end - start) + code.slice(n.end);
     }
     n.forEachChild(visit);
