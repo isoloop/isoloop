@@ -24,7 +24,7 @@ Nothing a page or an isolate can observe changes, odd cases included: the order 
 - Those modules use no worker, port, timer, clock or DOM. A type check without browser types shows it for everything it can see. A search for `Date`, `Math.random` and `globalThis`, which it can't, finds nothing in them. The search is part of each task's verification and of the release round.
 - `kernel.ts`, `bus/controller.ts` and `bus/controller-respond.test.ts` are split and within the file-length limit of ADR 0032. For `packages/host`, no total over a limit is higher than at the start, and neither is the largest figure. Everything still listed has a reason that no longer points at this milestone ([What stays listed](#what-stays-listed)).
 - The tests written before the split (tasks 1a to 1c) pass on the split code with their assertions untouched, and so do the existing ones. In the release round, the faulty edits are written again for the final code, and each fails a test, apart from any that a task PR set aside with its reason.
-- In the release round, the host tests pass in Firefox, one file at a time. They also run there 5 times in parallel with longer waits, and any failure is traced to a cause that was there before the split.
+- In the release round, the host tests pass in Firefox, one file at a time. They also run there 5 times in parallel with longer waits, on a machine running nothing else, to look for order and timing faults: any failure is traced to a cause that was there before the split, and a pass there is not evidence.
 - The API check, fixed first (task 0b), reports no change between `main` and the milestone branch.
 - Every bundle is within its budget. Each of the three host pages is at most 6,656 B larger, minified, than the same page at the `main` commit last merged into the branch ([The size ceiling](#the-size-ceiling)).
 - The benchmark gate has passed. Its figures and the host bench's are reported for the `main` commit last merged into the branch and for the branch's head.
@@ -155,7 +155,7 @@ One PR per row, except 0a, where each bug has a PR of its own.
 - `pnpm limits --record <milestone branch>` has written the figures that fell, and `node scripts/limits/limits.ts --growth <milestone branch>` shows no higher total and no higher largest figure for `packages/host`.
 - The layout test and `import/no-cycle` pass. Diagram citations, `docs/guide/map.json` and the rules' code paths follow the code in the same PR.
 - For a new pure module: its tests run in the Node project, the type check without browser types passes, and the search for `Date`, `Math.random` and `globalThis` finds nothing.
-- **Firefox, before the merge of tasks 4a, 4b, 5, 6, 8a and 8b,** and of the fixes in 0a that touch bus recovery: the host tests once, one file at a time, which must pass, and 5 times in parallel with longer waits. A failure is explained before the merge.
+- **Firefox, before the merge of tasks 4a, 4b, 5, 6, 8a and 8b,** and of the fixes in 0a that touch bus recovery: the host tests once, one file at a time, which must pass, and 5 times in parallel with longer waits. A failure is explained before the merge. The parallel runs are a search for order and timing faults, on a machine running nothing else. A pass there shows nothing, because a longer wait can hide a delay; only the run with one file at a time and normal waits counts as passing. A failure counts as explained when the same runs on the base commit show it too, or its cause is found.
 
 ### Task by task
 
@@ -221,7 +221,7 @@ On one head commit, with `main` merged in (ADR 0029, decision 9):
 - [ ] every per-PR check is green, and the steward's only open item is the maintainer's review;
 - [ ] independent verification of the whole milestone passes;
 - [ ] **the benchmark gate and the host bench,** each for the `main` commit last merged into the branch and for the branch's head, in one session on bench machine 1, started only on the maintainer's word. The gate run of the head decides; the host bench reports only;
-- [ ] the host tests in Firefox: one file at a time, all passing, and 5 times in parallel with longer waits, with any failure traced to a cause from before the split;
+- [ ] the host tests in Firefox: one file at a time, all passing. They also run there 5 times in parallel with longer waits, on a machine running nothing else, to look for order and timing faults: any failure is traced to a cause that was there before the split, and a pass there is not evidence;
 - [ ] the faulty edits, written again for the final code, each fail a test, apart from any that a task PR set aside with its reason;
 - [ ] each host page is within the size ceiling, counted from the `main` commit last merged into the branch;
 - [ ] the search for `Date`, `Math.random` and `globalThis` finds nothing in the pure modules, and the type check without browser types passes;
