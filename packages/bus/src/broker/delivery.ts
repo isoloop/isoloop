@@ -180,6 +180,7 @@ export class Delivery {
       conn.reset.add(name);
       conn.port.post({ v: 1, t: 'reset', p: { topic: name, reason: 'bus_restart' } });
     }
+    const head = conn.reset && resent === true ? (latest ?? this.#newLog(name)) : latest;
     const old = conn.subs.get(name);
     if (old) this.leave(old);
     const sub: Subscription = {
@@ -198,12 +199,11 @@ export class Delivery {
     if (group === undefined) {
       const start =
         conn.reset && resent !== false && this.#resumes(conn, name) ? 'committed' : from;
-      const head = conn.reset && resent === true ? (latest ?? this.#newLog(name)) : latest;
       sub.cursor = this.#start(name, conn.isolateId, start, head);
       this.#schedule(sub);
       return { ok: true, value: { from: sub.cursor } };
     }
-    const g = this.#join(sub, group, from, latest);
+    const g = this.#join(sub, group, from, head);
     return { ok: true, value: { from: g.cursor, group } };
   }
 

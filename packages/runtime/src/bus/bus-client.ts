@@ -76,7 +76,8 @@ export type SubscribeOptions = {
    * where the group is. After a bus restart, a running subscription without a
    * group carries on after its commit on a persistent topic. On a memory topic
    * it gets every record the new bus has, whatever its `from`; with `latest`,
-   * it skips those a seed copied.
+   * it skips those a seed copied. A group there starts where its first member
+   * to arrive would.
    */
   from?: StartPosition;
   /** Share the topic with other subscribers of the same group: each record goes to one of them. Default: none. @experimental */

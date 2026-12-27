@@ -305,7 +305,7 @@
   },
   {
     "id": "dur.memory-reset",
-    "statement": "After a bus restart, a memory topic answers each subscription with `reset { topic, reason: 'bus_restart' }`. Adapters clear their topic state; a plain `subscribe` gets its `onReset` callback. A subscription that was running then gets every record on the new log, whatever its `from`; with `latest` it skips the records a seed copied. A new one starts at its `from`, and so does a `kernel.respond` connection.",
+    "statement": "After a bus restart, a memory topic answers each subscription with `reset { topic, reason: 'bus_restart' }`. Adapters clear their topic state; a plain `subscribe` gets its `onReset` callback. A subscription that was running then gets every record on the new log, whatever its `from`; with `latest` it skips the records a seed copied. A new one starts at its `from`, and so does a `kernel.respond` connection. A consumer group starts where its first member to arrive would.",
     "status": "active",
     "code": ["packages/bus/src/broker/delivery.ts"],
     "since": "0.1.0",

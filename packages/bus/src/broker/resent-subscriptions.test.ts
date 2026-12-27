@@ -134,12 +134,15 @@ describe('a memory topic after a bus restart', () => {
   });
 
   describe('a group', () => {
-    it('that was running starts at its `from` too', async () => {
+    it('that was running starts at the new log; a new member then reads from where it is', async () => {
       const { broker, p } = await restartedInMemory();
       const a = await join(broker, 'A', true);
+      expect(a.values(live.name)).toEqual([1, 2]);
       const b = await join(broker, 'B', false);
       await publish(p, live.name, 3, 4);
-      expect(new Set([...a.values(live.name), ...b.values(live.name)])).toEqual(new Set([3, 4]));
+      expect(new Set([...a.values(live.name), ...b.values(live.name)])).toEqual(
+        new Set([1, 2, 3, 4]),
+      );
     });
 
     it('with only a new member starts at its `from`', async () => {
