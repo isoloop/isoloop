@@ -1,0 +1,15 @@
+{
+  // The kernel's pure modules: decisions only, tested in Node. `pnpm typecheck`
+  // checks them without the browser's types, through scripts/pure/pure.ts, which
+  // reads this list. A listed file may import values only from listed files.
+  "extends": "../../tsconfig.lib.json",
+  "compilerOptions": {
+    "lib": ["ES2022"]
+  },
+  "files": [
+    "src/supervisor/machine.ts",
+    "src/supervisor/timers.ts",
+    // `assertNever`
+    "../protocol/src/messages/envelope.ts"
+  ]
+}
