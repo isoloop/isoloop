@@ -22,8 +22,8 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 154,
-          "end_line": 163,
+          "line": 161,
+          "end_line": 170,
           "label": "init, protocol check, heartbeat",
           "anchor": "async function boot(m: Member, init: InitPayload): Promise<void> {"
         }
