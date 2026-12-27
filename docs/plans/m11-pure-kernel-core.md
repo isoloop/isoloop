@@ -104,7 +104,7 @@ The trial did these steps in another order, so a single figure can come out diff
 | `createKernel` | 200 lines | 1,231 | 333 | It builds the shell and returns the public object. One more cut brings it to 234, still over, and adds 365 B to each page |
 | `createBusController` | 200 lines | 731 | 300 | The same, for the bus worker's shell |
 | `readConfig` | complexity 20 | in `createKernel` | 40 | One check per config field |
-| The isolate message handler | complexity 20 | 36 | 32 | A case per message type |
+| The isolate message handler | complexity 20 | 35 | 32 | A case per message type |
 | `start` | complexity 20 | 24 | 24 | Not broken up |
 | `createKernel` | complexity 20 | 65 | 23 | What is left is optional parts being set up or left out |
 | `validate` | complexity 20 | 23 | 23 | One check per manifest field |
@@ -118,8 +118,8 @@ One PR per row, except 0a, where each bug has a PR of its own.
 
 | # | Task | Where | Site impact |
 | --- | --- | --- | --- |
-| 0a | **Fixes in the code to be split.** An isolate that starts again while it shuts down to sleep loses its new worker (#813). A record that arrives as an isolate falls asleep doesn't wake it (#812), after or together with #813. A `latest` subscriber on a memory topic misses records published while the bus restarts, and so can a consumer group there (#814), in one PR with a new subscription that starts at the wrong record after a restart. | `main` | decided in each PR |
-| 0b | **The API check** follows each exported name to its declaration, through TypeScript's own API, and compares that declaration and the package's own ones it uses. It also runs when only a `package.json` changes. Rule `tool.api-check` says what it compares. It starts from the dependency updates in #815 | `main` | none |
+| 0a | **Fixes in the code to be split.** An isolate started again while it shut down to sleep lost its new worker (#813, fixed by #819). A record that arrives as an isolate falls asleep doesn't wake it (#812). A `latest` subscriber on a memory topic misses records published while the bus restarts, and so can a consumer group there (#814), in one PR with a new subscription that starts at the wrong record after a restart (#829). | `main` | decided in each PR |
+| 0b | **The API check** follows each exported name to its declaration, through TypeScript's own API, and compares that declaration and the package's own ones it uses. It also runs when only a `package.json` changes. Rule `tool.api-check` says what it compares. It builds on the dependency updates in #815, which are merged | `main` | none |
 | 0c | **A switch in the test config** for the browser engine and for longer waits, off by default | `main` | none |
 | 0d | **The host bench,** with its own command, in the gate's image | `main` | none |
 | 0e | **A Node test project** for the pure modules, and a type check without browser types | `main` | none |
@@ -201,7 +201,7 @@ Two more edits were caught, but not by a host test about them: events delivered 
 
 **What these tests must not pin.** A later fix shouldn't have to change a test that is meant to stay as it is, so they leave known bugs out:
 
-- an isolate's last record, published just before `destroy()` ends the bus. The test that the bus outlives the isolates publishes early in `onShutdown` and keeps the handler running until the record has arrived
+- an isolate's last record, published just before `destroy()` ends the bus (#830). The test that the bus outlives the isolates publishes early in `onShutdown` and keeps the handler running until the record has arrived
 - `spawn()` and pending publishes after `destroy()` (#810)
 - calling `destroy()` or `stop()` from a listener while `destroy()` is stopping the isolates
 - what an isolate publishes while it stops, if the bus restarts in that time
