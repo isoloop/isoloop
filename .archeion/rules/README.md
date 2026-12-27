@@ -5998,13 +5998,13 @@ History:
 
 - **Code:** `package.json`, `pnpm-workspace.yaml`
 - **Related:** `tool.isolated-declarations`
-- **Why:** The checker, the editors and tsgolint moved to 7.1.2 together. The rule is the same.
+- **Why:** One TypeScript version, so the checker, the editor and lint never disagree. All three moved from 7.0.2 to 7.1.2 together (#815).
 
 History:
 
 - 2026-11-04 · decided · [ADR 0009 · Tools](../../docs/adr/0009-toolchain.md#tools) · One TypeScript version, so the checker, the editor and lint never disagree.
 - 2026-11-04 · built · [#1](https://github.com/isoloop/isoloop/issues/1) · The workspace skeleton.
-- 2026-12-27 · clarified · [ADR 0009 · Tools](../../docs/adr/0009-toolchain.md#tools) · The checker, the editors and tsgolint moved to 7.1.2 together. The rule is the same. Before: Value: `typescript@7.0.2`.
+- 2026-12-27 · amended · [ADR 0009 · Tools](../../docs/adr/0009-toolchain.md#tools) · One TypeScript version, so the checker, the editor and lint never disagree. All three moved from 7.0.2 to 7.1.2 together (#815). Before: `typescript@7.0.2`
 
 ### `tool.oxc-lint-format`
 
