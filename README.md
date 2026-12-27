@@ -31,6 +31,8 @@ Isoloop is an open-source TypeScript library that lets you separate your app's U
 
 See it run: the [basic example](https://isoloop.dev/examples/basic/), four isolates on three event loops, live.
 
+A larger one: the [large-file editor](https://github.com/isoloop/web/tree/main/apps/editor), which loads an editor and a parsing engine with Module Federation (experimental) and runs each as an isolate. You can query and scroll a log while it parses, and block or crash either part.
+
 ## Why
 
 In most apps, the UI and everything behind it, such as state, sync, search and data processing, share one main thread, one heap and one event loop. One slow or broken part makes the whole app janky or blank. Sandboxes isolate globals and styles, not CPU time or crashes. A plain worker isolates CPU time, but leaves you to wire up how independent parts share data, and what happens when one of them fails.
