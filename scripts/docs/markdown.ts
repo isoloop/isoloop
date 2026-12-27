@@ -1,5 +1,5 @@
 // Markdown helpers docs:check shares with the API check (scripts/ci/api-check.ts),
-// which runs before `pnpm install` and so can't load ./check.ts's tsrs import.
+// which runs before `pnpm install` and so can't load ./check.ts's TypeScript import.
 
 export type Problem = { file: string; message: string };
 

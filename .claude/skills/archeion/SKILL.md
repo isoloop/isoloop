@@ -1,9 +1,9 @@
 ---
 name: archeion
-description: Turn a repo's decision records (ADRs) into a registry of facts with history, keep it in step as ADRs change, and build interactive views of it. Use for /archeion init, update, run or build, or when the user asks to extract, update or view the rules behind their ADRs.
+description: Turn a repo's decision records (ADRs) into a registry of facts with history, keep it in step as ADRs change, and build interactive views of it. Use for /archeion init, update, run or build, or when the user asks to extract, update or view the rules behind their ADRs. After you edit an ADR in a repo with an Archeion registry, use it to update the rules in the same session and PR.
 metadata:
-  archeion-version: "0.4.0"
-  archeion-fingerprint: "sha256-368ae775ff5a35a0318e0005adda6d7a00b8e4b67cdb8c09306b88d227f3e722"
+  archeion-version: "0.5.0"
+  archeion-fingerprint: "sha256-7d0d458ea49d646d3f7153260bc384aaa104fd203a2eebcb3f39b41eaa9ebb69"
 ---
 
 # Archeion
@@ -27,12 +27,12 @@ Below, `archeion <command>` means whichever of the two applies. The format and t
 
 | Command | Use |
 | --- | --- |
-| `archeion build [--out <dir>] [--base <path>] [--specimen]` | Writes `rules/README.md` and the site (`web/index.html`, `web/rules.json`). Run it after every registry change. |
-| `archeion check [--base <rev>] [--no-rules] [--rules-moved] [--record] [--json]` | Validates the registry, and pairs ADR changes with rule changes since the commit in `state.json`. Run it before you show or commit anything; exit code 0 means it passed. `--record` writes `HEAD` and its date to `state.json` after a pass. Each problem ends with its id, such as `[ref.ambiguous]`; `--json` gives `{ version, problems: [{ id, file, message, rule? }], notices }`. |
-| `archeion triage [--base <rev>] [--json]` | What each ADR decides and what changed since the commit in `state.json`, read without a model: every unit with the ids on its `Rules:` line and the rules citing it, their mismatches, each of its blocks with whether it's likely a fact, the items under alternatives sections, the blocks it couldn't read, and each change since the base with its kind (`cosmetic`, `reworded`, `changed`, `added`, `removed`, `status`). It reads the working tree, so uncommitted edits show. Start `init` and `update` from `--json`. |
+| `archeion build [--out <dir>] [--base <path>] [--specimen]` | Writes `rules/README.md` and the site (`web/index.html`, `web/rules.json`). |
+| `archeion check [--base <rev>] [--no-rules] [--rules-moved] [--record] [--json]` | Validates the registry, and pairs ADR changes with rule changes since the commit in `state.json`. Exit code 0 means it passed. `--record` writes `HEAD` and its date to `state.json` after a pass. Each problem ends with its id, such as `[ref.ambiguous]`; `--json` gives `{ version, problems: [{ id, file, message, rule? }], notices }`. |
+| `archeion triage [--base <rev>] [--changed] [--json]` | What each ADR decides and what changed since the commit in `state.json`, read without a model: every unit with the ids on its `Rules:` line and the rules citing it, their mismatches, each of its blocks with whether it's likely a fact, the items under alternatives sections, the blocks it couldn't read, and each change since the base with its kind (`cosmetic`, `reworded`, `changed`, `added`, `removed`, `status`) and the unit's text at the base and now. It reads the working tree, so uncommitted edits show. `--changed` keeps only the ADRs changed since the base. |
 | `archeion serve [--port <n>]` | The site on localhost, port 2724 or the next free one, rebuilt on change. |
 | `archeion ship <version> [--date YYYY-MM-DD] [--dry]` | Marks the rules targeting `<version>` as shipped. Try `--dry` first. |
-| `archeion migrate [--dry-run] [--json]` | Moves the registry to this CLI's format and lists what's left as `check` problems. It needs a clean tree; `--dry-run` writes nothing. See "Moving to a new format". |
+| `archeion migrate [--dry-run] [--json]` | Moves the registry to this CLI's format; `--dry-run` writes nothing. See "Moving to a new format". |
 | `archeion skill [--dir <path>] [--force]` | Installs or updates this skill in `.agents/skills/archeion/`, and in `.claude/skills/archeion/` when the repo uses Claude Code. It refuses to replace a copy someone edited, unless `--force`. |
 
 Every command except `skill` takes `--root <dir>`, and every command rejects flags it doesn't know (exit code 2). Without `--root`, it finds the folder from `archeion.json`: `.archeion/` first, then the one in the repo.
@@ -42,7 +42,7 @@ Every command except `skill` takes `--root <dir>`, and every command rejects fla
 ## Commands
 
 - **`/archeion init`**: once per repo. Stop and suggest `update` if `archeion.json` already exists, unless the user passed `--force`.
-- **`/archeion update`**: bring the registry up to date with ADR changes since the commit in `state.json`. When `check` or `triage` notes `format <n>: run archeion migrate`, move the registry first (see "Moving to a new format").
+- **`/archeion update`**: bring the registry up to date with ADR changes since the commit in `state.json`.
 - **`/archeion run`**: run `archeion serve` in the background and give the user the URL it prints.
 - **`/archeion build`**: run `archeion build` with the user's `--out` / `--base`, and report where the site is.
 
@@ -53,7 +53,7 @@ Every command except `skill` takes `--root <dir>`, and every command rejects fla
    - `rules/concepts.json`, one `rules/<concept id>.json` per concept, and `rules/keywords.json` as `[]`;
    Never edit the repo's root `.gitignore`: `archeion build` writes `<folder>/.gitignore` (holding `web/`) when it's missing.
 2. **Run `archeion triage --json`.** It lists every ADR's units: each is a decision or amendment you account for. Read a few ADRs with units and a few in `withoutUnits`. When decisions sit in sections the reader has no name for (a proposal, design or implementation section), propose those names for the `adr` key in `archeion.json` (`"adr": { "decision": ["Proposal"] }`, also `alternatives` and `notUnits`; ADRs not in English may need `hints` signal words), and once the user accepts, run `triage` again. Each ADR's `alternatives` are the candidates for rejected rules.
-3. **Read every ADR in full,** amendments included, and the code where a fact names a default, a limit, an error code or an event name. A fact must be true **today**: when an ADR and the code disagree, the rule follows the code and you list the mismatch for the user (don't fix their ADR). When there's no code to compare with, say so: report those facts as **not verifiable**, never as "no mismatch".
+3. **Read every ADR in full,** amendments included, and the code where a fact names a default, a limit, an error code or an event name. A fact follows the code, as in update step 2; don't fix their ADR. When there's no code to compare with, say so: report those facts as **not verifiable**, never as "no mismatch".
 4. **Propose concepts:** the areas the rules group into, each with a short prefix. Fit the number to the repo: a few for a handful of ADRs, up to about 20 for a large registry. Show them and let the user adjust before extracting.
 5. **Extract the rules** (see **Writing rules** and **The format**), concept by concept. Then a closing pass: walk every unit `triage` listed paragraph by paragraph and item by item, sub-headings and lists included, and account for each fact as a rule or an open point. Each unit's `blocks` are a hint, not a verdict: a block with `fact: false` names the `rule` that set it aside (an example, a lead-in, a reason) and usually needs no rule of its own; a likely fact no rule states is worth a second look. Read both and decide yourself. Facts in sections outside the units (design, parameters, implementation details) are rules too.
 6. **Run `archeion build`, then `archeion check`,** and fix every failure.
@@ -63,7 +63,7 @@ Every command except `skill` takes `--root <dir>`, and every command rejects fla
    - **When the repo has a `package.json`, ask once:** install `@sabbz/archeion` as a devDependency pinned to `<version>` (faster, offline, locked in the lockfile), or keep using `npx`. Both are fine; don't push either. A repo without a `package.json` isn't asked.
    - **Commit the skill folders** `archeion skill` wrote (`.agents/skills/archeion/`, and `.claude/skills/archeion/` if it wrote one), so the team shares one version. To upgrade later: bump the version, run `archeion skill`, commit.
 9. **Ask: one PR for everything, or one PR per concept?** When `Rules:` lines name rules from more than one concept, recommend one PR: a per-concept PR fails `check` until the others are in.
-10. **Commit the work on the PR branch, then run `archeion check --record`** to write that commit and its date to `state.json`; commit `state.json` too. Open the PRs. Each PR body lists every rule (id, status, statement) and the open points: every unit `triage` listed either has rules or events, or is an open point with the reason it has none. With no remote, the PR body goes in your reply and the commit message. Never commit a PR body or scratch notes: a run adds only what these steps name.
+10. **Commit the work on the PR branch, then run `archeion check --record`**; commit `state.json` too. Open the PRs. Each PR body lists every rule (id, status, statement) and the open points. With no remote, the PR body goes in your reply and the commit message. Never commit a PR body or scratch notes: a run adds only what these steps name.
 
 ### The CI workflow
 
@@ -104,44 +104,42 @@ jobs:
 
 ## update
 
-1. **Run `archeion triage --json`.** It compares each ADR with its version at the commit in `state.json` (or its recorded date when a squash merge removed it, and it says so) and lists each changed unit with its kind:
-   - `added`: a new decision or amendment, usually new rules or new events;
-   - `changed` (a value differs): usually an `amended` event, with `prev`;
-   - `reworded` (same values): usually a `clarified` event, with `prev`, or nothing when the meaning is the same;
-   - `cosmetic`: nothing;
-   - `removed`, or a `status` change outside the units: the rules it decided are superseded, withdrawn or rejected;
-   - changes outside the units (Context, Consequences): read them, but they rarely change a rule.
+**In the session that edits an ADR,** ask, then commit the edit on a branch and run these steps there: everything goes in the PR with the edit, never a second one. Without a yes, leave it: `/archeion update` catches up on edits made by hand or in another session.
 
-   The kinds guide you; only `cosmetic` and `status` are exact. Read each changed unit in full before you decide.
+1. **Run `archeion triage --json --changed`.** Print it once, never again or reshaped by a script. Read output over about 30,000 characters in parts. If moved to a file, read it by line ranges, one item a line. Read every part, the `rules` lines too. Its `work` has an item for each changed ADR, unit, part outside the units, front matter and ref to repoint, with a line diff, the rules in scope (`rules` in full, `candidates` short), ranked `concepts` and a `suggested` event; `commits`, `conventions` and `adrs` hold what items point to. A `cosmetic` change takes no event, but one marked `"acceptance": true` touched an acceptance line: decide whether a rule's status or events follow from it. A `status` change closes the rules it decided.
 
-   **When `state.json` is missing or has no commit,** find the base before changing anything: the last commit that changed the rules, `git log -1 --format=%H -- <folder>/rules`. Pass it as `--base` to `triage` and to `check --record`, and say so in the PR body.
-2. **For each changed unit, audit the registry.** Often the PR that changed the ADR already changed its rules, since `check` pairs them unit by unit. For each fact the change adds or changes:
-   - no rule yet: add a **new rule**;
-   - the rule's events don't cover the change: add the event (`amended`, `clarified`, `superseded`, `withdrawn`, `removed`, `corrected`, `reopened`);
-   - the change is in force (merged code, or for a repo rule the merged PR that put it in force) and the rule has no `built` event for it: add the `built` event, with that PR as its ref, from `git log` and the PR history;
+   **When `earlyStop` is `true`, stop early:** run `archeion check --record`, commit only `state.json` and open one PR, as in step 3. If that `check --record` fails, run the update in full.
+
+   **When `state.json` is missing or has no commit,** first find the base: the last commit that changed the rules, `git log -1 --format=%H -- <folder>/rules`. Pass it as `--base` to `triage` and `check --record`, and say so in the PR body.
+2. **Walk `work` in order.** Often the ADR's PR already changed its rules: `check` pairs them unit by unit. Beyond each item read only: a new ADR's file, another ADR the item names, a candidate's full record, and the code as bounded below. For each fact the item adds or changes:
+   - no rule yet: add a **new rule** in one of its `concepts`;
+   - the rule's events don't cover it: add the `suggested` event; a change outside the units has none: choose one, citing its ADR item's `cite` ref;
+   - the change is in force (merged code, or for a repo rule the merged PR that put it in force) and the rule has no `built` event for it: add `built` citing that PR;
    - otherwise nothing.
 
-   A fact must be true **today**: check the changed claim against the code, not only the ADR's wording. When they disagree, the rule follows the code and the mismatch goes in the PR body. Never delete a rule or change an id. **Events are append-only:** never retype, redate or delete a past event; add a new one for what changed, or `check` fails. Only an event recorded wrong (the wrong type or date for what happened then) is put right, with a `corrected` event whose `"corrects"` names it, such as `"corrects": "decided 2026-11-27"`. A deleted ADR or a changed decision is never a correction.
+   `superseded` needs the replacing rule, existing or added now, as `supersededBy`; otherwise `withdrawn`. A repoint item's `ref` becomes its `to`; when `deleted` is `true`, repoint it if the ADR moved, otherwise write `to` and close the rule. An item with `renamedFrom` or `renamedTo` moved: add and close no rules; follow its repoint items. Check `conventions.target` against the package's version before using it.
 
-   **When an ADR file is deleted,** leave the past events citing it as they are: `check` reads the deleted file from git history. Append `withdrawn` (or `superseded`) to each rule it decided, citing the PR that deleted it. **A closing event sets a closed status:** after `removed` or `withdrawn` the status is `withdrawn`, after `superseded` it is `superseded` (a `rejected` rule stays `rejected`); only a `reopened` event makes an open status right again. If the ADR was renamed or renumbered instead, repoint its refs to the new file. Never copy ADRs into the Archeion folder.
+   **Check the code only for `changed` and `added` items:** the files their commits touched, and one search per value they name. A fact must be true **today**: the rule follows the code and the mismatch goes in the PR body; a value with no match is not verifiable. Never delete a rule. **Events are append-only:** never retype, redate or delete a past event. Only an event recorded wrong (the wrong type or date for what happened then) is put right, with a `corrected` event that names it: `"corrects": "decided 2026-11-27"`. A deleted ADR or a changed decision is never a correction.
 
-   Every changed unit `triage` listed either gets rules or events, or is an open point in the PR body with the reason it has none.
-3. **Run `archeion build`, commit the rule changes on the PR branch, then run `archeion check --record`.** It pairs the committed changes and moves `state.json` to that commit once everything passes; commit `state.json` and open one PR (with no remote, as in init step 10). When the audit found nothing to change, the PR holds only `state.json`, and its body says the registry was already in step.
+   **When an ADR file is deleted** and an added ADR holds its decisions, repoint the refs there. Otherwise leave past events citing it: `check` reads it from history. Close its rules: `withdrawn` cites the PR that deleted it, `superseded` the replacing ADR. **A closing event sets a closed status:** after `removed` or `withdrawn` the status is `withdrawn`, after `superseded` it is `superseded` (a `rejected` rule stays `rejected`); only `reopened` makes an open status right again. Never copy ADRs into the Archeion folder.
+
+   Each item gets rules or events, or a line in the PR body saying why it has none. The PR body also names: each rule outside scope you think touched; each alternative not made a `rejected` rule; each likely-fact block of a new unit with no rule; and why, when you take none of the `concepts` or another event than `suggested`.
+3. **Run `archeion build`, commit the rule changes on the PR branch, then run `archeion check --record`.** Commit `state.json` and open one PR (with no remote, as in init step 10). When nothing changed, the PR holds only `state.json`, and its body says the registry was in step.
 
 ## Moving to a new format
 
 A new Archeion may read the registry in a new format. `check` and `triage` then note `format <n>: run archeion migrate`. Do this before an `update`:
 
-1. **On a clean tree, run `archeion migrate --json`.** It rewrites only the registry files, and `applied` lists every change it made. Read the `close-rule` entries: each rule was closed because its last event says so. If one holds again, tell the user; it needs a `reopened` event, citing the PR that brought it back.
+1. **On a clean tree, run `archeion migrate --json`.** It rewrites only the registry files, and `applied` lists every change it made. Read the `close-rule` entries: each rule was closed because its last event says so. If one holds again, tell the user.
 2. **Commit what it wrote** with `@sabbz/archeion` bumped in `package.json` and in the CI workflow's `npx` pin, in the same commit. Then ask the user to run `archeion skill`, as in "Running the CLI".
 3. **Fix each `todo` item, by its id.** Each is a `check` problem. You propose each fix; the user confirms any ADR edit before you make it.
-   - `rule.closed-status`: a rule's last event closed it, but its status is open. For `superseded`, find the rule that replaced it in the ADR, then set `supersededBy` and the status. If the rule holds again, add a `reopened` event instead.
+   - `rule.closed-status`: a rule's last event closed it, but its status is open. For `superseded`, find the rule that replaced it in the ADR, then set `supersededBy` and the status.
    - `unit.rules-line-missing`: the reader counts this ADR unit, and it has no `Rules:` line. Propose the line: the rules the unit decides, or a `(bears on)` line when it decides none.
    - `unit.mismatch`: a unit's `Rules:` line and the events citing its heading disagree. Add the id to the line, move it to a `(bears on)` line, or repoint the event's ref, whichever matches what the unit decides.
    - `unit.unknown-rule`: a `Rules:` line names a rule that doesn't exist. Fix the id, or add the rule.
    - `ref.ambiguous`: two ADR files share the number and both have the heading. Read both, and repoint the ref to `adr/<file name>#anchor` for the one the event came from. `git log -p` on the rules file shows when it was added.
    - `ref.adr-missing`, `ref.adr-renamed`: repoint the ref to the heading that holds the decision now.
-   - `ref.adr-deleted`: append `withdrawn` or `superseded` to the rule, citing the PR that deleted the ADR.
+   - `ref.adr-deleted`: as in update step 2.
    - `event.repeated-close`: the same closing event twice. If the second one is wrong, drop it, with a `corrected` event when it was already merged; if the rule was reopened between them, add the `reopened` event.
    - `rule.status-fields`: the message names the field to set or remove.
    - Any other id: the message names the fix.
@@ -156,7 +154,7 @@ A new Archeion may read the registry in a new format. `check` and `triage` then 
 - **Ids** are `<prefix>.<kebab-slug>`, never changed. A renamed or moved rule gets a new id and keeps the old one in `aliases`.
 - **Rejected rules** only for an alternative that answers a real "why don't you just…?". Say that question in the `why`. Smaller options stay in the ADR.
 - **`built` events** come from `git log` and the PR history, never from memory. Without history, leave them out and list the rule as an open point.
-- **Shipped versions are generated:** give a released rule `target: <version>` and run `archeion ship <version>`. It cites the release's tag as the repo names it (`v1.2.0` or `1.2.0`) and dates the event from it; with no tag, pass `--date`. Never type a `shipped` event or `since` by hand.
+- **Shipped versions are generated:** give a released rule `target: <version>` and run `archeion ship <version>`. It cites the release's tag as the repo names it (`v1.2.0` or `1.2.0`) and dates the event from it; with no tag, pass `--date`.
 - **Keywords** come only from the vocabulary in `rules/keywords.json`, at most four per rule, narrow ideas first. A keyword that only repeats the rule's concept is noise. `init` leaves the vocabulary empty; tagging is a later pass the user asks for.
 
 ## The format
@@ -165,12 +163,12 @@ What you need to write rules that pass `check`. The [format spec](https://github
 
 - **Files.** `rules/concepts.json` is an array of `{ "id", "prefix", "name", "description", "order" }`. Each concept's rules are an array in `rules/<concept id>.json`, named by the concept's id, not its prefix, and every id in it starts with that concept's prefix. `rules/keywords.json` is an array of `{ "id", "label", "definition", "aliases" }`.
 - **Statuses and fields.**
-  - `active`: released; has `since` and a `shipped` event (both generated by `ship`).
+  - `active`: released; has `since` and a `shipped` event.
   - `decided`: has a `target`, the version it's planned for. "Merged but not released" is a `built` event on a `decided` rule, not a status. In a repo that doesn't release versions (a continuously deployed app), product rules target the next minor after the latest tag (`0.1.0` with none), and the PR body says it's a placeholder.
   - `proposed`: may have a `target`, or leave it out until it's decided. A rule built while its ADR still says Proposed stays `proposed`, with a `built` event.
-  - `withdrawn`, `rejected`, `superseded`: each needs its event (`removed` serves for `withdrawn`); `superseded` also needs `supersededBy`. None has a `target`.
+  - `withdrawn`, `rejected`, `superseded`: each needs its event; `superseded` also needs `supersededBy`. None has a `target`.
   - **Repo rules** (`repo: true`: CI, release process, layout) never have `since`, `target` or a `shipped` event. A repo rule is `active` once it has a `built` event, and `decided` before.
-- **Events** are oldest first. Each has a `type`, a `date`, a `ref` and a one-line `why`; `amended` and `clarified` also need `prev`, the old wording, so the rule as it was can be read without the ADR. A `corrected` event may carry `corrects`, the type and date of the past event it replaces.
+- **Events** are oldest first. Each has a `type`, a `date`, a `ref` and a one-line `why`; `amended` and `clarified` also need `prev`, the old wording, so the rule as it was can be read without the ADR.
 - **Refs** must be something a reader can open:
   - `adr/NNNN#heading-anchor`, anchor required; when two ADR files share a number, name the file without `.md` instead (`adr/0095-mesh-backend#heading-anchor`), the file whose headings hold that anchor, since a bare number they share fails `check`;
   - `<kind>/<name>#heading-anchor` for a document in a folder named in `sources` (the name is the file's leading number, or its file name without `.md`: `rfc/0001#kernel-config`, `plan/m4-devtools-release#scope`);
@@ -186,7 +184,7 @@ What you need to write rules that pass `check`. The [format spec](https://github
   | `decided`, `clarified`, `amended`, `rejected`, `superseded` | an ADR or a source document |
   | `withdrawn`, `removed`, `corrected` | an ADR, a source document, or a PR or issue (the PR that deleted the ADR, removed the feature or puts the record right) |
   | `built`, `reopened` | a PR or issue |
-  | `shipped` | a tag (generated by `ship`) |
+  | `shipped` | a tag |
 
   `corrected`: the record put right where it said something the decision didn't. `removed`: taken out, it no longer holds. `withdrawn`: no longer holds, before or after it shipped. `rejected`: considered and turned down. `reopened`: open again after it was settled.
 
@@ -205,5 +203,5 @@ When the registry is large, split extraction across subagents **one concept each
 
 ## Before you finish
 
-- `archeion check` passes, and every unit `triage` listed has rules, events, or an open point with its reason in a PR body.
+- `archeion check` passes.
 - You report the PR links, the counts, the ADR-vs-code mismatches, and the facts you couldn't verify.
