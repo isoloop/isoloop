@@ -230,13 +230,19 @@ export function balance<M extends ManifestLike>(
     },
     async stop(id) {
       const m = members.get(id);
-      if (!m) return kernel.stop(id);
+      if (!m) {
+        await kernel.stop(id);
+        return;
+      }
       save(m);
       members.delete(id);
       changed(m.pool);
       // Mid-move the kernel has already stopped the old copy, and the
       // respawn is cancelled by the member being gone: wait for the stop.
-      if (m.state === 'moving' && m.stopping) return m.stopping;
+      if (m.state === 'moving' && m.stopping) {
+        await m.stopping;
+        return;
+      }
       await kernel.stop(id);
     },
     placements() {

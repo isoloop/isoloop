@@ -62,12 +62,27 @@ export function previewText(
       case 'object':
         break;
     }
-    if (v === null) return put('null');
-    if (seen.has(v)) return put('[Circular]');
+    if (v === null) {
+      put('null');
+      return;
+    }
+    if (seen.has(v)) {
+      put('[Circular]');
+      return;
+    }
     const bin = binary(v);
-    if (bin !== undefined) return put(bin);
-    if (v instanceof Date) return put(Number.isNaN(v.getTime()) ? 'Invalid Date' : v.toISOString());
-    if (v instanceof RegExp) return put(String(v));
+    if (bin !== undefined) {
+      put(bin);
+      return;
+    }
+    if (v instanceof Date) {
+      put(Number.isNaN(v.getTime()) ? 'Invalid Date' : v.toISOString());
+      return;
+    }
+    if (v instanceof RegExp) {
+      put(String(v));
+      return;
+    }
     seen.add(v);
     if (Array.isArray(v)) {
       put('[');

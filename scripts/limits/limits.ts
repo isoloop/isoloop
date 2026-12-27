@@ -428,13 +428,20 @@ function checkTree(root: string): void {
 function checkGrowth(root: string, ref: string): void {
   const env = process.env;
   say('## Growth against the base\n');
-  if (env['SYNC'] === 'true')
-    return say('A sync of `main`, clean or resolved with `sync-resolved`: nothing is compared.');
-  if (env['EVENT_ACTION'] === 'labeled' && env['EVENT_LABEL'] === RAISED_LABEL)
-    return say(`The \`${RAISED_LABEL}\` label was added in this event: nothing is compared.`);
+  if (env['SYNC'] === 'true') {
+    say('A sync of `main`, clean or resolved with `sync-resolved`: nothing is compared.');
+    return;
+  }
+  if (env['EVENT_ACTION'] === 'labeled' && env['EVENT_LABEL'] === RAISED_LABEL) {
+    say(`The \`${RAISED_LABEL}\` label was added in this event: nothing is compared.`);
+    return;
+  }
   const own = git(root, ['diff', '--name-only', ref, 'HEAD', '--', 'scripts/limits']).split('\n');
   const before = baselineAt(root, ref);
-  if (!before) return say(`${ref} has no ${BASELINE}: these are the first figures.`);
+  if (!before) {
+    say(`${ref} has no ${BASELINE}: these are the first figures.`);
+    return;
+  }
   const now = parseBaseline(readFileSync(join(root, BASELINE), 'utf8'));
   const problems = [
     ...within(now),

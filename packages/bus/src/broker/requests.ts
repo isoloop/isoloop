@@ -192,25 +192,40 @@ export class RequestBook {
     settle: (r: CallResult) => void,
   ): void {
     const topic = this.#topics.get(name);
-    if (!topic) return settle(fail('unknown_topic', `unknown topic ${name}`));
+    if (!topic) {
+      settle(fail('unknown_topic', `unknown topic ${name}`));
+      return;
+    }
     const schema = topic.def.reply;
-    if (!schema) return settle(fail('not_requestable', `${name} has no reply schema`));
-    if (!isOffset(offset)) return settle(fail('invalid', 'offset must be a non-negative integer'));
+    if (!schema) {
+      settle(fail('not_requestable', `${name} has no reply schema`));
+      return;
+    }
+    if (!isOffset(offset)) {
+      settle(fail('invalid', 'offset must be a non-negative integer'));
+      return;
+    }
     const req = this.#requests.get(reqKey(name, offset));
     if (!req) {
       const rec = this.#engine.read(name, offset, 1)[0];
-      return settle(
+      settle(
         rec?.offset === offset && rec.req
           ? fail('timeout', `request ${name}@${offset} has expired`)
           : fail('invalid', `${name}@${offset} is not a request`),
       );
+      return;
     }
     if (!req.recipients.has(conn.isolateId)) {
-      return settle(fail('forbidden', `request ${name}@${offset} was not delivered to you`));
+      settle(fail('forbidden', `request ${name}@${offset} was not delivered to you`));
+      return;
     }
-    if (req.done) return settle(fail('already_replied', `request ${name}@${offset} has an answer`));
+    if (req.done) {
+      settle(fail('already_replied', `request ${name}@${offset} has an answer`));
+      return;
+    }
     if (estimateSize(value, topic.maxBytes) > topic.maxBytes) {
-      return settle(fail('too_large', `reply is over ${topic.maxBytes} bytes`));
+      settle(fail('too_large', `reply is over ${topic.maxBytes} bytes`));
+      return;
     }
     // The first reply received settles the request, before its check runs:
     // with an async `reply` schema, a later reply whose check finishes first
