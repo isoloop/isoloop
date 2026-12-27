@@ -5572,14 +5572,14 @@ History:
 ### `ver.codemod-rule`
 
 - **Related:** `ver.codemod-gate`, `ver.migrate-command`, `ver.experimental-codemods`
-- **Why:** The API check skipped some exports by mistake. It now also compares `createKernel`, the types behind the DOM subset (`WStyle`, `WCharacterData`) and `@isoloop/vite/client`, so they count as stable.
+- **Why:** Every export in the published types was already stable (ADR 0019, decision 10). The API check skipped `createKernel`, `WStyle`, `WCharacterData` and `@isoloop/vite/client` by mistake, and compares them now (`tool.api-check`).
 
 History:
 
 - 2026-11-24 · decided · [ADR 0019 · 10. A breaking change ships with a codemod (amended 2026-11-24)](../../docs/adr/0019-versioning-and-releases.md#10-a-breaking-change-ships-with-a-codemod-amended-2026-11-24) · Moving the web apps to 0.1.0 meant migrating each API change by hand.
 - 2026-11-26 · built · [#462](https://github.com/isoloop/isoloop/issues/462) · `isoloop migrate`, the codemod gate and the parser interface.
 - 2026-12-24 · clarified · [ADR 0019 · 10. A breaking change ships with a codemod (amended 2026-11-24)](../../docs/adr/0019-versioning-and-releases.md#10-a-breaking-change-ships-with-a-codemod-amended-2026-11-24) · A codemod from an earlier release that is still in the CLI counts for a removal that ends a deprecation; the wording read as if every release needed a new one. Before: A breaking change to a stable API ships with a codemod that migrates it, in the same release, or it doesn't ship. Stable means every export the API check compares, except `@internal` ones.
-- 2026-12-27 · clarified · [ADR 0019 · 10. A breaking change ships with a codemod (amended 2026-11-24)](../../docs/adr/0019-versioning-and-releases.md#10-a-breaking-change-ships-with-a-codemod-amended-2026-11-24) · The API check skipped some exports by mistake. It now also compares `createKernel`, the types behind the DOM subset (`WStyle`, `WCharacterData`) and `@isoloop/vite/client`, so they count as stable. Before: A breaking change to a stable API ships with a codemod that migrates it, in the same release, or it doesn't ship. A removal that ends a deprecation needs no new codemod when one from an earlier release already covers it and is still in the CLI (`ver.codemod-gate`). Stable means every export the API check compares, except `@internal` ones.
+- 2026-12-27 · clarified · [ADR 0019 · 10. A breaking change ships with a codemod (amended 2026-11-24)](../../docs/adr/0019-versioning-and-releases.md#10-a-breaking-change-ships-with-a-codemod-amended-2026-11-24) · Every export in the published types was already stable (ADR 0019, decision 10). The API check skipped `createKernel`, `WStyle`, `WCharacterData` and `@isoloop/vite/client` by mistake, and compares them now (`tool.api-check`). Before: A breaking change to a stable API ships with a codemod that migrates it, in the same release, or it doesn't ship. A removal that ends a deprecation needs no new codemod when one from an earlier release already covers it and is still in the CLI (`ver.codemod-gate`). Stable means every export the API check compares, except `@internal` ones.
 
 ### `ver.codemod-gate`
 
@@ -5706,7 +5706,7 @@ Tools, source layout, checks and the repo's own process. Prefix `tool`.
 | `tool.tests-next-to-code` | A test sits next to the code it tests. Files tests load by URL live in `src/__fixtures__/`, and helpers tests import live in `test/` at the package root, which holds no test files. |  | active, repo | in force since [#360](https://github.com/isoloop/isoloop/issues/360) |
 | `tool.no-relative-escape` | Shipped code never uses a relative path to leave its package; it imports other packages by name. Tests and fixtures may, for example to start another package's worker or to import its source. |  | active, repo | in force since [#349](https://github.com/isoloop/isoloop/issues/349) |
 | `tool.moves-keep-names` | A file that moves keeps its name, and a move changes nothing in `dist` except tsdown's source-path comments. A split, which takes declarations from one file to another, isn't a move: it proves that the API check reports no change. |  | active, repo | in force since [#347](https://github.com/isoloop/isoloop/issues/347) |
-| `tool.api-check` | The API check compares what each published entry point exports: every name is followed to the declaration it means, and on to the package's own declarations that one uses. Files, chunks, the names of private declarations, comments, and `@internal` exports and members don't count. A declaration marked `@internal` still counts where the type of a public export leads to it. |  | active, repo | in force since [#817](https://github.com/isoloop/isoloop/issues/817) |
+| `tool.api-check` | The API check compares what each published entry point exports: every name is followed to the declaration it means, and on to the declarations of the same package that one uses. Files, chunks, the names of private declarations, comments, and `@internal` exports and members don't count. A declaration marked `@internal` still counts where the type of a public export leads to it. |  | active, repo | in force since [#817](https://github.com/isoloop/isoloop/issues/817) |
 | `tool.docs-paths` | History docs (ADRs, plans, posts, investigations) keep the paths of their day, living docs follow the code, and no living doc carries a folder map. |  | active, repo | in force since [#347](https://github.com/isoloop/isoloop/issues/347) |
 | `tool.esm-only` | Packages ship ESM only, one bundled file per entry plus tsdown's shared chunks. |  | active | since `0.1.0` |
 | `tool.side-effects` | Every package declares `sideEffects: false` except for its scripts (bus's worker, runtime's bootstrap and worker, the devtools panel), which are listed by both their `./src/` and `./dist/` paths. |  | active | since `0.1.0` |
@@ -6284,7 +6284,7 @@ History:
 
 ### `tool.api-check`
 
-- **Code:** `scripts/ci/api-surface.ts`, `scripts/docs/read-api.ts`
+- **Code:** `scripts/ci/api-check.ts`, `scripts/ci/api-surface.ts`, `scripts/docs/read-api.ts`
 - **Related:** `tool.moves-keep-names`, `ver.codemod-rule`
 - **Why:** Comparing the text of the declaration files missed changes to `createKernel`, and reported types that only moved to another file.
 
