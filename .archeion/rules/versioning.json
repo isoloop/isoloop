@@ -1078,7 +1078,7 @@
   },
   {
     "id": "ver.codemod-rule",
-    "statement": "A breaking change to a stable API ships with a codemod that migrates it, in the same release, or it doesn't ship. A removal that ends a deprecation needs no new codemod when one from an earlier release already covers it and is still in the CLI (`ver.codemod-gate`). Stable means every export the API check compares (`tool.api-check`), except `@internal` ones.",
+    "statement": "A breaking change to a stable API ships with a codemod that migrates it, in the same release, or it doesn't ship. A removal that ends a deprecation needs no new codemod when one from an earlier release already covers it and is still in the CLI (`ver.codemod-gate`). Stable means every export the API check compares (`tool.api-check`), with the types it leads to, except `@internal` exports.",
     "status": "active",
     "repo": true,
     "related": ["ver.codemod-gate", "ver.migrate-command", "ver.experimental-codemods"],
@@ -1104,10 +1104,10 @@
         "prev": "A breaking change to a stable API ships with a codemod that migrates it, in the same release, or it doesn't ship. Stable means every export the API check compares, except `@internal` ones."
       },
       {
-        "type": "clarified",
+        "type": "amended",
         "date": "2026-12-27",
-        "ref": "adr/0019#10-a-breaking-change-ships-with-a-codemod-amended-2026-11-24",
-        "why": "Every export in the published types was already stable (ADR 0019, decision 10). The API check skipped `createKernel`, `WStyle`, `WCharacterData` and `@isoloop/vite/client` by mistake, and compares them now (`tool.api-check`).",
+        "ref": "adr/0021#8-enforcement",
+        "why": "The API check skipped `createKernel` and `@isoloop/vite/client` by mistake, and compares them now. It also compares a type tagged `@internal` where a public export leads to it, which brings in the DOM subset that ADR 0019, decision 10 names as stable: `WElement`, `WNode`, `WDocument`, `WText`, `WComment`, `WDocumentFragment`, `WStyle` and `WCharacterData`.",
         "prev": "A breaking change to a stable API ships with a codemod that migrates it, in the same release, or it doesn't ship. A removal that ends a deprecation needs no new codemod when one from an earlier release already covers it and is still in the CLI (`ver.codemod-gate`). Stable means every export the API check compares, except `@internal` ones."
       }
     ]
