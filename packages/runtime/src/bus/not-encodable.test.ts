@@ -99,6 +99,25 @@ describe('a value that can’t be copied to the bus', () => {
     expect(handle.idle().inFlight).toBe(0);
   });
 
+  it('rejects a value whose getter throws something with no text', async () => {
+    const { handle, bus } = setup();
+    const { client } = handle;
+    const value = {
+      get n(): number {
+        // `String()` throws on it.
+        throw Object.create(null);
+      },
+    };
+    const all = [1, value, 2].map((v) => client.publish(told, v));
+    await expect(all[1]).rejects.toMatchObject({
+      ...rejected,
+      message: "the value can't be copied to the bus worker",
+    });
+    await Promise.all([all[0], all[2]]);
+    expect(bus.values).toEqual([1, 2]);
+    expect(handle.idle().inFlight).toBe(0);
+  });
+
   it('frees the slots of the calls it rejects', async () => {
     const { client } = setup({ inboxLimit: 3 }).handle;
     const all = [bad(), bad(), bad()].map((v) => client.publish(told, v));
