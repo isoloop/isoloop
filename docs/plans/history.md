@@ -2,6 +2,10 @@
 
 What was decided and shipped, by date, newest first. The order ahead is in the [roadmap](roadmap.md), and each milestone's status in the [plans index](README.md#milestones). Until 2026-11-25 this was one paragraph in the plans index; it was split into dates with its wording kept.
 
+## 2026-12-27
+
+- [M9 Large-file editor](m9-large-file-editor.md): row A10 is two rows (decision 34). A10a (the Editor tab, the features section, the "many teams" sentence, the diagrams and the READMEs) lands on isoloop/web's `main` and shows on `next.isoloop.dev`. A10b (the tag and the post) stays after `0.3.0`, since app tags go on `release/0.N`.
+
 ## 2026-12-26
 
 - [M9 Large-file editor](m9-large-file-editor.md): A9b, the bench run and write-up, is done (isoloop/web#537). The [write-up](https://github.com/isoloop/web/blob/main/apps/editor/shell/comparison/results/README.md) measures the three builds on bench machine 1, at isoloop/web `3612937`. A10 (site, README and tag) is left.
