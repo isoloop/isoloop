@@ -333,6 +333,9 @@ export class Broker {
    * With `suspended`, the isolate is suspending (ADR 0001), visual or headless:
    * the snapshot maps of the topics it watched outlive the grace until it
    * attaches again or is detached without it (ADR 0023, point 45).
+   * With `wake`, a record on its topics wakes it from now on. One that somebody
+   * else appended while it was connected, and that it hasn't finished, wakes it
+   * at once: it may have come while the isolate was shutting down.
    */
   detach(
     isolateId: string,
@@ -344,6 +347,7 @@ export class Broker {
     const conn = this.#conns.get(isolateId);
     if (!conn) return;
     this.#conns.delete(isolateId);
+    const missed = opts.wake ? this.#missed(conn) : undefined;
     for (const sub of conn.subs.values()) {
       // A suspended isolate is woken by records on its own subscriptions, and
       // on a group's only when nobody else is left to take them (ADR 0001).
@@ -364,6 +368,16 @@ export class Broker {
     }
     if (!keepOffsets) this.#delivery.forget(isolateId);
     conn.port.close();
+    if (missed !== undefined) {
+      this.#unsleep(isolateId);
+      this.#onWake(isolateId, missed);
+    }
+  }
+
+  /** The first topic `conn` subscribes to or watches with a record it hasn't finished (`detach`). */
+  #missed(conn: Connection): string | undefined {
+    for (const sub of conn.subs.values()) if (this.#delivery.missed(sub)) return sub.topic;
+    return this.#watches.missed(conn);
   }
 
   /**
@@ -537,9 +551,10 @@ export class Broker {
 
   /** A record is in the log: everyone who waits for it hears of it, in this order. */
   #appended(name: string, rec: NewRecord, offset: number, bytes: number): void {
-    this.#delivery.fanOut(name);
-    this.#watches.appended(name);
-    this.#wake(name, rec.key ?? null);
+    const key = rec.key ?? null;
+    this.#delivery.fanOut(name, rec.producer, offset);
+    this.#watches.appended(name, rec.producer, key, offset);
+    this.#wake(name, key);
     this.#seeding.follow(name, { ...rec, offset });
     if (this.#taps.sinks.size > 0) this.#taps.send(name, { ...rec, offset }, bytes);
   }

@@ -126,6 +126,13 @@ export type Subscription = {
    * group, where a redelivered record can follow higher ones.
    */
   unacked: Delivered[];
+  /**
+   * The highest offset appended to the topic during this subscription by
+   * anyone but its own isolate, -1 for none: whether a suspended isolate
+   * missed a record (ADR 0001). What the isolate publishes itself doesn't
+   * count, or publishing its state while it shuts down would wake it again.
+   */
+  other: number;
   /** `deliver`s sent on this subscription: the last one's `seq` (ADR 0016, point 10). */
   seq: number;
   /** A pump is queued for the next microtask. */

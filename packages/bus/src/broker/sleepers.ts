@@ -23,7 +23,8 @@ type TopicSleepers = {
  * The key index exists only on topics with keyed sleepers, so an append on
  * any other topic does no key lookup, and on such a topic it does one,
  * however many isolates sleep there (point 46). Records that retention
- * removes wake nobody.
+ * removes wake nobody. A record that came before the isolate slept, and that
+ * it didn't finish, is not looked up here: `Broker.detach` wakes for it.
  *
  * @internal
  */

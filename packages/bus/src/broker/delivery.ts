@@ -198,6 +198,7 @@ export class Delivery {
       cursor: 0,
       credit: this.#inboxLimit,
       unacked: [],
+      other: -1,
       seq: 0,
       scheduled: false,
       win: newWindow(),
@@ -245,6 +246,18 @@ export class Delivery {
     g.members.sort((a, b) => (a.conn.isolateId < b.conn.isolateId ? -1 : 1));
     this.#scheduleGroup(g);
     return g;
+  }
+
+  /**
+   * Whether a record that somebody else appended during `sub` is unfinished:
+   * delivered and not committed, or held back by credit or pacing. In a
+   * group, only for its last member: the others take what a member leaves.
+   */
+  missed(sub: Subscription): boolean {
+    const g = sub.group;
+    if (g && g.members.length > 1) return false;
+    const { unacked, cursor } = g ?? sub;
+    return sub.other >= (unacked[0]?.offset ?? cursor);
   }
 
   /** Ends a subscription. A group member's uncommitted records go to the others. */
@@ -335,10 +348,12 @@ export class Delivery {
     return { ok: true, value: null };
   }
 
-  fanOut(name: string): void {
+  /** `producer`'s record landed on the topic at `offset`: its subscriptions deliver. */
+  fanOut(name: string, producer: string, offset: number): void {
     for (const conn of this.#conns.values()) {
       const sub = conn.subs.get(name);
       if (!sub) continue;
+      if (producer !== conn.isolateId) sub.other = offset;
       if (sub.group) this.#scheduleGroup(sub.group);
       else this.#schedule(sub);
     }

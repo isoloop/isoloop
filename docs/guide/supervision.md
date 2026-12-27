@@ -208,6 +208,8 @@ An isolate can opt in to being shut down while idle, with `suspend: 'when-idle'`
 
 An isolate that is woken or restarted while its `onShutdown` handlers still run for the suspension waits for its old worker to finish, up to the 1 s stop grace. Until then it stays `suspended`, or `restarting` after a restart, and then goes to `loading`.
 
+A headless isolate also wakes for a record that arrived shortly before it fell asleep or while it was shutting down, if it hasn't finished with it. If its handler throws on such a record, or it never commits one it should commit by hand, it's started once more, gets the record and those after it again, and then sleeps until the next record. Records it published itself don't count, so it can publish its state in `onShutdown` to a topic it also reads.
+
 An isolate is **idle** when all of these hold: its surface isn't visible (off-screen, `display: none` or in a hidden tab; a headless isolate never is), nothing has been delivered to it for `afterMs`, it holds no `ctx.keepAwake()`, and no host call or unacknowledged publish of its own is in flight. A `keepAwake()` hold has no time limit; with `KernelConfig.dev` set, the kernel warns once one has been held for 10 minutes.
 
 Suspension never touches the restart window. A pool suspends only as a whole, when every member has `suspend` set and is idle.
