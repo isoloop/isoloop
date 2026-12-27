@@ -1200,6 +1200,23 @@
     ]
   },
   {
+    "id": "tool.api-check",
+    "statement": "The API check compares what each published entry point exports: every name is followed to the declaration it means, and on to the package's own declarations that one uses. Files, chunks, the names of private declarations, comments and anything marked `@internal` don't count.",
+    "status": "active",
+    "repo": true,
+    "code": ["scripts/ci/api-surface.ts", "scripts/docs/read-api.ts"],
+    "related": ["tool.moves-keep-names", "ver.codemod-rule"],
+    "keywords": ["ci"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-27",
+        "ref": "adr/0021#8-enforcement",
+        "why": "Comparing the text of the declaration files missed changes to `createKernel`, and reported types that only moved to another file."
+      }
+    ]
+  },
+  {
     "id": "tool.docs-paths",
     "statement": "History docs (ADRs, plans, posts, investigations) keep the paths of their day, living docs follow the code, and no living doc carries a folder map.",
     "status": "active",

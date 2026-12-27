@@ -148,7 +148,7 @@ When a `no-changeset` PR changes the dist JS beyond tsdown's source-path comment
 
 There's no custom lint rule. oxlint's JS plugins are alpha and outside semver, and oxlint is bumped every week.
 
-Rules: `tool.layout-lint`, `tool.layout-test`
+Rules: `tool.layout-lint`, `tool.layout-test`, `tool.api-check`
 
 ### 9. The layout at acceptance
 
