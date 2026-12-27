@@ -49,7 +49,8 @@ export const ERROR_CODES = [
  * - routing: `cross_origin`, `routing_disabled`, `navigate_failed`;
  * - the broker: `unknown_topic`, `too_large`, `invalid`, `not_encodable`,
  *   `quota_exceeded`, `bus_unavailable`, `not_requestable`, `already_replied`,
- *   `reply_invalid`;
+ *   `reply_invalid`. `not_encodable` also comes from an isolate's `ctx.bus`
+ *   call itself, when the value can't be copied to the bus worker;
  * - `kernel.request`: `aborted`, `no_responder`, `dropped`;
  * - the contracts, fatal and never retried: `contracts_failed`,
  *   `contracts_invalid`, `contracts_mismatch`, `reserved_topic`;
