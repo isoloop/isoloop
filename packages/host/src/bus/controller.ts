@@ -91,7 +91,7 @@ export type BusControllerOptions = {
   events: BusControllerEvents;
   /** Every message from the bus worker, before it is handled (the kernel's I7 count). */
   onControlMessage?: (msg: unknown) => void;
-  /** Host publishes buffered while no bus worker runs. Default 1,000. */
+  /** Host publishes and requests, together, buffered while no bus worker runs. Default 1,000. */
   inboxLimit?: number;
   /** `KernelConfig.bus.commitIntervalMs` for the host's own subscriptions (ADR 0016). Default 100. */
   commitIntervalMs?: number;
@@ -398,6 +398,10 @@ export function createBusController(o: BusControllerOptions): BusController {
   };
 
   const down = (): boolean => fatal || sup.state === 'failed';
+
+  /** No bus runs, and as many publishes and requests as may wait for one do. */
+  const full = (): boolean =>
+    !worker && queue.filter((q) => q.msg.t === 'publish' || q.msg.t === 'request').length >= limit;
 
   const kill = (): void => {
     if (!worker) return;
@@ -1003,8 +1007,7 @@ export function createBusController(o: BusControllerOptions): BusController {
 
     publish(topic, key, value) {
       if (down()) return Promise.resolve(unavailable('The bus is down'));
-      if (!worker && queue.filter((q) => q.msg.t === 'publish').length >= limit)
-        return Promise.resolve(unavailable(tooManyCalls(limit)));
+      if (full()) return Promise.resolve(unavailable(tooManyCalls(limit)));
       const id = `h${++nextId}`;
       return new Promise((resolve) => {
         const p = key === undefined ? { topic, value } : { topic, key, value };
@@ -1016,10 +1019,7 @@ export function createBusController(o: BusControllerOptions): BusController {
 
     request(topic, key, value, { timeoutMs, via }) {
       if (down()) return { result: Promise.resolve(unavailable('The bus is down')), cancel() {} };
-      if (
-        !worker &&
-        queue.filter((q) => q.msg.t === 'publish' || q.msg.t === 'request').length >= limit
-      )
+      if (full())
         return {
           result: Promise.resolve(unavailable(tooManyCalls(limit))),
           cancel() {},
