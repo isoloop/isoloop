@@ -1,6 +1,6 @@
 export { PROTOCOL, assertNever, envelopeGuard, isEnvelope } from './messages/envelope';
 export type { AnyEnvelope, Envelope, MessageTypes } from './messages/envelope';
-export { ERROR_CODES, isErrorCode } from './errors/errors';
+export { ERROR_CODES, isErrorCode, notEncodable } from './errors/errors';
 export type { CallError, CallResult, ErrorCode, ErrorPayload, Issue } from './errors/errors';
 export { SYSTEM_TOPIC_PREFIX, isSystemTopic, matchAny, matchTopic } from './topics/grants';
 export type { Grants } from './topics/grants';
