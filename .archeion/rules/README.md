@@ -23,7 +23,7 @@ What an isolate is, how it starts and stops, and the worker it runs in. Prefix `
 | `iso.suspend-idle` | An isolate is idle when it has no visible surface, nothing was delivered for `afterMs`, it holds no `ctx.keepAwake()`, and no host call or acknowledged-pending publish is in flight. Off-screen, `display: none` and hidden-tab surfaces count as not visible; headless isolates are never visible. |  | active | since `0.1.0` |
 | `iso.keep-awake` | `ctx.keepAwake()` keeps an isolate from being suspended until its release function is called. A hold has no time limit; devtools lists each with its age and where it was taken, and with `KernelConfig.dev` the console warns once a hold passes 10 minutes. | `warn after 10 min (dev)` | active | since `0.1.0` |
 | `iso.suspend-steps` | Suspending an isolate runs its `shutdown` with the usual grace, detaches it from the bus keeping its offsets, then terminates the worker. A suspended member of a consumer group leaves the group, so the group rebalances. |  | active | since `0.1.0` |
-| `iso.wake` | A suspended visual isolate wakes when its surface becomes visible. A suspended headless isolate wakes when a record arrives on a topic it subscribes to, or a request does while it's the last member of its group. Either wakes on `kernel.resume(id)`. |  | active | since `0.1.0` |
+| `iso.wake` | A suspended visual isolate wakes when its surface becomes visible. A suspended headless isolate wakes when a record arrives on a topic it subscribes to, or a request does while it's the last member of its group. It's also woken at once for a record that arrived while it was connected and that it hadn't finished when it was suspended, unless the isolate itself or a member of its pool published it. Either wakes on `kernel.resume(id)`. |  | active | since `0.1.0` |
 | `iso.wake-queue` | Wakes go through a queue that starts at most `maxConcurrentWakes` workers at a time (4 by default), visible surfaces first in on-screen order, then headless isolates. Until an isolate renders, its surface shows the frozen snapshot of its last frame. | `4 at a time` | active | since `0.1.0` |
 | `iso.wake-on-bus-restart` | A bus restart wakes every suspended headless isolate: they resubscribe, replay and suspend again once idle. Suspended visual isolates aren't woken and catch up when shown. |  | active | since `0.1.0` |
 | `iso.wake-replay` | On waking, an isolate resubscribes from its committed offsets and replays what it missed. A subscription that asked for `from: 'latest'` resumes from `committed`, so nothing published while it slept is skipped. Losses arrive as `deliver.gap` or `reset`, never silently. |  | active | since `0.1.0` |
@@ -203,15 +203,16 @@ History:
 
 ### `iso.wake`
 
-- **Code:** `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/bus/src/broker/broker.ts`
 - **Related:** `iso.wake-queue`, `iso.wake-on-bus-restart`, `iso.no-wake-every-record`
-- **Why:** Each kind wakes when it has something to do.
+- **Why:** A record that arrived while the isolate was being suspended waited until another one came.
 
 History:
 
 - 2026-11-03 · decided · [ADR 0001 · Suspension (opt-in)](../../docs/adr/0001-one-worker-per-isolate.md#suspension-opt-in) · Each kind wakes when it has something to do.
 - 2026-11-05 · built · [#49](https://github.com/isoloop/isoloop/issues/49) · Opt-in suspension, built in M2 (task 12b).
 - 2026-11-23 · shipped · [v0.1.0](https://github.com/isoloop/isoloop/releases/tag/v0.1.0) · First released in 0.1.0.
+- 2026-12-27 · amended · [ADR 0001 · Suspension (opt-in)](../../docs/adr/0001-one-worker-per-isolate.md#suspension-opt-in) · A record that arrived while the isolate was being suspended waited until another one came. Before: A suspended visual isolate wakes when its surface becomes visible. A suspended headless isolate wakes when a record arrives on a topic it subscribes to, or a request does while it's the last member of its group. Either wakes on `kernel.resume(id)`.
 
 ### `iso.wake-queue`
 
