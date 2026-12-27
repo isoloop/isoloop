@@ -46,29 +46,31 @@ async function setup() {
   void kernel.resume('A'); // takes the only slot, and keeps it until openA()
   void kernel.resume('B'); // waits in the queue
   void kernel.restart('B'); // starts outside it
-  /** The states `B` goes through once it's asleep again. */
+  const restarted = states.length;
+  const ofB = () =>
+    states
+      .slice(restarted)
+      .filter((e) => e.id === 'B')
+      .map((e) => e.state);
+  /** The states `B` goes through once it's asleep again. Read from the events: it may run for less than a poll takes. */
   const asleepAgain = async () => {
-    await reaches('B', 'running');
-    await reaches('B', 'suspended');
-    const from = states.length;
-    return () =>
-      states
-        .slice(from)
-        .filter((e) => e.id === 'B')
-        .map((e) => e.state);
+    await until(() => ofB().includes('suspended'));
+    const asleep = ofB().indexOf('suspended') + 1;
+    expect(ofB()[asleep - 2]).toBe('running');
+    return () => ofB().slice(asleep);
   };
-  return { kernel, openA, reaches, state, asleepAgain };
+  return { kernel, openA, state, asleepAgain };
 }
 
 describe('an isolate restarted while it waits to wake', () => {
   it('wakes from its next sleep when it is resumed', async () => {
-    const { kernel, openA, reaches, asleepAgain } = await setup();
+    const { kernel, openA, asleepAgain } = await setup();
     // The queue is gone through while `B` is awake.
     await openA();
     const ofB = await asleepAgain();
     void kernel.resume('B');
-    await reaches('B', 'running');
-    expect(ofB()).toEqual(['loading', 'running']);
+    await until(() => ofB().includes('running'));
+    expect(ofB().slice(0, 2)).toEqual(['loading', 'running']);
   });
 
   it("isn't woken from its next sleep by the wake it was restarted out of", async () => {
