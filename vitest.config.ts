@@ -31,9 +31,12 @@ const chosen = named?.filter(isEngine);
 if (named?.length !== chosen?.length)
   throw new Error(`ISOLOOP_ENGINES takes ${ENGINES.join(', ')}, separated by commas`);
 
-// ISOLOOP_LONG_WAITS=1 gives tests more time before they give up.
+// ISOLOOP_LONG_WAITS=1 gives waits and tests that set no limit of their own more
+// time before they give up.
+const waits = process.env.ISOLOOP_LONG_WAITS ?? '0';
+if (waits !== '0' && waits !== '1') throw new Error('ISOLOOP_LONG_WAITS takes 1 (on) or 0 (off)');
 const longWaits =
-  process.env.ISOLOOP_LONG_WAITS === '1'
+  waits === '1'
     ? {
         setupFiles: [fileURLToPath(new URL('scripts/test/long-waits.ts', import.meta.url))],
         testTimeout: 60_000,
