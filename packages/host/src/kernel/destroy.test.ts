@@ -14,12 +14,14 @@ afterEach(async () => {
 
 /** How long `S` runs before its record, and again after it: together within the 1 s grace. */
 const STOP_MS = 200;
+/** The kernel ends a worker that hasn't shut down after this long. */
+const GRACE_MS = 1000;
 
 /**
  * A kernel with isolate `S` running. While it stops, `S` publishes `1`: `heard`
  * holds what the stopping isolates published, as the host got it.
  */
-async function setup() {
+async function setup(stopMs = STOP_MS) {
   const kernel = createKernel({
     contracts: { url: url('../__fixtures__/respond-contracts.ts'), list },
     workers: {
@@ -37,7 +39,7 @@ async function setup() {
       id: 'S',
       src: url('../__fixtures__/last-words.ts'),
       grants: { publish: ['*'], subscribe: [] },
-      config: { stopMs: STOP_MS, n },
+      config: { stopMs, n },
     });
   };
   spawn(1);
@@ -68,6 +70,18 @@ describe('kernel.destroy() while an isolate is already stopping', () => {
     await Promise.all(calls);
     expect(signal?.aborted).toBe(true);
     expect(heard).toEqual([1]);
+  });
+
+  it('an isolate that hangs while it stops: destroy() waits for its grace, not for ever', async () => {
+    const { kernel, heard } = await setup(60_000);
+    const from = performance.now();
+    void kernel.stop('S');
+    await kernel.destroy();
+    const took = performance.now() - from;
+    expect(took).toBeGreaterThan(GRACE_MS - 100);
+    expect(took).toBeLessThan(GRACE_MS + 1500); // room for a busy machine
+    expect(kernel.debug.workers().live).toBe(0);
+    expect(heard).toEqual([]);
   });
 
   it('stopped, and its id spawned again: the old instance finishes on a running bus', async () => {
