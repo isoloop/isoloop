@@ -49,10 +49,10 @@ const withBus: KernelConfig = { workers, contracts: { url: contractsUrl, list } 
 const napping = { whenIdle: { afterMs: 50 } };
 
 /** Resolves once `done()` holds, asked every 5 ms. No figure is timed with it. */
-async function until(done: () => boolean): Promise<void> {
+async function until(what: string, done: () => boolean): Promise<void> {
   const deadline = performance.now() + 60_000;
   while (!done()) {
-    if (performance.now() > deadline) throw new Error('host bench: waited 60 s');
+    if (performance.now() > deadline) throw new Error(`host bench: waited 60 s for ${what}`);
     // oxlint-disable-next-line no-await-in-loop -- polling
     await new Promise((r) => setTimeout(r, 5));
   }
@@ -63,7 +63,7 @@ const allIn = (k: Kernel, state: string) => (): boolean =>
 
 /** Resolves once every isolate is suspended and its old worker is gone, so a wake doesn't meet it. */
 async function asleep(k: Kernel): Promise<void> {
-  await until(allIn(k, 'suspended'));
+  await until('all isolates to be suspended', allIn(k, 'suspended'));
   await new Promise((r) => setTimeout(r, OLD_WORKERS_MS));
 }
 
@@ -199,7 +199,7 @@ const CASES: Record<string, () => Promise<Figures>> = {
     const states = new Map(k.isolates().map((i) => [i.id, i.state]));
     if (states.get('slow') !== 'loading' || ids.some((id) => states.get(id) !== 'suspended'))
       throw new Error('host bench: the wakes did not have to wait');
-    await until(() => woken.size === SLEEPERS || early !== '');
+    await until('the queue to empty', () => woken.size === SLEEPERS || early !== '');
     if (early) throw new Error(`host bench: ${early} woke before \`slow\` was ready`);
     const drained = perSecond(SLEEPERS, last - first);
     await k.destroy();
@@ -231,7 +231,7 @@ const CASES: Record<string, () => Promise<Figures>> = {
     if (!check || checks.length > 1)
       throw new Error(`host bench: ${checks.length} timers of ${CHECK_MS} ms, expected 1`);
     names(CHECKED).forEach((id, i) => k.spawn({ id, src: src('idle'), pool: `p${i % 4}` }));
-    await until(allIn(k, 'running'));
+    await until('all isolates to run', allIn(k, 'running'));
     const t0 = performance.now();
     for (let i = 0; i < CHECKS; i++) check();
     const checked = perSecond(CHECKS, performance.now() - t0);
