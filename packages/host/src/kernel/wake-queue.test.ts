@@ -42,9 +42,12 @@ async function setup() {
   await openA();
   await reaches('A', 'suspended');
   await reaches('B', 'suspended');
+  // Until its old worker has ended, a resumed isolate doesn't start and takes no slot.
+  await until(() => kernel.debug.workers().live === 0);
 
   void kernel.resume('A'); // takes the only slot, and keeps it until openA()
   void kernel.resume('B'); // waits in the queue
+  expect([state('A'), state('B')]).toEqual(['loading', 'suspended']);
   void kernel.restart('B'); // starts outside it
   const restarted = states.length;
   const ofB = () =>
@@ -69,8 +72,9 @@ describe('an isolate restarted while it waits to wake', () => {
     await openA();
     const ofB = await asleepAgain();
     void kernel.resume('B');
-    await until(() => ofB().includes('running'));
-    expect(ofB().slice(0, 2)).toEqual(['loading', 'running']);
+    // One wake, up to the sleep after it.
+    await until(() => ofB().includes('suspended'));
+    expect(ofB()).toEqual(['loading', 'running', 'suspended']);
   });
 
   it("isn't woken from its next sleep by the wake it was restarted out of", async () => {
