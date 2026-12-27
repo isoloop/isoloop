@@ -5705,7 +5705,7 @@ Tools, source layout, checks and the repo's own process. Prefix `tool`.
 | `tool.tests-next-to-code` | A test sits next to the code it tests. Files tests load by URL live in `src/__fixtures__/`, and helpers tests import live in `test/` at the package root, which holds no test files. |  | active, repo | in force since [#360](https://github.com/isoloop/isoloop/issues/360) |
 | `tool.no-relative-escape` | Shipped code never uses a relative path to leave its package; it imports other packages by name. Tests and fixtures may, for example to start another package's worker or to import its source. |  | active, repo | in force since [#349](https://github.com/isoloop/isoloop/issues/349) |
 | `tool.moves-keep-names` | A file that moves keeps its name, and a move changes nothing in `dist` except tsdown's source-path comments. A split, which takes declarations from one file to another, isn't a move: it proves that the API check reports no change. |  | active, repo | in force since [#347](https://github.com/isoloop/isoloop/issues/347) |
-| `tool.api-check` | The API check compares what each published entry point exports: every name is followed to the declaration it means, and on to the package's own declarations that one uses. Files, chunks, the names of private declarations, comments and anything marked `@internal` don't count. |  | active, repo |  |
+| `tool.api-check` | The API check compares what each published entry point exports: every name is followed to the declaration it means, and on to the package's own declarations that one uses. Files, chunks, the names of private declarations, comments and anything marked `@internal` don't count. |  | active, repo | in force since [#817](https://github.com/isoloop/isoloop/issues/817) |
 | `tool.docs-paths` | History docs (ADRs, plans, posts, investigations) keep the paths of their day, living docs follow the code, and no living doc carries a folder map. |  | active, repo | in force since [#347](https://github.com/isoloop/isoloop/issues/347) |
 | `tool.esm-only` | Packages ship ESM only, one bundled file per entry plus tsdown's shared chunks. |  | active | since `0.1.0` |
 | `tool.side-effects` | Every package declares `sideEffects: false` except for its scripts (bus's worker, runtime's bootstrap and worker, the devtools panel), which are listed by both their `./src/` and `./dist/` paths. |  | active | since `0.1.0` |
@@ -6290,6 +6290,7 @@ History:
 History:
 
 - 2026-12-27 · decided · [ADR 0021 · 8. Enforcement](../../docs/adr/0021-source-layout-and-entry-points.md#8-enforcement) · Comparing the text of the declaration files missed changes to `createKernel`, and reported types that only moved to another file.
+- 2026-12-27 · built · [#817](https://github.com/isoloop/isoloop/issues/817) · `readSurface` reads the exports with TypeScript's API, and `api-surface.ts` compares them.
 
 ### `tool.docs-paths`
 

@@ -1213,6 +1213,12 @@
         "date": "2026-12-27",
         "ref": "adr/0021#8-enforcement",
         "why": "Comparing the text of the declaration files missed changes to `createKernel`, and reported types that only moved to another file."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-27",
+        "ref": "#817",
+        "why": "`readSurface` reads the exports with TypeScript's API, and `api-surface.ts` compares them."
       }
     ]
   },
