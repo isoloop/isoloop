@@ -45,7 +45,7 @@
         {
           "path": "packages/host/src/kernel/kernel.ts",
           "line": 1633,
-          "end_line": 1669,
+          "end_line": 1680,
           "label": "attach before init",
           "anchor": "const start = (slot: Slot, o: { wake?: boolean } = {}): void => {"
         },
