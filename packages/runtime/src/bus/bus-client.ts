@@ -101,8 +101,9 @@ export interface BusClient {
    * @param opts The record's `key`. Default: none.
    * @returns Resolves once the broker has appended the record.
    * @throws Rejects with a `BusError`, for example `forbidden` without a
-   *   publish grant, `invalid` when the value fails the schema, or
-   *   `bus_unavailable` while 1,000 calls wait for an answer.
+   *   publish grant, `invalid` when the value fails the schema,
+   *   `not_encodable` when it can't be copied to the bus worker (a function,
+   *   for example), or `bus_unavailable` while 1,000 calls wait for an answer.
    */
   publish<In>(
     topic: TopicRef<In, any, any, any>,
@@ -133,7 +134,8 @@ export interface BusClient {
    * @throws Rejects with a `BusError`: `timeout` after `timeoutMs` (default
    *   30 s); `dropped` at once when the topic's retention removed the request
    *   before the bus delivered it to any subscriber; `not_requestable`,
-   *   `forbidden`, `invalid` or `reply_invalid` from the broker.
+   *   `forbidden`, `invalid` or `reply_invalid` from the broker;
+   *   `not_encodable` when the value can't be copied to the bus worker.
    * @experimental
    */
   request<In, ROut>(
@@ -149,7 +151,8 @@ export interface BusClient {
    *   delivered before a bus restart is dropped and resolves with no error:
    *   the request is answered again if the new bus delivers it again.
    * @throws `Error` for a record not delivered to this isolate; rejects with a
-   *   `BusError` (`reply_invalid`, …) from the broker.
+   *   `BusError`: `reply_invalid` and others from the broker, or
+   *   `not_encodable` when the value can't be copied to the bus worker.
    * @experimental
    */
   reply(record: TypedRecord<unknown>, value: unknown): Promise<void>;
@@ -288,6 +291,17 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
   /** Counts bus ports: a new one after each bus restart. */
   let ports = 0;
 
+  /** Sends a call. A value that can't be copied to the bus rejects this call only (#738). */
+  const post = (msg: Pending['msg']): void => {
+    try {
+      port.postMessage(msg);
+    } catch (err) {
+      const p = pending.get(msg.id);
+      pending.delete(msg.id);
+      p?.settle(notEncodable(err));
+    }
+  };
+
   /** Publishes held to the end of the microtask, in the order they were made. */
   let held: { msg: Pending['msg']; entry: PublishEntry }[] = [];
   /** Sends the held publishes: one alone as a `publish`, several as a `publishes`. */
@@ -297,14 +311,19 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
     held = [];
     const [only] = out;
     if (out.length === 1 && only) {
-      port.postMessage(only.msg);
+      post(only.msg);
       return;
     }
-    port.postMessage({
-      v: 1,
-      t: 'publishes',
-      p: { records: out.map((h) => h.entry) },
-    } satisfies IsolateToBus);
+    try {
+      port.postMessage({
+        v: 1,
+        t: 'publishes',
+        p: { records: out.map((h) => h.entry) },
+      } satisfies IsolateToBus);
+    } catch {
+      // Nothing was sent. One by one, only those that can't be copied fail.
+      for (const h of out) post(h.msg);
+    }
   };
 
   const send = (msg: IsolateToBus): void => {
@@ -325,7 +344,8 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
       const withId = { ...msg, id };
       pending.set(id, { msg: withId, settle });
       if (msg.t !== 'publish') {
-        send(withId);
+        flush();
+        post(withId);
         return;
       }
       if (held.length === 0) queueMicrotask(flush);
@@ -622,7 +642,7 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
       }
       // Watches again with `have`: the new bus sends only what differs (ADR 0023, point 23).
       watches.reattach();
-      for (const p of unanswered) send(p.msg);
+      for (const p of unanswered) post(p.msg);
     },
     async close() {
       const offsets = committer.take();
@@ -639,3 +659,12 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
 // Below the client so the line numbers the diagrams cite stay put.
 const tooManyCalls = (limit: number): string =>
   `Too many bus calls waiting for an answer (limit ${limit.toLocaleString('en-US')}): await publishes or keep fewer in flight`;
+
+/** Any throw counts: a deeply nested value is a `RangeError` in Chromium, not a `DataCloneError` (#762). */
+const notEncodable = (err: unknown): CallResult => ({
+  ok: false,
+  error: {
+    code: 'not_encodable',
+    message: `the value can't be copied to the bus worker: ${String(err)}`,
+  },
+});
