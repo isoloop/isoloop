@@ -92,6 +92,8 @@ export default defineIsolate({
 - **`earliest`:** the oldest record the topic still retains.
 - **`committed`:** the record after the last one this isolate settled on the topic. With no commit yet, it starts at `earliest`.
 
+After a bus restart there is one exception; see [Limits](#limits).
+
 An isolate's place is kept under its id, so it survives the isolate's restarts. Each isolate has one subscription per topic: subscribing again replaces the first. With the kernel's `dev: true`, the bus warns in the console when that happens. In the React and Preact adapters, every `useTopic` on a topic shares one subscription, so several components can read it. To show only the current value per key, a [watcher](watchers.md) reads a topic without its stream.
 
 ### Handlers and commits
@@ -467,6 +469,7 @@ If the new bus crashes while it loads, or within 2 s of becoming ready, twice in
 - **At least once, not exactly once.** See [handlers must be idempotent](#handlers-must-be-idempotent).
 - **One bus per tab.** Tabs don't share a bus, and only one tab's bus owns the files. Persistent topics in other tabs run in memory.
 - **Memory topics are lost** on a reload, a discarded tab and a bus restart.
+- **After a bus restart, a new subscription is treated as one the isolate already had.** This applies to an isolate that was running or still loading when the bus restarted. Its first subscription to each memory topic gets `onReset`. A subscription to a persistent topic starts after the offset committed under the isolate's id, if there is one, whatever its `from`; a commit from before a page reload counts. So `earliest` skips the records before that commit, and on a compacted topic it doesn't give the current value of every key. A group's subscription follows the group's offset, as always. This lasts until the isolate next starts (a restart, or a wake after suspension); another bus restart begins it again.
 - **Retention drops records.** A subscription that falls behind, a request that waits too long, and a late reader all miss what retention removed. `onGap` reports it.
 - **A compacted topic keeps keyless records forever.**
 - **A retained record keeps its `Blob` or `File` alive.** The size estimate counts a `Blob` or `File` as about 8 bytes, whatever its size, so `maxRecordBytes` doesn't limit it. The bus holds the record until retention removes it, so on a topic that keeps many records every file published stays in memory until then. On a topic that carries files, use `last-n` with a small `n`: with `{ kind: 'last-n', n: 1 }`, the bus drops the previous file when a new one arrives. A persistent topic can't carry a `Blob` or `File`: the codec doesn't write them, and `publish` rejects with `not_encodable`.
