@@ -29,8 +29,8 @@
         },
         {
           "path": "packages/runtime/src/bus/bus-client.ts",
-          "line": 607,
-          "end_line": 636,
+          "line": 611,
+          "end_line": 640,
           "label": "reattach in order",
           "anchor": "reattach(next) {"
         }
