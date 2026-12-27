@@ -36,6 +36,7 @@ import {
   isBusToHost,
   isBusToIsolate,
   isBusToTap,
+  notEncodable,
 } from '@isoloop/protocol';
 import type { createWatchConnection, WatchConnection } from '@isoloop/protocol/watches';
 import {
@@ -388,12 +389,11 @@ export function createBusController(o: BusControllerOptions): BusController {
     try {
       worker.postMessage(msg, transfer);
     } catch (err) {
-      const { id } = msg;
-      const call = id === undefined ? undefined : results.get(id);
-      if (id === undefined || !call) throw err;
-      results.delete(id);
-      const message = `the value can't be copied to the bus worker: ${String(err)}`;
-      call.resolve({ ok: false, error: { code: 'not_encodable', message } });
+      if (msg.id === undefined) throw err;
+      // No entry: a getter ended the bus, which queued the call again after it rejected.
+      const call = results.get(msg.id);
+      results.delete(msg.id);
+      call?.resolve(notEncodable(err));
     }
   };
 

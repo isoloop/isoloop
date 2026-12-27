@@ -35,6 +35,13 @@ const throwing: any = {
   },
 };
 
+/** Throws a value `String()` throws on. */
+const textless: any = {
+  get n(): number {
+    throw Object.create(null);
+  },
+};
+
 /** What a call ended with: `'ok'`, a `BusError`'s code, or whatever else it rejected with. */
 const ending = (p: Promise<unknown>): Promise<unknown> =>
   p.then(
@@ -48,6 +55,7 @@ describe("a host value that can't be copied to the bus worker", () => {
   it.each([
     ['a function in the value', uncloneable],
     ['a getter that throws', throwing],
+    ['a getter that throws something with no text', textless],
   ])('%s: publish and request reject with not_encodable', async (_name, bad) => {
     const kernel = respondKernel();
     kernel.respond(page, answer);
@@ -99,7 +107,7 @@ describe("a host value that can't be copied to the bus worker", () => {
     const calls = [
       kernel.publish(told, uncloneable),
       kernel.publish(told, 1),
-      kernel.publish(told, throwing),
+      kernel.publish(told, textless),
       kernel.publish(told, 2),
     ];
     expect(await Promise.all(calls.map(ending))).toEqual([
@@ -132,12 +140,32 @@ describe("a host value that can't be copied to the bus worker", () => {
     expect(await ending(behind)).toBe('ok');
   });
 
+  it('whose getter ends the bus and then throws: it rejects, and the restart finishes', async () => {
+    const kernel = respondKernel();
+    await kernel.publish(told, 0);
+    const restarts: unknown[] = [];
+    kernel.on('bus:restart', (e) => restarts.push(e));
+    let ended = false;
+    const value: any = {
+      get n(): number {
+        if (!ended) kernel.debug.crashBus();
+        ended = true;
+        throw new Error('no copy');
+      },
+    };
+    const calls = [kernel.publish(told, value), kernel.publish(told, 1)];
+    expect(await Promise.all(calls.map(ending))).toEqual(['not_encodable', 'ok']);
+    expect(restarts).toEqual([{ restarts: 1 }]);
+  });
+
   it("held for a responder's subscribe, only it rejects: the request behind it is answered", async () => {
     const kernel = respondKernel();
     kernel.respond(page, answer);
-    const bad = kernel.request(page, uncloneable, { timeoutMs: 3000 });
+    const bad = [uncloneable, textless].map((v) =>
+      ending(kernel.request(page, v, { timeoutMs: 3000 })),
+    );
     const good = kernel.request(page, { n: 2 }, { timeoutMs: 3000 });
-    expect(await ending(bad)).toBe('not_encodable');
+    expect(await Promise.all(bad)).toEqual(['not_encodable', 'not_encodable']);
     expect(await good).toEqual({ n: 2, by: 'host' });
   });
 
