@@ -23,7 +23,7 @@ const MARK = 'Pure: listed in packages/host/tsconfig.pure.json';
 
 /** A repo whose `packages/host` lists `rules.ts` and `plain.ts`; `page.ts` uses the browser. */
 function repo(rules: string, more: Record<string, string> = {}): string {
-  const root = mkdtempSync(join(tmpdir(), 'pure-'));
+  const root = mkdtempSync(join(tmpdir(), 'Pure-'));
   dirs.push(root);
   const files: Record<string, string> = {
     'tsconfig.pure.json': config(['src/rules.ts', 'src/plain.ts']),
@@ -98,6 +98,16 @@ describe('what a pure module may import', () => {
   it('takes a value from a listed file, through another file too', () => {
     expect(check("import { plain } from './plain';\nexport const a = plain();")).toEqual([]);
     expect(check("import { plain } from './index';\nexport const a = plain();")).toEqual([]);
+  });
+
+  it('knows a listed file where file names ignore case, as on a Mac', () => {
+    const root = repo(
+      "import { plain } from './plain';\nexport { page } from './page';\nexport const a = plain();",
+    );
+    const found = impurities(join(root, 'packages/host/tsconfig.pure.json'), root, false);
+    expect(found.map((p) => p.message)).toEqual([
+      "takes the value `page` from packages/host/src/page.ts, which isn't in the list",
+    ]);
   });
 
   it('names the line that takes it', () => {
@@ -288,6 +298,10 @@ describe('the list', () => {
     ['a comment after code', `export const n = 1; // ${MARK}`],
     ['a block after code', `export const n = 1; /* ${MARK} */`],
     ['a comment that wraps', `// What it decides. ${MARK.replace(' in ', ' in\n// ')}\nexport {};`],
+    [
+      'a block that wraps',
+      `/*\n * What it decides. ${MARK.replace(' in ', ' in\n * ')}\n */\nexport {};`,
+    ],
     ['a comment in a function', `export const f = () => {\n  // ${MARK}\n};`],
     ['a comment in a template', `export const s = \`a\${/* ${MARK} */ 1}b\`;`],
     [
@@ -316,29 +330,34 @@ describe('the list', () => {
     expect(check('', { 'src/e.tsx': text })).toEqual([]);
   });
 
-  it.each(['host/src/a.tsx', 'host/src/a.mts', 'host/src/a.js', 'protocol/src/a.ts'])(
-    'finds a marked file that was never listed: %s',
+  it.each([
+    ...['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs'].map((ext) => `host/src/a.${ext}`),
+    'protocol/src/a.ts',
+    'host/test/a.ts',
+  ])('finds a marked file that was never listed: %s', (file) => {
+    expect(check('', { [`../${file}`]: `// ${MARK}\nexport {};\n` })).toEqual([
+      `packages/${file}:1 is marked as pure, but isn't in packages/host/tsconfig.pure.json`.replace(
+        'packages/host/src/',
+        'src/',
+      ),
+    ]);
+  });
+
+  it.each(['src/folder', 'src/folder.ts', 'src/a.js'])(
+    'fails when it has %s, and names the config',
     (file) => {
-      expect(check('', { [`../${file}`]: `// ${MARK}\nexport {};\n` })).toEqual([
-        `packages/${file}:1 is marked as pure, but isn't in packages/host/tsconfig.pure.json`.replace(
-          'packages/host/src/',
-          'src/',
-        ),
-      ]);
+      const found = check('', {
+        ...lists(['src/rules.ts', file]),
+        'src/folder/x.ts': '',
+        'src/folder.ts/x.ts': '',
+        'src/a.js': '',
+      });
+      expect(found).toHaveLength(1);
+      expect(found[0]).toMatch(
+        /^packages\/host\/tsconfig\.pure\.json:1 lists .*, which isn't a TypeScript file$/,
+      );
     },
   );
-
-  it.each(['src/folder', 'src/a.js'])('fails when it has %s, and names the config', (file) => {
-    const found = check('', {
-      ...lists(['src/rules.ts', file]),
-      'src/folder/x.ts': '',
-      'src/a.js': '',
-    });
-    expect(found).toHaveLength(1);
-    expect(found[0]).toMatch(
-      /^packages\/host\/tsconfig\.pure\.json:1 lists .*, which isn't a TypeScript file$/,
-    );
-  });
 
   it('names the line of a fault in it', () => {
     const found = check('', {

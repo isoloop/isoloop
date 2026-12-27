@@ -34,12 +34,14 @@ export function readPure(
   config: string,
   compilerOptions: object,
   cwd: string,
+  /** What the file system does, unless given (pure.test.ts). */
+  useCaseSensitiveFileNames?: boolean,
 ): {
   files: readonly string[];
   errors: { file: string; line: number; text: string }[];
   values: TakenValue[];
 } {
-  const api = new API({ cwd });
+  const api = new API({ cwd, useCaseSensitiveFileNames });
   try {
     const fault = (text: string, line = 1) => ({
       files: [],
@@ -93,7 +95,9 @@ export function readPure(
         const found = checker.getSymbolAtLocation(node);
         const sym =
           found && found.flags & SymbolFlags.Alias ? checker.getAliasedSymbol(found) : found;
-        const from = sym?.declarations[0]?.path;
+        // Not the declaration's `path`: that's in lower case where file names ignore case.
+        const [decl] = sym?.declarations ?? [];
+        const from = decl?.resolve()?.getSourceFile().fileName ?? decl?.path;
         // One that leads nowhere is an error already.
         if (from === undefined) return [];
         const line = sf.getLineAndCharacterOfPosition(node.end).line + 1;

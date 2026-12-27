@@ -69,8 +69,8 @@ const advised = (text: string): string => {
 export type Impurity = { file: string; line: number; message: string };
 
 /** What breaks the rules in the files `config` lists, with paths from `root`. */
-export function impurities(config: string, root: string): Impurity[] {
-  const { files, errors, values } = readPure(config, OPTIONS, root);
+export function impurities(config: string, root: string, caseSensitive?: boolean): Impurity[] {
+  const { files, errors, values } = readPure(config, OPTIONS, root, caseSensitive);
   const said = errors.map((e) => ({
     file: relative(root, e.file),
     line: e.line,
@@ -78,7 +78,10 @@ export function impurities(config: string, root: string): Impurity[] {
   }));
   if (files.length === 0) return said;
   const listed = new Set<string>(files);
-  const all = globSync('packages/*/src/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}', { cwd: root });
+  const all = globSync('packages/*/**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}', {
+    cwd: root,
+    exclude: (f) => /(^|[\\/])(node_modules|dist)$/.test(f),
+  });
   const marked = markedOf([...new Set([...files, ...all.map((f) => resolve(root, f))])], root);
   const about = (file: string, message: string): Impurity => ({
     file: relative(root, file),
