@@ -10,32 +10,69 @@
 // 3. None hides a browser name with a `@ts-` comment or `declare`, and no file
 //    they lead to has a `/// <reference>` line.
 //
-// Each listed file says so in a comment (MARK), so one that's dropped from the
-// list, or never added, is an error.
+// The config only lists the files. The options are here (OPTIONS), so nothing in
+// it, or in a config it extends, can switch the check off. Each listed file
+// says so in a comment (MARK): one that's dropped from the list, or never
+// added, is an error. One that loses both at once isn't noticed.
 //
 // It doesn't see `Date`, `Math.random` or `globalThis`, which are JavaScript's
 // own, nor a call on an object whose type comes from a file outside the list
 // and names a browser type: that type is unknown here.
 // Nor does it see `import()` of a computed path, code in a string
-// (`Function('…')`), what a value typed `any` holds, or `declare global` in a
-// file that a type comes from.
-import { existsSync, globSync, readFileSync } from 'node:fs';
+// (`Function('…')`), what a value typed `any` holds, `declare` inside a
+// namespace, or a global declared in a file that a type comes from
+// (`declare global`, or a `.d.ts` that is a script).
+import { globSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
 import { readPure } from './read-pure.ts';
+
+/** No browser and no Node: `lib` is JavaScript alone, and `types` is empty. The rest is as in tsconfig.base.json, without `skipLibCheck`, which would skip a listed `.d.ts`. */
+const OPTIONS = {
+  target: 'es2022',
+  lib: ['ES2022'],
+  types: [],
+  module: 'esnext',
+  moduleResolution: 'bundler',
+  customConditions: ['@isoloop/source'],
+  verbatimModuleSyntax: true,
+  resolveJsonModule: true,
+  strict: true,
+  noUncheckedIndexedAccess: true,
+  exactOptionalPropertyTypes: true,
+  noEmit: true,
+};
 
 /** What a comment in each listed file says. */
 const MARK = 'Pure: listed in packages/host/tsconfig.pure.json';
+
+const isMarked = (file: string): boolean =>
+  readFileSync(file, 'utf8')
+    .split('\n')
+    .some((line) => /^\s*\/[/*]/.test(line) && line.includes(MARK));
+
+/** TypeScript advises adding the browser to `lib`; this says what to do here. */
+const advised = (text: string): string => {
+  const [said = text] = text.split(' Do you need to ');
+  return said.startsWith('Cannot find name')
+    ? `${said} A pure module has nothing of the browser's or Node's: take the value as a parameter, or move this code to a file that isn't pure.`
+    : said;
+};
 
 export type Impurity = { file: string; line: number; message: string };
 
 /** What breaks the rules in the files `config` lists, with paths from `root`. */
 export function impurities(config: string, root: string): Impurity[] {
-  const { files, errors, values } = readPure(config, root);
+  const { files, errors, values } = readPure(config, OPTIONS, root);
+  const said = errors.map((e) => ({
+    file: relative(root, e.file),
+    line: e.line,
+    message: advised(e.text),
+  }));
+  if (files.length === 0) return said;
   const listed = new Set<string>(files);
-  const marked = globSync('packages/*/src/**/*.{ts,tsx}', { cwd: root })
+  const marked = globSync('packages/*/src/**/*.{ts,tsx,mts,cts}', { cwd: root })
     .map((f) => resolve(root, f))
-    .filter((f) => readFileSync(f, 'utf8').includes(MARK));
+    .filter(isMarked);
   const about = (file: string, message: string): Impurity => ({
     file: relative(root, file),
     line: 1,
@@ -46,9 +83,9 @@ export function impurities(config: string, root: string): Impurity[] {
       .filter((f) => !listed.has(f))
       .map((f) => about(f, `is marked as pure, but isn't in ${relative(root, config)}`)),
     ...files
-      .filter((f) => existsSync(f) && !marked.includes(f))
+      .filter((f) => !isMarked(f))
       .map((f) => about(f, `is listed as pure, but has no comment \`${MARK}\``)),
-    ...errors.map((e) => ({ file: relative(root, e.file), line: e.line, message: e.text })),
+    ...said,
     ...values
       .filter((v) => !listed.has(v.from))
       .map((v) => ({
@@ -62,7 +99,7 @@ export function impurities(config: string, root: string): Impurity[] {
   ];
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (import.meta.main) {
   // The repo, or the folder given (pure.test.ts).
   const root = resolve(process.argv[2] ?? join(import.meta.dirname, '../..'));
   const found = impurities(resolve(root, 'packages/host/tsconfig.pure.json'), root);

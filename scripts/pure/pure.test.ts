@@ -17,21 +17,7 @@ export type Shape = { n: number };
 export default page;
 `;
 
-const config = (files: string[], options: object = {}): string =>
-  JSON.stringify({
-    compilerOptions: {
-      target: 'es2022',
-      module: 'esnext',
-      moduleResolution: 'bundler',
-      strict: true,
-      verbatimModuleSyntax: true,
-      noEmit: true,
-      lib: ['ES2022'],
-      types: [],
-      ...options,
-    },
-    files,
-  });
+const config = (files: string[], more: object = {}): string => JSON.stringify({ files, ...more });
 
 const MARK = 'Pure: listed in packages/host/tsconfig.pure.json';
 
@@ -75,10 +61,14 @@ describe('what a pure module may use', () => {
     ['MessageChannel', 'export const c = new MessageChannel();'],
     ['Worker', "export const w = new Worker('x');"],
     ['document', 'export const t = document.title;'],
+    ['console', 'export const f = () => console.warn(1);'],
   ])('fails on %s', (name, code) => {
     const found = check(code);
     expect(found).toHaveLength(1);
-    expect(found[0]).toContain(`src/rules.ts:1 Cannot find name '${name}'`);
+    expect(found[0]).toContain(
+      `src/rules.ts:1 Cannot find name '${name}'. A pure module has nothing of the browser's`,
+    );
+    expect(found[0]).not.toContain('lib');
   });
 
   it('passes the supervisor, and every module the host lists', () => {
@@ -91,6 +81,12 @@ describe('what a pure module may import', () => {
   it('takes a value from a listed file, through another file too', () => {
     expect(check("import { plain } from './plain';\nexport const a = plain();")).toEqual([]);
     expect(check("import { plain } from './index';\nexport const a = plain();")).toEqual([]);
+  });
+
+  it('names the line that takes it', () => {
+    expect(check("\nexport { page } from './page';")).toEqual([
+      PAGE_TAKEN.replace('rules.ts:1', 'rules.ts:2'),
+    ]);
   });
 
   it('takes types from anywhere', () => {
@@ -162,10 +158,24 @@ describe('what would hide a browser name', () => {
     ]);
   });
 
-  it.each(['ignore', 'expect-error', 'nocheck'])('fails on `@ts-%s`', (word) => {
-    expect(check(`// @ts-${word}\nexport const t = document.title;`)).toEqual([
-      `src/rules.ts:1 \`@ts-${word}\` hides what this check looks for`,
-    ]);
+  it('names the line in a package only when none outside packages is to blame', () => {
+    const dep = { 'node_modules/dep/index.d.ts': `${DOM}\nexport type A = 1;\n` };
+    const code = "import type { A } from 'dep';\nexport type B = A;";
+    const line = '`/// <reference>` to dom brings its names into every listed file';
+    expect(check(code, dep)).toEqual([`packages/host/node_modules/dep/index.d.ts:1 ${line}`]);
+    expect(check(`\n${DOM}\n${code}`, dep)).toEqual([`src/rules.ts:2 ${line}`]);
+  });
+
+  it.each([
+    ['// @ts-ignore', '@ts-ignore'],
+    ['// @ts-expect-error: why', '@ts-expect-error'],
+    ['// @ts-nocheck', '@ts-nocheck'],
+    ['// @TS-NOCHECK', '@TS-NOCHECK'],
+    ['/* @ts-ignore */', '@ts-ignore'],
+  ])('fails on `%s`', (comment, word) => {
+    expect(check(`\n${comment}\nexport const t = document.title;`)).toContain(
+      `src/rules.ts:2 \`${word}\` hides what this check looks for`,
+    );
   });
 
   it.each([
@@ -181,6 +191,20 @@ describe('what would hide a browser name', () => {
 
 const lists = (files: string[]) => ({ 'tsconfig.pure.json': config(files) });
 
+describe('what only looks like it', () => {
+  it.each([
+    ['a comment about `@ts-ignore`', '// We never use a @ts-ignore here.\nexport {};'],
+    ['a string with it', "export const s = 'use @ts-ignore';"],
+    [
+      'a branded type',
+      'declare const brand: unique symbol;\nexport type Id = string & { [brand]: 1 };',
+    ],
+    ['`export type … from` an unlisted file', "export type { Shape } from './page';"],
+  ])('passes %s', (_, code) => {
+    expect(check(code)).toEqual([]);
+  });
+});
+
 describe('the list', () => {
   const DROPPED = "src/rules.ts:1 is marked as pure, but isn't in packages/host/tsconfig.pure.json";
 
@@ -188,10 +212,61 @@ describe('the list', () => {
     expect(check('document.title;', lists(['src/plain.ts']))).toEqual([DROPPED]);
   });
 
-  it('fails when it is empty, with or without marked files', () => {
-    expect(check('document.title;', lists([]))).toContain(DROPPED);
-    const none = { ...lists([]), 'src/rules.ts': '', 'src/plain.ts': '' };
-    expect(check('', none)).toEqual(['packages/host/tsconfig.pure.json:1 lists no files']);
+  it.each([
+    ['is empty', config([]), "The 'files' list in config file"],
+    ['is missing', '{}', "The 'files' list in config file"],
+    ['is no JSON', '{ "files": ["src/rules.ts", }', 'expected'],
+    [
+      'comes with `DOM`',
+      config(['src/rules.ts'], { compilerOptions: { lib: ['DOM'] } }),
+      'has `compilerOptions`, but may only have `files`',
+    ],
+    [
+      'comes with `noCheck`',
+      config(['src/rules.ts'], { compilerOptions: { noCheck: true } }),
+      'has `compilerOptions`, but may only have `files`',
+    ],
+    [
+      'extends a config',
+      config(['src/rules.ts'], { extends: './other.json' }),
+      'has `extends`, but may only have `files`',
+    ],
+  ])('fails when it %s, and says only that', (_, text, message) => {
+    const found = check('export const t = document.title;', {
+      'tsconfig.pure.json': text,
+      'other.json': '{}',
+    });
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatch(/^packages\/host\/tsconfig\.pure\.json:1 /);
+    expect(found[0]).toContain(message);
+  });
+
+  it('checks a listed `.d.ts` like the others', () => {
+    const text = `// ${MARK}\nexport type E = HTMLElement;\n`;
+    const found = check('', {
+      ...lists(['src/plain.ts', 'src/rules.ts', 'src/e.d.ts']),
+      'src/e.d.ts': text,
+    });
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain("src/e.d.ts:2 Cannot find name 'HTMLElement'");
+  });
+
+  it('does not take the mark from a string', () => {
+    const text = `export const s =\n  '${MARK}';\n`;
+    expect(check('', { 'src/rules.ts': text })).toHaveLength(1);
+  });
+
+  it('fails when the config is gone', () => {
+    const root = repo('');
+    rmSync(join(root, 'packages/host/tsconfig.pure.json'));
+    expect(impurities(join(root, 'packages/host/tsconfig.pure.json'), root)).toEqual([
+      { file: 'packages/host/tsconfig.pure.json', line: 1, message: "doesn't exist" },
+    ]);
+  });
+
+  it('takes a marked file from any folder', () => {
+    const files = { ...lists(['src/rules.ts', 'src/plain.ts', 'test/more.mts']) };
+    expect(check('', { ...files, 'test/more.mts': `// ${MARK}\nexport {};\n` })).toEqual([]);
   });
 
   it('fails when a listed file has no mark', () => {
@@ -205,13 +280,6 @@ describe('the list', () => {
     expect(found).toHaveLength(1);
     expect(found[0]).toMatch(
       /^packages\/host\/tsconfig\.pure\.json:1 lists .*src\/gone\.ts, which doesn't exist$/,
-    );
-  });
-
-  it('fails on an error in the config', () => {
-    const wrong = { 'tsconfig.pure.json': config(['src/rules.ts', 'src/plain.ts'], { lib: 1 }) };
-    expect(check('export const n = 1;', wrong)).toContainEqual(
-      expect.stringMatching(/^packages\/host\/tsconfig\.pure\.json:\d+ .*'lib'/),
     );
   });
 });

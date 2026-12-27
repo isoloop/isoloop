@@ -22,13 +22,15 @@ import { API, SymbolFlags } from 'typescript/sync';
 export type TakenValue = { file: string; line: number; name?: string; from: string };
 
 /**
- * What a tsconfig's own files do: their errors under that config, and the file
+ * What the files a tsconfig lists do: their errors under `compilerOptions`, not
+ * under options of the config, which may have none, and the file
  * that declares each value they import or pass on.
  * Errors in other files they lead to are left out, but for a `/// <reference>`
  * line: what it brings in, every file of the program sees. Types aren't values.
  */
 export function readPure(
   config: string,
+  compilerOptions: object,
   cwd: string,
 ): {
   files: readonly string[];
@@ -37,18 +39,30 @@ export function readPure(
 } {
   const api = new API({ cwd });
   try {
-    const { fileNames: files, options, errors: wrong } = api.parseConfigFile(config);
-    const inConfig = (text: string) => ({ file: config, line: 1, text });
-    const missing = files.filter((f) => !existsSync(f));
-    if (files.length === 0 || missing.length > 0) {
-      const errors = missing.map((f) => inConfig(`lists ${f}, which doesn't exist`));
-      if (files.length === 0) errors.push(inConfig('lists no files'));
-      return { files, errors, values: [] };
-    }
+    const fault = (text: string, line = 1) => ({
+      files: [],
+      errors: [{ file: config, line, text }],
+      values: [],
+    });
+    if (!existsSync(config)) return fault("doesn't exist");
+    const read = api.readConfigFile(config);
+    if (read.error) return fault(read.error.text, (read.error.startPosition?.line ?? 0) + 1);
+    const list = typeof read.config === 'object' ? read.config : null;
+    const others = Object.keys(list ?? {}).filter((key) => key !== 'files');
+    if (others.length > 0)
+      return fault(`has \`${others.join('`, `')}\`, but may only have \`files\``);
+    const parsed = api.parseJsonConfigFileContent(
+      { files: [], ...list, compilerOptions },
+      { configFileName: config },
+    );
+    const { fileNames: files, options } = parsed;
+    const [wrong] = parsed.errors;
+    if (wrong) return fault(wrong.text);
+    const gone = files.find((f) => !existsSync(f));
+    if (gone !== undefined) return fault(`lists ${gone}, which doesn't exist`);
     const program = api.createProgram(files, options);
     const checker = program.getProject().checker;
     const diagnostics = [
-      ...wrong,
       ...program.getSyntacticDiagnostics(files),
       ...program.getSemanticDiagnostics(files),
     ].map((d) => ({
@@ -99,13 +113,18 @@ function hides(sf: SourceFile, listed: boolean): { pos: number; text: string }[]
     text: `\`/// <reference>\` to ${r.fileName} brings its names into every listed file`,
   }));
   if (!listed) return references;
-  const comments = [...sf.text.matchAll(/@ts-(?:ignore|expect-error|nocheck)/g)].map((m) => ({
-    pos: m.index,
-    text: `\`${m[0]}\` hides what this check looks for`,
+  // As TypeScript finds them: first in a comment or on a line of one, in any case.
+  const comments = [
+    ...sf.text.matchAll(/(?:^|\/\/|\/\*)[\s/*]*(@ts-(?:ignore|expect-error|nocheck))/gim),
+  ].map((m) => ({
+    pos: m.index + m[0].length,
+    text: `\`${m[1]}\` hides what this check looks for`,
   }));
   const declared = sf.statements.flatMap((s) => {
     const word = s.getModifiers()?.find((m) => m.kind === SyntaxKind.DeclareKeyword);
-    return word
+    // The usual way to brand a type, which gives no value anything.
+    const brand = /\bdeclare const \w+: unique symbol;?$/.test(sf.text.slice(s.pos, s.end));
+    return word && !brand
       ? [{ pos: word.end, text: "`declare` names something this file doesn't have" }]
       : [];
   });
