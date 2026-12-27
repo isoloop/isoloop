@@ -31,8 +31,16 @@ const SLEEPERS = 50;
 const ASKS = 400;
 /** The kernel's own check runs this often. */
 const CHECK_MS = 50;
-/** Publishes that may wait while no bus runs. */
-const WAITING = 1000;
+/** The kernel lets 1,000 calls wait while no bus runs, its own publish of the route among them. */
+const LIMIT = 1000;
+/** Publishes timed while they may still wait, and as many past the limit. */
+const WAITING = 900;
+/** Bus outages timed, each with a kernel of its own, after one that isn't. */
+const OUTAGES = 20;
+/** The kernel gives a suspended isolate's old worker 1 s to stop, then ends it. */
+const OLD_WORKERS_MS = 1500;
+/** A case that takes longer than this fails. */
+const CASE_MS = 120_000;
 
 const perSecond = (n: number, ms: number): number => (n / ms) * 1000;
 const src = (name: string): string => new URL(isolates[name] ?? '', location.href).href;
@@ -52,6 +60,12 @@ async function until(done: () => boolean): Promise<void> {
 
 const allIn = (k: Kernel, state: string) => (): boolean =>
   k.isolates().every((i) => i.state === state);
+
+/** Resolves once every isolate is suspended and its old worker is gone, so a wake doesn't meet it. */
+async function asleep(k: Kernel): Promise<void> {
+  await until(allIn(k, 'suspended'));
+  await new Promise((r) => setTimeout(r, OLD_WORKERS_MS));
+}
 
 /** Resolves at the isolate's next `isolate:ready`. */
 const ready = (k: Kernel, id: string): Promise<void> =>
@@ -153,7 +167,7 @@ const CASES: Record<string, () => Promise<Figures>> = {
     const k = createKernel(noBus);
     const ids = names(LIFE);
     for (const id of ids) k.spawn({ id, src: src('idle'), suspend: napping });
-    await until(allIn(k, 'suspended'));
+    await asleep(k);
     const wake = await oneByOne(k, ids, (id) => k.resume(id));
     await k.destroy();
     return { 'wake, to ready': wake };
@@ -165,23 +179,28 @@ const CASES: Record<string, () => Promise<Figures>> = {
     const ids = names(SLEEPERS);
     for (const id of ids) k.spawn({ id, src: src('idle'), suspend: napping });
     k.spawn({ id: 'slow', src: src('slow'), suspend: napping });
-    await until(allIn(k, 'suspended'));
-    await k.resume('slow');
+    await asleep(k);
     const woken = new Set<string>();
     let first = 0;
+    let early = '';
     let last = 0;
     k.on('isolate:ready', (e) => {
       last = performance.now();
-      if (e.id === 'slow') first = last;
-      else woken.add(e.id);
+      if (e.id === 'slow') first ||= last;
+      else {
+        if (first === 0) early ||= e.id;
+        woken.add(e.id);
+      }
     });
+    await k.resume('slow');
     const t0 = performance.now();
     for (let i = 0; i < ASKS; i++) for (const id of ids) void k.resume(id);
     const asked = perSecond(SLEEPERS * ASKS, performance.now() - t0);
     const states = new Map(k.isolates().map((i) => [i.id, i.state]));
     if (states.get('slow') !== 'loading' || ids.some((id) => states.get(id) !== 'suspended'))
       throw new Error('host bench: the wakes did not have to wait');
-    await until(() => woken.size === SLEEPERS);
+    await until(() => woken.size === SLEEPERS || early !== '');
+    if (early) throw new Error(`host bench: ${early} woke before \`slow\` was ready`);
     const drained = perSecond(SLEEPERS, last - first);
     await k.destroy();
     return { 'resume calls, no free place': asked, 'queued wakes, one place': drained };
@@ -220,53 +239,71 @@ const CASES: Record<string, () => Promise<Figures>> = {
     return { [`50 ms check, ${CHECKED} isolates`]: checked };
   },
 
-  /** Publishes while the bus worker is down and its restart is a minute away. */
   async 'no bus'() {
-    const bus = URL.createObjectURL(
-      new Blob(["throw new Error('host bench: no bus')"], { type: 'text/javascript' }),
-    );
-    const k = createKernel({
-      ...withBus,
-      workers: { ...workers, bus },
-      supervisor: { backoff: { initialMs: 60_000, maxMs: 60_000 } },
-    });
-    await new Promise<void>((resolve) => k.on('bus:crash', () => resolve()));
-    const calls: Promise<string>[] = [];
-    const publish = (seq: number): void => {
-      calls.push(
-        k.publish(stream, payload(seq)).then(
-          () => 'published',
-          () => 'refused',
-        ),
-      );
-    };
-    const t0 = performance.now();
-    for (let i = 0; i < WAITING; i++) publish(i);
-    const t1 = performance.now();
-    for (let i = 0; i < WAITING; i++) publish(i);
-    const t2 = performance.now();
-    // The first thousand still wait, and the bus refuses every one after them.
-    const still = Promise.resolve('waiting');
-    const settled = await Promise.all(calls.map((c) => Promise.race([c, still.then((s) => s)])));
-    await k.destroy();
-    URL.revokeObjectURL(bus);
-    if (settled.slice(0, WAITING).some((s) => s !== 'waiting'))
-      throw new Error('host bench: a publish did not wait for the bus');
-    if ((await Promise.all(calls.slice(WAITING))).some((s) => s !== 'refused'))
-      throw new Error('host bench: a publish past the limit was not refused');
+    await outage();
+    let waiting = 0;
+    let refused = 0;
+    for (let i = 0; i < OUTAGES; i++) {
+      // oxlint-disable-next-line no-await-in-loop -- one kernel at a time
+      const ms = await outage();
+      waiting += ms.waiting;
+      refused += ms.refused;
+    }
     return {
-      'publish, no bus: waiting': perSecond(WAITING, t1 - t0),
-      'publish, no bus: refused': perSecond(WAITING, t2 - t1),
+      'publish, no bus: waiting': perSecond(WAITING * OUTAGES, waiting),
+      'publish, no bus: refused': perSecond(WAITING * OUTAGES, refused),
     };
   },
 };
+
+/** Publishes while the bus worker is down and its restart is a minute away: how long the ones that wait and the refused ones took, in ms. */
+async function outage(): Promise<{ waiting: number; refused: number }> {
+  const bus = URL.createObjectURL(
+    new Blob(["throw new Error('host bench: no bus')"], { type: 'text/javascript' }),
+  );
+  const k = createKernel({
+    ...withBus,
+    workers: { ...workers, bus },
+    supervisor: { backoff: { initialMs: 60_000, maxMs: 60_000 } },
+  });
+  await new Promise<void>((resolve) => k.on('bus:crash', () => resolve()));
+  const outcomes = Array.from({ length: LIMIT + WAITING }, () => 'waiting');
+  const publish = (seq: number): void => {
+    k.publish(stream, payload(seq)).then(
+      () => (outcomes[seq] = 'published'),
+      () => (outcomes[seq] = 'refused'),
+    );
+  };
+  const t0 = performance.now();
+  for (let i = 0; i < WAITING; i++) publish(i);
+  const waiting = performance.now() - t0;
+  for (let i = WAITING; i < LIMIT; i++) publish(i);
+  const t1 = performance.now();
+  for (let i = LIMIT; i < LIMIT + WAITING; i++) publish(i);
+  const refused = performance.now() - t1;
+  // Time for every refusal to arrive, while the others still wait.
+  await new Promise((r) => setTimeout(r, 20));
+  const settled = [...outcomes];
+  await k.destroy();
+  URL.revokeObjectURL(bus);
+  if (settled.slice(0, WAITING).some((s) => s !== 'waiting'))
+    throw new Error('host bench: a publish did not wait for the bus');
+  if (settled.slice(LIMIT).some((s) => s !== 'refused'))
+    throw new Error('host bench: a publish past the limit was not refused');
+  return { waiting, refused };
+}
 
 window.hostBench = {
   cases: Object.keys(CASES),
   run: (name) => {
     const run = CASES[name];
     if (!run) throw new Error(`host bench: no case "${name}"`);
-    return run();
+    return Promise.race([
+      run(),
+      new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error(`host bench: "${name}" took too long`)), CASE_MS);
+      }),
+    ]);
   },
 };
 document.body.dataset['ready'] = String(crossOriginIsolated);

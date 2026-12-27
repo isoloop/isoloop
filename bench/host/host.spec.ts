@@ -30,15 +30,25 @@ test('host bench', async ({ page, browser }, info) => {
   };
   const cases = await open();
   const rounds = new Map<string, number[]>();
+  /** A case that fails costs its own figure for that round, and the run fails at the end. */
+  const failed: string[] = [];
   for (let round = 0; round < ROUNDS; round++) {
     for (let i = 0; i < cases.length; i++) {
       const name = cases[(round + i) % cases.length] ?? '';
       /* oxlint-disable no-await-in-loop -- one case at a time, alone on the page */
       await open();
-      const figures = await page.evaluate((n) => window.hostBench.run(n), name);
+      const figures = await page
+        .evaluate((n) => window.hostBench.run(n), name)
+        .catch((e: unknown) => {
+          failed.push(`${name}, round ${round + 1}: ${String(e)}`);
+          return {};
+        });
       /* oxlint-enable no-await-in-loop */
       for (const [metric, value] of Object.entries(figures)) {
-        expect(Number.isFinite(value) && value > 0, `${metric}: ${value}`).toBe(true);
+        if (!(Number.isFinite(value) && value > 0)) {
+          failed.push(`${metric}, round ${round + 1}: ${value}`);
+          continue;
+        }
         rounds.set(metric, [...(rounds.get(metric) ?? []), value]);
       }
     }
@@ -56,6 +66,7 @@ test('host bench', async ({ page, browser }, info) => {
   await mkdir('bench-results', { recursive: true });
   await writeFile(
     `bench-results/host-${VARIANT}-${engine}.json`,
-    `${JSON.stringify({ variant: VARIANT, engine, version: browser.version(), rounds: ROUNDS, metrics }, null, 2)}\n`,
+    `${JSON.stringify({ variant: VARIANT, engine, version: browser.version(), rounds: ROUNDS, failed, metrics }, null, 2)}\n`,
   );
+  expect(failed).toEqual([]);
 });

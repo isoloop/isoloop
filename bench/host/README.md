@@ -15,7 +15,7 @@ What the kernel costs on the main thread, in operations per second. It's for com
 | `resume calls, no free place` | A `kernel.resume` call on one of 50 suspended isolates, while the only place to start in is taken (`maxConcurrentWakes: 1`). |
 | `queued wakes, one place` | One of those 50 isolates woken from the queue, once the place is free. |
 | `50 ms check, 100 isolates` | One pass of the check the kernel makes every 50 ms, over 100 isolates in 4 pools. |
-| `publish, no bus: waiting` | A `kernel.publish` call while the bus worker is down, among the first 1,000, which wait. |
+| `publish, no bus: waiting` | A `kernel.publish` call while the bus worker is down, among the first 900. The kernel lets 1,000 calls wait. |
 | `publish, no bus: refused` | The same call past those 1,000, which rejects with `bus_unavailable`. |
 
 ## How
@@ -24,6 +24,9 @@ What the kernel costs on the main thread, in operations per second. It's for com
 - **A round** runs each case once, on a fresh page with a kernel of its own, and starts one case later than the round before. The figure is the median over the rounds, printed with the lowest and the highest.
 - **The start-up figures** are mostly the browser starting a worker, so a change in the kernel moves them little.
 - **The queued wakes** can't go much past 20 a second with one place: the kernel starts the next one at its 50 ms check.
+- **The wakes** start 1.5 s after the isolates fall asleep, once their old workers are gone: the kernel gives those 1 s to stop.
+- **The publishes with no bus** are timed over 20 outages, each with a kernel of its own, since only 1,000 calls can wait in one.
+- **A case that fails** gives no figure for that round. The other figures are still written, the file lists the failure under `failed`, and the run fails at the end.
 - **It's built from the packages' source**, minified, in production mode.
 
 ## Running it
