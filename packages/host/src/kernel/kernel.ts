@@ -709,7 +709,9 @@ export interface Kernel {
   /**
    * Listens to one of the kernel's events.
    * @param event The event's name, a key of `KernelEvents`.
-   * @param fn Called with each event's data.
+   * @param fn Called with each event's data. If it throws, the error is logged
+   *   with `console.error`: the other listeners still run, and the kernel
+   *   carries on.
    * @returns The function that stops listening.
    */
   on<E extends KernelEvent>(event: E, fn: (e: KernelEvents[E]) => void): () => void;
@@ -788,6 +790,7 @@ type Slot = {
   hiddenSince: number;
   /** Started by the wake queue and not yet out of `loading`. */
   waking: boolean;
+  /** Waits in the wake queue, or is about to be started from it. */
   queuedWake: boolean;
   warnedHold: boolean;
   /** `dev`: already warned that this isolate renders into `document.head`. */
@@ -1130,7 +1133,14 @@ export function createKernel(config: KernelConfig): Kernel {
 
   const emit = <E extends KernelEvent>(event: E, data: KernelEvents[E]): void => {
     inspectFeed.event(event, data);
-    for (const fn of listeners[event]) fn(data);
+    for (const fn of listeners[event]) {
+      try {
+        fn(data);
+      } catch (err) {
+        // A listener's bug mustn't stop the other listeners or the kernel.
+        console.error(`[isoloop] kernel.on('${event}') listener threw`, err);
+      }
+    }
   };
 
   if (unmatched.length > 0) {
@@ -1593,6 +1603,10 @@ export function createKernel(config: KernelConfig): Kernel {
 
   const start = (slot: Slot, o: { wake?: boolean } = {}): void => {
     const { manifest } = slot;
+    // However it starts, it no longer waits to wake: a restart takes it out of the queue.
+    slot.queuedWake = false;
+    const queued = wakeQueue.indexOf(slot);
+    if (queued >= 0) wakeQueue.splice(queued, 1);
     // Spawned again before the stopped isolate with this id said `bye`: start
     // after it, so its late `bye` can't end this one's bus connection or pool
     // member. Waits at most the stop grace (`stopGraceMs`).
@@ -1904,7 +1918,6 @@ export function createKernel(config: KernelConfig): Kernel {
         wakeQueue.push(slot);
         continue;
       }
-      slot.queuedWake = false;
       slot.waking = true;
       running++;
       start(slot, { wake: true });
