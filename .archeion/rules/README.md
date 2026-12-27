@@ -1461,7 +1461,7 @@ History:
 - 2026-11-05 · built · [#44](https://github.com/isoloop/isoloop/issues/44) · The host's bus controller and its supervision, built in M2.
 - 2026-11-23 · shipped · [v0.1.0](https://github.com/isoloop/isoloop/releases/tag/v0.1.0) · First released in 0.1.0.
 - 2026-12-27 · amended · [ADR 0007 · 4. Reattach, not restart, after a bus crash](../../docs/adr/0007-bus-worker-supervision.md#4-reattach-not-restart-after-a-bus-crash) · A running subscription from `latest` started at its `from` again and missed the publishes sent during the restart (#814). Before: After a bus restart, a memory topic answers each subscription with `reset { topic, reason: 'bus_restart' }`. Adapters clear their topic state and replay from `earliest`; a plain `subscribe` gets its `onReset` callback.
-- 2026-12-27 · built · [#820](https://github.com/isoloop/isoloop/issues/820) · A subscription an earlier bus had answered starts at the beginning of the new log.
+- 2026-12-27 · built · [#820](https://github.com/isoloop/isoloop/issues/820) · A running subscription from `latest` gets the records published during the restart.
 
 ### `dur.on-reset-restart`
 

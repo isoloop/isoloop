@@ -347,7 +347,7 @@
         "type": "built",
         "date": "2026-12-27",
         "ref": "#820",
-        "why": "A subscription an earlier bus had answered starts at the beginning of the new log."
+        "why": "A running subscription from `latest` gets the records published during the restart."
       }
     ]
   },
