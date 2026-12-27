@@ -57,7 +57,7 @@ kernel.spawn({
 });
 ```
 
-In an isolate, `ctx.bus` publishes and subscribes. `publish` resolves once the bus has appended the record, and rejects with a `BusError` whose `code` says why (`forbidden`, `invalid`, `too_large`, `unknown_topic`, `bus_unavailable`, and the others in this page). For `invalid`, `issues` lists the schema's messages and paths.
+In an isolate, `ctx.bus` publishes and subscribes. `publish` resolves once the bus has appended the record, and rejects with a `BusError` whose `code` says why (`forbidden`, `invalid`, `too_large`, `unknown_topic`, `bus_unavailable`, and the others in this page). For `invalid`, `issues` lists the schema's messages and paths. A value that can't be copied to the bus worker, such as a function or a DOM node, rejects with `not_encodable`, as it does in `ctx.bus.request` and `ctx.bus.reply`. Only that call fails: the other calls made with it still go out.
 
 ```ts
 import { defineIsolate } from '@isoloop/runtime';
