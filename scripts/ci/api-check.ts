@@ -3,7 +3,7 @@
 // PR and on its merge base, and compares what their entry points export
 // (scripts/ci/api-surface.ts). Every name is followed to the declaration it
 // means, so files, chunks and private names don't count, and neither do
-// comments, formatting or anything marked `@internal`. Types written by hand,
+// comments, formatting, or `@internal` exports and members. Types written by hand,
 // such as `@isoloop/vite/client`, are compared too.
 // A changed package needs (a) a changeset bumping it at least `minor`,
 // (b) a change under docs/ or to its TSDoc, and (c) a "Site impact:"

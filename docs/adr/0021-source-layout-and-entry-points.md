@@ -130,7 +130,7 @@ Rules: `tool.bundle-budgets`
 | The `./dist/` paths in `sideEffects` | `check-exports`, after the build |
 | `map.json`'s paths | `docs:check` |
 | The diagrams' citations | Each citation carries the text of its first cited line. The diagrams test fails when that line moves, and the anchor script finds it again |
-| The public API | The API check follows each exported name to the declaration it means, and on to the package's own declarations that one uses, and compares those (amended 2026-12-27). The shape of a list, the file a declaration sits in, the names of private declarations and anything marked `@internal` don't count as changes. Types written by hand, such as `@isoloop/vite/client`, are compared too |
+| The public API | The API check follows each exported name to the declaration it means, and on to the package's own declarations that one uses, and compares those (amended 2026-12-27). The shape of a list, the file a declaration sits in, the names of private declarations, and `@internal` exports and members don't count as changes. A declaration marked `@internal` still counts where the type of a public export leads to it. Types written by hand, such as `@isoloop/vite/client`, are compared too |
 
 The layout test checks that:
 - only entries and tests named after them sit at the top of `src/`

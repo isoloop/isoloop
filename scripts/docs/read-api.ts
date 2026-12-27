@@ -452,12 +452,23 @@ const statementOf = (n: Node): Node =>
 /** A declaration's node and its file. */
 type Placed = { node: Node; path: string };
 
-/** A symbol's declarations that aren't `@internal`: an overload can be, on its own. */
-const publicDecls = (s: Symbol): Placed[] =>
+/** A symbol's declarations. */
+const placed = (s: Symbol): Placed[] =>
   s.declarations.flatMap((d) => {
     const node = d.resolve();
-    return node && !isInternal(statementOf(node)) ? [{ node, path: d.path }] : [];
+    return node ? [{ node, path: d.path }] : [];
   });
+
+/** The declarations that aren't `@internal`: an overload can be, on its own. */
+const publicOf = (decls: readonly Placed[]): Placed[] =>
+  decls.filter((d) => !isInternal(statementOf(d.node)));
+
+/** What to read of a symbol an export leads to: an `@internal` one too, since the export shows it. */
+const reached = (s: Symbol): Placed[] => {
+  const all = placed(s);
+  const open = publicOf(all);
+  return open.length > 0 ? open : all;
+};
 
 /** A change to a declaration's text: `[from, to, replacement]`. */
 type Edit = readonly [number, number, string];
@@ -493,7 +504,9 @@ type Found = { entry: string; name: string; key: string; dir: string; sym: Symbo
  * that exports it, with the entry point when the package exports two
  * declarations by that name.
  */
-function externalNames(exports: readonly Found[]): (s: Symbol) => string {
+function externalNames(all: readonly Found[]): (s: Symbol) => string {
+  // A package that passes on another's declaration may give it a name of its own.
+  const exports = all.filter((e) => e.key.startsWith(e.dir));
   const keys = new Map<string, Set<string>>();
   for (const e of exports) {
     const label = labelOf(e.key, e.name);
@@ -541,8 +554,9 @@ function augmentations(files: readonly EntryFile[], program: Program, checker: C
  * Reads what each entry point exports, for the API check. Names are followed to
  * the declarations they mean, so a declaration that moves to another file reads
  * the same, and one that starts to mean a different type of the same name
- * doesn't. `@internal` exports and members are left out, and an `@internal`
- * declaration that an export names counts by its name only.
+ * doesn't. `@internal` exports and members are left out. A declaration marked
+ * `@internal` is still read when an export's type leads to it, without its
+ * `@internal` members: whoever has the export has those too.
  */
 export function readSurface(files: readonly EntryFile[], cwd: string): SurfaceExport[] {
   return withProgram(files, cwd, (program, checker, target) => {
@@ -556,7 +570,8 @@ export function readSurface(files: readonly EntryFile[], cwd: string): SurfaceEx
       for (const e of mod ? checker.getExportsOfModule(mod) : []) {
         const sym = target(e);
         const key = keyOf(sym);
-        if (key && publicDecls(sym).length > 0) found.push({ entry, name: e.name, key, dir, sym });
+        if (key && publicOf(placed(sym)).length > 0)
+          found.push({ entry, name: e.name, key, dir, sym });
       }
       for (const node of mod ? [] : sf.statements)
         if (!isInternal(node)) ambient.push({ entry, dir, node, path: file });
@@ -582,7 +597,6 @@ function reader(
     const label = (s: Symbol): string => {
       const key = keyOf(s);
       if (!key?.startsWith(dir)) return external(s);
-      if (publicDecls(s).length === 0) return `«internal:${withoutBundlerSuffixes(s.name)}»`;
       const id = ids.get(key) ?? `#${ids.size}`;
       if (!ids.has(key)) queue.push(s);
       ids.set(key, id);
@@ -616,8 +630,12 @@ function reader(
     };
     const out: SurfaceDecl[] = [];
     if ('node' in start) out.push(read(start));
-    else label(start);
-    for (let s = queue.shift(); s; s = queue.shift()) out.push(...publicDecls(s).map(read));
+    else {
+      const id = label(start);
+      // Another package's declaration, passed on: which one it is, is all there is to compare.
+      if (queue.length === 0) out.push({ text: id, shown: id });
+    }
+    for (let s = queue.shift(); s; s = queue.shift()) out.push(...reached(s).map(read));
     return out;
   };
 }

@@ -1201,7 +1201,7 @@
   },
   {
     "id": "tool.api-check",
-    "statement": "The API check compares what each published entry point exports: every name is followed to the declaration it means, and on to the package's own declarations that one uses. Files, chunks, the names of private declarations, comments and anything marked `@internal` don't count.",
+    "statement": "The API check compares what each published entry point exports: every name is followed to the declaration it means, and on to the package's own declarations that one uses. Files, chunks, the names of private declarations, comments, and `@internal` exports and members don't count. A declaration marked `@internal` still counts where the type of a public export leads to it.",
     "status": "active",
     "repo": true,
     "code": ["scripts/ci/api-surface.ts", "scripts/docs/read-api.ts"],

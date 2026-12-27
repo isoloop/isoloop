@@ -1078,7 +1078,7 @@
   },
   {
     "id": "ver.codemod-rule",
-    "statement": "A breaking change to a stable API ships with a codemod that migrates it, in the same release, or it doesn't ship. A removal that ends a deprecation needs no new codemod when one from an earlier release already covers it and is still in the CLI (`ver.codemod-gate`). Stable means every export the API check compares, except `@internal` ones.",
+    "statement": "A breaking change to a stable API ships with a codemod that migrates it, in the same release, or it doesn't ship. A removal that ends a deprecation needs no new codemod when one from an earlier release already covers it and is still in the CLI (`ver.codemod-gate`). Stable means every export the API check compares (`tool.api-check`), except `@internal` ones.",
     "status": "active",
     "repo": true,
     "related": ["ver.codemod-gate", "ver.migrate-command", "ver.experimental-codemods"],
@@ -1102,6 +1102,13 @@
         "ref": "adr/0019#10-a-breaking-change-ships-with-a-codemod-amended-2026-11-24",
         "why": "A codemod from an earlier release that is still in the CLI counts for a removal that ends a deprecation; the wording read as if every release needed a new one.",
         "prev": "A breaking change to a stable API ships with a codemod that migrates it, in the same release, or it doesn't ship. Stable means every export the API check compares, except `@internal` ones."
+      },
+      {
+        "type": "clarified",
+        "date": "2026-12-27",
+        "ref": "adr/0019#10-a-breaking-change-ships-with-a-codemod-amended-2026-11-24",
+        "why": "The API check skipped some exports by mistake. It now also compares `createKernel`, the types behind the DOM subset (`WStyle`, `WCharacterData`) and `@isoloop/vite/client`, so they count as stable.",
+        "prev": "A breaking change to a stable API ships with a codemod that migrates it, in the same release, or it doesn't ship. A removal that ends a deprecation needs no new codemod when one from an earlier release already covers it and is still in the CLI (`ver.codemod-gate`). Stable means every export the API check compares, except `@internal` ones."
       }
     ]
   },

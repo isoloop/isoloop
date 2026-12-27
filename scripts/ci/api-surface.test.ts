@@ -163,6 +163,11 @@ const CASES: Record<string, Case> = {
     "import { Id } from '../../other/dist/extra.js';\nexport declare const id: Id;",
     ['id'],
   ),
+  "a re-export of another package's type switched to another": pair(
+    "export type { Id as T } from '../../other/dist/index.js';",
+    "export type { Name as T } from '../../other/dist/index.js';",
+    ['T'],
+  ),
   'an export that means another declaration': pair(
     'type A = 1;\ntype B = 2;\nexport { type A as T };',
     'type A = 1;\ntype B = 2;\nexport { type B as T };',
@@ -188,6 +193,16 @@ const CASES: Record<string, Case> = {
     '/** @internal */\nexport declare function f(a: 1): void;\nexport declare function f(a: 2): void;',
     '/** @internal */\nexport declare function f(a: 1): void;\nexport declare function f(a: 3): void;',
     ['f'],
+  ),
+  "a type behind a public export's @internal type changed": pair(
+    'type Style = { a: 1 };\n/** @internal */\ndeclare class El { style: Style }\nexport interface Dom { el: El }\nexport { El };',
+    'type Style = { a: 2 };\n/** @internal */\ndeclare class El { style: Style }\nexport interface Dom { el: El }\nexport { El };',
+    ['Dom'],
+  ),
+  'a type only @internal members name changed': pair(
+    'type Owner = { a: 1 };\nexport declare class El {\n  /** @internal */\n  owner: Owner;\n}\nexport {};',
+    'type Owner = { a: 2 };\nexport declare class El {\n  /** @internal */\n  owner: Owner;\n}\nexport {};',
+    [],
   ),
   'an export became @internal': pair(
     'export declare const a: 1;',
@@ -249,7 +264,7 @@ const compared = (name: string): ReturnType<typeof compareSurfaces> => {
 
 beforeAll(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'api-surface-')));
-  write('packages/other/dist/index.d.ts', 'export type Id = string;');
+  write('packages/other/dist/index.d.ts', 'export type Id = string;\nexport type Name = string;');
   write('packages/other/dist/extra.d.ts', 'export type Id = number;');
   const files = ['index', 'extra'].map((f) => ({
     entry: `other/${f}`,
