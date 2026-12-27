@@ -798,6 +798,8 @@ type Slot = {
   waking: boolean;
   /** Waits in the wake queue, or is about to be started from it. */
   queuedWake: boolean;
+  /** Starts once the last worker with its id is gone (`startAfter`). */
+  waiting: boolean;
   warnedHold: boolean;
   /** `dev`: already warned that this isolate renders into `document.head`. */
   warnedHead: boolean;
@@ -1612,6 +1614,22 @@ export function createKernel(config: KernelConfig): Kernel {
     slot.dropped++;
   };
 
+  /**
+   * Starts `slot` when `prev`'s worker is gone, once however often it's asked
+   * meanwhile: a second start would skip the backoff if the first one failed.
+   */
+  const startAfter = (slot: Slot, prev: Slot): void => {
+    if (slot.waiting) return;
+    slot.waiting = true;
+    void prev.closed.then(() => {
+      if (!slot.waiting || slots.get(slot.manifest.id) !== slot) return;
+      slot.waiting = false;
+      if (slot.sup.state === 'restarting') start(slot);
+      // Asleep: through the wake queue again, with its whole pool.
+      else feed(slot, { k: 'wake' });
+    });
+  };
+
   const start = (slot: Slot, o: { wake?: boolean } = {}): void => {
     const { manifest } = slot;
     // However it starts, it no longer waits to wake: a restart takes it out of the queue.
@@ -1623,14 +1641,10 @@ export function createKernel(config: KernelConfig): Kernel {
     // bus connection or pool member. Waits at most the stop grace (`stopGraceMs`).
     const prev = closing.get(manifest.id);
     if (prev) {
-      void prev.closed.then(() => {
-        if (slots.get(manifest.id) !== slot || slot.loaded) return;
-        if (slot.sup.state === 'restarting') start(slot);
-        // Asleep: through the wake queue again, with its whole pool.
-        else feed(slot, { k: 'wake' });
-      });
+      startAfter(slot, prev);
       return;
     }
+    slot.waiting = false;
     slot.fmt = undefined;
     slot.idle = undefined;
     if (manifest.surface) {
@@ -2078,6 +2092,7 @@ export function createKernel(config: KernelConfig): Kernel {
         hiddenSince: performance.now(),
         waking: false,
         queuedWake: false,
+        waiting: false,
         warnedHold: false,
         warnedHead: false,
         canvases: new WeakSet(),

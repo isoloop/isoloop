@@ -92,6 +92,30 @@ const hide = (el: HTMLElement, hidden: boolean): void => {
   el.style.display = hidden ? 'none' : '';
 };
 
+/** Makes every worker for `A` fail for 100 ms from the first try: returns when each was tried. */
+const failWorkers = (): number[] => {
+  const tries: number[] = [];
+  vi.stubGlobal(
+    'Worker',
+    class extends Worker {
+      constructor(src: string | URL, o?: WorkerOptions) {
+        if (o?.name === 'A') {
+          const at = performance.now();
+          tries.push(at);
+          if (at - (tries[0] ?? at) < 100) throw new Error('no worker');
+        }
+        super(src, o);
+      }
+    },
+  );
+  return tries;
+};
+const resume = (k: Kernel): void => void k.resume('A');
+const restart = (k: Kernel): void => void k.restart('A');
+const respawn = (k: Kernel): void => {
+  void k.stop('A');
+};
+
 describe('started again while its old worker shuts down for suspension', () => {
   it.each([
     ['kernel.resume()', (k: Kernel): void => void k.resume('A'), []],
@@ -182,6 +206,34 @@ describe('started again while its old worker shuts down for suspension', () => {
     await outlive('A');
     expect(of('A')).toEqual([...before, 'loading', 'running']);
     expect(kernel.debug.workers().live).toBe(1);
+  });
+
+  describe('when the browser fails to create the worker for a moment after the wait', () => {
+    it.each([
+      ['two wakes', [resume, resume]],
+      ['four wakes', [resume, resume, resume, resume]],
+      ['wakes and restarts', [resume, restart, resume, restart]],
+      ['four restarts after a stop and a spawn', [respawn, restart, restart, restart, restart]],
+    ] as const)('%s: each try waits for the backoff, and the isolate runs', async (_name, acts) => {
+      const { kernel, state, reach, spawn, asleep } = setup();
+      await asleep({ A: { stopMs: 500, ...held } });
+      const tries = failWorkers();
+      for (const act of acts) {
+        act(kernel);
+        if (act === respawn) spawn('A', { stopMs: 0, awakeUntil: -2 });
+        // Apart, so that a restart's own timer has asked for its start too.
+        // oxlint-disable-next-line no-await-in-loop -- one after the other
+        await sleep(20);
+      }
+      expect(tries).toEqual([]);
+      await until(() => state('A') === 'running' || state('A') === 'failed');
+      expect(state('A')).toBe('running');
+      for (const [i, at] of tries.entries()) {
+        if (i > 0) expect(at - (tries[i - 1] ?? 0)).toBeGreaterThan(40); // 50 ms, then longer
+      }
+      await reach('running', 'A');
+      expect(kernel.debug.workers().live).toBe(1);
+    });
   });
 
   it('stopped during the wait, then spawned again: only the new isolate starts', async () => {
