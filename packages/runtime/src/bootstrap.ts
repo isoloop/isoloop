@@ -51,6 +51,8 @@ type Member = {
   idleReport: (() => IdleReport) | null;
   /** Messages for it once it has started. */
   receive: ((msg: unknown) => void) | null;
+  /** The last `reattach` that came while it was loading, for when it has loaded (ADR 0007). */
+  reattach: Extract<HostToIsolate, { t: 'reattach' }> | null;
   /** The `inspect` port, kept if it arrives before the runtime is built (ADR 0020). */
   inspectPort: MessagePort | null;
   /** Set once the runtime is built: hands it the `inspect` port. */
@@ -149,6 +151,11 @@ function route(msg: HostToIsolate): void {
     const ms: unknown = msg.p.ms;
     if (typeof ms === 'number') busy.run(busy.of(m.name, m.life), blockFor, undefined, [ms]);
   } else if (m.receive) busy.run(busy.of(m.name, m.life), m.receive, undefined, [msg]);
+  else if (msg.t === 'reattach') {
+    // Still loading: only the newest bus's port counts, so the one it replaces is closed.
+    m.reattach?.p.busPort.close();
+    m.reattach = msg;
+  }
 }
 
 async function boot(m: Member, init: InitPayload): Promise<void> {
@@ -228,6 +235,9 @@ async function startIsolate(
   m.receive = (msg) => {
     runtime.receive(msg);
   };
+  // The bus restarted while it loaded: `start` finds its bus client on the new port.
+  if (m.reattach) busy.run(busy.of(m.name, m.life), m.receive, undefined, [m.reattach]);
+  m.reattach = null;
   m.shutdownHook = (reason) => runtime.shutdown(reason);
   m.idleReport = () => ({ ...runtime.idle(), busyMs: busy.take(m.name) });
   m.post({
@@ -274,6 +284,7 @@ function onMessage(e: MessageEvent<unknown>): void {
     shutdownHook: null,
     idleReport: null,
     receive: null,
+    reattach: null,
     inspectPort: null,
     onInspect: null,
   };
