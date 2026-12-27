@@ -115,6 +115,22 @@ describe('what an isolate leaves behind while it was awake', () => {
   });
 
   it.each(['subscribe', 'watch'] as const)(
+    "doesn't keep a pool awake with the state its members publish while they shut down (%s)",
+    async (keep) => {
+      const { states, spawn, starts, state } = setup();
+      spawn('A', { keep, pool: 'p' });
+      spawn('B', { keep, pool: 'p' });
+      await until(() => ['A', 'B'].every((id) => states[id]?.includes('suspended')));
+      await sleep(WATCHED_MS);
+      expect([state('A'), state('B')]).toEqual(['suspended', 'suspended']);
+      // Rarely, a member's record reaches the log after another member's
+      // connection ended, and wakes the pool once, as any record does then.
+      expect(starts('A')).toBeLessThanOrEqual(2);
+      expect(starts('B')).toBeLessThanOrEqual(2);
+    },
+  );
+
+  it.each(['subscribe', 'watch'] as const)(
     "doesn't wake it for the state it publishes while it shuts down (%s)",
     async (keep) => {
       const { states, spawn } = setup();

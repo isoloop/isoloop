@@ -2,7 +2,7 @@
 // when its connection ended (ADR 0001, #812): `detach` with `wake`.
 import type { Grants } from '@isoloop/protocol';
 import { describe, expect, it } from 'vitest';
-import { connect, flush, type FakeIsolate } from '../../test/memory-port';
+import { connect, fakeIsolate, flush, type FakeIsolate } from '../../test/memory-port';
 import { contracts, topic, unchecked } from '../contracts/topic';
 import { TsEngine } from '../engine/ts-engine';
 import { Broker, type BrokerOptions } from './broker';
@@ -27,8 +27,13 @@ function setup(opts: Partial<BrokerOptions> = {}) {
     await broker.publish({ kind: 'host' }, T, key, value);
     await flush();
   };
-  const subscriber = async (id: string, p: { from?: string; group?: string } = {}) => {
-    const iso = connect(broker, id, all);
+  const subscriber = async (
+    id: string,
+    p: { from?: string; group?: string } = {},
+    pool?: string,
+  ) => {
+    const iso = fakeIsolate(id);
+    broker.attach(id, all, iso.port, pool === undefined ? {} : { pool, token: id });
     await iso.call('subscribe', { topic: T, from: 'committed', ...p });
     return iso;
   };
@@ -109,6 +114,19 @@ describe('a subscription with a record left when its isolate is suspended', () =
     await pub('a');
     suspend('H');
     expect(woken).toEqual(WOKEN);
+  });
+
+  it.each([
+    ['its own pool', 'p', []],
+    ['another pool', 'q', WOKEN],
+  ])('a record from a member of %s', async (_, pool, expected) => {
+    const { woken, subscriber, suspend } = setup();
+    const h = await subscriber('H', {}, 'p');
+    const other = await subscriber('M', {}, pool);
+    await other.call('publish', { topic: T, value: 'state' });
+    expect(h.values(T)).toEqual(['state']);
+    suspend('H');
+    expect(woken).toEqual(expected);
   });
 
   it("somebody else's record committed, its own after it not: sleeps", async () => {

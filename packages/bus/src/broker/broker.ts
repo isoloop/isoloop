@@ -333,9 +333,10 @@ export class Broker {
    * With `suspended`, the isolate is suspending (ADR 0001), visual or headless:
    * the snapshot maps of the topics it watched outlive the grace until it
    * attaches again or is detached without it (ADR 0023, point 45).
-   * With `wake`, a record on its topics wakes it from now on. One that somebody
-   * else appended while it was connected, and that it hasn't finished, wakes it
-   * at once: it may have come while the isolate was shutting down.
+   * With `wake`, a record on its topics wakes it from now on. One that came
+   * from outside it and its pool while it was connected, and that it hasn't
+   * finished, wakes it at once: it may have come while the isolate was shutting
+   * down.
    */
   detach(
     isolateId: string,

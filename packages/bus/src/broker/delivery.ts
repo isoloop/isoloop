@@ -249,7 +249,7 @@ export class Delivery {
   }
 
   /**
-   * Whether a record that somebody else appended during `sub` is unfinished:
+   * Whether a record from outside (`Subscription.other`) is unfinished:
    * delivered and not committed, or held back by credit or pacing. In a
    * group, only for its last member: the others take what a member leaves.
    */
@@ -350,10 +350,11 @@ export class Delivery {
 
   /** `producer`'s record landed on the topic at `offset`: its subscriptions deliver. */
   fanOut(name: string, producer: string, offset: number): void {
+    const pool = this.#conns.get(producer)?.pool;
     for (const conn of this.#conns.values()) {
       const sub = conn.subs.get(name);
       if (!sub) continue;
-      if (producer !== conn.isolateId) sub.other = offset;
+      if (producer !== conn.isolateId && (!pool || pool !== conn.pool)) sub.other = offset;
       if (sub.group) this.#scheduleGroup(sub.group);
       else this.#schedule(sub);
     }
