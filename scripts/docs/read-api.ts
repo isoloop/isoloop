@@ -1,8 +1,8 @@
 // What the published `.d.ts` exports, for the docs scripts (M4c, decision 32).
-// This file is the only one that imports tsrs: `readApi` is our own seam over
-// tsrs's copy of TypeScript's API (`tsrs/sync`, `tsrs/ast`), so moving to
-// TypeScript 7.1's `typescript/sync` changes the imports here and nothing
-// else. Its conformance suite is read-api.test.ts.
+// This file is the only one that imports TypeScript's API (`typescript/sync`,
+// `typescript/ast`): `readApi` is our own seam over it, so a change of reader
+// changes this file and nothing else. Its conformance suite is
+// read-api.test.ts.
 import {
   isClassDeclaration,
   isExpressionWithTypeArguments,
@@ -17,7 +17,7 @@ import {
   isTypeReferenceNode,
   isVariableDeclarationList,
   type Node,
-} from 'tsrs/ast';
+} from 'typescript/ast';
 import { readFileSync } from 'node:fs';
 import {
   API,
@@ -28,7 +28,7 @@ import {
   type Checker,
   type Program,
   type Symbol,
-} from 'tsrs/sync';
+} from 'typescript/sync';
 
 /** One entry point to read: its import specifier and its `.d.ts`. */
 export type EntryFile = { entry: string; file: string };

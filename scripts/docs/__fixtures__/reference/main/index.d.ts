@@ -22,6 +22,7 @@ export declare const MAX: number;
 export declare class Widget {
   /** Its name. */
   readonly name: string;
+  // oxlint-disable-next-line no-unused-private-class-members -- the reader's tests need a private field, and a `.d.ts` has no code to use it
   private secret;
   /** Pauses it. */
   pause(): void;

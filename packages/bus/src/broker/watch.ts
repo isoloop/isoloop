@@ -465,7 +465,10 @@ export class WatchBook {
         const entry = b.base[b.i];
         if (!entry) continue;
         const [k, offset] = entry;
-        if (!engine.readable(w.topic, offset)) return this.#pageIn(w, offset);
+        if (!engine.readable(w.topic, offset)) {
+          this.#pageIn(w, offset);
+          return;
+        }
         const rec = engine.read(w.topic, offset, 1)[0];
         tw.reads++;
         // Gone since the map was read, by retention or compaction: a newer
@@ -477,7 +480,10 @@ export class WatchBook {
     // The log from where the last view read to the tail, newest per key (point 15).
     const head = engine.head(w.topic);
     while (b.at < head) {
-      if (!engine.readable(w.topic, b.at)) return this.#pageIn(w, b.at);
+      if (!engine.readable(w.topic, b.at)) {
+        this.#pageIn(w, b.at);
+        return;
+      }
       const records = engine.read(w.topic, b.at, SCAN_BATCH);
       const last = records.at(-1);
       if (!last) {

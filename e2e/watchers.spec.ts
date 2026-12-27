@@ -58,11 +58,12 @@ test('a watcher holds what a replay from earliest ends with, across a bus restar
         { from: 'earliest' },
       );
       const state = () => kernel.isolates().find((s) => s.id === 'W')?.state;
-      kernel.on('isolate:state', ({ id, state: st }) => void (id === 'W' && trail.push(st)));
-      kernel.on(
-        'isolate:crash',
-        ({ id, reason, message }) => void (id === 'W' && trail.push(`crash ${reason}: ${message}`)),
-      );
+      kernel.on('isolate:state', ({ id, state: st }) => {
+        if (id === 'W') trail.push(st);
+      });
+      kernel.on('isolate:crash', ({ id, reason, message }) => {
+        if (id === 'W') trail.push(`crash ${reason}: ${message}`);
+      });
       kernel.spawn({
         id: 'W',
         src,
