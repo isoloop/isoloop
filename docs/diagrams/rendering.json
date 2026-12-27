@@ -121,8 +121,8 @@
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1560,
-          "end_line": 1563,
+          "line": 1569,
+          "end_line": 1572,
           "label": "a patch joins its surface's queue",
           "anchor": "case 'patch':"
         }
@@ -221,16 +221,16 @@
       "sources": [
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1351,
-          "end_line": 1398,
+          "line": 1360,
+          "end_line": 1407,
           "label": "measure, focus, scrollIntoView",
           "anchor": "* Host calls (design §4.7). DOM calls run after every patch the isolate",
           "anchor_offset": 1
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1429,
-          "end_line": 1453,
+          "line": 1438,
+          "end_line": 1462,
           "label": "requestCanvas",
           "anchor": "case 'requestCanvas': {"
         }
@@ -310,8 +310,8 @@
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1814,
-          "end_line": 1823,
+          "line": 1823,
+          "end_line": 1832,
           "label": "links go through the router",
           "anchor": "/** A render bridge for one isolate: links go through the router when routing is on. */"
         }
