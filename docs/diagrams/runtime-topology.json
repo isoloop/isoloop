@@ -51,8 +51,8 @@
       "sources": [
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 947,
-          "end_line": 953,
+          "line": 950,
+          "end_line": 956,
           "label": "unsupported_browser",
           "anchor": "export function createKernel(config: KernelConfig): Kernel {"
         },
@@ -82,8 +82,8 @@
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1331,
-          "end_line": 1352,
+          "line": 1334,
+          "end_line": 1355,
           "label": "pool fate",
           "anchor": "* A pool's members share fate (M2c, ADR 0001). When one crashes for a",
           "anchor_offset": 1
@@ -177,8 +177,8 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 313,
-          "end_line": 319,
+          "line": 320,
+          "end_line": 326,
           "label": "imports the isolate module",
           "anchor": "mod = await import(/* @vite-ignore */ init.src);"
         }
@@ -243,8 +243,8 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 395,
-          "end_line": 419,
+          "line": 405,
+          "end_line": 429,
           "label": "pool init, built-ins frozen first",
           "anchor": "const name = msg.isolate;"
         },
