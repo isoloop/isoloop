@@ -107,7 +107,7 @@ async function setup(supervisor: { maxRestarts?: number } = {}) {
 
 type Setup = Awaited<ReturnType<typeof setup>>;
 
-/** An instance of X that read and committed 1, 2, 3 and `a`, then stopped. */
+/** An instance of X that read and committed 1, 2, 3 and `a`, then stopped; 4 and `b` come after it. */
 const earlier = async (s: Setup): Promise<void> => {
   await (
     await s.load('X', { from: 'earliest' })
@@ -120,19 +120,18 @@ const earlier = async (s: Setup): Promise<void> => {
   await vi.waitFor(() => {
     expect(s.latest.get('X')).toMatchObject({ saved: [1, 2, 3], kept: ['a'], resets: [] });
   }, LONG);
-  // A stop sends the commits still pending; the bus writes them within
-  // milliseconds, and nothing says when.
+  // A stop sends the commits still pending before it resolves. The bus writes
+  // to disk in order, so once these publishes resolve, the commits are there too.
   await s.kernel.stop('X');
-  await new Promise((r) => setTimeout(r, 300));
+  await s.kernel.publish(saved, 4);
+  await s.kernel.publish(kept, 'b', { key: 'other' });
 };
 /** Starts X, with a bus restart while it loads or without; what it then gets. */
 const next = async (s: Setup, restart: boolean): Promise<unknown> => {
   const go = await s.load('X', { from: 'earliest' });
   if (restart) await s.restartBus();
   await go();
-  // Last on each topic, so all X was due before it has arrived.
-  await s.kernel.publish(saved, 4);
-  await s.kernel.publish(kept, 'b', { key: 'other' });
+  // 4 and `b` are last on their topics, so all X was due before them has arrived.
   await vi.waitFor(() => {
     expect(s.latest.get('X')).toMatchObject({
       saved: expect.arrayContaining([4]) as unknown,
