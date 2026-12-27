@@ -56,7 +56,9 @@ export function nodeIo(skills: string): Io {
         throw e;
       }
     },
-    mkdir: async (path) => void (await mkdir(path, { recursive: true })),
+    mkdir: async (path) => {
+      await mkdir(path, { recursive: true });
+    },
     writeFile: (path, text) => writeFile(path, text, 'utf8'),
     list: async (path) => {
       try {
