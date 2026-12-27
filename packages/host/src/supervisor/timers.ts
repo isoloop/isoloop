@@ -1,4 +1,4 @@
-/*
+/* Pure: listed in packages/host/tsconfig.pure.json.
  * The two clocks of a restart policy (design §4.1, §4.3): a sliding window
  * that counts recent restarts, and exponential backoff between them. Pure, so
  * tests drive them with plain numbers.

@@ -103,6 +103,7 @@ Other editors need three things:
   - **Everything else** lives in one level of folders named for a concept from the system design, never by kind (`utils`, `types`).
   - **`index.ts`** is only ever an entry.
   - **Tests** sit next to the code they test. `src/__fixtures__/` holds the files they load by URL, and `test/` the helpers they import.
+  - **Pure modules in `packages/host`** make decisions and leave workers, ports, timers, clocks and the DOM to the code that calls them. Each is listed in `packages/host/tsconfig.pure.json`, says so in a comment (`Pure: listed in packages/host/tsconfig.pure.json`), and takes values only from listed files; types may come from anywhere, with `import type`. A test that needs only these modules can be a `*.node.test.ts`, which runs in Node (the Vitest project `host-node`) and not in a browser. `pnpm typecheck` checks the listed files without the browser's types (`scripts/pure/`, which also has the compiler options for it).
   - **Checks:** `pnpm test` checks the layout (`scripts/layout/`). oxlint fails import cycles and file names that aren't kebab-case.
 - **Size and complexity limits** ([ADR 0032](docs/adr/0032-size-and-complexity-limits.md)), without blank and comment-only lines: 500 lines a file (800 for tests, benches and fixtures), 200 a function (none in tests), complexity 20, nesting depth 4. No comment may turn these four rules off, and a disable comment names its rules.
   - **When you reach one,** split the file along a seam: a part with its own state or its own job.
