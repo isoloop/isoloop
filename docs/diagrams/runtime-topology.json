@@ -51,8 +51,8 @@
       "sources": [
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 941,
-          "end_line": 947,
+          "line": 952,
+          "end_line": 958,
           "label": "unsupported_browser",
           "anchor": "export function createKernel(config: KernelConfig): Kernel {"
         },
@@ -82,8 +82,8 @@
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1318,
-          "end_line": 1339,
+          "line": 1337,
+          "end_line": 1358,
           "label": "pool fate",
           "anchor": "* A pool's members share fate (M2c, ADR 0001). When one crashes for a",
           "anchor_offset": 1
@@ -143,8 +143,8 @@
         },
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 601,
-          "end_line": 615,
+          "line": 622,
+          "end_line": 636,
           "label": "attach: a port per isolate",
           "anchor": "const connect: BusController['connect'] = (isolateId, grants, opts = {}) => {"
         }
@@ -160,8 +160,8 @@
       "sources": [
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 1073,
-          "end_line": 1075,
+          "line": 1090,
+          "end_line": 1092,
           "label": "kernel.subscribe's own port",
           "anchor": "subscribe(sub) {"
         }
@@ -177,8 +177,8 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 313,
-          "end_line": 319,
+          "line": 320,
+          "end_line": 326,
           "label": "imports the isolate module",
           "anchor": "mod = await import(/* @vite-ignore */ init.src);"
         }
@@ -243,8 +243,8 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 395,
-          "end_line": 419,
+          "line": 405,
+          "end_line": 429,
           "label": "pool init, built-ins frozen first",
           "anchor": "const name = msg.isolate;"
         },

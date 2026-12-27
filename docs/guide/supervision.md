@@ -132,7 +132,7 @@ off();
 declare function showToast(text: string): void;
 ```
 
-`kernel.on(event, fn)` returns the function that stops listening. The events about isolates, which every `KernelEvent` of the form `isolate:*` names:
+`kernel.on(event, fn)` returns the function that stops listening. A listener that throws is logged with `console.error`: the other listeners still run, and the kernel carries on. The page's `error` event doesn't fire for it, so an error monitor that relies on that event doesn't see it. The events about isolates, which every `KernelEvent` of the form `isolate:*` names:
 
 | Event | Payload | When |
 | --- | --- | --- |
@@ -189,6 +189,8 @@ A restarted isolate is a new worker with no memory of the old one, so it rebuild
 
 Persistent topics replay the same way after a page reload. A pool restart does this for every member, each from its own offsets ([pools guide](pools.md#what-members-share)).
 
+One exception, which applies after a page reload too: if the bus restarts while the isolate is loading, or later but before it subscribes, its subscription to a persistent topic reads on after its last commit, if it has one, whatever its `from` ([bus limits](bus.md#limits)).
+
 ## The bus worker
 
 The bus worker is supervised like an isolate, with the same `supervisor` and `heartbeat` settings. When it crashes:
@@ -203,6 +205,8 @@ If the bus crashes twice while loading, it starts in safe mode and sets aside th
 ## Suspension and resume
 
 An isolate can opt in to being shut down while idle, with `suspend: 'when-idle'` (60 s) or `{ whenIdle: { afterMs } }` in its manifest. It becomes `suspended`, and wakes into `loading` when a visual isolate's surface is visible again, when a headless isolate's topic gets a record, or when you call `kernel.resume(id)`. A restart wakes every suspended headless isolate, as the new bus has lost what they were waiting for. At most `suspend.maxConcurrentWakes` (4) isolates start at once.
+
+An isolate that is woken or restarted while its `onShutdown` handlers still run for the suspension waits for its old worker to finish, up to the 1 s stop grace. Until then it stays `suspended`, or `restarting` after a restart, and then goes to `loading`.
 
 An isolate is **idle** when all of these hold: its surface isn't visible (off-screen, `display: none` or in a hidden tab; a headless isolate never is), nothing has been delivered to it for `afterMs`, it holds no `ctx.keepAwake()`, and no host call or unacknowledged publish of its own is in flight. A `keepAwake()` hold has no time limit; with `KernelConfig.dev` set, the kernel warns once one has been held for 10 minutes.
 

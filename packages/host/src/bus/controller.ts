@@ -36,6 +36,7 @@ import {
   isBusToHost,
   isBusToIsolate,
   isBusToTap,
+  notEncodable,
 } from '@isoloop/protocol';
 import type { createWatchConnection, WatchConnection } from '@isoloop/protocol/watches';
 import {
@@ -90,7 +91,7 @@ export type BusControllerOptions = {
   events: BusControllerEvents;
   /** Every message from the bus worker, before it is handled (the kernel's I7 count). */
   onControlMessage?: (msg: unknown) => void;
-  /** Host publishes buffered while no bus worker runs. Default 1,000. */
+  /** Host publishes and requests, together, buffered while no bus worker runs. Default 1,000. */
   inboxLimit?: number;
   /** `KernelConfig.bus.commitIntervalMs` for the host's own subscriptions (ADR 0016). Default 100. */
   commitIntervalMs?: number;
@@ -375,12 +376,32 @@ export function createBusController(o: BusControllerOptions): BusController {
   /** The watch code's `import()` while it's in flight; cleared when it fails, so the next watch retries. */
   let watchLoad: Promise<void> | undefined;
 
+  /**
+   * Sends to the bus worker, or queues while none runs. A call whose value
+   * can't be copied (a function, a getter that throws...) rejects here and is
+   * forgotten, so that it stops neither the messages behind it nor a restart.
+   */
   const send = (msg: HostToBus, transfer: Transferable[] = []): void => {
-    if (worker) worker.postMessage(msg, transfer);
-    else queue.push({ msg, transfer });
+    if (!worker) {
+      queue.push({ msg, transfer });
+      return;
+    }
+    try {
+      worker.postMessage(msg, transfer);
+    } catch (err) {
+      if (msg.id === undefined) throw err;
+      // No entry: a getter ended the bus, which queued the call again after it rejected.
+      const call = results.get(msg.id);
+      results.delete(msg.id);
+      call?.resolve(notEncodable(err));
+    }
   };
 
   const down = (): boolean => fatal || sup.state === 'failed';
+
+  /** No bus runs, and as many publishes and requests as may wait for one do. */
+  const full = (): boolean =>
+    !worker && queue.filter((q) => q.msg.t === 'publish' || q.msg.t === 'request').length >= limit;
 
   const kill = (): void => {
     if (!worker) return;
@@ -538,7 +559,7 @@ export function createBusController(o: BusControllerOptions): BusController {
     for (const [id, r] of responders) if (!r.stopped && r.gen < mine) bindRespond(id, r.gen >= 0);
     // A host request for one of them waits for its subscribe (decision 10).
     for (const q of queue.splice(0))
-      if (!holdForResponder(q.msg, responders)) w.postMessage(q.msg, q.transfer);
+      if (!holdForResponder(q.msg, responders)) send(q.msg, q.transfer);
     for (const p of results.values()) p.sentTo ??= mine;
     feed({ k: 'spawned', at: performance.now() });
     if (mine > 0) {
@@ -986,8 +1007,7 @@ export function createBusController(o: BusControllerOptions): BusController {
 
     publish(topic, key, value) {
       if (down()) return Promise.resolve(unavailable('The bus is down'));
-      if (!worker && queue.filter((q) => q.msg.t === 'publish').length >= limit)
-        return Promise.resolve(unavailable(tooManyCalls(limit)));
+      if (full()) return Promise.resolve(unavailable(tooManyCalls(limit)));
       const id = `h${++nextId}`;
       return new Promise((resolve) => {
         const p = key === undefined ? { topic, value } : { topic, key, value };
@@ -999,10 +1019,7 @@ export function createBusController(o: BusControllerOptions): BusController {
 
     request(topic, key, value, { timeoutMs, via }) {
       if (down()) return { result: Promise.resolve(unavailable('The bus is down')), cancel() {} };
-      if (
-        !worker &&
-        queue.filter((q) => q.msg.t === 'publish' || q.msg.t === 'request').length >= limit
-      )
+      if (full())
         return {
           result: Promise.resolve(unavailable(tooManyCalls(limit))),
           cancel() {},

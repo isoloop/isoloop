@@ -37,15 +37,15 @@
       "sources": [
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 967,
-          "end_line": 986,
+          "line": 978,
+          "end_line": 997,
           "label": "sources checked; a scheme src's source",
           "anchor": "if (config.sources !== undefined) {"
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 886,
-          "end_line": 891,
+          "line": 897,
+          "end_line": 902,
           "label": "unknown scheme: invalid_manifest",
           "anchor": "const kind = srcKind(m.src, sources);"
         },
@@ -66,22 +66,22 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 213,
-          "end_line": 225,
+          "line": 220,
+          "end_line": 232,
           "label": "each loader module imported once",
           "anchor": "const loaders = new Map<string, Promise<unknown>>();"
         },
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 228,
-          "end_line": 245,
+          "line": 235,
+          "end_line": 252,
           "label": "load(rest, data) from its default export",
           "anchor": "async function loadThrough(source: InitSource): Promise<unknown> {"
         },
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 302,
-          "end_line": 310,
+          "line": 309,
+          "end_line": 317,
           "label": "a loader that throws fails the load",
           "anchor": "if (init.source) {"
         }

@@ -156,7 +156,7 @@ export function createCompositor(opts: CompositorOptions = {}): Compositor {
     styles = [],
     frameBudgetMs = DEFAULT_FRAME_BUDGET_MS,
     now = () => performance.now(),
-    requestFrame = (fn) => {
+    requestFrame = (fn: FrameRequestCallback) => {
       requestAnimationFrame(fn);
     },
   } = opts;
@@ -203,7 +203,8 @@ export function createCompositor(opts: CompositorOptions = {}): Compositor {
         if (!next) continue;
         if (appliedAny && now() - frameStart >= frameBudgetMs) {
           schedule();
-          return finish(spent);
+          finish(spent);
+          return;
         }
         s.queue.shift();
         const t0 = now();

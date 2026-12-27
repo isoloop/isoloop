@@ -526,8 +526,9 @@ export interface Kernel {
    * @param opts The record's `key`. Default: none.
    * @returns Resolves once the bus has appended the record.
    * @throws Rejects with a `BusError`: `forbidden` for `isoloop.*` topics,
-   *   `bus_unavailable` without contracts, or the broker's code (`invalid`,
-   *   `quota_exceeded`, …).
+   *   `bus_unavailable` without contracts, `not_encodable` for a value that
+   *   can't be copied to the bus worker (a function, a DOM node), or the
+   *   broker's code (`invalid`, `quota_exceeded`, …).
    */
   publish<In>(
     topic: TopicRef<In, any, any, any>,
@@ -569,6 +570,8 @@ export interface Kernel {
    * - `dropped` at once when the topic's retention removed the request
    *   before the bus delivered it to any subscriber (a burst of more calls
    *   than the topic keeps);
+   * - `not_encodable` when the value can't be copied to the bus worker (a
+   *   function, a DOM node);
    * - `forbidden` for `isoloop.*` topics, `unknown_topic`, `not_requestable`,
    *   `invalid`, `reply_invalid` and `bus_unavailable`, as `bus.request` does.
    * @example
@@ -709,7 +712,9 @@ export interface Kernel {
   /**
    * Listens to one of the kernel's events.
    * @param event The event's name, a key of `KernelEvents`.
-   * @param fn Called with each event's data.
+   * @param fn Called with each event's data. If it throws, the error is logged
+   *   with `console.error`: the other listeners still run, and the kernel
+   *   carries on.
    * @returns The function that stops listening.
    */
   on<E extends KernelEvent>(event: E, fn: (e: KernelEvents[E]) => void): () => void;
@@ -744,10 +749,13 @@ export interface Kernel {
    * Called from a {@link Kernel.subscribe} callback, or from a
    * {@link Kernel.respond} handler before its first `await`, it hands out none
    * of the records after it in the same delivery. The bus runs until the
-   * isolates have stopped: records that arrive meanwhile, such as what their
-   * `onShutdown` handlers publish or request, still reach `subscribe` callbacks
-   * and `respond` handlers, the one that called `destroy()` included. Once it
-   * has resolved, no topic counts as answered by the host for `no_responder`.
+   * isolates have stopped, those already stopping included. Records that reach
+   * the page in that time, requests included, are still handed to `subscribe`
+   * callbacks and `respond` handlers, the one that called `destroy()` included.
+   * A record published shortly before the last isolate stops, such as the last
+   * one an `onShutdown` handler publishes, can be lost, even when the isolate
+   * awaits the publish. Once `destroy()` has resolved, no topic counts as
+   * answered by the host for `no_responder`.
    * @returns Resolves once every isolate's worker is gone.
    */
   destroy(): Promise<void>;
@@ -788,7 +796,10 @@ type Slot = {
   hiddenSince: number;
   /** Started by the wake queue and not yet out of `loading`. */
   waking: boolean;
+  /** Waits in the wake queue, or is about to be started from it. */
   queuedWake: boolean;
+  /** Starts once the last worker with its id is gone (`startAfter`). */
+  waiting: boolean;
   warnedHold: boolean;
   /** `dev`: already warned that this isolate renders into `document.head`. */
   warnedHead: boolean;
@@ -1023,9 +1034,9 @@ export function createKernel(config: KernelConfig): Kernel {
   const hostLag = createHostLag(TICK_MS, performance.now());
   const slots = new Map<string, Slot>();
   /**
-   * Stopped isolates whose worker is still shutting down, by id. A new
-   * isolate with the same id starts once its predecessor is gone: the bus
-   * connection, the pool member and the surface all go by the id.
+   * Isolates whose worker is still shutting down, by id: stopped ones, and
+   * suspended ones. The next worker for the id starts once this one is gone:
+   * the bus connection, the pool member and the surface all go by the id.
    */
   const closing = new Map<string, Slot>();
   const listeners: { [E in KernelEvent]: Set<(e: KernelEvents[E]) => void> } = {
@@ -1130,7 +1141,14 @@ export function createKernel(config: KernelConfig): Kernel {
 
   const emit = <E extends KernelEvent>(event: E, data: KernelEvents[E]): void => {
     inspectFeed.event(event, data);
-    for (const fn of listeners[event]) fn(data);
+    for (const fn of listeners[event]) {
+      try {
+        fn(data);
+      } catch (err) {
+        // A listener's bug mustn't stop the other listeners or the kernel.
+        console.error(`[isoloop] kernel.on('${event}') listener threw`, err);
+      }
+    }
   };
 
   if (unmatched.length > 0) {
@@ -1195,6 +1213,7 @@ export function createKernel(config: KernelConfig): Kernel {
 
   const shutdown = (slot: Slot, graceMs: number, reason: 'stop' | 'suspend' = 'stop'): void => {
     if (!slot.loaded) return;
+    closing.set(slot.manifest.id, slot);
     post(slot, { v: 1, t: 'shutdown', p: { reason, graceMs } });
     slot.graceTimer = setTimeout(() => {
       terminate(slot);
@@ -1342,8 +1361,11 @@ export function createKernel(config: KernelConfig): Kernel {
         ? `pool "${loaded.pool}" restarted: "${slot.manifest.id}" took the worker down (${message})`
         : message;
       for (const other of slots.values())
-        if (other !== slot && other.loaded?.worker === loaded.worker)
+        if (other !== slot && other.loaded?.worker === loaded.worker) {
           feed(other, { k: 'poolCrash', at, reason, message: why });
+          // One still shutting down for suspension didn't crash, but its worker is gone.
+          terminate(other);
+        }
       return;
     }
   };
@@ -1584,26 +1606,45 @@ export function createKernel(config: KernelConfig): Kernel {
           else hostCall(slot, msg.id, msg.p.method, msg.p.args);
           return;
         case 'bye':
-          if (slot.sup.state === 'stopped' || slot.sup.state === 'suspended') terminate(slot);
+          // Only a worker asked to shut down, whatever its isolate does by now.
+          if (closing.get(id) === slot) terminate(slot);
           return;
       }
     }
     slot.dropped++;
   };
 
+  /**
+   * Starts `slot` when `prev`'s worker is gone, once however often it's asked
+   * meanwhile: a second start would skip the backoff if the first one failed.
+   */
+  const startAfter = (slot: Slot, prev: Slot): void => {
+    if (slot.waiting) return;
+    slot.waiting = true;
+    void prev.closed.then(() => {
+      if (!slot.waiting || slots.get(slot.manifest.id) !== slot) return;
+      slot.waiting = false;
+      if (slot.sup.state === 'restarting') start(slot);
+      // Asleep: through the wake queue again, with its whole pool.
+      else feed(slot, { k: 'wake' });
+    });
+  };
+
   const start = (slot: Slot, o: { wake?: boolean } = {}): void => {
     const { manifest } = slot;
-    // Spawned again before the stopped isolate with this id said `bye`: start
-    // after it, so its late `bye` can't end this one's bus connection or pool
-    // member. Waits at most the stop grace (`stopGraceMs`).
+    // However it starts, it no longer waits to wake: a restart takes it out of the queue.
+    slot.queuedWake = false;
+    const queued = wakeQueue.indexOf(slot);
+    if (queued >= 0) wakeQueue.splice(queued, 1);
+    // The last worker with this id, stopped or suspended, hasn't said `bye`:
+    // start after it, so that its end can't be this one's, nor end this one's
+    // bus connection or pool member. Waits at most the stop grace (`stopGraceMs`).
     const prev = closing.get(manifest.id);
     if (prev) {
-      void prev.closed.then(() => {
-        if (slots.get(manifest.id) === slot && slot.sup.state === 'restarting' && !slot.loaded)
-          start(slot, o);
-      });
+      startAfter(slot, prev);
       return;
     }
+    slot.waiting = false;
     slot.fmt = undefined;
     slot.idle = undefined;
     if (manifest.surface) {
@@ -1904,7 +1945,6 @@ export function createKernel(config: KernelConfig): Kernel {
         wakeQueue.push(slot);
         continue;
       }
-      slot.queuedWake = false;
       slot.waking = true;
       running++;
       start(slot, { wake: true });
@@ -2052,6 +2092,7 @@ export function createKernel(config: KernelConfig): Kernel {
         hiddenSince: performance.now(),
         waking: false,
         queuedWake: false,
+        waiting: false,
         warnedHold: false,
         warnedHead: false,
         canvases: new WeakSet(),
@@ -2091,7 +2132,6 @@ export function createKernel(config: KernelConfig): Kernel {
       if (slot.sup.state !== 'stopped') terminate(slot);
       compositor.detach(id);
       slots.delete(id);
-      if (slot.loaded) closing.set(id, slot);
       return slot.loaded ? slot.closed : Promise.resolve();
     },
 
@@ -2307,7 +2347,11 @@ export function createKernel(config: KernelConfig): Kernel {
       document.removeEventListener('resume', resumed);
       document.removeEventListener('freeze', flush);
       window.removeEventListener('pagehide', flush);
-      await Promise.all([...slots.keys()].map((id) => kernel.stop(id)));
+      await Promise.all([
+        ...[...slots.keys()].map((id) => kernel.stop(id)),
+        // Those an earlier `stop` or `destroy` is still shutting down have left `slots`.
+        ...[...closing.values()].map((slot) => slot.closed),
+      ]);
       router?.destroy();
       controller?.destroy();
       hostResponders.clear();

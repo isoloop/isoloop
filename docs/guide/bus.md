@@ -57,7 +57,7 @@ kernel.spawn({
 });
 ```
 
-In an isolate, `ctx.bus` publishes and subscribes. `publish` resolves once the bus has appended the record, and rejects with a `BusError` whose `code` says why (`forbidden`, `invalid`, `too_large`, `unknown_topic`, `bus_unavailable`, and the others in this page). For `invalid`, `issues` lists the schema's messages and paths.
+In an isolate, `ctx.bus` publishes and subscribes. `publish` resolves once the bus has appended the record, and rejects with a `BusError` whose `code` says why (`forbidden`, `invalid`, `too_large`, `unknown_topic`, `bus_unavailable`, and the others in this page). For `invalid`, `issues` lists the schema's messages and paths. A value that can't be copied to the bus worker, such as a function or a DOM node, rejects with `not_encodable`, as it does in `ctx.bus.request` and `ctx.bus.reply`. Only that call fails: other publishes made in the same task still go out.
 
 ```ts
 import { defineIsolate } from '@isoloop/runtime';
@@ -92,6 +92,8 @@ export default defineIsolate({
 - **`earliest`:** the oldest record the topic still retains.
 - **`committed`:** the record after the last one this isolate settled on the topic. With no commit yet, it starts at `earliest`.
 
+After a bus restart there is one exception; see [Limits](#limits).
+
 An isolate's place is kept under its id, so it survives the isolate's restarts. Each isolate has one subscription per topic: subscribing again replaces the first. With the kernel's `dev: true`, the bus warns in the console when that happens. In the React and Preact adapters, every `useTopic` on a topic shares one subscription, so several components can read it. To show only the current value per key, a [watcher](watchers.md) reads a topic without its stream.
 
 ### Handlers and commits
@@ -124,13 +126,13 @@ import type { KernelConfig } from '@isoloop/host';
 const bus: KernelConfig['bus'] = { delivery: { windowMs: 0 } };
 ```
 
-From the host, `kernel.subscribe(topic, fn, { from })` reads a topic on the main thread and `kernel.publish(topic, value, { key? })` writes to it. They take no consumer group and no commit options. A callback that unsubscribes, calls `kernel.destroy()` or crashes the bus gets none of the records after it in the same delivery. `kernel.destroy()` keeps the bus running until the isolates have stopped, so records delivered in that time still reach the callback. Every call that sends takes the value itself, then its options: `ctx.bus.publish(topic, n, { key })`, `ctx.bus.request(topic, n, { key, timeoutMs })`, `ctx.bus.reply(record, n)`, and `usePublish`'s function in React and Preact.
+From the host, `kernel.subscribe(topic, fn, { from })` reads a topic on the main thread and `kernel.publish(topic, value, { key? })` writes to it. They take no consumer group and no commit options. A value that can't be copied to the bus worker, such as one holding a function or a DOM node, rejects its own `kernel.publish` or `kernel.request` with `not_encodable`, and other calls carry on. A callback that unsubscribes, calls `kernel.destroy()` or crashes the bus gets none of the records after it in the same delivery. `kernel.destroy()` keeps the bus running until the isolates have stopped, so records that reach the page in that time still reach the callback. One published shortly before the last isolate stops can be lost. Every call that sends takes the value itself, then its options: `ctx.bus.publish(topic, n, { key })`, `ctx.bus.request(topic, n, { key, timeoutMs })`, `ctx.bus.reply(record, n)`, and `usePublish`'s function in React and Preact.
 
 **Upgrading from 0.1:** `publish` took a record, `{ value, key? }`, before 0.2. `npx isoloop@latest migrate 0.2 --from 0.1 --write` rewrites the calls and bus types it recognises. [From 0.1 to 0.2](getting-started.md#from-01-to-02) says which it misses and how to find them.
 
 ## Publishing many records at once
 
-The publishes an isolate makes in one microtask, such as a loop of `ctx.bus.publish` calls, reach the bus as one message, and their answers come back together. Each still resolves or rejects on its own: a record that fails its schema rejects only its own `publish`. Nothing changes in your code.
+The publishes an isolate makes in one microtask, such as a loop of `ctx.bus.publish` calls, reach the bus as one message, and their answers come back together. Each still resolves or rejects on its own: a record that fails its schema rejects only its own `publish`. When one of them can't be copied to the bus worker, that one rejects and the rest are sent one at a time, in order. Nothing changes in your code.
 
 `publish` rejects with `bus_unavailable` once 1,000 calls are waiting for an answer, and a publish that has not resolved is waiting. In an isolate that holds at any time, for `ctx.bus.publish` and `ctx.bus.request` together. A catch-up burst after a block, such as a tab coming back or a long task ending, can reach it. The error message names the limit.
 
@@ -467,12 +469,13 @@ If the new bus crashes while it loads, or within 2 s of becoming ready, twice in
 - **At least once, not exactly once.** See [handlers must be idempotent](#handlers-must-be-idempotent).
 - **One bus per tab.** Tabs don't share a bus, and only one tab's bus owns the files. Persistent topics in other tabs run in memory.
 - **Memory topics are lost** on a reload, a discarded tab and a bus restart.
+- **After a bus restart, a new subscription is treated as one the isolate already had.** This applies to an isolate that was running or still loading when the bus restarted. Its first subscription to each memory topic gets `onReset`. A subscription to a persistent topic starts after the offset committed under the isolate's id, if there is one, whatever its `from`; a commit from before a page reload counts. So `earliest` skips the records before that commit, and on a compacted topic it doesn't give the current value of every key. A group's subscription follows the group's offset, as always. This lasts until the isolate next starts (a restart, or a wake after suspension); another bus restart begins it again.
 - **Retention drops records.** A subscription that falls behind, a request that waits too long, and a late reader all miss what retention removed. `onGap` reports it.
 - **A compacted topic keeps keyless records forever.**
 - **A retained record keeps its `Blob` or `File` alive.** The size estimate counts a `Blob` or `File` as about 8 bytes, whatever its size, so `maxRecordBytes` doesn't limit it. The bus holds the record until retention removes it, so on a topic that keeps many records every file published stays in memory until then. On a topic that carries files, use `last-n` with a small `n`: with `{ kind: 'last-n', n: 1 }`, the bus drops the previous file when a new one arrives. A persistent topic can't carry a `Blob` or `File`: the codec doesn't write them, and `publish` rejects with `not_encodable`.
 - **Order is per topic.** There's no order across topics. In a group, order holds per key while membership is stable.
 - **One subscription per topic per isolate.** A second `subscribe` replaces the first; with `dev: true` the bus warns in the console. `useTopic` shares one subscription, so this applies to `ctx.bus.subscribe`, including one beside a `useTopic` on the same topic.
-- **Values are structured data.** A value is copied with structured clone on its way to the bus and again to each subscriber, except the content of a `Blob` or `File`, which isn't copied. On a memory topic a `Blob`, `File`, `Date`, `Map`, `Set` or typed array arrives as the same type. An instance of your own class arrives as a plain object holding its data, without its class or methods. A function or a DOM node can't be copied, so the bus never receives the record: don't publish one. With `dev: true`, a schema whose output can't be copied rejects the publish with `not_encodable`. A persistent topic is stricter: plain data, `Date`, `Map`, `Set`, `ArrayBuffer`, typed arrays and `DataView` only, and `publish` rejects anything else, a `Blob` or a view on a `SharedArrayBuffer` included, with `not_encodable`. The size limit is a rough estimate.
+- **Values are structured data.** A value is copied with structured clone on its way to the bus and again to each subscriber, except the content of a `Blob` or `File`, which isn't copied. On a memory topic a `Blob`, `File`, `Date`, `Map`, `Set` or typed array arrives as the same type. An instance of your own class arrives as a plain object holding its data, without its class or methods. A function or a DOM node can't be copied: the call that sends one rejects with `not_encodable`, and the bus never receives the record. A [`kernel.respond`](#answering-from-the-host) handler that returns one is logged instead. With `dev: true`, a schema whose output can't be copied rejects the publish with `not_encodable`. A persistent topic is stricter: plain data, `Date`, `Map`, `Set`, `ArrayBuffer`, typed arrays and `DataView` only, and `publish` rejects anything else, a `Blob` or a view on a `SharedArrayBuffer` included, with `not_encodable`. The size limit is a rough estimate.
 - **Records on a busy stream wait up to a window.** About 4 ms in browsers, set by `bus.delivery`; see [how records are grouped into deliveries](#how-records-are-grouped-into-deliveries).
 - **1,000 calls waiting.** Past it, `publish` and `request` reject with `bus_unavailable`; see [publishing many records at once](#publishing-many-records-at-once).
 - **A restart limit.** Past the bus's [restart limit](#when-the-bus-worker-crashes) (by default, a 4th crash unless it ran 60 s or more before one of them), the bus is down for good until the page reloads.
