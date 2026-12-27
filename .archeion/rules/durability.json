@@ -298,8 +298,14 @@
         "type": "clarified",
         "date": "2026-12-27",
         "ref": "adr/0007#4-reattach-not-restart-after-a-bus-crash",
-        "why": "The commit under a new subscription's id is an earlier instance's. Resuming after it skipped records `earliest` asked for, with no error.",
+        "why": "The commit under a new subscription's id is an earlier instance's. Resuming after it skipped records `earliest` asked for, with no error (#829).",
         "prev": "After a bus restart, a subscription to a persistent topic resumes after its committed offset, with no gap, whatever `from` it asked for. One that never committed starts at its `from`."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-27",
+        "ref": "#820",
+        "why": "The `subscribe` message says whether an earlier bus had answered the subscription, so the bus can tell a new one."
       }
     ]
   },
@@ -336,6 +342,12 @@
         "ref": "adr/0007#4-reattach-not-restart-after-a-bus-crash",
         "why": "A running subscription from `latest` started at its `from` again and missed the publishes sent during the restart (#814).",
         "prev": "After a bus restart, a memory topic answers each subscription with `reset { topic, reason: 'bus_restart' }`. Adapters clear their topic state and replay from `earliest`; a plain `subscribe` gets its `onReset` callback."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-27",
+        "ref": "#820",
+        "why": "A subscription an earlier bus had answered starts at the beginning of the new log."
       }
     ]
   },

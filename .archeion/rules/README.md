@@ -1438,7 +1438,7 @@ History:
 
 - **Code:** `packages/runtime/src/bus/bus-client.ts`, `packages/bus/src/broker/delivery.ts`
 - **Related:** `dur.reattach`
-- **Why:** The commit under a new subscription's id is an earlier instance's. Resuming after it skipped records `earliest` asked for, with no error.
+- **Why:** The commit under a new subscription's id is an earlier instance's. Resuming after it skipped records `earliest` asked for, with no error (#829).
 
 History:
 
@@ -1446,7 +1446,8 @@ History:
 - 2026-11-07 · clarified · [ADR 0007 · 4. Reattach, not restart, after a bus crash](../../docs/adr/0007-bus-worker-supervision.md#4-reattach-not-restart-after-a-bus-crash) · A reattached `from: 'earliest'` subscription first replayed the whole log; the committed offset wins. Before: Persistent topics resume after the committed offset.
 - 2026-11-07 · built · [#118](https://github.com/isoloop/isoloop/issues/118) · A reattached subscription to a persistent topic resumes after its committed offset.
 - 2026-11-23 · shipped · [v0.1.0](https://github.com/isoloop/isoloop/releases/tag/v0.1.0) · First released in 0.1.0.
-- 2026-12-27 · clarified · [ADR 0007 · 4. Reattach, not restart, after a bus crash](../../docs/adr/0007-bus-worker-supervision.md#4-reattach-not-restart-after-a-bus-crash) · The commit under a new subscription's id is an earlier instance's. Resuming after it skipped records `earliest` asked for, with no error. Before: After a bus restart, a subscription to a persistent topic resumes after its committed offset, with no gap, whatever `from` it asked for. One that never committed starts at its `from`.
+- 2026-12-27 · clarified · [ADR 0007 · 4. Reattach, not restart, after a bus crash](../../docs/adr/0007-bus-worker-supervision.md#4-reattach-not-restart-after-a-bus-crash) · The commit under a new subscription's id is an earlier instance's. Resuming after it skipped records `earliest` asked for, with no error (#829). Before: After a bus restart, a subscription to a persistent topic resumes after its committed offset, with no gap, whatever `from` it asked for. One that never committed starts at its `from`.
+- 2026-12-27 · built · [#820](https://github.com/isoloop/isoloop/issues/820) · The `subscribe` message says whether an earlier bus had answered the subscription, so the bus can tell a new one.
 
 ### `dur.memory-reset`
 
@@ -1460,6 +1461,7 @@ History:
 - 2026-11-05 · built · [#44](https://github.com/isoloop/isoloop/issues/44) · The host's bus controller and its supervision, built in M2.
 - 2026-11-23 · shipped · [v0.1.0](https://github.com/isoloop/isoloop/releases/tag/v0.1.0) · First released in 0.1.0.
 - 2026-12-27 · amended · [ADR 0007 · 4. Reattach, not restart, after a bus crash](../../docs/adr/0007-bus-worker-supervision.md#4-reattach-not-restart-after-a-bus-crash) · A running subscription from `latest` started at its `from` again and missed the publishes sent during the restart (#814). Before: After a bus restart, a memory topic answers each subscription with `reset { topic, reason: 'bus_restart' }`. Adapters clear their topic state and replay from `earliest`; a plain `subscribe` gets its `onReset` callback.
+- 2026-12-27 · built · [#820](https://github.com/isoloop/isoloop/issues/820) · A subscription an earlier bus had answered starts at the beginning of the new log.
 
 ### `dur.on-reset-restart`
 
