@@ -82,10 +82,10 @@ export class Delivery {
     const held = this.#topics.get(p.topic)?.seeding;
     if (held && (isSystemTopic(p.topic) || matchAny(conn.grants.subscribe, p.topic))) {
       // Answered once the seed ends, so history comes before anything new.
-      held.push({ conn, from: p.from, group: p.group, reply });
+      held.push({ conn, from: p.from, group: p.group, resent: p.resent, reply });
       return;
     }
-    reply(this.subscribe(conn, p.topic, p.from, p.group));
+    reply(this.subscribe(conn, p.topic, p));
   }
 
   /** An isolate's `unsubscribe`, which also answers the subscribes it had waiting on a seed. */
@@ -162,8 +162,7 @@ export class Delivery {
   subscribe(
     conn: Connection,
     name: string,
-    from: unknown,
-    group: unknown,
+    { from, group, resent }: { from: unknown; group?: unknown; resent?: unknown },
     latest?: number,
   ): CallResult {
     if (!isStartPosition(from)) {
@@ -181,14 +180,6 @@ export class Delivery {
       conn.reset.add(name);
       conn.port.post({ v: 1, t: 'reset', p: { topic: name, reason: 'bus_restart' } });
     }
-    // A reattached subscription to a persistent topic resumes after what it
-    // committed on the old bus (ADR 0007, step 3), not at its `from` again:
-    // its handlers already saw the records before that.
-    const consumer = group === undefined ? conn.isolateId : `group:${group}`;
-    const start: StartPosition =
-      conn.reset && this.#durable(name) && this.#committed(name, consumer) !== undefined
-        ? 'committed'
-        : from;
     const old = conn.subs.get(name);
     if (old) this.leave(old);
     const sub: Subscription = {
@@ -205,12 +196,37 @@ export class Delivery {
     };
     conn.subs.set(name, sub);
     if (group === undefined) {
-      sub.cursor = this.#start(name, conn.isolateId, start, latest);
+      const start =
+        conn.reset && resent !== false && this.#resumes(conn, name) ? 'committed' : from;
+      const head = conn.reset && resent === true ? (latest ?? this.#newLog(name)) : latest;
+      sub.cursor = this.#start(name, conn.isolateId, start, head);
       this.#schedule(sub);
       return { ok: true, value: { from: sub.cursor } };
     }
-    const g = this.#join(sub, group, start, latest);
+    const g = this.#join(sub, group, from, latest);
     return { ok: true, value: { from: g.cursor, group } };
+  }
+
+  /**
+   * Whether a subscription sent again after a bus restart goes on after what
+   * it committed on the old bus (ADR 0007, step 3), not at its `from` again:
+   * its handlers already saw the records before that. A new one doesn't: the
+   * commit under its id is an earlier instance's. A group's is `#join`'s.
+   */
+  #resumes(conn: Connection, name: string): boolean {
+    return this.#durable(name) && this.#committed(name, conn.isolateId) !== undefined;
+  }
+
+  /**
+   * Where `from: 'latest'` starts for a subscription that was running on the
+   * old bus (ADR 0007, step 3). A memory topic's log is new since then, and
+   * publishes may have reached it before this subscribe, so it starts at the
+   * first record, after any history a seed copied. A persistent topic's log
+   * has older records too: there it's the head.
+   */
+  #newLog(name: string): number | undefined {
+    if (this.#durable(name)) return undefined;
+    return Math.max(this.#engine.tail(name), this.#topics.get(name)?.seededTo ?? 0);
   }
 
   /**

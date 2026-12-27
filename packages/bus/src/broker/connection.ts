@@ -46,6 +46,8 @@ export type Topic = {
    * publishes wait in `queue`, and subscribes wait here, until the seed ends.
    */
   seeding: HeldSubscribe[] | undefined;
+  /** Where the records a seed copied on this bus end; `undefined` without one. */
+  seededTo?: number;
   /** Records appended since the broker started, and their estimated bytes. */
   records: number;
   bytes: number;
@@ -75,6 +77,7 @@ export type HeldSubscribe = {
   conn: Connection;
   from: unknown;
   group: unknown;
+  resent: unknown;
   reply: (r: CallResult) => void;
 };
 

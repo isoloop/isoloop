@@ -73,7 +73,10 @@ export type SubscribeOptions = {
    * Where to start. Default `latest`. With `group`, it applies only while the
    * group has no committed offset: a group that has committed resumes after
    * it, and a member joining a group that has members takes records from
-   * where the group is.
+   * where the group is. After a bus restart, a running subscription without a
+   * group carries on after its commit on a persistent topic. On a memory topic
+   * it gets every record the new bus has, whatever its `from`; with `latest`,
+   * it skips those a seed copied.
    */
   from?: StartPosition;
   /** Share the topic with other subscribers of the same group: each record goes to one of them. Default: none. @experimental */
@@ -249,6 +252,8 @@ type Sub = {
   stuck: boolean;
   /** The highest offset delivered on this subscription and port, `-1` before any. */
   highest: number;
+  /** A bus has answered its subscribe: sent to the next one, it isn't new. */
+  taken?: true;
 };
 
 /** What a delivered record settles, and where it came from. */
@@ -435,14 +440,12 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
   };
 
   const sendSubscribe = (sub: Sub): void => {
-    const p: Extract<IsolateToBus, { t: 'subscribe' }>['p'] = {
-      topic: sub.topic,
-      from: sub.opts.from ?? 'latest',
-    };
-    if (o.wake && p.from === 'latest') p.from = 'committed';
-    if (sub.opts.group !== undefined) p.group = sub.opts.group;
+    const on = ports;
+    const p = subscribeFields(sub, o.wake);
     void call({ v: 1, t: 'subscribe', p }).then((r) => {
       if (!r.ok) o.onError?.(new BusError(r.error));
+      // `reattach` settles an unanswered one itself: no bus took that.
+      else if (on === ports) sub.taken = true;
     });
   };
 
@@ -661,5 +664,16 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
 }
 
 // Below the client so the line numbers the diagrams cite stay put.
+const subscribeFields = (sub: Sub, wake: boolean | undefined) => {
+  const p: Extract<IsolateToBus, { t: 'subscribe' }>['p'] = {
+    topic: sub.topic,
+    from: sub.opts.from ?? 'latest',
+    resent: sub.taken === true,
+  };
+  if (wake && p.from === 'latest') p.from = 'committed';
+  if (sub.opts.group !== undefined) p.group = sub.opts.group;
+  return p;
+};
+
 const tooManyCalls = (limit: number): string =>
   `Too many bus calls waiting for an answer (limit ${limit.toLocaleString('en-US')}): await publishes or keep fewer in flight`;

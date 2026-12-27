@@ -92,7 +92,15 @@ export type ViewValue = { key: WatchKey; version: number; value: unknown };
 export type IsolateToBus =
   /** With `id` set, the broker replies with `result`. */
   | Envelope<'publish', { topic: string; key?: string; value: unknown } & PublishId>
-  | Envelope<'subscribe', { topic: string; from: StartPosition; group?: string }>
+  /**
+   * `resent`: whether an earlier bus had answered this subscription's
+   * subscribe (`true`), or it's new (`false`). It counts on a connection
+   * reattached after a bus restart. There a new one starts at `from`; one sent
+   * again starts at the beginning of a memory topic's new log, and after its
+   * commit on a persistent topic. Without the field, a memory topic starts at
+   * `from` and a persistent one after the commit, if there is one.
+   */
+  | Envelope<'subscribe', { topic: string; from: StartPosition; group?: string; resent?: boolean }>
   | Envelope<'unsubscribe', { topic: string }>
   /**
    * Each entry is the highest settled offset of one subscription on this port

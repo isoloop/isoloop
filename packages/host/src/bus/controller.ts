@@ -352,6 +352,8 @@ export function createBusController(o: BusControllerOptions): BusController {
       committer: Committer | null;
       /** Generation of the bus its `port` is attached to. */
       gen: number;
+      /** A bus has answered its subscribe: sent to the next one, it isn't new. */
+      taken?: true;
     }
   >();
 
@@ -712,7 +714,9 @@ export function createBusController(o: BusControllerOptions): BusController {
     entry.gen = gen;
     port.addEventListener('message', (e: MessageEvent<unknown>) => {
       const msg = e.data;
-      if (!isBusToIsolate(msg) || msg.t !== 'deliver') return;
+      if (!isBusToIsolate(msg)) return;
+      if (msg.t === 'result' && msg.p.ok) entry.taken = true;
+      if (msg.t !== 'deliver') return;
       const at = interrupts;
       /**
        * This delivery still hands out records: the subscription not ended,
@@ -740,7 +744,8 @@ export function createBusController(o: BusControllerOptions): BusController {
         committer.settle(sub.topic, { offset: last.offset, seq: msg.p.seq }, msg.p.records.length);
     });
     port.start();
-    port.postMessage({ v: 1, t: 'subscribe', p: { topic: sub.topic, from: sub.from } });
+    const p = { topic: sub.topic, from: sub.from, resent: entry.taken === true };
+    port.postMessage({ v: 1, t: 'subscribe', id: 'subscribe', p });
   };
 
   /**
