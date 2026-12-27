@@ -37,15 +37,15 @@
       "sources": [
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 967,
-          "end_line": 986,
+          "line": 969,
+          "end_line": 988,
           "label": "sources checked; a scheme src's source",
           "anchor": "if (config.sources !== undefined) {"
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 886,
-          "end_line": 891,
+          "line": 888,
+          "end_line": 893,
           "label": "unknown scheme: invalid_manifest",
           "anchor": "const kind = srcKind(m.src, sources);"
         },
