@@ -21,7 +21,13 @@ declare global {
       /** Tells an isolate to subscribe or publish, and waits until it has. */
       tell(
         to: string,
-        cmd: { subscribe?: Record<string, string>; publish?: string; values?: unknown[] },
+        cmd: {
+          subscribe?: Record<string, string>;
+          /** Keeps its thread busy that long after subscribing. */
+          busyMs?: number;
+          publish?: string;
+          values?: unknown[];
+        },
       ): Promise<void>;
       /** Spawns an isolate that subscribes to each topic given, and waits until it has. */
       spawn(id: string, subscribe?: Record<string, string>): Promise<void>;
@@ -229,6 +235,44 @@ test('a crash in the middle of a burst loses no record the bus had not answered'
   };
   await expect.poll(() => Promise.all(['host', 'A'].map(missed))).toEqual([[], []]);
 });
+
+// Firefox and WebKit hand such an isolate its new bus port before the answer
+// that still waits on the old one. Four of them, since WebKit sometimes doesn't.
+for (const topic of [FEED, SAVED])
+  test(`an isolate busy from its subscribe until the new port is there gets what was published meanwhile: ${topic}`, async ({
+    page,
+  }) => {
+    await boot(page);
+    const memory = await page.evaluate(() => window.restarts.degraded.length > 0);
+    test.skip(memory && topic === SAVED, 'no OPFS in this browser build: as the memory topic');
+    const ids = ['A', 'B', 'C', 'D'];
+    await page.evaluate(
+      async ({ name, readers }) => {
+        const { kernel, restarts } = window;
+        // An earlier instance reads and commits 1; what follows subscribes again.
+        await Promise.all(readers.map((id) => restarts.spawn(id, { [name]: 'latest' })));
+        await kernel.publish({ name }, 1);
+        await new Promise((r) => setTimeout(r, 500));
+        await Promise.all(readers.map((id) => kernel.stop(id)));
+        await Promise.all(readers.map((id) => restarts.spawn(id)));
+        const busy = readers.map((id) =>
+          restarts.tell(id, { subscribe: { [name]: 'latest' }, busyMs: 1200 }),
+        );
+        // The bus answers them meanwhile.
+        await new Promise((r) => setTimeout(r, 200));
+        const ready = restarts.ready();
+        kernel.debug.crashBus();
+        await kernel.publish({ name }, 2);
+        await ready;
+        await Promise.all(busy);
+        await kernel.publish({ name }, 3);
+      },
+      { name: topic, readers: ids },
+    );
+    await expect
+      .poll(() => Promise.all(ids.map((id) => records(page, `${id} ${topic}`))))
+      .toEqual(ids.map(() => [1, 2, 3]));
+  });
 
 test('after a page reload and a bus restart, a new subscription starts at its from, not after an earlier commit', async ({
   page,

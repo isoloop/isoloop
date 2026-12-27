@@ -303,9 +303,9 @@
       },
       {
         "type": "built",
-        "date": "2026-12-27",
+        "date": "2026-12-28",
         "ref": "#820",
-        "why": "The `subscribe` message says whether an earlier bus had answered the subscription, so the bus can tell a new one."
+        "why": "The `subscribe` message says whether a subscription was running or is new, so the bus can start a new one at its `from`."
       }
     ]
   },
@@ -345,7 +345,7 @@
       },
       {
         "type": "built",
-        "date": "2026-12-27",
+        "date": "2026-12-28",
         "ref": "#820",
         "why": "A running subscription from `latest` gets the records published during the restart."
       }

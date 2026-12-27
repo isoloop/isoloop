@@ -253,7 +253,7 @@ type Sub = {
   stuck: boolean;
   /** The highest offset delivered on this subscription and port, `-1` before any. */
   highest: number;
-  /** A bus has answered its subscribe: sent to the next one, it isn't new. */
+  /** Counts as running on the old bus: the next one is told so (`resent`). */
   taken?: true;
 };
 
@@ -445,7 +445,7 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
     const p = subscribeFields(sub, o.wake);
     void call({ v: 1, t: 'subscribe', p }).then((r) => {
       if (!r.ok) o.onError?.(new BusError(r.error));
-      // `reattach` settles an unanswered one itself: no bus took that.
+      // `reattach` settles an unanswered one itself, and decides what it was.
       else if (on === ports) sub.taken = true;
     });
   };
@@ -630,6 +630,12 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
         // delivered again.
         pending.delete(p.msg.id);
         p.settle({ ok: true, value: null });
+        // The old bus may have taken it: its answer can still be queued on
+        // the old port, which `reattach` overtakes in Firefox and WebKit.
+        // From `latest` it counts as running and from `earliest` as new: each
+        // is the choice that never starts later (ADR 0007, step 3).
+        const sub = p.msg.t === 'subscribe' ? subs.get(p.msg.p.topic) : undefined;
+        if (sub && sub.opts.from !== 'earliest') sub.taken = true;
       }
       const unanswered = [...pending.values()];
       // Pending commits are dropped, not sent: the new broker accepts a

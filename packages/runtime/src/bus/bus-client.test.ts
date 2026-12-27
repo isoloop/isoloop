@@ -187,7 +187,7 @@ describe('createBusClient', () => {
     handle.reattach(fresh.port);
     await vi.waitUntil(() => fresh.got.length === 3);
     expect(fresh.got.map((m) => [m.t, m.p])).toEqual([
-      // The old bus never answered it, so it's still new.
+      // Unanswered, from `earliest`: sent as new (bus-client.resent.test.ts).
       ['subscribe', { topic: 'nums.v1', from: 'earliest', resent: false }],
       // The same ids as before, so a persistent topic can tell re-sends apart.
       ['publish', { topic: 'nums.v1', value: 1, epoch: 3, seq: 1 }],
@@ -226,50 +226,6 @@ describe('createBusClient', () => {
     await published;
     await vi.waitUntil(() => seen.length === 2);
     expect(seen).toEqual([10, 10]);
-  });
-
-  it('on reattach, says which subscriptions a bus had taken', async () => {
-    const first = fakeBus();
-    const handle = createBusClient(first.port);
-    const other = t<number>('other.v1');
-    /** What each subscribe on `bus` said; answers them all when `ok` is given. */
-    const said = async (bus: ReturnType<typeof fakeBus>, n: number, ok?: boolean) => {
-      await vi.waitUntil(() => bus.got.length >= n);
-      const subs = bus.got.filter((m) => m.t === 'subscribe');
-      const p = ok
-        ? ({ ok, value: null } as const)
-        : ({ ok: false, error: { code: 'forbidden', message: 'no' } } as const);
-      if (ok !== undefined)
-        for (const m of subs) bus.send({ v: 1, t: 'result', re: m.id ?? '', p });
-      await new Promise((r) => setTimeout(r, 20));
-      return subs.map((m) => [m.p.topic, m.p.resent]);
-    };
-    const restart = () => {
-      const next = fakeBus();
-      handle.reattach(next.port);
-      return next;
-    };
-    handle.client.subscribe(nums, () => {});
-    expect(await said(first, 1)).toEqual([['nums.v1', false]]);
-    // Two restarts, and still no bus has answered it.
-    expect(await said(restart(), 1)).toEqual([['nums.v1', false]]);
-    expect(await said(restart(), 1, false)).toEqual([['nums.v1', false]]);
-    // A bus refused it: still new. The next one takes it.
-    expect(await said(restart(), 1, true)).toEqual([['nums.v1', false]]);
-    const last = restart();
-    expect(await said(last, 1)).toEqual([['nums.v1', true]]);
-    // Once taken, it stays so, though that bus didn't answer; a new one is new.
-    handle.client.subscribe(other, () => {});
-    expect(await said(restart(), 2, true)).toEqual([
-      ['nums.v1', true],
-      ['other.v1', false],
-    ]);
-    // Subscribing again makes a new subscription.
-    handle.client.subscribe(nums, () => {});
-    expect(await said(restart(), 2)).toEqual([
-      ['nums.v1', false],
-      ['other.v1', true],
-    ]);
   });
 
   it('numbers publishes and requests in one sequence, under an epoch new per client', async () => {

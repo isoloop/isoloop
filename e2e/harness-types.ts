@@ -58,6 +58,7 @@ type HarnessKernel = {
     busyMs?: number;
   }[];
   restart(id: string): Promise<void>;
+  stop(id: string): Promise<void>;
   /** The inspection feed (ADR 0020), as far as the memory E2E reads it. */
   inspect(): {
     on(fn: (m: { t: string }) => void): () => void;

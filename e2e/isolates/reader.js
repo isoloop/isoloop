@@ -7,7 +7,7 @@
  *   publish(t: { name: string }, value: unknown): Promise<void>;
  *   subscribe(t: { name: string }, fn: (r: { value: unknown }) => void, o: { from: string; onReset: () => void }): () => void;
  * } }} Ctx
- * @typedef {{ to: string; subscribe?: Record<string, string>; publish?: string; values?: unknown[] }} Command
+ * @typedef {{ to: string; subscribe?: Record<string, string>; busyMs?: number; publish?: string; values?: unknown[] }} Command
  */
 
 export default {
@@ -29,9 +29,10 @@ export default {
     /** Resolves once the bus has handled every message sent before: a port keeps their order. */
     const settled = () => ctx.bus.publish({ name: 'headless.v1' }, {});
     channel.addEventListener('message', (/** @type {MessageEvent<Command>} */ e) => {
-      const { to, subscribe: topics, publish: name, values = [] } = e.data;
+      const { to, subscribe: topics, busyMs = 0, publish: name, values = [] } = e.data;
       if (to !== ctx.id) return;
       if (topics) subscribe(topics);
+      for (const until = Date.now() + busyMs; Date.now() < until;);
       if (name !== undefined) for (const v of values) void ctx.bus.publish({ name }, v);
       const done = () => channel.postMessage({ id: ctx.id, topic: '', got: 'done' });
       if (topics) void settled().then(done);

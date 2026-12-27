@@ -183,14 +183,14 @@ describe('a bus restart while an isolate loads', () => {
 // The bus takes the isolate's first connection for a reconnected one, but its
 // subscriptions are new: they start at their `from`, not after what an earlier
 // instance with the same id committed. Memory topics still send a reset.
-describe('`earliest` after a bus restart while an isolate loads', () => {
+describe('a new subscription after a bus restart while an isolate loads', () => {
   const ALL_OF_IT = { saved: [1, 2, 3, 4], kept: ['a', 'b'] };
 
   it.each([
     [false, []],
     [true, ['count']],
   ])(
-    'for an isolate started again (bus restart: %s)',
+    'from earliest gets everything, in an isolate started again (bus restart: %s)',
     async (restart, resets) => {
       const s = await setup();
       await earlier(s);
@@ -199,8 +199,21 @@ describe('`earliest` after a bus restart while an isolate loads', () => {
     40_000,
   );
 
+  // Its `start` runs once it's on the new bus, so nothing of it was sent before.
+  it('from latest gets only what comes after it subscribed', async () => {
+    const s = await setup();
+    await earlier(s);
+    const go = await s.load('X', { from: 'latest' });
+    await s.restartBus();
+    await go();
+    await s.kernel.publish(saved, 5);
+    await vi.waitFor(() => {
+      expect(s.latest.get('X')).toMatchObject({ saved: [5] });
+    }, LONG);
+  }, 40_000);
+
   // Its first connection is the one to the new bus, so nothing was lost to it.
-  it('for an isolate spawned while the bus is down, with no reset', async () => {
+  it('from earliest gets everything with no reset, in an isolate spawned while the bus is down', async () => {
     const s = await setup();
     await earlier(s);
     const down = new Promise<void>((done) => {
@@ -225,7 +238,7 @@ describe('`earliest` after a bus restart while an isolate loads', () => {
     [false, []],
     [true, ['count']],
   ])(
-    'for the first start of a new kernel on the same files, as after a page reload (bus restart: %s)',
+    'from earliest gets everything, on the first start of a new kernel on the same files, as after a page reload (bus restart: %s)',
     async (restart, resets) => {
       const before = await setup();
       await earlier(before);

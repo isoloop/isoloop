@@ -34,10 +34,10 @@ const setup = (): Kernel => {
   return kernel;
 };
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
-/** Subscribes the host to the persistent topic from its start; returns the `n`s it got. */
-const read = (kernel: Kernel): number[] => {
+/** Subscribes the host to the persistent topic; returns the `n`s it got. */
+const read = (kernel: Kernel, from: 'earliest' | 'latest' = 'earliest'): number[] => {
   const got: number[] = [];
-  kernel.subscribe(saved, (r: { value: Page }) => got.push(r.value.n), { from: 'earliest' });
+  kernel.subscribe(saved, (r: { value: Page }) => got.push(r.value.n), { from });
   return got;
 };
 const send = (kernel: Kernel, ...ns: number[]): Promise<unknown> =>
@@ -77,6 +77,35 @@ describe('a host subscription to a persistent topic', () => {
       expect(got).toEqual([1, 2, 3]);
     },
   );
+
+  // The page can't tell whether the old bus had it, so it takes the earlier start.
+  it.each([
+    ['before the crash counts as running: after the earlier commit', false, [3, 4]],
+    ['while no bus runs is new: at its `from`', true, [4]],
+  ])('from latest, made %s', async (_, down, want) => {
+    // One publish before the subscribe in both kernels, so both subscriptions have the same id.
+    const before = setup();
+    await send(before, 1);
+    const earlier = read(before);
+    await send(before, 2);
+    await vi.waitFor(() => expect(earlier).toEqual([1, 2]));
+    await sleep(300);
+    await before.destroy();
+    const kernel = setup();
+    await send(kernel, 3);
+    const ready = new Promise<void>((done) => {
+      kernel.on('bus:restart', () => done());
+    });
+    if (down) kernel.debug.crashBus();
+    const got = read(kernel, 'latest');
+    if (!down) kernel.debug.crashBus();
+    await ready;
+    // The new bus has it by then.
+    await sleep(500);
+    await send(kernel, 4);
+    await vi.waitFor(() => expect(got.at(-1)).toBe(4));
+    expect(got).toEqual(want);
+  });
 });
 
 describe('an isolate that answers requests on a memory topic, from latest', () => {

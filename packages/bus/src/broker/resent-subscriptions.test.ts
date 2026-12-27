@@ -62,7 +62,7 @@ const join = async (broker: Broker, id: string, resent: boolean) => {
 
 const boot = async (disk: FakeDisk) => {
   const engine = new TsEngine({ storage: disk });
-  const broker = new Broker({ contracts: contracts(saved, kept, copied), engine });
+  const broker = new Broker({ contracts: contracts(live, saved, kept, copied), engine });
   await engine.restore(await disk.open());
   return broker;
 };
@@ -258,4 +258,55 @@ describe('a persistent topic after a bus restart', () => {
       expect(a.values(copied.name)).toEqual([10]);
     },
   );
+});
+
+const order = async (broker: Broker, p: Record<string, unknown>, meanwhile?: () => unknown) => {
+  const a = connect(broker, 'A2', all);
+  const answered = a.call('subscribe', p);
+  await meanwhile?.();
+  await answered;
+  return a.inbox.map((m) => m.t);
+};
+
+// A subscriber that saw no answer handled nothing, so it may count as new
+// (ADR 0007, step 3): the answer goes out before the first record.
+describe('the answer to a subscribe comes before its first record', () => {
+  it.each([{}, { group: 'g2' }])('at once: %j', async (field) => {
+    const broker = await restarted();
+    const p = { topic: saved.name, from: 'earliest', ...field };
+    expect(await order(broker, p)).toEqual(['result', 'deliver']);
+  });
+  it.each([{}, { group: 'g2' }])('held by a seed: %j', async (field) => {
+    const broker = await restarted();
+    const seeded = broker.seed();
+    const p = { topic: copied.name, from: 'earliest', ...field };
+    expect(await order(broker, p, () => seeded)).toEqual(['result', 'deliver']);
+  });
+});
+
+const start = async (name: string, p: Record<string, unknown>): Promise<number> => {
+  const broker = await restarted('group' in p ? 'g' : undefined);
+  await broker.seed();
+  await publish(connect(broker, 'P', all), name, 10);
+  const r = await reattach(broker, 'A').call('subscribe', { topic: name, ...p });
+  return r.ok ? Number(Reflect.get(Object(r.value), 'from')) : Number.NaN;
+};
+
+// `latest` and `committed` count as running and `earliest` as new when the
+// subscriber can't tell: never a later start than the other choice.
+describe('sent with no answer seen, a subscription starts no later than with the other choice', () => {
+  const cases = [saved.name, copied.name, live.name].flatMap((name) =>
+    (['latest', 'committed', 'earliest'] as const).flatMap((from) => [
+      { name, from },
+      { name, from, group: 'g' },
+    ]),
+  );
+  it.each(cases)('%j', async ({ name, ...p }) => {
+    const resent = p.from !== 'earliest';
+    const [chosen, other] = [
+      await start(name, { ...p, resent }),
+      await start(name, { ...p, resent: !resent }),
+    ];
+    expect(chosen).toBeLessThanOrEqual(other);
+  });
 });

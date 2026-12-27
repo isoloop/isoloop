@@ -281,8 +281,8 @@
       "sources": [
         {
           "path": "packages/protocol/src/messages/bus.ts",
-          "line": 105,
-          "end_line": 110,
+          "line": 107,
+          "end_line": 112,
           "label": "commits",
           "anchor": "* Each entry is the highest settled offset of one subscription on this port",
           "anchor_offset": 1
