@@ -144,8 +144,8 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 259,
-          "end_line": 283,
+          "line": 269,
+          "end_line": 293,
           "label": "a pool takes one init per member",
           "anchor": "const name = msg.isolate;"
         },

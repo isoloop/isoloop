@@ -189,6 +189,8 @@ A restarted isolate is a new worker with no memory of the old one, so it rebuild
 
 Persistent topics replay the same way after a page reload. A pool restart does this for every member, each from its own offsets ([pools guide](pools.md#what-members-share)).
 
+One exception, which applies after a page reload too: if the bus restarts while the isolate is loading, or later but before it subscribes, its subscription to a persistent topic reads on after its last commit, if it has one, whatever its `from` ([bus limits](bus.md#limits)).
+
 ## The bus worker
 
 The bus worker is supervised like an isolate, with the same `supervisor` and `heartbeat` settings. When it crashes:
