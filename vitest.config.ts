@@ -77,6 +77,14 @@ export default defineConfig({
   test: {
     projects: [
       node('protocol'),
+      // The host's pure modules decide without a page, and so do their tests.
+      {
+        test: {
+          name: 'host-node',
+          include: ['packages/host/src/**/*.node.test.ts'],
+          environment: 'node',
+        },
+      },
       node('codec'),
       node('bus'),
       node('balancer'),
@@ -110,7 +118,7 @@ export default defineConfig({
         'webkit',
       ]),
       browser('dom'),
-      browser('host'),
+      { test: { ...browser('host').test, exclude: ['**/*.node.test.ts'] } },
       browser('balancer-browser', 'packages/balancer/src/**/*.browser.test.ts'),
       // Isolates built by @isoloop/vite, with lazy imports (#634): the fixture
       // app is built and served by the project's global setup, and workers
