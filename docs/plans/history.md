@@ -4,6 +4,7 @@ What was decided and shipped, by date, newest first. The order ahead is in the [
 
 ## 2026-12-27
 
+- [M9 Large-file editor](m9-large-file-editor.md): A10a, the site pages and the READMEs, is merged (isoloop/web#540, isoloop/isoloop#798): the Editor tab on `/examples/`, the editor's diagrams at `/examples/editor/architecture/`, the Module Federation section on `/features/`, the "many teams" sentence, and the README lines in both repos. Two fixes to the app came with it: after a crash of the bus worker the page and a running engine publish again what the new bus lost (isoloop/web#538), and an editor that restarts shows the query its output follows (isoloop/web#541). Decisions 10, 12 and 27 are amended to match. A10b (the workflow's `editor-v*`, the tag and the post) is left.
 - [M9 Large-file editor](m9-large-file-editor.md): row A10 is two rows (decision 34). A10a (the Editor tab, the features section, the "many teams" sentence, the diagrams and the READMEs) lands on isoloop/web's `main` and shows on `next.isoloop.dev`. A10b (the tag and the post) stays after `0.3.0`, since app tags go on `release/0.N`.
 
 ## 2026-12-26
