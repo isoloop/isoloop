@@ -191,7 +191,7 @@ describe('pool hubs', () => {
   });
 
   it("ignores an old instance's late leave, and refuses its late join", async () => {
-    const { broker, pub, hub, member, stats } = setup();
+    const { pub, hub, member, stats } = setup();
     const h = hub();
     member('A', 't1');
     await h.call('join', { member: 'A', token: 't1', topic: 'prices.v1' });
@@ -210,7 +210,6 @@ describe('pool hubs', () => {
     expect(byKey(views(h, 'prices.v1').at(-1))).toEqual({ a: 3 });
     const late = await h.call('join', { member: 'A', token: 't1', topic: 'prices.v1' });
     expect(late).toMatchObject({ ok: false, error: { code: 'not_found' } });
-    void broker;
   });
 
   it('drops a held join when its member instance is detached before attaching', async () => {

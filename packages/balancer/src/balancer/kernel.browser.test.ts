@@ -28,7 +28,10 @@ const running = (k: Kernel, ...ids: string[]): Promise<void> =>
     const left = new Set(
       ids.filter((id) => k.isolates().find((s) => s.id === id)?.state !== 'running'),
     );
-    if (left.size === 0) return resolve();
+    if (left.size === 0) {
+      resolve();
+      return;
+    }
     const offs = [
       k.on('isolate:state', (e) => {
         if (e.state === 'running' && left.delete(e.id) && left.size === 0) done();
