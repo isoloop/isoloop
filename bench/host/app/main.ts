@@ -46,7 +46,7 @@ const noBus: KernelConfig = { workers: { isolateBootstrap: workers.isolateBootst
 const withBus: KernelConfig = { workers, contracts: { url: contractsUrl, list } };
 const napping = { whenIdle: { afterMs: 50 } };
 
-/** The first isolate that crashed or wasn't ready in time. A restart takes seconds, so the figure is void. */
+/** The first worker that crashed or wasn't ready in time. A restart takes time, so the figure is void. */
 let crash = '';
 function noCrash(): void {
   if (crash) throw new Error(`host bench: ${crash}`);
@@ -55,6 +55,7 @@ function noCrash(): void {
 function newKernel(config: KernelConfig): Kernel {
   const k = createKernel(config);
   k.on('isolate:crash', (e) => (crash ||= `${e.id} crashed (${e.reason}): ${e.message}`));
+  k.on('bus:crash', (e) => (crash ||= `the bus crashed (${e.reason}): ${e.message}`));
   return k;
 }
 
@@ -267,7 +268,8 @@ async function outage(): Promise<{ waiting: number; refused: number }> {
   const bus = URL.createObjectURL(
     new Blob(["throw new Error('host bench: no bus')"], { type: 'text/javascript' }),
   );
-  const k = newKernel({
+  // Its bus crashes on purpose.
+  const k = createKernel({
     ...withBus,
     workers: { ...workers, bus },
     supervisor: { backoff: { initialMs: 60_000, maxMs: 60_000 } },
