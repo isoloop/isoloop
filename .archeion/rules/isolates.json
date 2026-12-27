@@ -412,7 +412,7 @@
         "type": "amended",
         "date": "2026-12-27",
         "ref": "adr/0001#suspension-opt-in",
-        "why": "A record that arrived while the isolate was being suspended waited until another one came.",
+        "why": "A record that arrives while the isolate is being suspended would otherwise wait until another one comes.",
         "prev": "A suspended visual isolate wakes when its surface becomes visible. A suspended headless isolate wakes when a record arrives on a topic it subscribes to, or a request does while it's the last member of its group. Either wakes on `kernel.resume(id)`."
       }
     ]
