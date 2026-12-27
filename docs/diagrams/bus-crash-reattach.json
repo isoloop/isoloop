@@ -44,8 +44,8 @@
       "sources": [
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 508,
-          "end_line": 550,
+          "line": 512,
+          "end_line": 554,
           "label": "new bus, safe mode, reattach",
           "anchor": "worker = w;"
         },
