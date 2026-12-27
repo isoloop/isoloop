@@ -223,7 +223,7 @@ export const isSource = (file: string): boolean =>
   /^packages\/[^/]+\/(?:src\/|[^/]+\.d\.ts$|package\.json$)/.test(file) &&
   !/\.(test|spec|browser\.test)\.[jt]sx?$/.test(file);
 
-/** The changeset bump that counts for a package. One that is gone can't be in a changeset, so the strongest bump of any counts. */
+/** The changeset bump that counts for a package. One that is gone can't be in a changeset. The packages share one version (a fixed group), so the strongest bump of any counts. */
 export function bumpOf(
   bumped: ReadonlyMap<string, string>,
   pkg: { name: string; gone: boolean },
