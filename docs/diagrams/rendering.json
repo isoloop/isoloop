@@ -172,15 +172,15 @@
       "sources": [
         {
           "path": "packages/host/src/render/compositor.ts",
-          "line": 245,
-          "end_line": 259,
+          "line": 246,
+          "end_line": 260,
           "label": "shadow host, shell, mount",
           "anchor": "attach: writing<Parameters<Compositor['attach']>>((id, target, bridge, send) => {"
         },
         {
           "path": "packages/host/src/render/compositor.ts",
-          "line": 228,
-          "end_line": 236,
+          "line": 229,
+          "end_line": 237,
           "label": "isolate CSS stays in the shadow root",
           "anchor": "/** Isolate CSS lives in the shadow root only, so it can't leak out; host tokens inherit in as custom properties. */"
         }
