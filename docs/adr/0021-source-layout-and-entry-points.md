@@ -1,6 +1,6 @@
 # ADR 0021: Source layout and entry points
 
-- **Status:** Accepted (2026-11-21), after grilling (Q1–Q31, yes to all). One change since the grilling, accepted with the ADR: decision 6 budgets the code each library entry runs on import, measured with side effects assumed. It replaces Q17's check that a side-effect-only import leaves 0 B, which `sideEffects: false` makes pass whatever the code does. Amended on 2026-12-09 for tests and fixtures (decision 4), from the maintainer's answer that day: starting a real worker was an example of why they may reach another package by a relative path, not a limit, so they may also import its source. Amended on 2026-12-26: limits on size and complexity, in place of "no line cap", in [ADR 0032](0032-size-and-complexity-limits.md).
+- **Status:** Accepted (2026-11-21), after grilling (Q1–Q31, yes to all). One change since the grilling, accepted with the ADR: decision 6 budgets the code each library entry runs on import, measured with side effects assumed. It replaces Q17's check that a side-effect-only import leaves 0 B, which `sideEffects: false` makes pass whatever the code does. Amended on 2026-12-09 for tests and fixtures (decision 4), from the maintainer's answer that day: starting a real worker was an example of why they may reach another package by a relative path, not a limit, so they may also import its source. Amended on 2026-12-26: limits on size and complexity, in place of "no line cap", in [ADR 0032](0032-size-and-complexity-limits.md). Amended on 2026-12-27: the API check follows names to their declarations and no longer reads file names, so decision 5 gives another reason for keeping a file's name and says what a split proves, and decision 8's row says what the check compares.
 - **Date:** 2026-11-21
 - **Builds on:** [ADR 0009](0009-toolchain.md) rules 3 to 5 (the `@isoloop/source` condition, the dependency rules, lint rules added by name), [ADR 0011](0011-dom-package.md) decision 5 (dom's four folders), and the API freeze with its check ([M4d](../plans/m4d-release.md), decision F1).
 - **Plan:** [M4e](../plans/m4e-source-layout.md).
@@ -80,12 +80,13 @@ Rules: `tool.tests-next-to-code`, `tool.no-relative-escape`
 
 ### 5. Moving files
 
-- **A move keeps the file's name.** tsdown names a shared declaration chunk after its first module (`kernel-<hash>.d.ts`), and the API check reads that name.
+- **A move keeps the file's name.** tsdown names a shared declaration chunk after its first module (`kernel-<hash>.d.ts`), so another name changes the files we publish. *(Amended 2026-12-27: the reason was that the API check read that name. It no longer does.)*
 - **A move changes nothing in `dist` except tsdown's source-path comments.** The trial proved it for four packages, and each move PR proves it again:
   - every `.d.ts` is identical
   - the JS is identical apart from the `// src/<path>` comments
   - the API check reports no change
   - each Vitest project has the same test files
+- **A split isn't a move** (amended 2026-12-27). When declarations go from one file to another, tsdown may arrange the `.d.ts` files and the JS differently. The PR proves that the API check reports no change, and that each Vitest project runs the same tests.
 - **History docs keep the paths of their day:** ADRs, plans, posts and investigations.
 - **Living docs follow the code:** the system design, the guides and `map.json`, the diagrams, the READMEs, `CONTRIBUTING.md` and the skills.
 - **No living doc carries a folder map.** It would drift, and the tree shows the layout anyway. Decision 9 records the map as it was accepted.
@@ -129,7 +130,7 @@ Rules: `tool.bundle-budgets`
 | The `./dist/` paths in `sideEffects` | `check-exports`, after the build |
 | `map.json`'s paths | `docs:check` |
 | The diagrams' citations | Each citation carries the text of its first cited line. The diagrams test fails when that line moves, and the anchor script finds it again |
-| The public API | The API check compares exported names and their declarations, so the shape of a list and `@internal` names inside one don't count as changes |
+| The public API | The API check follows each exported name to the declaration it means, and on to the package's own declarations that one uses, and compares those (amended 2026-12-27). The shape of a list, the file a declaration sits in, the names of private declarations and anything marked `@internal` don't count as changes. Types written by hand, such as `@isoloop/vite/client`, are compared too |
 
 The layout test checks that:
 - only entries and tests named after them sit at the top of `src/`

@@ -1173,7 +1173,7 @@
   },
   {
     "id": "tool.moves-keep-names",
-    "statement": "A file that moves keeps its name, and a move changes nothing in `dist` except tsdown's source-path comments.",
+    "statement": "A file that moves keeps its name, and a move changes nothing in `dist` except tsdown's source-path comments. A split, which takes declarations from one file to another, isn't a move: it proves that the API check reports no change.",
     "status": "active",
     "repo": true,
     "keywords": ["placement"],
@@ -1189,6 +1189,13 @@
         "date": "2026-11-21",
         "ref": "#347",
         "why": "In force from the ADR's PR."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-27",
+        "ref": "adr/0021#5-moving-files",
+        "why": "The API check follows names to their declarations and no longer reads the chunks' file names. A renamed file still changes the names of the files we publish, and a split can change how tsdown arranges them.",
+        "prev": "A file that moves keeps its name, and a move changes nothing in `dist` except tsdown's source-path comments."
       }
     ]
   },
