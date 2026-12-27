@@ -5,9 +5,10 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   testDir: '.',
   testMatch: 'host.spec.ts',
-  reporter: 'list',
+  reporter: [['list'], ['./result.ts']],
   workers: 1,
-  timeout: 900_000,
+  // host.spec.ts limits each case instead.
+  timeout: 0,
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
     ...(process.env['BENCH_ENGINES'] === 'all'

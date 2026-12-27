@@ -26,7 +26,7 @@ What the kernel costs on the main thread, in operations per second. It's for com
 - **The queued wakes** can't go much past 20 a second with one place: the kernel starts the next one at its 50 ms check.
 - **The wakes** start 1.5 s after the isolates fall asleep, once their old workers are gone: the kernel gives those 1 s to stop.
 - **The publishes with no bus** are timed over 20 outages, each with a kernel of its own, since only 1,000 calls can wait in one.
-- **A case that fails** gives no figure for that round. The other figures are still written, the file lists the failure under `failed`, and the run fails at the end.
+- **A case that fails,** because it throws, its page crashes, it takes longer than 90 s (`BENCH_CASE_MS`) or an isolate crashes in it, gives no figure for that round, and the next case gets a new page. The other figures are still written, the printed line says how many rounds a figure has, the file lists the failure under `failed`, and the run fails at the end.
 - **It's built from the packages' source**, minified, in production mode.
 
 ## Running it
@@ -38,10 +38,10 @@ BENCH_ROUNDS=1 pnpm bench:host              # a smoke run
 BENCH_VARIANT=before pnpm bench:host        # names the result file
 ```
 
-Results go to `bench-results/host-<variant>-<engine>.json`.
+Results go to `bench-results/host-<variant>-<engine>.json`, with the commit, the start time and the number of rounds asked for (`roundsAsked`). A run replaces the files of its engines before it measures anything and writes them again after every round. Only a run that got through all its rounds sets `finished` to `true`: don't compare a file that says `false`, or one with anything in `failed`.
 
 To compare two versions, run both on the same machine, one after the other, with the same bench code and the same dependencies: put this folder's commit in both checkouts. A local run shows whether a change moves something. Figures for a PR or the site come from bench machine 1, where `server-run.sh` runs it in the gate's image, on the gate's pinned cores and with no network. As with the gate, the maintainer asks for each run:
 
 ```sh
-BENCH_VARIANT=before bench/host/server-run.sh
+BENCH_COMMIT=<sha> BENCH_VARIANT=before bench/host/server-run.sh
 ```

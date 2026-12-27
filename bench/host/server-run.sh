@@ -3,7 +3,7 @@
 # image, on its 4 pinned cores and in bench mode, as bench/gate/server-run.sh
 # does for the gate. Started by hand on the maintainer's word, never by a hook.
 #
-#   BENCH_VARIANT=<name> bench/host/server-run.sh
+#   BENCH_COMMIT=<sha> BENCH_VARIANT=<name> bench/host/server-run.sh
 #
 # Run it from a copy of the commit under test (git archive + scp). To compare
 # two commits, run it from a copy of each, one after the other. Results:
@@ -13,6 +13,9 @@ set -u
 # signals into the container (--sig-proxy=false).
 trap '' HUP
 cd "$(dirname "$0")/../.."
+# The result files name the commit; a copy without .git can't.
+[ -d .git ] && : "${BENCH_COMMIT:=$(git rev-parse HEAD)}"
+: "${BENCH_COMMIT:?set BENCH_COMMIT (no .git here)}"
 FLAGS=(--cpuset-cpus=2,4,6,8 --shm-size=2g --init --rm --sig-proxy=false)
 mkdir -p ~/bench
 exec > >(tee -a ~/bench/host.log) 2>&1
@@ -41,7 +44,7 @@ fi
 
 docker run "${FLAGS[@]}" "${RUN_AS[@]}" --network none \
   -e BENCH_VARIANT="${BENCH_VARIANT:-main}" -e BENCH_ROUNDS="${BENCH_ROUNDS:-5}" \
-  -e BENCH_ENGINES="${BENCH_ENGINES:-}" \
+  -e BENCH_ENGINES="${BENCH_ENGINES:-}" -e BENCH_COMMIT="$BENCH_COMMIT" \
   isoloop-gate pnpm bench:host
 STATUS=$?
 echo "== host bench exit $STATUS $(date -Is)"

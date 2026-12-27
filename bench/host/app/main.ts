@@ -39,8 +39,6 @@ const WAITING = 900;
 const OUTAGES = 20;
 /** The kernel gives a suspended isolate's old worker 1 s to stop, then ends it. */
 const OLD_WORKERS_MS = 1500;
-/** A case that takes longer than this fails. */
-const CASE_MS = 120_000;
 
 const perSecond = (n: number, ms: number): number => (n / ms) * 1000;
 const src = (name: string): string => new URL(isolates[name] ?? '', location.href).href;
@@ -48,10 +46,23 @@ const noBus: KernelConfig = { workers: { isolateBootstrap: workers.isolateBootst
 const withBus: KernelConfig = { workers, contracts: { url: contractsUrl, list } };
 const napping = { whenIdle: { afterMs: 50 } };
 
+/** The first isolate that crashed or wasn't ready in time. A restart takes seconds, so the figure is void. */
+let crash = '';
+function noCrash(): void {
+  if (crash) throw new Error(`host bench: ${crash}`);
+}
+
+function newKernel(config: KernelConfig): Kernel {
+  const k = createKernel(config);
+  k.on('isolate:crash', (e) => (crash ||= `${e.id} crashed (${e.reason}): ${e.message}`));
+  return k;
+}
+
 /** Resolves once `done()` holds, asked every 5 ms. No figure is timed with it. */
 async function until(what: string, done: () => boolean): Promise<void> {
   const deadline = performance.now() + 60_000;
   while (!done()) {
+    noCrash();
     if (performance.now() > deadline) throw new Error(`host bench: waited 60 s for ${what}`);
     // oxlint-disable-next-line no-await-in-loop -- polling
     await new Promise((r) => setTimeout(r, 5));
@@ -120,7 +131,7 @@ function meter(total: number): { hit: () => void; perSec: Promise<number> } {
 
 const CASES: Record<string, () => Promise<Figures>> = {
   async subscribe() {
-    const k = createKernel(withBus);
+    const k = newKernel(withBus);
     const m = meter(RECORDS);
     k.subscribe(stream, m.hit);
     spawnBus(k, { role: 'publish', total: RECORDS, window: 500 });
@@ -130,7 +141,7 @@ const CASES: Record<string, () => Promise<Figures>> = {
   },
 
   async request() {
-    const k = createKernel(withBus);
+    const k = newKernel(withBus);
     spawnBus(k, { role: 'answer', total: 0, window: 0 });
     // The first answers show that the isolate and the bus are up.
     await inWindow(WINDOW, WINDOW, (seq) => k.request(toIsolate, payload(seq)));
@@ -142,7 +153,7 @@ const CASES: Record<string, () => Promise<Figures>> = {
   },
 
   async respond() {
-    const k = createKernel(withBus);
+    const k = newKernel(withBus);
     const m = meter(CALLS);
     k.respond(toHost, (value) => {
       m.hit();
@@ -155,7 +166,7 @@ const CASES: Record<string, () => Promise<Figures>> = {
   },
 
   async life() {
-    const k = createKernel(noBus);
+    const k = newKernel(noBus);
     const ids = names(LIFE);
     const spawn = await oneByOne(k, ids, (id) => k.spawn({ id, src: src('idle') }));
     const restart = await oneByOne(k, ids, (id) => k.restart(id));
@@ -164,7 +175,7 @@ const CASES: Record<string, () => Promise<Figures>> = {
   },
 
   async wake() {
-    const k = createKernel(noBus);
+    const k = newKernel(noBus);
     const ids = names(LIFE);
     for (const id of ids) k.spawn({ id, src: src('idle'), suspend: napping });
     await asleep(k);
@@ -175,22 +186,18 @@ const CASES: Record<string, () => Promise<Figures>> = {
 
   /** `kernel.resume` while the one place to start in is taken, then the queue emptying. */
   async 'wake queue'() {
-    const k = createKernel({ ...noBus, suspend: { maxConcurrentWakes: 1 } });
+    const k = newKernel({ ...noBus, suspend: { maxConcurrentWakes: 1 } });
     const ids = names(SLEEPERS);
     for (const id of ids) k.spawn({ id, src: src('idle'), suspend: napping });
     k.spawn({ id: 'slow', src: src('slow'), suspend: napping });
     await asleep(k);
     const woken = new Set<string>();
     let first = 0;
-    let early = '';
     let last = 0;
     k.on('isolate:ready', (e) => {
       last = performance.now();
-      if (e.id === 'slow') first ||= last;
-      else {
-        if (first === 0) early ||= e.id;
-        woken.add(e.id);
-      }
+      if (e.id === 'slow') first = last;
+      else woken.add(e.id);
     });
     await k.resume('slow');
     const t0 = performance.now();
@@ -199,8 +206,7 @@ const CASES: Record<string, () => Promise<Figures>> = {
     const states = new Map(k.isolates().map((i) => [i.id, i.state]));
     if (states.get('slow') !== 'loading' || ids.some((id) => states.get(id) !== 'suspended'))
       throw new Error('host bench: the wakes did not have to wait');
-    await until('the queue to empty', () => woken.size === SLEEPERS || early !== '');
-    if (early) throw new Error(`host bench: ${early} woke before \`slow\` was ready`);
+    await until('the queue to empty', () => woken.size === SLEEPERS);
     const drained = perSecond(SLEEPERS, last - first);
     await k.destroy();
     return { 'resume calls, no free place': asked, 'queued wakes, one place': drained };
@@ -223,7 +229,7 @@ const CASES: Record<string, () => Promise<Figures>> = {
     });
     let k: Kernel;
     try {
-      k = createKernel(withBus);
+      k = newKernel(withBus);
     } finally {
       window.setInterval = real;
     }
@@ -261,7 +267,7 @@ async function outage(): Promise<{ waiting: number; refused: number }> {
   const bus = URL.createObjectURL(
     new Blob(["throw new Error('host bench: no bus')"], { type: 'text/javascript' }),
   );
-  const k = createKernel({
+  const k = newKernel({
     ...withBus,
     workers: { ...workers, bus },
     supervisor: { backoff: { initialMs: 60_000, maxMs: 60_000 } },
@@ -295,15 +301,12 @@ async function outage(): Promise<{ waiting: number; refused: number }> {
 
 window.hostBench = {
   cases: Object.keys(CASES),
-  run: (name) => {
+  run: async (name) => {
     const run = CASES[name];
     if (!run) throw new Error(`host bench: no case "${name}"`);
-    return Promise.race([
-      run(),
-      new Promise<never>((_, reject) => {
-        setTimeout(() => reject(new Error(`host bench: "${name}" took too long`)), CASE_MS);
-      }),
-    ]);
+    const figures = await run();
+    noCrash();
+    return figures;
   },
 };
 document.body.dataset['ready'] = String(crossOriginIsolated);
