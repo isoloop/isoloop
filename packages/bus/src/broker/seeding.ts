@@ -223,11 +223,12 @@ export class Seeding {
     const held = topic.seeding ?? [];
     topic.seeding = undefined;
     const latest = this.#engine.head(name);
+    topic.seededTo = latest;
     this.#publishing.drain(name, topic);
     this.#watches.opened(name);
     for (const h of held) {
       if (this.#conns.get(h.conn.isolateId) !== h.conn) continue; // detached meanwhile
-      h.reply(this.#delivery.subscribe(h.conn, name, h.from, h.group, latest));
+      h.reply(this.#delivery.subscribe(h.conn, name, h, latest));
     }
     if (this.#engine.durable(name)) void this.#engine.flush();
   }

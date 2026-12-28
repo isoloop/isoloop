@@ -65,7 +65,11 @@ describe('createBusClient', () => {
       },
       { from: 'committed', onReset },
     );
-    expect((await bus.next('subscribe')).p).toEqual({ topic: 'nums.v1', from: 'committed' });
+    expect((await bus.next('subscribe')).p).toEqual({
+      topic: 'nums.v1',
+      from: 'committed',
+      resent: false,
+    });
     bus.send({ v: 1, t: 'deliver', p: { topic: 'nums.v1', records: [rec(0), rec(1)], seq: 1 } });
     await vi.waitUntil(() => bus.got.filter((m) => m.t === 'commits').length === 2);
     expect(seen).toEqual([0, 10]);
@@ -183,7 +187,8 @@ describe('createBusClient', () => {
     handle.reattach(fresh.port);
     await vi.waitUntil(() => fresh.got.length === 3);
     expect(fresh.got.map((m) => [m.t, m.p])).toEqual([
-      ['subscribe', { topic: 'nums.v1', from: 'earliest' }],
+      // Unanswered, from `earliest`: sent as new (bus-client.resent.test.ts).
+      ['subscribe', { topic: 'nums.v1', from: 'earliest', resent: false }],
       // The same ids as before, so a persistent topic can tell re-sends apart.
       ['publish', { topic: 'nums.v1', value: 1, epoch: 3, seq: 1 }],
       ['publish', { topic: 'nums.v1', value: 2, epoch: 3, seq: 2 }],
@@ -192,6 +197,35 @@ describe('createBusClient', () => {
       if (m.t === 'publish')
         fresh.send({ v: 1, t: 'result', re: m.id ?? '', p: { ok: true, value: null } });
     await expect(Promise.all([a, b])).resolves.toEqual([undefined, undefined]);
+  });
+
+  it('hands over a record twice when the old bus delivered it and never answered its publish', async () => {
+    const old = fakeBus();
+    const handle = createBusClient(old.port);
+    const seen: number[] = [];
+    handle.client.subscribe(nums, (r) => {
+      seen.push(r.value);
+    });
+    const published = handle.client.publish(nums, 10);
+    const sent = await old.next('publish');
+    const deliver: BusToIsolate = {
+      v: 1,
+      t: 'deliver',
+      p: { topic: 'nums.v1', records: [rec(1)], seq: 1 },
+    };
+    old.send(deliver);
+    await vi.waitUntil(() => seen.length === 1);
+
+    const fresh = fakeBus();
+    handle.reattach(fresh.port);
+    const again = await fresh.next('publish');
+    expect(again.p).toEqual(sent.p);
+    fresh.send({ v: 1, t: 'reset', p: { topic: 'nums.v1', reason: 'bus_restart' } });
+    fresh.send(deliver);
+    fresh.send({ v: 1, t: 'result', re: again.id ?? '', p: { ok: true, value: null } });
+    await published;
+    await vi.waitUntil(() => seen.length === 2);
+    expect(seen).toEqual([10, 10]);
   });
 
   it('numbers publishes and requests in one sequence, under an epoch new per client', async () => {

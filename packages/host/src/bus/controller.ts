@@ -352,6 +352,8 @@ export function createBusController(o: BusControllerOptions): BusController {
       committer: Committer | null;
       /** Generation of the bus its `port` is attached to. */
       gen: number;
+      /** Whether a bus took its subscribe: `false` when refused, unset until an answer is seen. */
+      taken?: boolean;
     }
   >();
 
@@ -712,7 +714,9 @@ export function createBusController(o: BusControllerOptions): BusController {
     entry.gen = gen;
     port.addEventListener('message', (e: MessageEvent<unknown>) => {
       const msg = e.data;
-      if (!isBusToIsolate(msg) || msg.t !== 'deliver') return;
+      if (!isBusToIsolate(msg)) return;
+      if (msg.t === 'result') entry.taken ||= msg.p.ok;
+      if (msg.t !== 'deliver') return;
       const at = interrupts;
       /**
        * This delivery still hands out records: the subscription not ended,
@@ -740,7 +744,11 @@ export function createBusController(o: BusControllerOptions): BusController {
         committer.settle(sub.topic, { offset: last.offset, seq: msg.p.seq }, msg.p.records.length);
     });
     port.start();
-    port.postMessage({ v: 1, t: 'subscribe', p: { topic: sub.topic, from: sub.from } });
+    // Sent to an earlier bus and no answer seen: it may have been taken, so it
+    // gets the choice that never starts later (ADR 0007, step 3).
+    const resent = entry.taken ?? (reattach && sub.from !== 'earliest');
+    const p = { topic: sub.topic, from: sub.from, resent };
+    port.postMessage({ v: 1, t: 'subscribe', id: 'subscribe', p });
   };
 
   /**
