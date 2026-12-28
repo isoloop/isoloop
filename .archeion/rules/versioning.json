@@ -1110,7 +1110,7 @@
       },
       {
         "type": "amended",
-        "date": "2026-12-27",
+        "date": "2026-12-28",
         "ref": "adr/0021#8-enforcement",
         "why": "The API check skipped `createKernel` and `@isoloop/vite/client` by mistake, and compares them now. It also compares a type tagged `@internal` where a public export leads to it, which brings in the DOM subset that ADR 0019, decision 10 names as stable: `WElement`, `WNode`, `WDocument`, `WText`, `WComment`, `WDocumentFragment`, `WStyle` and `WCharacterData`. The types of `@isoloop/protocol` are compared too. Both ends of a message ship in one build, so one that no app can reach through another package needs no codemod.",
         "prev": "A breaking change to a stable API ships with a codemod that migrates it, in the same release, or it doesn't ship. A removal that ends a deprecation needs no new codemod when one from an earlier release already covers it and is still in the CLI (`ver.codemod-gate`). Stable means every export the API check compares, except `@internal` ones."
