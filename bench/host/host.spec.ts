@@ -5,7 +5,7 @@
  * fresh page, starting one case later than the round before. Report only.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { readResult, ROUNDS, updateResult } from './result.ts';
+import { markedResult, ROUNDS, updateResult } from './result.ts';
 
 const PAGE = 'http://localhost:4815/';
 /**
@@ -49,14 +49,14 @@ async function open(page: Page): Promise<string[]> {
 test('host bench', async ({ context, browser }, info) => {
   expect(ROUNDS).toBeGreaterThan(0);
   const engine = info.project.name;
-  const result = { ...readResult(engine), version: browser.version() };
+  const result = { ...markedResult(engine), version: browser.version() };
   let page = await within(CASE_MS, context.newPage());
   const cases = await within(CASE_MS, open(page));
   const rounds = new Map<string, number[]>();
   /** The rounds in which each case failed. */
   const failures = new Map<string, number>();
-  const save = (finished: boolean): void => {
-    result.finished = finished;
+  const save = (last: boolean): void => {
+    result.finished = last && result.failed.length === 0;
     result.metrics = [...rounds].map(([metric, values]) => ({
       metric,
       perSecond: median(values),
