@@ -147,7 +147,7 @@ export class Broker {
       topics: this.#topics,
       conns: this.#conns,
       requests: this.#requests,
-      onAppended: (topic, rec, offset, bytes) => this.#appended(topic, rec, offset, bytes),
+      onAppended: (...r) => this.#appended(...r),
       onDropped: () => {
         this.#dropped++;
       },
@@ -551,12 +551,18 @@ export class Broker {
   }
 
   /** A record is in the log: everyone who waits for it hears of it, in this order. */
-  #appended(name: string, rec: NewRecord, offset: number, bytes: number): void {
+  #appended(
+    name: string,
+    rec: NewRecord,
+    offset: number,
+    bytes: number,
+    pool: string | undefined,
+  ): void {
     const key = rec.key ?? null;
-    this.#delivery.fanOut(name, rec.producer, offset);
+    this.#delivery.fanOut(name, rec.producer, pool, offset);
     this.#watches.appended(name, rec.producer, key, offset);
     this.#wake(name, key);
-    this.#seeding.follow(name, { ...rec, offset });
+    this.#seeding.follow(name, { ...rec, offset }, pool);
     if (this.#taps.sinks.size > 0) this.#taps.send(name, { ...rec, offset }, bytes);
   }
 

@@ -201,7 +201,8 @@ export class WatchBook {
       checkedTail: -1,
       vseq: 0,
       inFlight: undefined,
-      other: -1,
+      // What the one it replaces was still to settle isn't forgotten (`missed`).
+      other: old && old.other >= old.seenTo ? old.other : -1,
       seenTo: 0,
       news: false,
       scheduled: false,

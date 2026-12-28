@@ -1,7 +1,7 @@
 // A record that arrives while an isolate is being suspended wakes it (#812),
 // and nothing else keeps it from sleeping.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import list, { count, notes } from '../__fixtures__/contracts';
+import list, { count, items, notes } from '../__fixtures__/contracts';
 import { createKernel, type Kernel } from '../index';
 
 const url = (path: string): string => new URL(path, import.meta.url).href;
@@ -19,7 +19,15 @@ const IDLE_MS = 300;
 /** Long enough for an isolate that is woken again and again to start several times. */
 const WATCHED_MS = 3000;
 
-type Opts = { failOn?: number; awake?: boolean; keep?: 'subscribe' | 'watch'; pool?: string };
+type Opts = {
+  failOn?: number;
+  awake?: boolean;
+  keep?: 'subscribe' | 'watch';
+  state?: 'publish' | 'read';
+  watch?: boolean;
+  stopMs?: number;
+  pool?: string;
+};
 
 function setup() {
   const kernel = createKernel({
@@ -140,4 +148,23 @@ describe('what an isolate leaves behind while it was awake', () => {
       expect(states['A']).toEqual(['loading', 'running', 'suspended']);
     },
   );
+
+  it("doesn't keep a pool awake with a member's record that lands after that member is gone", async () => {
+    const { spawn, starts, states, state } = setup();
+    spawn('A', { state: 'publish', pool: 'p' });
+    spawn('B', { state: 'read', stopMs: 400, pool: 'p' });
+    await until(() => ['A', 'B'].every((id) => states[id]?.includes('suspended')));
+    await sleep(WATCHED_MS);
+    expect([state('A'), state('B')]).toEqual(['suspended', 'suspended']);
+    expect([starts('A'), starts('B')]).toEqual([1, 1]);
+  });
+
+  it("doesn't wake it for a watched value that it handled just before it closed", async () => {
+    const { kernel, states, spawn, onAsleep } = setup();
+    onAsleep('A', () => void kernel.publish(items, { n: 1 }, { key: 'k' }));
+    spawn('A', { watch: true, stopMs: 60 });
+    await until(() => states['A']?.includes('suspended') ?? false);
+    await sleep(WATCHED_MS);
+    expect(states['A']).toEqual(['loading', 'running', 'suspended']);
+  });
 });

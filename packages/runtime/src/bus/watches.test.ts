@@ -313,6 +313,45 @@ describe('bus.watch (ADR 0023)', () => {
     await vi.waitUntil(() => handle.idle().sinceDeliveryMs === 0);
   });
 
+  it.each([
+    ['alone', false],
+    ['with the offsets', true],
+  ])('close sends the seen still pending, %s, and waits for the answer', async (_, offsets) => {
+    const bus = fakeBus();
+    const handle = createBusClient(bus.port, { commitIntervalMs: 1000 });
+    const a = recorder();
+    handle.client.watch(prices, a.fn);
+    if (offsets) handle.client.subscribe(prices, () => {});
+    await vi.waitUntil(() => bus.of('watch').length === 1);
+    bus.send(view(1, [val('AAPL', 1)]));
+    if (offsets)
+      bus.send({
+        v: 1,
+        t: 'deliver',
+        p: {
+          topic: 'prices.v1',
+          records: [{ offset: 1, ts: 0, producer: 'x', value: 10 }],
+          seq: 1,
+        },
+      });
+    await vi.waitUntil(() => a.calls.length === 1);
+    await tick(10);
+    expect(bus.of('commits')).toEqual([]);
+    let closed = false;
+    void handle.close().then(() => (closed = true));
+    await vi.waitUntil(() => bus.of('commits').length === 1);
+    const [sent] = bus.of('commits');
+    expect(sent?.p).toEqual({
+      offsets: offsets ? [{ topic: 'prices.v1', offset: 1, seq: 1 }] : [],
+      seen: [{ topic: 'prices.v1', vseq: 1 }],
+    });
+    await tick(10);
+    expect(closed).toBe(false);
+    bus.send({ v: 1, t: 'result', re: sent?.id ?? '', p: { ok: true, value: null } });
+    await vi.waitUntil(() => closed);
+    expect(bus.of('commits')).toHaveLength(1);
+  });
+
   it('reports a refused watch as an error', async () => {
     const bus = fakeBus();
     const onError = vi.fn();

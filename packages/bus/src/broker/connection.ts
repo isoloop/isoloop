@@ -84,6 +84,8 @@ export type HeldSubscribe = {
 /** A publish waiting for its (possibly async) validation, in publish order per topic. */
 export type Pending = {
   producer: string;
+  /** The producer's pool when it published: it can be gone by the time the record is appended. */
+  pool: string | undefined;
   /** Estimated size of the published value. */
   bytes: number;
   key: string | undefined;
@@ -137,6 +139,13 @@ export type Subscription = {
    * shut down, would wake it again each time.
    */
   other: number;
+  /**
+   * For `Delivery.missed` in a group, where records aren't committed in order:
+   * the topic's head at the subscribe, and what its own isolate and its pool
+   * have appended since, down to the first record the group hasn't finished.
+   */
+  since: number;
+  own: Set<number>;
   /** `deliver`s sent on this subscription: the last one's `seq` (ADR 0016, point 10). */
   seq: number;
   /** A pump is queued for the next microtask. */

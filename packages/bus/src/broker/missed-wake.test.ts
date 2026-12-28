@@ -165,9 +165,108 @@ describe('a subscription with a record left when its isolate is suspended', () =
     suspend('H');
     expect(woken).toEqual([]);
   });
+
+  it('subscribed again meanwhile: still wakes it, unless it finished the record first', async () => {
+    const { woken, pub, subscriber, suspend } = setup();
+    const h = await subscriber('H');
+    await pub('a');
+    await commit(h, 0);
+    await h.call('subscribe', { topic: T, from: 'earliest' }); // gets `a` again
+    suspend('H');
+    expect(woken).toEqual([]);
+    const h2 = await subscriber('H');
+    await pub('b');
+    await h2.call('subscribe', { topic: T, from: 'committed' });
+    suspend('H');
+    expect(woken).toEqual(WOKEN);
+  });
+});
+
+/** `A` publishes, then goes, while its record is still being validated: who's woken when `B`, of `pool`, goes too. */
+async function late(pool: string, follow: boolean): Promise<string[]> {
+  const valid: (() => void)[] = [];
+  const validate = (value: unknown) =>
+    new Promise<{ value: string }>((r) => valid.push(() => r({ value: String(value) })));
+  const slow = topic('slow.v1', {
+    schema: { '~standard': { version: 1, vendor: 'test', validate } },
+    retention: { kind: 'last-n', n: 100 },
+  });
+  const follower = topic('follower.v1', {
+    schema: unchecked<string>(),
+    retention: { kind: 'last-n', n: 100 },
+    seed: { from: slow, map: String, follow: true },
+  });
+  const { broker, woken, suspend } = setup({ contracts: contracts(slow, follower) });
+  const [a, b] = [fakeIsolate('A'), fakeIsolate('B')];
+  broker.attach('A', all, a.port, { pool: 'p', token: 'A' });
+  broker.attach('B', all, b.port, { pool, token: 'B' });
+  const read = follow ? 'follower.v1' : 'slow.v1';
+  await b.call('subscribe', { topic: read, from: 'committed' });
+  a.send({ v: 1, t: 'publish', id: 'x', p: { topic: 'slow.v1', value: 'state' } });
+  suspend('A');
+  for (const done of valid) done();
+  await flush();
+  expect(b.values(read)).toEqual(['state']);
+  suspend('B');
+  return woken.map(([id]) => id);
+}
+
+describe('a record that lands after its producer is gone', () => {
+  it.each([
+    ['on the topic itself', false],
+    ['on a topic that follows it', true],
+  ])('%s: counts as from the pool it was published in', async (_, follow) => {
+    expect(await late('p', follow)).toEqual([]);
+    expect(await late('q', follow)).toEqual(['B']);
+  });
 });
 
 describe('a group', () => {
+  it('its last member sleeps with only records of its own or its pool unfinished', async () => {
+    const { woken, pub, subscriber, suspend } = setup();
+    await subscriber('X', { group: 'g' });
+    const h = await subscriber('H', { group: 'g' }, 'p');
+    const m = await subscriber('M', {}, 'p');
+    await pub('a'); // to H, and every second one after it
+    await h.call('publish', { topic: T, value: 'mine' }); // to X, then to H
+    await pub('b');
+    await m.call('publish', { topic: T, value: 'from its pool' }); // to X, then to H
+    await commit(h, 2);
+    suspend('X');
+    await flush();
+    expect(h.values(T)).toEqual(['a', 'b', 'mine', 'from its pool']);
+    suspend('H');
+    expect(woken).toEqual([]);
+  });
+
+  it('its last member is woken for an earlier record, with a later one committed', async () => {
+    const { woken, pub, subscriber, suspend } = setup();
+    await subscriber('H', { group: 'g' });
+    const x = await subscriber('X', { group: 'g' });
+    await pub('a'); // to H
+    await pub('b'); // to X
+    await commit(x, 1);
+    suspend('H');
+    await flush();
+    expect(woken).toEqual([]);
+    suspend('X'); // has `a` now
+    expect(woken).toEqual([['X', T]]);
+  });
+
+  it('its last member sleeps with only a record from before it joined unfinished', async () => {
+    const { woken, pub, subscriber, suspend } = setup();
+    await pub('old');
+    const h = await subscriber('H', { group: 'g', from: 'earliest' });
+    const x = await subscriber('X', { group: 'g' });
+    await pub('a');
+    expect([h.values(T), x.values(T)]).toEqual([['old'], ['a']]);
+    await commit(x, 1);
+    suspend('X');
+    await flush();
+    suspend('H');
+    expect(woken).toEqual([]);
+  });
+
   it('only its last member is woken: the others take what a member leaves', async () => {
     const { broker, woken, pub, subscriber, suspend } = setup();
     await subscriber('X', { group: 'g' });
@@ -241,6 +340,24 @@ describe('a watch', () => {
     await pub('b', 'k'); // waits for `a`'s view
     h.send({ v: 1, t: 'commits', p: { offsets: [], seen: [{ topic: T, vseq: 2 }] } });
     suspend('H'); // before `b`'s view goes out
+    expect(woken).toEqual(WOKEN);
+  });
+
+  it('watched again meanwhile: still wakes it, until the new view is settled', async () => {
+    const { woken, pub, watcher, suspend } = setup();
+    const again = async () => {
+      const h = await watcher('H');
+      await pub('a', 'k');
+      await h.call('watch', { topic: T, have: [['k', 0]] });
+      return h;
+    };
+    await again();
+    suspend('H');
+    expect(woken).toEqual(WOKEN);
+    const h = await again();
+    await seen(h, 1);
+    await h.call('watch', { topic: T, have: [['k', 0]] }); // its first view isn't settled
+    suspend('H');
     expect(woken).toEqual(WOKEN);
   });
 
