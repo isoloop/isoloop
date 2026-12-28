@@ -107,6 +107,31 @@ it('restart() from `isolate:crash` gives one restart, in one worker', async () =
   expect(t.kernel.isolates()[0]?.restarts).toBe(1);
 });
 
+it('restart() from `running` has ended the old worker by the time it returns', async () => {
+  const { kernel, log, manifest, left } = setup();
+  let returned: ReturnType<typeof left> | undefined;
+  kernel.on('isolate:state', (e) => {
+    if (e.state !== 'running' || returned) return;
+    void kernel.restart('A');
+    returned = left();
+  });
+  kernel.spawn(manifest);
+  await vi.waitUntil(() => log.filter((x) => x === 'loading>running').length === 2, {
+    timeout: 5000,
+  });
+  expect(returned).toEqual({ isolates: ['restarting'], workers: 0, surfaces: 1 });
+  expect(log).toEqual([
+    'restarting>loading',
+    'ready',
+    'loading>running',
+    'running>restarting',
+    'restarting>loading',
+    'ready',
+    'loading>running',
+  ]);
+  expect(left()).toEqual(ONE_RUNNING);
+});
+
 it('stop() and spawn() of one id from `isolate:crash` give one new isolate', async () => {
   const t = setup();
   t.kernel.spawn(t.manifest);

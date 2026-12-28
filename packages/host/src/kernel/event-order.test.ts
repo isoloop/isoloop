@@ -30,6 +30,33 @@ it('hands an event to listeners at once: `loading` is heard before spawn() retur
   expect(states).toEqual(['loading']);
 });
 
+it('hands over an event caused inside a listener before the call that caused it returns', () => {
+  const kernel = setup({ workers: { isolateBootstrap: bootstrap } });
+  const log: string[] = [];
+  kernel.on('isolate:state', (e) => {
+    log.push(e.state);
+    if (e.state !== 'loading') return;
+    void kernel.stop('A');
+    log.push('stop() returned');
+  });
+  kernel.spawn({ id: 'A', src: counter });
+  expect(log).toEqual(['loading', 'stopped', 'stop() returned']);
+});
+
+it('on() and off() called from a listener count for the event being handed out', () => {
+  const kernel = setup({ workers: { isolateBootstrap: bootstrap } });
+  const heard: string[] = [];
+  kernel.on('isolate:state', () => {
+    heard.push('first');
+    off();
+    kernel.on('isolate:state', () => heard.push('added'));
+  });
+  const off = kernel.on('isolate:state', () => heard.push('removed'));
+  kernel.on('isolate:state', () => heard.push('last'));
+  kernel.spawn({ id: 'A', src: counter });
+  expect(heard).toEqual(['first', 'last', 'added']);
+});
+
 it('tells the inspection feed first, so what a listener causes comes after it there', () => {
   const kernel = setup({ workers: { isolateBootstrap: bootstrap } });
   const inspector = kernel.inspect();
@@ -66,4 +93,25 @@ it('judges the bus before the isolates when both run out of time in one check', 
     ['isolate:crash', 'ready_timeout'],
   ]);
   expect(crashes[0]?.at).toBe(crashes[1]?.at);
+});
+
+it('reports a crash of a shared worker one member at a time, the one it was aimed at first', async () => {
+  const kernel = setup({ workers: { isolateBootstrap: bootstrap } });
+  for (const id of ['A', 'B']) kernel.spawn({ id, src: counter, pool: 'p' });
+  await vi.waitUntil(() => kernel.isolates().every((i) => i.state === 'running'), {
+    timeout: 5000,
+  });
+  const log: string[] = [];
+  kernel.on('isolate:state', (e) => log.push(`${e.id} ${e.state}`));
+  kernel.on('isolate:crash', (e) => log.push(`${e.id} crash`));
+  // B was spawned last, so its place in the list isn't what puts it first.
+  await kernel.inspect().kill('B');
+  expect(log).toEqual([
+    'B crashed',
+    'B crash',
+    'B restarting',
+    'A crashed',
+    'A crash',
+    'A restarting',
+  ]);
 });

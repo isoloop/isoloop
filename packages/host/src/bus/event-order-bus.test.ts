@@ -4,7 +4,7 @@
 import { isHostToBus } from '@isoloop/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import list, { count } from '../__fixtures__/contracts';
-import { createKernel, type Kernel } from '../index';
+import { BusError, createKernel, type Kernel, type KernelConfig } from '../index';
 import { DEFAULT_SUPERVISOR_CONFIG, type SupervisorConfig } from '../supervisor/machine';
 import { createBusController, type BusController } from './controller';
 
@@ -53,11 +53,15 @@ const deliver = (seq: number, ...offsets: number[]) => ({
 
 const until = (ok: () => boolean) => vi.waitUntil(ok, { timeout: 5000, interval: 10 });
 
-function setup(bus: string, isolateBootstrap = 'about:blank'): Kernel {
+function setup(
+  bus: string,
+  o: { isolateBootstrap?: string; supervisor?: KernelConfig['supervisor'] } = {},
+): Kernel {
   const kernel = createKernel({
     contracts: { url: 'about:blank', list },
-    workers: { isolateBootstrap, bus },
+    workers: { isolateBootstrap: o.isolateBootstrap ?? 'about:blank', bus },
     routing: false,
+    supervisor: o.supervisor ?? {},
   });
   kernels.push(kernel);
   return kernel;
@@ -138,6 +142,20 @@ describe('a bus that goes away while an isolate is connected', () => {
   });
 });
 
+it('a publish made from `bus:failed` rejects, as one made afterwards does', async () => {
+  const kernel = setup(standInBus(), { supervisor: { strategy: 'never' } });
+  const log: string[] = [];
+  const publish = (when: string): Promise<void> =>
+    kernel.publish(count, 1).then(
+      () => void log.push(`${when}: sent`),
+      (e: unknown) => void log.push(`${when}: ${e instanceof BusError ? e.code : String(e)}`),
+    );
+  kernel.on('bus:failed', () => void publish('inside'));
+  kernel.debug.crashBus();
+  await publish('afterwards');
+  expect(log).toEqual(['inside: bus_unavailable', 'afterwards: bus_unavailable']);
+});
+
 it("a failed isolate's bus connection is closed before `isolate:failed` is reported", async () => {
   // Recorded where it's sent: where it arrives, another port's messages may overtake it.
   const sent = vi.spyOn(Worker.prototype, 'postMessage');
@@ -145,7 +163,9 @@ it("a failed isolate's bus connection is closed before `isolate:failed` is repor
     sent.mock.calls.flatMap(([m]) => (isHostToBus(m) && m.t === 'detach' ? [m.p.isolateId] : []));
   // Its render format is one no host speaks, so it fails at its first start.
   const bootstrap = new URL('../__fixtures__/bogus-fmt-bootstrap.ts', import.meta.url).href;
-  const kernel = setup(standInBus(), `${bootstrap}?worker_file&type=module`);
+  const kernel = setup(standInBus(), {
+    isolateBootstrap: `${bootstrap}?worker_file&type=module`,
+  });
   const atFailed: string[][] = [];
   kernel.on('isolate:failed', () => atFailed.push(detached()));
   kernel.spawn({ id: 'A', src: '/never-imported.ts' });
