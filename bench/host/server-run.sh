@@ -14,7 +14,7 @@ set -u
 trap '' HUP
 cd "$(dirname "$0")/../.."
 # The result files name the commit; a copy without .git can't.
-[ -d .git ] && : "${BENCH_COMMIT:=$(git rev-parse HEAD)}"
+[ -d .git ] && : "${BENCH_COMMIT:=$(git describe --always --dirty --abbrev=40 --exclude='*')}"
 : "${BENCH_COMMIT:?set BENCH_COMMIT (no .git here)}"
 FLAGS=(--cpuset-cpus=2,4,6,8 --shm-size=2g --init --rm --sig-proxy=false)
 mkdir -p ~/bench
@@ -45,6 +45,7 @@ fi
 docker run "${FLAGS[@]}" "${RUN_AS[@]}" --network none \
   -e BENCH_VARIANT="${BENCH_VARIANT:-main}" -e BENCH_ROUNDS="${BENCH_ROUNDS:-5}" \
   -e BENCH_ENGINES="${BENCH_ENGINES:-}" -e BENCH_COMMIT="$BENCH_COMMIT" \
+  -e BENCH_CASE_MS="${BENCH_CASE_MS:-}" \
   isoloop-gate pnpm bench:host
 STATUS=$?
 echo "== host bench exit $STATUS $(date -Is)"

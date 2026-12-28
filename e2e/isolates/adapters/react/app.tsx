@@ -7,6 +7,12 @@ import { defineIsolate, useHost, usePublish, useRoute, useTopic, useWatch } from
 import { useEffect, useRef, useState, version } from 'react';
 
 const notes: TopicRef<string> = { name: 'notes.v1', schema: { '~standard': {} } };
+const feed: TopicRef<number> = { name: 'feed.v1', schema: { '~standard': {} } };
+
+// `useTopic` on its default `from`.
+function Newest() {
+  return <p className="newest">{useTopic(feed) ?? 'none'}</p>;
+}
 
 // A second reader of the same topic (#410): both update, and `.unmirror`
 // unmounts it while `.count` keeps updating.
@@ -99,6 +105,7 @@ function App() {
       <Watched />
       <WatchedAll />
       <Paced />
+      <Newest />
       <button className="mark" onClick={() => void publish(String(count), { key: 'a' })}>
         mark
       </button>

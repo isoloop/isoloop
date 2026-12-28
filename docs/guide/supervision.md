@@ -189,14 +189,12 @@ A restarted isolate is a new worker with no memory of the old one, so it rebuild
 
 Persistent topics replay the same way after a page reload. A pool restart does this for every member, each from its own offsets ([pools guide](pools.md#what-members-share)).
 
-One exception, which applies after a page reload too: if the bus restarts while the isolate is loading, or later but before it subscribes, its subscription to a persistent topic reads on after its last commit, if it has one, whatever its `from` ([bus limits](bus.md#limits)).
-
 ## The bus worker
 
 The bus worker is supervised like an isolate, with the same `supervisor` and `heartbeat` settings. When it crashes:
 
 1. **The kernel emits `bus:crash` and `bus:restart`,** and starts a new bus worker after the backoff.
-2. **Running isolates keep running.** They get a new bus port, re-send their subscriptions and carry on. Persistent topics resume after the committed offset; memory topics are gone, so each subscription gets a `reset` and starts again from `earliest`. An isolate that can't handle a reset sets `bus: { onReset: 'restart' }` in its manifest and is restarted instead.
+2. **Running isolates keep running.** They get a new bus port, re-send their subscriptions and carry on. A subscription to a persistent topic resumes after its committed offset, or starts at its `from` if it never committed. Memory topics are gone, so each subscription gets a `reset`. One that was running then gets what was published while the bus was down, whatever its `from`. A new subscription starts at its `from`. [When the bus worker crashes](bus.md#when-the-bus-worker-crashes) has the details. An isolate that can't handle a reset sets `bus: { onReset: 'restart' }` in its manifest and is restarted instead.
 3. **Publishes made meanwhile are buffered,** up to 1 000 unanswered calls per isolate, then rejected with `bus_unavailable`.
 4. **Past the restart limit,** the kernel emits `bus:failed`. Isolates keep running and every publish rejects with `bus_unavailable`.
 

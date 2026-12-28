@@ -15,7 +15,7 @@ export type Result = {
   commit: string;
   /** When the run started, for all its engines. */
   started: string;
-  /** False until the last round is done: the figures are then of the rounds so far. */
+  /** Whether every round is done and no case failed in any: only then compare the file. */
   finished: boolean;
   roundsAsked: number;
   /** The browser's version. */
@@ -29,9 +29,25 @@ export const ROUNDS = Number(process.env['BENCH_ROUNDS'] || '5');
 const VARIANT = process.env['BENCH_VARIANT'] || 'main';
 const fileOf = (engine: string): string => `bench-results/host-${VARIANT}-${engine}.json`;
 
-export const readResult = (engine: string): Result =>
+const readResult = (engine: string): Result =>
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- written below
   JSON.parse(readFileSync(fileOf(engine), 'utf8')) as Result;
+
+/** When this run started, for the process that measures: set once the files are marked. */
+const STARTED = 'HOST_BENCH_STARTED';
+
+/** The file this run marked for `engine`. One that an earlier run left has that run's commit and start time. */
+export function markedResult(engine: string): Result {
+  const started = process.env[STARTED];
+  if (started === undefined)
+    throw new Error(
+      'host bench: no result file was marked. Run it with the reporters in its config',
+    );
+  const result = readResult(engine);
+  if (result.started !== started)
+    throw new Error(`host bench: ${fileOf(engine)} isn't from this run`);
+  return result;
+}
 
 /** Writes a round's figures, unless a later run has replaced the file. */
 export function updateResult(result: Result): void {
@@ -71,5 +87,6 @@ export default class MarkUnfinished implements Reporter {
         failed: [],
         metrics: [],
       });
+    process.env[STARTED] = head.started;
   }
 }
