@@ -137,7 +137,7 @@ export type IsolateToHost =
 type PublishId = { epoch?: number; seq?: number };              // dedups re-sends on persistent topics (ADR 0007, step 5)
 export type IsolateToBus =
   | Envelope<'publish', { topic: string; key?: string; value: unknown } & PublishId>   // id set → result
-  | Envelope<'subscribe', { topic: string; from: StartPosition; group?: string; resent?: boolean }>   // resent: after a bus restart, whether this subscription was running (true) or is new (false); from `earliest` with no answer seen it's new, otherwise with none seen it's running (ADR 0007)
+  | Envelope<'subscribe', { topic: string; from: StartPosition; group?: string; resent?: boolean }>   // resent: after a bus restart, whether this subscription was running (true) or is new (false); with no answer seen, it's sent as new from `earliest` and as running otherwise (ADR 0007)
   | Envelope<'unsubscribe', { topic: string }>
   | Envelope<'commits', { offsets: { topic: string; offset: number; seq: number; partial?: number }[] }>   // highest settled offset per subscription, the highest deliver seq settled whole with every one before it, and how many records of the next deliver are settled; at most once per commit interval (ADR 0016)
   | Envelope<'request', { topic: string; key?: string; value: unknown; timeoutMs: number } & PublishId>  // id required; answer comes as result {re}
