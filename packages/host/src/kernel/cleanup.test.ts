@@ -21,6 +21,8 @@ function setup(config: Partial<KernelConfig> = {}): Kernel {
   return kernel;
 }
 
+const ones = (n: number): number[] => Array.from({ length: n }, () => 1);
+
 function newSurface(): HTMLElement {
   const el = document.createElement('div');
   document.body.append(el);
@@ -79,7 +81,7 @@ describe("a removed isolate's fallback", () => {
   });
 });
 
-it("disconnects every canvas's resize observer when the worker it was for is gone", async () => {
+it("disconnects every canvas's resize observer when its worker is gone: restarted, asleep or stopped", async () => {
   const observers: { canvas: boolean; disconnected: number }[] = [];
   vi.stubGlobal(
     'ResizeObserver',
@@ -101,14 +103,38 @@ it("disconnects every canvas's resize observer when the worker it was for is gon
       isolateBootstrap: `${url('../../../runtime/src/bootstrap.ts')}?worker_file&type=module`,
     },
   });
-  kernel.spawn({ id: 'A', src: url('../__fixtures__/sleep-canvases.ts'), surface: newSurface() });
+  const surfaces = ['A', 'B'].map((id) => {
+    const surface = newSurface();
+    kernel.spawn({
+      id,
+      src: url('../__fixtures__/sleep-canvases.ts'),
+      surface,
+      suspend: { whenIdle: { afterMs: 100 } },
+    });
+    return surface;
+  });
+  const show = (display: string) => {
+    for (const s of surfaces) s.style.display = display;
+  };
+  /** For each observer on a canvas, in the order they were made: how often it was disconnected. */
   const seen = () => observers.filter((o) => o.canvas).map((o) => o.disconnected);
-  await vi.waitFor(() => expect(seen()).toEqual([0, 0]), { timeout: 8000 });
-  void kernel.restart('A');
-  expect(seen()).toEqual([1, 1]);
-  await vi.waitFor(() => expect(seen()).toEqual([1, 1, 0, 0]), { timeout: 8000 });
-  await kernel.stop('A');
-  expect(seen()).toEqual([1, 1, 1, 1]);
+  /** Waits for the four canvases of a new start, all others being done with. */
+  const started = (before: number) =>
+    vi.waitFor(() => expect(seen()).toEqual([...ones(before), 0, 0, 0, 0]), { timeout: 8000 });
+
+  await started(0);
+  for (const id of ['A', 'B']) void kernel.restart(id);
+  expect(seen()).toEqual(ones(4));
+
+  await started(4);
+  show('none');
+  await vi.waitFor(() => expect(kernel.debug.workers().live).toBe(0), { timeout: 8000 });
+  expect(seen()).toEqual(ones(8));
+
+  show('');
+  await started(8);
+  await Promise.all(['A', 'B'].map((id) => kernel.stop(id)));
+  expect(seen()).toEqual(ones(12));
 });
 
 describe('kernel.destroy()', () => {

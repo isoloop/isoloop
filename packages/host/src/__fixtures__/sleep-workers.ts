@@ -126,3 +126,35 @@ export function holdClock(): HeldClock {
     },
   };
 }
+
+/**
+ * Replaces `IntersectionObserver` until `vi.unstubAllGlobals()`, so that the
+ * test says which surfaces are in view. Call it before `createKernel`.
+ */
+export function holdView(): { show: (id: string, inView: boolean) => void } {
+  const seen: { el: Element; tell: (inView: boolean) => void }[] = [];
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      readonly #tell: (entries: { target: Element; isIntersecting: boolean }[]) => void;
+      constructor(tell: (entries: { target: Element; isIntersecting: boolean }[]) => void) {
+        this.#tell = tell;
+      }
+      observe(el: Element): void {
+        seen.push({
+          el,
+          tell: (isIntersecting) => this.#tell([{ target: el, isIntersecting }]),
+        });
+      }
+      unobserve(): void {}
+      disconnect(): void {}
+    },
+  );
+  return {
+    show(id, inView) {
+      const s = seen.find(({ el }) => el instanceof HTMLElement && el.dataset['isolateId'] === id);
+      if (!s) throw new Error(`the surface of "${id}" isn't observed`);
+      s.tell(inView);
+    },
+  };
+}

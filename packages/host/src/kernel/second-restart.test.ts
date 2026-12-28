@@ -1,7 +1,7 @@
-// An isolate's second restart: everything that goes between it and the host
-// reaches the worker it runs in now, and comes from that one. A part of the
-// kernel that kept hold of an earlier worker could get through one restart
-// unnoticed.
+// Isolates that restart twice: in each of their three lives, everything that
+// goes between them and the host reaches the worker they run in now, and comes
+// from that one. It's all used in every life, so a part of the kernel that kept
+// hold of the first worker it used is found too.
 import { afterEach, expect, it, vi } from 'vitest';
 import list, { count, notes } from '../__fixtures__/contracts';
 import { createKernel, type Kernel } from '../index';
@@ -17,31 +17,16 @@ afterEach(async () => {
 
 const WAIT = { timeout: 8000 };
 
-function setup() {
-  const asked: string[] = [];
-  const kernel = createKernel({
-    contracts: { url: url('../__fixtures__/contracts.ts'), list },
-    workers: {
-      isolateBootstrap: worker('../../../runtime/src/bootstrap.ts'),
-      bus: worker('../../../bus/src/worker.ts'),
-    },
-    supervisor: { backoff: { initialMs: 50 } },
-    // Accepted without a change of the page's URL.
-    onNavigate: ({ href }) => {
-      asked.push(new URL(href).pathname);
-      return true;
-    },
-  });
-  kernels.push(kernel);
+/** The page's side of one visual isolate. */
+function visual(kernel: Kernel, id: string) {
   const surface = document.createElement('div');
   document.body.append(surface);
   kernel.spawn({
-    id: 'A',
+    id,
     src: url('../__fixtures__/sleep-restarted.ts'),
     surface,
     grants: { publish: ['*'], subscribe: ['*'], navigate: true },
   });
-
   const shadow = () => surface.querySelector('iso-surface')?.shadowRoot;
   const click = (cls: string) => shadow()?.querySelector<HTMLElement>(`.${cls}`)?.click();
   /** What the isolate shows (the fixture's `.out`). */
@@ -61,54 +46,100 @@ function setup() {
     lives.push(life);
     return life;
   };
-  return { kernel, asked, shadow, click, shown, newLife };
+  return { id, shadow, click, shown, newLife };
+}
+type Visual = ReturnType<typeof visual>;
+
+function setup() {
+  const asked: string[] = [];
+  const kernel = createKernel({
+    contracts: { url: url('../__fixtures__/contracts.ts'), list },
+    workers: {
+      isolateBootstrap: worker('../../../runtime/src/bootstrap.ts'),
+      bus: worker('../../../bus/src/worker.ts'),
+    },
+    supervisor: { backoff: { initialMs: 50 } },
+    // Accepted without a change of the page's URL.
+    onNavigate: ({ href }) => {
+      asked.push(new URL(href).pathname);
+      return true;
+    },
+  });
+  kernels.push(kernel);
+  const visuals = ['A', 'B'].map((id) => visual(kernel, id));
+  // Says `H <value>` on notes.v1 for each record.
+  kernel.spawn({
+    id: 'H',
+    src: url('../__fixtures__/slow-to-stop.ts'),
+    grants: { publish: ['*'], subscribe: ['*'] },
+    config: { stopMs: 0 },
+  });
+  const said: string[] = [];
+  kernel.subscribe(notes, (r) => void said.push(r.value), { from: 'earliest' });
+  return { kernel, asked, visuals, said };
+}
+
+/** A DOM event, whose handler makes every host call, and what comes back. */
+async function callsReach(o: Visual, life: string, record: number, asked: string[]) {
+  asked.length = 0;
+  o.click('ask');
+  await vi.waitFor(
+    () =>
+      expect(o.shown()).toEqual({
+        life,
+        clicks: 1,
+        record,
+        measure: 40,
+        focus: 'done',
+        scrollIntoView: 'done',
+        navigate: true,
+        requestCanvas: true,
+        resize: 40,
+      }),
+    WAIT,
+  );
+  expect(o.shadow()?.activeElement?.className).toBe('field');
+  expect(asked).toEqual([`/${life}`]);
 }
 
 it.each([
-  ['kernel.restart()', (o: ReturnType<typeof setup>): void => void o.kernel.restart('A')],
-  ['a crash', (o: ReturnType<typeof setup>): void => o.click('crash')],
+  ['kernel.restart()', (k: Kernel, o: Visual): void => void k.restart(o.id)],
+  ['a crash', (_k: Kernel, o: Visual): void => o.click('crash')],
 ] as const)(
-  'after a second restart by %s, every host call and message reaches the live worker',
+  'through two restarts by %s, every host call and message reaches the live worker',
   async (_name, restart) => {
-    const o = setup();
-    const { kernel, asked, shadow, click, shown, newLife } = o;
-    await newLife();
-    restart(o);
-    await newLife();
-    restart(o);
-    const life = await newLife();
-
-    // A record, then a DOM event, whose handler makes every host call.
-    await kernel.publish(count, 1);
-    click('ask');
-    await vi.waitFor(
-      () =>
-        expect(shown()).toEqual({
-          life,
-          clicks: 1,
-          record: 1,
-          measure: 40,
-          focus: 'done',
-          scrollIntoView: 'done',
-          navigate: true,
-          requestCanvas: true,
-          resize: 40,
-        }),
-      WAIT,
-    );
-    expect(shadow()?.activeElement?.className).toBe('field');
-    expect(asked).toEqual([`/${life}`]);
-
-    // The connection to a new bus.
-    kernel.debug.crashBus();
-    await kernel.publish(count, 2);
-    await vi.waitFor(() => expect(shown()).toMatchObject({ life, record: 2 }), WAIT);
-
+    const { kernel, asked, visuals, said } = setup();
+    let record = 0;
+    /** A record, which every isolate gets on the connection it has now. */
+    const recordReaches = async (lives: string[]) => {
+      await kernel.publish(count, ++record);
+      await vi.waitFor(() => {
+        for (const [i, o] of visuals.entries())
+          expect(o.shown()).toMatchObject({ life: lives[i], record });
+        expect(said).toContain(`H ${record}`);
+      }, WAIT);
+    };
+    let lives: string[] = [];
+    /* oxlint-disable no-await-in-loop -- one life, and one isolate, after the other */
+    for (let life = 1; life <= 3; life++) {
+      if (life > 1) {
+        for (const o of visuals) restart(kernel, o);
+        void kernel.restart('H');
+      }
+      lives = await Promise.all(visuals.map((o) => o.newLife()));
+      await recordReaches(lives);
+      for (const [i, o] of visuals.entries()) await callsReach(o, lives[i] ?? '', record, asked);
+      // The connection to a new bus.
+      kernel.debug.crashBus();
+      await recordReaches(lives);
+    }
     // The request to shut down.
-    const said: string[] = [];
-    kernel.subscribe(notes, (r) => void said.push(r.value), { from: 'earliest' });
-    await kernel.stop('A');
-    await vi.waitFor(() => expect(said).toEqual([`${life} stops`]), WAIT);
+    for (const [i, o] of visuals.entries()) {
+      await kernel.stop(o.id);
+      await vi.waitFor(() => expect(said).toContain(`${lives[i]} stops`), WAIT);
+    }
+    /* oxlint-enable no-await-in-loop */
+    await kernel.stop('H');
     expect(kernel.debug.workers().live).toBe(0);
   },
 );

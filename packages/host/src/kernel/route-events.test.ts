@@ -30,21 +30,23 @@ function setup() {
 }
 
 it('each new bus gets the current route, though the URL is the same', async () => {
-  history.replaceState({ n: 1 }, '', '/orders?tab=open#top');
-  const current = {
-    href: location.href,
-    pathname: '/orders',
-    path: '/orders',
-    search: '?tab=open',
-    hash: '#top',
-    state: { n: 1 },
-  };
   const { kernel, routes } = setup();
-  await vi.waitFor(() => expect(routes).toEqual([current]), WAIT);
-  for (let i = 0; i < 2; i++) {
-    // Answered after the route's publish, so that one isn't sent again by itself.
+  for (let n = 1; n <= 2; n++) {
+    history.replaceState({ n }, '', `/orders/${n}?tab=open#top`);
+    kernel.syncRoute();
+    const current = {
+      href: location.href,
+      pathname: `/orders/${n}`,
+      path: `/orders/${n}`,
+      search: '?tab=open',
+      hash: '#top',
+      state: { n },
+    };
     // oxlint-disable-next-line no-await-in-loop -- one restart after the other
-    await kernel.publish(count, i);
+    await vi.waitFor(() => expect(routes.at(-1)).toEqual(current), WAIT);
+    // Answered after the route's publish, so that one isn't sent again by itself.
+    // oxlint-disable-next-line no-await-in-loop -- as above
+    await kernel.publish(count, n);
     routes.length = 0;
     kernel.debug.crashBus();
     // oxlint-disable-next-line no-await-in-loop -- as above
@@ -59,10 +61,15 @@ it('a state too large for a record is dropped: an event with its size, and the r
   const dropped: { bytes: number }[] = [];
   kernel.on('route:state_dropped', (e) => dropped.push(e));
   // A record takes 256 KiB; the size counts two bytes a character.
-  const state = { blob: 'x'.repeat(200_000) };
-  history.replaceState(state, '', '/after');
-  kernel.syncRoute();
-  await vi.waitFor(() => expect(routes).toHaveLength(2), WAIT);
-  expect(dropped).toEqual([{ bytes: JSON.stringify(state).length * 2 }]);
-  expect(routes[1]).toMatchObject({ pathname: '/after', state: null });
+  for (const length of [200_000, 300_000]) {
+    const state = { blob: 'x'.repeat(length) };
+    routes.length = 0;
+    dropped.length = 0;
+    history.replaceState(state, '', `/after/${length}`);
+    kernel.syncRoute();
+    // oxlint-disable-next-line no-await-in-loop -- one after the other
+    await vi.waitFor(() => expect(routes).toHaveLength(1), WAIT);
+    expect(dropped).toEqual([{ bytes: JSON.stringify(state).length * 2 }]);
+    expect(routes[0]).toMatchObject({ pathname: `/after/${length}`, state: null });
+  }
 });
