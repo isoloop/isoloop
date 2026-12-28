@@ -61,13 +61,13 @@ describe('readSurface', () => {
     // TypeScript doesn't obey these.
     '/** Not `@ts-ignore`. */',
     '//// @ts-nocheck',
-  ])('gives an error for a comment that can hide others: %j', (comment) => {
-    const { errors } = surface(one(`${comment}\nexport type A = 1;`));
+    'export type S = "@ts-ignore";',
+    // In a template literal, and after one with a backtick in a string.
+    'export type T = `${\n  // @ts-ignore\n  Missing}`;',
+    'export type T = `a${"`"}b`;\n// @ts-ignore\nexport declare const m: Missing;',
+  ])('gives an error for a tag that can hide others: %j', (tag) => {
+    const { errors } = surface(one(`${tag}\nexport type A = 1;`));
     expect(errors.join()).toContain('can hide its errors');
-  });
-
-  it('gives none for a string with such a tag', () => {
-    expect(surface(one('export type S = "// @ts-ignore";')).errors).toEqual([]);
   });
 
   it.each([

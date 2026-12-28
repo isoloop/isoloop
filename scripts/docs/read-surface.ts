@@ -87,11 +87,14 @@ const DECLARED =
 const TOKEN =
   /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*|[\w$#]+|\s+|[\s\S]/g;
 
-/** Declaration text without comments, formatting, `export`, `default` or `declare`, a list's last separator, or a chunk's hash in a path. */
+/** Declaration text without comments, formatting, `export`, `default` or `declare`, a list's last separator, or a chunk's hash in a path. After a template literal with `${` it's as written: TOKEN can't tell where such a literal ends. */
 export function plainText(text: string): string {
   let out = '';
+  let asWritten = false;
   for (const [token, string] of text.matchAll(TOKEN)) {
-    if (string !== undefined) {
+    asWritten ||= /^`[\s\S]*\$\{/.test(token);
+    if (asWritten) out += token;
+    else if (string !== undefined) {
       // tsdown names shared chunks `name-<8 char hash>`: the hash isn't API.
       out += string.replace(/^(['"]\.{1,2}\/.*)-[\w-]{8}(\.[mc]?js['"])$/, '$1$2');
     } else if (!/^(?:\/[*/]|\s)/.test(token)) {
@@ -109,6 +112,13 @@ const isInternal = (n: Node): boolean =>
 /** Whether a node is part of a name that is taken apart, as in `{ a, b }`. */
 const isBinding = (n: Node): boolean =>
   isBindingElement(n) || isObjectBindingPattern(n) || isArrayBindingPattern(n);
+
+/** Whether a node is the `a` in `{ a }`, whose name is a property's as well. */
+const isShorthand = (n: Node): boolean =>
+  isBindingElement(n) &&
+  isObjectBindingPattern(n.parent) &&
+  n.propertyName === undefined &&
+  n.dotDotDotToken === undefined;
 
 /** `n`'s statement: a variable's is the whole `declare const …`. */
 const statementOf = (n: Node): Node =>
@@ -285,21 +295,18 @@ function ambientOf(
 }
 
 /**
- * Whether a comment has a tag that can stop TypeScript from reporting errors.
- * TypeScript has rules for where the tag may stand and how it's written. This
- * takes all of them, so a comment that only mentions one is reported as well.
+ * A tag that can stop TypeScript from reporting errors, anywhere in a file's
+ * text. A string that contains one counts on purpose: telling strings from
+ * comments takes a parser, and a tag missed would hide a change.
  */
-const hidesErrors = (token: string): boolean =>
-  /^\/[/*]/.test(token) && /@ts-(?:ignore|expect-error|nocheck)/i.test(token);
+const HIDES_ERRORS = /@ts-(?:ignore|expect-error|nocheck)/i;
 
 /** TypeScript's errors in a file. A type it can't find is an `any`, which compares equal to any other. */
 function errorsIn(path: string, program: Program): string[] {
   const found = [...program.getSyntacticDiagnostics(path), ...program.getSemanticDiagnostics(path)];
   const texts = found.map((d) => d.text);
-  if ([...fileText(path).matchAll(TOKEN)].some(([token]) => hidesErrors(token)))
-    texts.push(
-      'a comment with `@ts-ignore`, `@ts-expect-error` or `@ts-nocheck` can hide its errors',
-    );
+  if (HIDES_ERRORS.test(fileText(path)))
+    texts.push('a `@ts-ignore`, `@ts-expect-error` or `@ts-nocheck` in it can hide its errors');
   const dir = packageDir(path);
   const at = dir.lastIndexOf('/', dir.length - 2) + 1;
   return texts.map((t) => `${path.slice(at)}: ${t}`);
@@ -425,7 +432,9 @@ function walk(
       if (s && isIdentifier(n)) {
         // `export { A } from '…'` in a module names the module's member too.
         const as = isExportSpecifier(n.parent) && n.parent.name === n ? ` as ${n.text}` : '';
-        all.push([n.end - n.text.length, n.end, `${label(s)}${as}`]);
+        // `{ a }` names a property too, as `{ a: a }` does.
+        const property = isShorthand(n.parent) ? `${n.text}:` : '';
+        all.push([n.end - n.text.length, n.end, `${property}${label(s)}${as}`]);
       }
       n.forEachChild(visit);
       return undefined;

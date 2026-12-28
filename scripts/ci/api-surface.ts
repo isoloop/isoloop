@@ -24,7 +24,7 @@ export type PublishedEntry = {
   unread?: true;
 };
 
-/** What `publishedEntry` and `publishedEntries` read. Everything else is an error, so nothing TypeScript finds goes unnoticed. */
+/** What `publishedEntry` and `publishedEntries` read. Any other entry point is an error, since TypeScript may find types there that this check wouldn't compare. */
 const SHAPES =
   'It reads `{ "types": "./a.d.ts", "import": "./a.js" }`, either of the two alone (`import` only when no declarations are next to the file), and a package with `bin` and no entry points';
 

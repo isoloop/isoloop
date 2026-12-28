@@ -344,6 +344,50 @@ const CASES: Record<string, Case> = {
       ];
     }),
   ),
+  ...Object.fromEntries(
+    Object.entries({
+      'one of two parameters': [
+        'f({ x }: P, { y }: P): typeof x',
+        'f({ x }: P, { y }: P): typeof y',
+      ],
+      'a parameter': ['f({ x }: P): typeof x', 'f({ y }: P): typeof y'],
+      'a nested parameter': ['f({ o: { x } }: O): typeof x', 'f({ o: { y } }: O): typeof y'],
+      'a parameter with a rest': ['f({ x, ...r }: P): typeof r', 'f({ y, ...r }: P): typeof r'],
+      'a constant': ['const { x }: P;', 'const { y }: P;'],
+      'one of a few constants': ['const { x, z }: P;', 'const { y, z }: P;'],
+      'a nested constant': ['const { o: { x } }: O;', 'const { o: { y } }: O;'],
+      'a constant in an array': ['const [{ x }]: [P];', 'const [{ y }]: [P];'],
+      'one of two constants': [
+        'const { x }: P; declare const { y }: P;',
+        'const { x }: P; declare const { y }: P; ',
+      ],
+    }).flatMap(([kind, sides]): [string, Case][] => {
+      const [a, b] = sides.map((decl, i) => {
+        const v = `export declare const v: typeof ${i === 0 ? 'x' : 'y'};\nexport {};`;
+        const types = 'type P = { x: 1; y: 2; z: 3 };\ntype O = { o: P };\n';
+        return decl.startsWith('f')
+          ? `${types}export declare function ${decl};`
+          : `${types}declare ${decl}\n${v}`;
+      });
+      const changed = kind.includes('parameter') ? ['f'] : ['v'];
+      return [
+        [`a property taken from ${kind} switched to another`, pair(a ?? '', b ?? '', changed)],
+        [`a property taken from ${kind} switched back`, pair(b ?? '', a ?? '', changed)],
+      ];
+    }),
+  ),
+  ...Object.fromEntries(
+    Object.entries({
+      'a property': ['{ x: a }', '{ x: b }', '{ x: 1; y: 2 }'],
+      'a property without one': ['{ b }', '{ b: a }', '{ b: 1 }'],
+      'the rest': ['{ x, ...a }', '{ x, ...b }', '{ x: 1; y: 2 }'],
+      'an array': ['[a]', '[b]', '[1]'],
+    }).map(([kind, [from, to, type]]): [string, Case] => {
+      const text = (names = ''): string =>
+        `declare const ${names}: ${type};\nexport declare const v: typeof ${/a/.test(names) ? 'a' : 'b'};\nexport {};`;
+      return [`the local name for ${kind} changed`, pair(text(from), text(to), [])];
+    }),
+  ),
   // Other shapes.
   'a type in a file exported as a namespace changed': {
     before: {
@@ -531,6 +575,7 @@ describe('plainText', () => {
       'const a:import("./x.js").T',
     );
     expect(plainText('type A = "a  /* b */" /* c */ | \'//\';')).toBe('type A="a  /* b */"|\'//\'');
+    expect(plainText('type  A = `a${`b //c`}` ;')).toBe('type A=`a${`b //c`}` ');
   });
 });
 
@@ -720,7 +765,9 @@ describe('surfaces', () => {
     ['closed exports', { exports: null, bin: js }],
     ['no exports', { exports: null, types, bin: './dist/cli.js' }],
     ['types next to the file', { exports: { '.': { import: js } } }],
-    ['a path that is a pattern', { exports: { './*': { import: './dist/x.js' } } }],
+    ['TypeScript next to the file', { exports: { '.': { import: './dist/s.js' } } }],
+    ['TSX next to the file', { exports: { '.': { import: './dist/x.js' } } }],
+    ['a path that is a pattern', { exports: { './*': { import: './dist/w.js' } } }],
     ['a target that is a pattern', { exports: { '.': { import: './dist/*/index.js' } } }],
     ['types that are a pattern', { exports: { '.': { types: './dist/*.d.ts', import: js } } }],
     ['types that are no declaration file', { exports: { '.': { types: './dist/index.ts' } } }],
@@ -733,7 +780,9 @@ describe('surfaces', () => {
     ['`main` in publishConfig', { publishConfig: { main: js }, bin: js }],
     ['neither entry points nor commands', {}],
   ])('gives one error for an entry point it does not read: %s', (_, json) => {
-    const { errors } = surfaces(repo({ a: { json, files } }));
+    const { errors } = surfaces(
+      repo({ a: { json, files: { ...files, 's.ts': '', 'x.tsx': '' } } }),
+    );
     expect(errors).toHaveLength(1);
     expect(errors[0]).toMatch(/^@x\/a\S*: this check can't read .* It reads `\{/);
   });
