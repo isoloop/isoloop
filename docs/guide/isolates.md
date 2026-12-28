@@ -124,7 +124,7 @@ The worker has no layout, so sizes, focus and scrolling go through the host, whi
 
 ### Shutdown
 
-`onShutdown` handlers run when the isolate is stopped, restarted, moved or suspended, with the reason (`'stop'`, `'restart'` or `'suspend'`). They get the host's stop grace, 1 s: a worker that outlives it is terminated. After the handlers, the bus client sends its last commits, so a graceful stop loses none. A crash runs no handlers, which is why handlers that matter should be idempotent rather than rely on cleanup.
+`onShutdown` handlers run when the isolate is stopped, restarted, moved or suspended, with the reason (`'stop'`, `'restart'` or `'suspend'`). They get the host's stop grace, 1 s: a worker that outlives it is terminated. After the handlers, the bus client sends the commits it still holds. A commit sent moments before the stop can, rarely, be lost, and its records then arrive again. A crash runs no handlers, which is why handlers that matter should be idempotent rather than rely on cleanup.
 
 ## The worker DOM
 
@@ -180,7 +180,7 @@ Both adapters have the same hooks, with the same signatures:
 
 | Hook | Returns |
 | --- | --- |
-| `useTopic(topic, { from? })` | The latest value on `topic`, or `undefined` until one arrives. `from` is `'latest'` by default; `'earliest'` replays the topic, so a compacted one gives its current value at once. A bus restart that lost a memory topic clears it. |
+| `useTopic(topic, { from? })` | The latest value on `topic`, or `undefined` until one arrives. `from` is `'latest'` by default; `'earliest'` replays the topic, so a compacted one gives its current value at once. A bus restart that lost a memory topic clears it, and it then shows the newest record the new bus has, one published during the restart included. |
 | `useWatch(topic, { key? })` | The current value per key of `topic`, as a map, or one key's value with `key` (`@experimental`). The bus sends only the newest value per key, about one view per frame ([watchers](watchers.md)). |
 | `usePublish(topic)` | A function `(value, { key? }) => Promise<void>` that publishes to `topic`. |
 | `useRequest(topic)` | A function `(value, { key?, timeoutMs? }) => Promise<reply>` for topics with a `reply` schema (`@experimental`; see [request and reply](bus.md#request-and-reply)). |

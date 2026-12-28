@@ -1,5 +1,6 @@
 // The bus restarts while an isolate is still loading: once started, the
 // isolate is on the new bus, on the real runtime and bus worker.
+import { DEFAULT_COMMIT_INTERVAL_MS } from '@isoloop/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import list, { count, kept, notes, report, saved } from '../__fixtures__/contracts';
 import { createKernel, type Kernel } from '../index';
@@ -120,8 +121,10 @@ const earlier = async (s: Setup): Promise<void> => {
   await vi.waitFor(() => {
     expect(s.latest.get('X')).toMatchObject({ saved: [1, 2, 3], kept: ['a'], resets: [] });
   }, LONG);
-  // A stop sends the commits still pending before it resolves. The bus writes
-  // to disk in order, so once these publishes resolve, the commits are there too.
+  // Let the timer send the commits and the bus take them: a stop doesn't wait
+  // for commits already on their way. The bus writes to disk in order, so once
+  // the publishes below resolve, the commits are there too.
+  await new Promise((done) => setTimeout(done, 5 * DEFAULT_COMMIT_INTERVAL_MS));
   await s.kernel.stop('X');
   await s.kernel.publish(saved, 4);
   await s.kernel.publish(kept, 'b', { key: 'other' });
@@ -177,37 +180,70 @@ describe('a bus restart while an isolate loads', () => {
   }, 40_000);
 });
 
-// A known limitation, in the guide's limits (docs/guide/bus.md): the bus takes
-// the isolate's first connection for a reconnected one, so `from` doesn't
-// count where the isolate id has a commit. These tests say what happens today,
-// not what should: a fix changes them on purpose.
-describe('known limitation: `earliest` after a bus restart while an isolate loads', () => {
-  const ALL_OF_IT = { saved: [1, 2, 3, 4], kept: ['a', 'b'], resets: [] };
-  const AFTER_THE_COMMIT = { saved: [4], kept: ['b'], resets: ['count'] };
+// The bus takes the isolate's first connection for a reconnected one, but its
+// subscriptions are new: they start at their `from`, not after what an earlier
+// instance with the same id committed. Memory topics still send a reset.
+describe('a new subscription after a bus restart while an isolate loads', () => {
+  const ALL_OF_IT = { saved: [1, 2, 3, 4], kept: ['a', 'b'] };
 
   it.each([
-    [false, ALL_OF_IT],
-    [true, AFTER_THE_COMMIT],
+    [false, []],
+    [true, ['count']],
   ])(
-    'for an isolate started again (bus restart: %s)',
-    async (restart, expected) => {
+    'from earliest gets everything, in an isolate started again (bus restart: %s)',
+    async (restart, resets) => {
       const s = await setup();
       await earlier(s);
-      expect(await next(s, restart)).toMatchObject(expected);
+      expect(await next(s, restart)).toMatchObject({ ...ALL_OF_IT, resets });
     },
     40_000,
   );
 
+  // Its `start` runs once it's on the new bus, so nothing of it was sent before.
+  it('from latest gets only what comes after it subscribed', async () => {
+    const s = await setup();
+    await earlier(s);
+    const go = await s.load('X', { from: 'latest' });
+    await s.restartBus();
+    await go();
+    await s.kernel.publish(saved, 5);
+    await vi.waitFor(() => {
+      expect(s.latest.get('X')).toMatchObject({ saved: [5] });
+    }, LONG);
+  }, 40_000);
+
+  // Its first connection is the one to the new bus, so nothing was lost to it.
+  it('from earliest gets everything with no reset, in an isolate spawned while the bus is down', async () => {
+    const s = await setup();
+    await earlier(s);
+    const down = new Promise<void>((done) => {
+      s.kernel.on('bus:crash', () => done());
+    });
+    let up = false;
+    s.kernel.on('bus:ready', () => {
+      up = true;
+    });
+    s.kernel.debug.crashBus();
+    await down;
+    const loading = s.load('X', { from: 'earliest' });
+    expect(up).toBe(false);
+    const go = await loading;
+    await go();
+    await vi.waitFor(() => {
+      expect(s.latest.get('X')).toMatchObject({ ...ALL_OF_IT, resets: [] });
+    }, LONG);
+  }, 40_000);
+
   it.each([
-    [false, ALL_OF_IT],
-    [true, AFTER_THE_COMMIT],
+    [false, []],
+    [true, ['count']],
   ])(
-    'for the first start of a new kernel on the same files, as after a page reload (bus restart: %s)',
-    async (restart, expected) => {
+    'from earliest gets everything, on the first start of a new kernel on the same files, as after a page reload (bus restart: %s)',
+    async (restart, resets) => {
       const before = await setup();
       await earlier(before);
       await before.kernel.destroy();
-      expect(await next(await setup(), restart)).toMatchObject(expected);
+      expect(await next(await setup(), restart)).toMatchObject({ ...ALL_OF_IT, resets });
     },
     40_000,
   );

@@ -46,7 +46,7 @@ Each step is useful on its own, and nothing waits on the security boundary until
 
 ## Open risks
 
-- **Two supervisors, TypeScript and Rust, could drift apart.** M11's pure decisions are what prevent that, so M11 must be complete.
+- **Two supervisors, TypeScript and Rust, could drift apart.** M11's pure decisions are what prevent that, so every decision in the table of [M11 Pure kernel core](m11-pure-kernel-core.md#the-decisions-and-their-modules) must be in its module.
 - **IPC latency between the webview and the core** may cost more than native execution saves on small topics.
 - **Mobile:** iOS forbids spawning binaries and JIT compilation, so only the WASM runtime, interpreted or compiled ahead of time, works there. ADR 0022 leaves mobile open.
 - **A Rust host adds a second toolchain** to CI and releases. M12 already raises this.

@@ -29,8 +29,8 @@
         },
         {
           "path": "packages/runtime/src/bus/bus-client.ts",
-          "line": 611,
-          "end_line": 640,
+          "line": 615,
+          "end_line": 644,
           "label": "reattach in order",
           "anchor": "reattach(next) {"
         }
@@ -44,22 +44,22 @@
       "sources": [
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 529,
-          "end_line": 571,
+          "line": 531,
+          "end_line": 573,
           "label": "new bus, safe mode, reattach",
           "anchor": "worker = w;"
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1758,
-          "end_line": 1766,
+          "line": 1760,
+          "end_line": 1768,
           "label": "ready again: wake headless",
           "anchor": "ready: (first) => {"
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1808,
-          "end_line": 1819,
+          "line": 1810,
+          "end_line": 1821,
           "label": "a new port per isolate",
           "anchor": "reattach: (id) => {"
         }
@@ -95,8 +95,8 @@
         },
         {
           "path": "packages/bus/src/broker/delivery.ts",
-          "line": 179,
-          "end_line": 182,
+          "line": 178,
+          "end_line": 181,
           "label": "one reset per memory topic",
           "anchor": "if (conn.reset && !conn.reset.has(name) && !this.#durable(name)) {"
         }

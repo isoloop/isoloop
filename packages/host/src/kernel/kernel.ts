@@ -667,7 +667,9 @@ export interface Kernel {
    *   `kernel.destroy()` or crashes the bus gets none of the records after it
    *   in the same delivery. After `kernel.destroy()`, records delivered later
    *   still reach it until `destroy()` resolves.
-   * @param opts `from`: where to start. Default `latest`.
+   * @param opts `from`: where to start. Default `latest`. After a bus restart,
+   *   a running subscription to a memory topic gets what was published
+   *   meanwhile, whatever its `from`, and a record can arrive twice.
    * @returns The function that unsubscribes.
    * @throws `Error` without contracts.
    */

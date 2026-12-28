@@ -62,7 +62,9 @@ describe('pool suspension (M2c)', () => {
     await until(() => state('A') === 'running' && state('B') === 'running');
     const firstB = await until(() => latest('B'));
     await until(() => state('A') === 'suspended' && state('B') === 'suspended');
-    expect(kernel.debug.workers()).toEqual({ live: 0, pools: {} });
+    // Their worker ends a little after the states change.
+    await until(() => kernel.debug.workers().live === 0);
+    expect(kernel.debug.workers().pools).toEqual({});
     // A record for A only: A wakes and replays it, and B wakes with it.
     void kernel.publish(count, 7);
     await until(() => latest('A')?.values.length === 1);

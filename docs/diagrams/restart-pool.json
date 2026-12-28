@@ -44,8 +44,8 @@
       "sources": [
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1338,
-          "end_line": 1359,
+          "line": 1340,
+          "end_line": 1361,
           "label": "pool fate",
           "anchor": "* A pool's members share fate (M2c, ADR 0001). When one crashes for a",
           "anchor_offset": 1
@@ -67,15 +67,15 @@
       "sources": [
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 622,
-          "end_line": 636,
+          "line": 624,
+          "end_line": 638,
           "label": "attach a new port",
           "anchor": "const connect: BusController['connect'] = (isolateId, grants, opts = {}) => {"
         },
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 999,
-          "end_line": 1007,
+          "line": 1007,
+          "end_line": 1015,
           "label": "detach keeps offsets",
           "anchor": "detach(isolateId, opts = {}) {"
         }
