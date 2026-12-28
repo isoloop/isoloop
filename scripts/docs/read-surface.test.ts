@@ -47,34 +47,27 @@ describe('readSurface', () => {
     ]);
   });
 
-  // Each hides the error from TypeScript too: the first check here is that it does.
   it.each([
     '// @ts-ignore',
     '//@ts-ignore',
     '/// @ts-ignore',
     '// @ts-expect-error: why',
+    '// @TS-NOCHECK',
     '/* @ts-ignore */',
-    '/** @ts-ignore */',
     '/** @ts-expect-error */',
-    '/* Why.\n   @ts-ignore */',
     '/**\n * Why.\n * @ts-ignore */',
+    '/* Why.\r@ts-ignore */',
     'export type B = 1; // @ts-ignore',
-  ])('gives an error for a comment that hides others: %j', (comment) => {
-    const { errors } = surface(one(`${comment}\nexport * from 'not-installed';`));
-    expect(errors).toEqual(['a/dist/index.d.ts: a `@ts-` comment hides its errors']);
-  });
-
-  it('gives an error for a file that turns its errors off', () => {
-    const { errors } = surface(one("// @ts-nocheck\nexport * from 'not-installed';"));
-    expect(errors.join()).toContain('hides its errors');
-  });
-
-  it.each([
+    // TypeScript doesn't obey these.
     '/** Not `@ts-ignore`. */',
-    '/**\n * @example\n * // @ts-ignore\n */',
-    'export type S = "// @ts-ignore";',
-  ])('gives none for text that only mentions one: %j', (text) => {
-    expect(surface(one(`${text}\nexport type A = 1;`)).errors).toEqual([]);
+    '//// @ts-nocheck',
+  ])('gives an error for a comment that can hide others: %j', (comment) => {
+    const { errors } = surface(one(`${comment}\nexport type A = 1;`));
+    expect(errors.join()).toContain('can hide its errors');
+  });
+
+  it('gives none for a string with such a tag', () => {
+    expect(surface(one('export type S = "// @ts-ignore";')).errors).toEqual([]);
   });
 
   it.each([
@@ -84,7 +77,7 @@ describe('readSurface', () => {
       "Cannot find module 'not-installed'",
     ],
     ['a hidden re-export', "// @ts-ignore\nexport type { X } from 'not-installed';", "X can't be"],
-    ['a hidden star', "// @ts-ignore\nexport * from 'not-installed';", 'hides its errors'],
+    ['a hidden star', "// @ts-ignore\nexport * from 'not-installed';", 'can hide its errors'],
     ['a star', "export * from 'not-installed';", "Cannot find module 'not-installed'"],
     ['a name', 'export declare const a: Missing;', "Cannot find name 'Missing'"],
     ['the syntax', 'export declare const a: {;', 'expected'],

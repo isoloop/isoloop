@@ -106,9 +106,17 @@ export function plainText(text: string): string {
 const isInternal = (n: Node): boolean =>
   (n.jsDoc ?? []).some((d) => (d.tags ?? []).some((t) => t.tagName.text === 'internal'));
 
+/** Whether a node is part of a name that is taken apart, as in `{ a, b }`. */
+const isBinding = (n: Node): boolean =>
+  isBindingElement(n) || isObjectBindingPattern(n) || isArrayBindingPattern(n);
+
 /** `n`'s statement: a variable's is the whole `declare const …`. */
 const statementOf = (n: Node): Node =>
-  !isSourceFile(n) && isVariableDeclarationList(n.parent) ? n.parent.parent : n;
+  isBinding(n)
+    ? statementOf(n.parent)
+    : !isSourceFile(n) && isVariableDeclarationList(n.parent)
+      ? n.parent.parent
+      : n;
 
 /** A declaration's node and its file. */
 type Placed = { node: Node; path: string };
@@ -276,18 +284,22 @@ function ambientOf(
   });
 }
 
-/** Whether a comment stops TypeScript from reporting errors. It reads the tag at the start of a comment, or of a block's last line. */
-const hidesErrors = (comment: string): boolean =>
-  /^\s*[/*]*\s*@ts-(?:ignore|expect-error|nocheck)/.test(
-    comment.startsWith('/*') ? comment.slice(comment.lastIndexOf('\n') + 1) : comment,
-  );
+/**
+ * Whether a comment has a tag that can stop TypeScript from reporting errors.
+ * TypeScript has rules for where the tag may stand and how it's written. This
+ * takes all of them, so a comment that only mentions one is reported as well.
+ */
+const hidesErrors = (token: string): boolean =>
+  /^\/[/*]/.test(token) && /@ts-(?:ignore|expect-error|nocheck)/i.test(token);
 
 /** TypeScript's errors in a file. A type it can't find is an `any`, which compares equal to any other. */
 function errorsIn(path: string, program: Program): string[] {
   const found = [...program.getSyntacticDiagnostics(path), ...program.getSemanticDiagnostics(path)];
   const texts = found.map((d) => d.text);
   if ([...fileText(path).matchAll(TOKEN)].some(([token]) => hidesErrors(token)))
-    texts.push('a `@ts-` comment hides its errors');
+    texts.push(
+      'a comment with `@ts-ignore`, `@ts-expect-error` or `@ts-nocheck` can hide its errors',
+    );
   const dir = packageDir(path);
   const at = dir.lastIndexOf('/', dir.length - 2) + 1;
   return texts.map((t) => `${path.slice(at)}: ${t}`);
@@ -441,12 +453,6 @@ function localNames(n: ExportDeclaration, names: Names): Exported[] | undefined 
   });
 }
 
-/** Whether a declaration is a parameter, or a name in one that is taken apart (`{ a, b }`). */
-const isParameter = (n: Node): boolean =>
-  isParameterDeclaration(n) ||
-  ((isBindingElement(n) || isObjectBindingPattern(n) || isArrayBindingPattern(n)) &&
-    isParameter(n.parent));
-
 /**
  * The declaration an identifier in `node` means, unless it names a member, a
  * type parameter or a parameter, or a module before a dot. `ambient`: `node`'s
@@ -465,6 +471,6 @@ function declaredBy(
   const s = found && target(found);
   if (!s || !(s.flags & DECLARED)) return undefined;
   const first = s.declarations[0]?.resolve();
-  if (!first || isParameter(first)) return undefined;
+  if (!first || isParameterDeclaration(first)) return undefined;
   return isSourceFile(first) && isQualifiedName(parent) && parent.left === n ? undefined : s;
 }

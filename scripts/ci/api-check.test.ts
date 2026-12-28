@@ -160,7 +160,7 @@ describe('the check', () => {
   git('init', '-q');
 
   type Side = { types: string; exports?: object };
-  const commit = ({ types, exports = { types: './index.d.ts' } }: Side): void => {
+  const commit = ({ types, exports = { '.': { types: './index.d.ts' } } }: Side): void => {
     write('repo/packages/a/package.json', JSON.stringify({ name: '@x/a', exports }));
     write('repo/packages/a/index.d.ts', types);
     git('add', '-A');
@@ -186,7 +186,7 @@ describe('the check', () => {
   };
   const good = { types: 'export type A = 1;\n' };
   const bad = { types: 'export type A = 1;\nexport declare const m: Missing;\n' };
-  const unread = { ...good, exports: { types: { import: './index.d.ts' } } };
+  const unread = { ...good, exports: { '.': { types: { import: './index.d.ts' } } } };
 
   it.each<[string, Side, Side, number, string]>([
     ['passes a comment', good, { types: `// a\n${good.types}` }, 0, 'public API is unchanged.'],
@@ -199,17 +199,23 @@ describe('the check', () => {
       1,
       'built from this PR have errors',
     ],
-    ['fails types the PR declares in another way', good, unread, 1, "❌ @x/a: can't compare types"],
+    [
+      'fails types the PR declares in another way',
+      good,
+      unread,
+      1,
+      "❌ @x/a: this check can't read",
+    ],
     [
       "warns of errors in the base's",
       { types: `${good.types}/** @ts-ignore */\n` },
       good,
       0,
-      '::warning',
+      'public API is unchanged, as far as it can be compared.',
     ],
     [
       "warns of a types file the base doesn't have, and compares the rest",
-      { ...good, exports: { types: './nope.d.ts' } },
+      { ...good, exports: { '.': { types: './nope.d.ts' } } },
       good,
       1,
       "- @x/a: nope.d.ts isn't there",

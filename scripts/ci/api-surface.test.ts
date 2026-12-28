@@ -330,6 +330,20 @@ const CASES: Record<string, Case> = {
       ),
     ]),
   ),
+  // Constants that are taken apart.
+  ...Object.fromEntries(
+    Object.entries({
+      'an object': ['{ x, y }', '{ x: 1; y: 2 }', '{ x: 3; y: 2 }'],
+      'an array': ['[x, y]', '[1, 2]', '[3, 2]'],
+    }).flatMap(([kind, [names, type, other]]): [string, Case][] => {
+      const text = (of: string, from = type): string =>
+        `declare const ${names}: ${from};\nexport declare const v: typeof ${of};\nexport {};`;
+      return [
+        [`a type taken from ${kind} switched to another's`, pair(text('x'), text('y'), ['v'])],
+        [`a type taken from ${kind} changed`, pair(text('x'), text('x', other), ['v'])],
+      ];
+    }),
+  ),
   // Other shapes.
   'a type in a file exported as a namespace changed': {
     before: {
@@ -535,10 +549,10 @@ describe('publishedEntries', () => {
       '@isoloop/vite',
       '@isoloop/vite/client',
     ]);
-    expect(entries.get('@isoloop/bus')?.map((e) => [e.entry, e.types.length])).toEqual([
-      ['@isoloop/bus', 1],
-      ['@isoloop/bus/testing', 1],
-      ['@isoloop/bus/worker', 0],
+    expect(entries.get('@isoloop/bus')?.map((e) => [e.entry, e.types !== undefined])).toEqual([
+      ['@isoloop/bus', true],
+      ['@isoloop/bus/testing', true],
+      ['@isoloop/bus/worker', false],
     ]);
   });
 });
@@ -578,6 +592,19 @@ const passing = (names: string): string =>
     },
   });
 
+/** A package with one entry point. */
+const exporting = (target: object): string =>
+  repo({ a: { json: { exports: { '.': target } }, files: one('export type A = 1;') } });
+
+/** A package that imports another one's global. */
+const importing = (a: 1 | 2): string => {
+  const json = { exports: { '.': typed('index') } };
+  return repo({
+    a: { json, files: one("import '../../b/dist/index.js';\nexport {};") },
+    b: { json, files: one(w(a)) },
+  });
+};
+
 describe('surfaces', () => {
   const files = one('export type A = 1;');
 
@@ -587,7 +614,6 @@ describe('surfaces', () => {
         '.': typed('index'),
         './worker': { import: './dist/w.js' },
         './empty': typed('empty'),
-        './script': './dist/s.js',
       },
     };
     const all = { ...files, 'empty.d.ts': 'export {};' };
@@ -595,24 +621,15 @@ describe('surfaces', () => {
     const after = repo({ a: { json: { exports: { '.': typed('index') } }, files: all } });
     expect(reported(before, before)).toEqual({});
     expect(reported(before, after)).toEqual({
-      '@x/a': ['worker', 'empty', 'script'].map((e) => `@x/a/${e}: the entry point (gone)`),
+      '@x/a': ['worker', 'empty'].map((e) => `@x/a/${e}: the entry point (gone)`),
     });
   });
 
-  it('reads types nested under a condition, and reports a condition that is gone', () => {
-    const nested = (cjs: string) =>
-      repo({
-        a: {
-          json: { exports: { import: typed('index'), require: typed('cjs') } },
-          files: { ...files, 'cjs.d.ts': cjs },
-        },
-      });
-    const before = nested('export type A = 1;');
-    expect(reported(before, nested('export type A = 2;'))).toEqual({
-      '@x/a': ['@x/a (require.types): A'],
+  it('reports a condition that is gone', () => {
+    const { types, import: js } = typed('index');
+    expect(reported(exporting({ types, import: js }), exporting({ types }))).toEqual({
+      '@x/a': ['@x/a: the entry point'],
     });
-    const after = repo({ a: { json: { exports: { import: typed('index') } }, files } });
-    expect(reported(before, after)['@x/a']).toContain('@x/a: the entry point');
   });
 
   it('reads what publishConfig publishes, and leaves out private packages', () => {
@@ -636,22 +653,6 @@ describe('surfaces', () => {
     expect(reported(repo({ a, cli }), repo({ a }))).toEqual({
       '@x/cli': ['@x/cli: the package (gone)'],
     });
-  });
-
-  it('reads a target with a fallback, ignores a closed path, and the order of conditions', () => {
-    const { types, import: js } = typed('index');
-    const fallback = { exports: { '.': [{ types, import: js }, './dist/index.js'] } };
-    const at = repo({ a: { json: fallback, files } });
-    expect(publishedEntries(at).get('@x/a')).toMatchObject([
-      { conditions: ['types', 'import', 'default'], types: [{ entry: '@x/a' }] },
-    ]);
-    const closed = { exports: { '.': { import: js, types }, './internal': null } };
-    expect(
-      reported(
-        repo({ a: { json: { exports: { '.': { types, import: js } } }, files } }),
-        repo({ a: { json: closed, files } }),
-      ),
-    ).toEqual({});
   });
 
   it('gives a global to the entry points that import it, whichever file declares it', () => {
@@ -696,66 +697,62 @@ describe('surfaces', () => {
     expect(reported(at(1), at(2))).toEqual({ '@x/a': ['@x/a: ambient declarations'] });
   });
 
-  it.each<[string, object, Files, string]>([
-    [
-      'conditions under `types`',
-      { exports: { '.': { types: { import: './dist/index.d.ts' }, import: './dist/index.js' } } },
-      {},
-      "can't compare types under `types.import`",
-    ],
-    [
-      'types for a TypeScript version',
-      { exports: { '.': { 'types@>=5': './dist/index.d.ts', import: './dist/index.js' } } },
-      {},
-      "can't compare types under `types@>=5`",
-    ],
-    [
-      'a declaration file as the target',
-      { exports: './dist/index.d.ts' },
-      {},
-      "can't compare ./dist/index.d.ts without a `types` condition",
-    ],
-    [
-      'types next to an entry point',
-      { exports: './dist/index.js' },
-      {},
-      "can't compare the types next to ./dist/index.js",
-    ],
-    [
-      'types next to one of two builds',
-      { exports: { import: typed('index'), require: './dist/c.cjs' } },
-      { 'c.d.cts': 'export type B = 1;' },
-      "can't compare the types next to ./dist/c.cjs",
-    ],
-    [
-      'a pattern',
-      { exports: { './*': './dist/*.js' } },
-      {},
-      "can't compare the pattern ./dist/*.js",
-    ],
-    [
-      '`types` without `exports`',
-      { types: './dist/index.d.ts' },
-      {},
-      "can't compare `types` without `exports`",
-    ],
-    [
-      '`main` alone',
-      { publishConfig: { main: './dist/index' } },
-      {},
-      "can't compare the types next to ./dist/index",
-    ],
-  ])("gives an error for types declared in a way it can't read: %s", (_, json, more, error) => {
-    const { errors } = surfaces(repo({ a: { json, files: { ...files, ...more } } }));
-    expect(errors).toHaveLength(1);
-    expect(errors[0]).toContain(error);
+  it("gives a package's global to that package alone", () => {
+    expect(reported(importing(1), importing(2))).toEqual({
+      '@x/b': ['@x/b: ambient declarations'],
+    });
   });
 
-  it('gives no error for an entry point that has no types, or whose types are read', () => {
-    const { types, import: js } = typed('index');
-    const exports = { '.': { import: js, types }, './w': './dist/w.js', './x': './x.css' };
-    expect(surfaces(repo({ a: { json: { exports }, files } })).errors).toEqual([]);
-    expect(surfaces(repo({ a: { json: { main: './dist/cli.js' }, files } })).errors).toEqual([]);
+  const js = './dist/index.js';
+  const types = './dist/index.d.ts';
+  it.each<[string, object]>([
+    ['conditions under `types`', { exports: { '.': { types: { import: types }, import: js } } }],
+    ['types for a TypeScript version', { exports: { '.': { 'types@>=5': types, import: js } } }],
+    ['`types` after another condition', { exports: { '.': { import: js, types } } }],
+    ['conditions in conditions', { exports: { '.': { import: { types, default: js } } } }],
+    ['another condition', { exports: { '.': { types, require: js } } }],
+    ['a fallback', { exports: { '.': [{ types, import: js }, js] } }],
+    ['a target without conditions', { exports: { '.': js } }],
+    ['the main target itself', { exports: { types, import: js } }],
+    ['a string', { exports: js }],
+    ['a closed path', { exports: { './a': null } }],
+    ['empty exports', { exports: [] }],
+    ['closed exports', { exports: null, bin: js }],
+    ['no exports', { exports: null, types, bin: './dist/cli.js' }],
+    ['types next to the file', { exports: { '.': { import: js } } }],
+    ['a path that is a pattern', { exports: { './*': { import: './dist/x.js' } } }],
+    ['a target that is a pattern', { exports: { '.': { import: './dist/*/index.js' } } }],
+    ['types that are a pattern', { exports: { '.': { types: './dist/*.d.ts', import: js } } }],
+    ['types that are no declaration file', { exports: { '.': { types: './dist/index.ts' } } }],
+    ['another kind of file', { exports: { '.': { types, import: './dist/index.css' } } }],
+    ['a folder', { exports: { './': { import: './dist/' } } }],
+    ['`main`', { main: './dist', bin: js }],
+    ['`types`', { types, bin: js }],
+    ['`typings`', { typings: types, bin: js }],
+    ['`typesVersions`', { typesVersions: { '*': { '*': ['./dist/*'] } }, bin: js }],
+    ['`main` in publishConfig', { publishConfig: { main: js }, bin: js }],
+    ['neither entry points nor commands', {}],
+  ])('gives one error for an entry point it does not read: %s', (_, json) => {
+    const { errors } = surfaces(repo({ a: { json, files } }));
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatch(/^@x\/a\S*: this check can't read .* It reads `\{/);
+  });
+
+  it('gives one for a package with commands and types TypeScript finds by default', () => {
+    const at = repo({ a: { json: { bin: js }, files } });
+    expect(surfaces(at).errors).toEqual([]);
+    writeFileSync(join(at, 'packages/a/index.d.ts'), 'export type A = 1;');
+    expect(surfaces(at).errors).toHaveLength(1);
+  });
+
+  it('reports an entry point it does not read that is gone', () => {
+    const [before, after] = [{ './b': js }, {}].map((more) => {
+      const json = { exports: { '.': typed('index'), ...more } };
+      return surfaces(repo({ a: { json, files } })).packages;
+    });
+    expect(changedPackages(before ?? new Map(), after ?? new Map())).toMatchObject([
+      { exports: ['@x/a/b: the entry point (gone)'] },
+    ]);
   });
 
   it("doesn't report a package when another one it uses exports more", () => {
