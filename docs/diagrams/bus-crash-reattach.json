@@ -51,15 +51,15 @@
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1759,
-          "end_line": 1767,
+          "line": 1760,
+          "end_line": 1768,
           "label": "ready again: wake headless",
           "anchor": "ready: (first) => {"
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1809,
-          "end_line": 1820,
+          "line": 1810,
+          "end_line": 1821,
           "label": "a new port per isolate",
           "anchor": "reattach: (id) => {"
         }
@@ -95,8 +95,8 @@
         },
         {
           "path": "packages/bus/src/broker/delivery.ts",
-          "line": 178,
-          "end_line": 181,
+          "line": 181,
+          "end_line": 184,
           "label": "one reset per memory topic",
           "anchor": "if (conn.reset && !conn.reset.has(name) && !this.#durable(name)) {"
         }

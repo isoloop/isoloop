@@ -273,7 +273,7 @@ export type BusClientHandle = {
   /** Swaps to a new bus port after a bus restart. */
   reattach(port: MessagePort): void;
   /**
-   * Sends pending commits and stops the commit timer: shutdown, for every
+   * Sends pending commits and `seen`s, and stops their timers: shutdown, for every
    * reason. Resolves once the broker has them, so the host's `detach`, which
    * reaches the bus on another channel, can't overtake them.
    */
@@ -343,7 +343,8 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
   };
 
   const call = (msg: IsolateToBus): Promise<CallResult> => {
-    if (pending.size >= limit) {
+    // The commits of a shutdown go out whatever else is waiting (`close`).
+    if (pending.size >= limit && msg.t !== 'commits') {
       return Promise.resolve({
         ok: false,
         error: { code: 'bus_unavailable', message: tooManyCalls(limit) },
@@ -366,9 +367,8 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
   /** Sends a `commits` with these offsets and every `seen` still pending. */
   const sendCommits = (offsets: CommitOffsets): void => {
     clearSeenTimer();
-    const seen = watches.takeSeen();
-    if (offsets.length === 0 && seen.length === 0) return;
-    send({ v: 1, t: 'commits', p: seen.length > 0 ? { offsets, seen } : { offsets } });
+    const msg = commitsOf(offsets, watches.takeSeen());
+    if (msg) send(msg);
   };
   const intervalMs = o.commitIntervalMs ?? DEFAULT_COMMIT_INTERVAL_MS;
   let seenTimer: ReturnType<typeof setTimeout> | undefined;
@@ -659,10 +659,10 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
       for (const p of unanswered) post(p.msg);
     },
     async close() {
-      const offsets = committer.take();
+      const msg = commitsOf(committer.take() ?? [], watches.takeSeen());
       committer.dispose();
       clearSeenTimer();
-      if (offsets) await call({ v: 1, t: 'commits', p: { offsets } });
+      if (msg) await call(msg);
     },
     delivered() {
       lastDelivery = now();
@@ -671,6 +671,14 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
 }
 
 // Below the client so the line numbers the diagrams cite stay put.
+const commitsOf = (
+  offsets: CommitOffsets,
+  seen: { topic: string; vseq: number }[],
+): Extract<IsolateToBus, { t: 'commits' }> | undefined => {
+  if (offsets.length === 0 && seen.length === 0) return undefined;
+  return { v: 1, t: 'commits', p: seen.length > 0 ? { offsets, seen } : { offsets } };
+};
+
 const subscribeFields = (sub: Sub, wake: boolean | undefined) => {
   const p: Extract<IsolateToBus, { t: 'subscribe' }>['p'] = {
     topic: sub.topic,

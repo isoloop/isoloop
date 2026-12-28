@@ -318,6 +318,20 @@ describe('combined commits (ADR 0016, decision 1)', () => {
     await vi.waitUntil(() => closed);
   });
 
+  it('close sends its commits with too many calls waiting for any other', async () => {
+    const bus = fakeBus();
+    const handle = createBusClient(bus.port, { commitIntervalMs: 1000, inboxLimit: 2 });
+    handle.client.subscribe(nums, () => {}); // not answered: one call waiting
+    await bus.next('subscribe');
+    bus.send({ v: 1, t: 'deliver', p: { topic: 'nums.v1', records: [rec(5)], seq: 1 } });
+    await new Promise((r) => setTimeout(r, 10));
+    void handle.client.publish(nums, 1).catch(() => {});
+    await expect(handle.client.publish(nums, 2)).rejects.toMatchObject({ code: 'bus_unavailable' });
+    void handle.close();
+    const sent = await bus.next('commits');
+    expect(sent.p.offsets).toEqual([{ topic: 'nums.v1', offset: 5, seq: 1 }]);
+  });
+
   it('commits before it unsubscribes', async () => {
     const bus = fakeBus();
     const { client } = createBusClient(bus.port, { commitIntervalMs: 1000 });

@@ -5,8 +5,9 @@
 // Every name is followed to the declaration it means, so files, chunks and
 // private names don't count, and neither do comments, formatting, or
 // `@internal` exports and members. Types written by hand, such as
-// `@isoloop/vite/client`, are compared too. Declarations with errors fail it,
-// since what TypeScript can't resolve can't be compared.
+// `@isoloop/vite/client`, are compared too. Errors in the PR's declarations fail
+// it, since what TypeScript can't resolve can't be compared, and so do types that
+// a package.json declares in a way it doesn't read. On the base both are a warning.
 // A changed package needs (a) a changeset bumping it at least `minor`,
 // (b) a change under docs/ or to its TSDoc, and (c) a "Site impact:"
 // other than `none`. A package that is gone can't be in a changeset, so for it

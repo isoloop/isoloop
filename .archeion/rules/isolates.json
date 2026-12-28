@@ -383,9 +383,9 @@
   },
   {
     "id": "iso.wake",
-    "statement": "A suspended visual isolate wakes when its surface becomes visible. A suspended headless isolate wakes when a record arrives on a topic it subscribes to, or a request does while it's the last member of its group. Either wakes on `kernel.resume(id)`.",
+    "statement": "A suspended visual isolate wakes when its surface becomes visible. A suspended headless isolate wakes when a record arrives on a topic it subscribes to, or a request does while it's the last member of its group. It's also woken at once for a record that arrived while it was connected and that it hadn't finished when it was suspended, unless the isolate itself or a member of its pool published it. Either wakes on `kernel.resume(id)`.",
     "status": "active",
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/kernel.ts", "packages/bus/src/broker/broker.ts"],
     "since": "0.1.0",
     "related": ["iso.wake-queue", "iso.wake-on-bus-restart", "iso.no-wake-every-record"],
     "keywords": ["replay", "suspension", "requests", "rendering"],
@@ -407,6 +407,13 @@
         "date": "2026-11-23",
         "ref": "v0.1.0",
         "why": "First released in 0.1.0."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-28",
+        "ref": "adr/0001#suspension-opt-in",
+        "why": "A record that arrives while the isolate is being suspended would otherwise wait until another one comes.",
+        "prev": "A suspended visual isolate wakes when its surface becomes visible. A suspended headless isolate wakes when a record arrives on a topic it subscribes to, or a request does while it's the last member of its group. Either wakes on `kernel.resume(id)`."
       }
     ]
   },
