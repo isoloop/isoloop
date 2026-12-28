@@ -1,5 +1,5 @@
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -109,14 +109,18 @@ describe('requirements', () => {
   });
 });
 
+const gitIn =
+  (cwd: string) =>
+  (...args: string[]): string =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
+      cwd,
+      encoding: 'utf8',
+    });
+
 describe('documented', () => {
   const root = mkdtempSync(join(tmpdir(), 'api-check-'));
   afterAll(() => rmSync(root, { recursive: true }));
-  const git = (...args: string[]) =>
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
-      cwd: root,
-      encoding: 'utf8',
-    });
+  const git = gitIn(root);
   const commit = (files: Record<string, string>): void => {
     for (const [file, text] of Object.entries(files)) {
       mkdirSync(dirname(join(root, file)), { recursive: true });
@@ -137,5 +141,88 @@ describe('documented', () => {
   ])('%s', (_, files, is) => {
     commit(files);
     expect(documented(root, 'HEAD~1', 'packages/a')).toBe(is);
+  });
+});
+
+/** The script itself, in a repo whose one package has hand-written types, so that its build has nothing to do. */
+describe('the check', () => {
+  const root = mkdtempSync(join(tmpdir(), 'api-check-run-'));
+  afterAll(() => rmSync(root, { recursive: true }));
+  const repo = join(root, 'repo');
+  const git = gitIn(repo);
+  const write = (file: string, text: string): void => {
+    mkdirSync(dirname(join(root, file)), { recursive: true });
+    writeFileSync(join(root, file), text);
+  };
+  write('bin/pnpm', '#!/bin/sh\n');
+  chmodSync(join(root, 'bin/pnpm'), 0o755);
+  mkdirSync(repo);
+  git('init', '-q');
+
+  type Side = { types: string; exports?: object };
+  const commit = ({ types, exports = { '.': { types: './index.d.ts' } } }: Side): void => {
+    write('repo/packages/a/package.json', JSON.stringify({ name: '@x/a', exports }));
+    write('repo/packages/a/index.d.ts', types);
+    git('add', '-A');
+    git('commit', '-q', '--no-gpg-sign', '--allow-empty', '-m', 'x');
+  };
+  const run = (base: Side, pr: Side): { status: number | null; out: string } => {
+    commit(base);
+    commit(pr);
+    const script = join(import.meta.dirname, 'api-check.ts');
+    const { status, stdout, stderr } = spawnSync(process.execPath, [script], {
+      cwd: repo,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PATH: `${join(root, 'bin')}:${process.env['PATH']}`,
+        BASE_SHA: 'HEAD~1',
+        PR_BODY: 'Site impact: none',
+        GITHUB_STEP_SUMMARY: '',
+        SYNC: '',
+      },
+    });
+    return { status, out: stdout + stderr };
+  };
+  const good = { types: 'export type A = 1;\n' };
+  const bad = { types: 'export type A = 1;\nexport declare const m: Missing;\n' };
+  const unread = { ...good, exports: { '.': { types: { import: './index.d.ts' } } } };
+
+  it.each<[string, Side, Side, number, string]>([
+    ['passes a comment', good, { types: `// a\n${good.types}` }, 0, 'public API is unchanged.'],
+    ['fails a change with no changeset', good, { types: 'export type A = 2;\n' }, 1, '`@x/a: A`'],
+    ["fails errors in the PR's declarations", good, bad, 1, "❌ a/index.d.ts: Cannot find name 'M"],
+    [
+      'fails errors both sides have',
+      bad,
+      { types: `// a\n${bad.types}` },
+      1,
+      'built from this PR have errors',
+    ],
+    [
+      'fails types the PR declares in another way',
+      good,
+      unread,
+      1,
+      "❌ @x/a: this check can't read",
+    ],
+    [
+      "warns of errors in the base's",
+      { types: `${good.types}/** @ts-ignore */\n` },
+      good,
+      0,
+      'public API is unchanged, as far as it can be compared.',
+    ],
+    [
+      "warns of a types file the base doesn't have, and compares the rest",
+      { ...good, exports: { '.': { types: './nope.d.ts' } } },
+      good,
+      1,
+      "- @x/a: nope.d.ts isn't there",
+    ],
+  ])('%s', { timeout: 60_000 }, (_, base, pr, status, text) => {
+    const { status: is, out } = run(base, pr);
+    expect(out).toContain(text);
+    expect(is).toBe(status);
   });
 });
