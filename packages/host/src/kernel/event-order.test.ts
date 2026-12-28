@@ -1,6 +1,6 @@
 // The order in which the kernel hands out its events: at once, the inspection
 // feed before the listeners, and the bus before the isolates.
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import list from '../__fixtures__/contracts';
 import { createKernel, type Kernel, type KernelConfig } from '../index';
 
@@ -14,6 +14,7 @@ const kernels: Kernel[] = [];
 afterEach(async () => {
   await Promise.all(kernels.splice(0).map((k) => k.destroy()));
   vi.useRealTimers();
+  document.body.replaceChildren();
 });
 
 function setup(config: KernelConfig): Kernel {
@@ -22,15 +23,106 @@ function setup(config: KernelConfig): Kernel {
   return kernel;
 }
 
-it('hands an event to listeners at once: `loading` is heard before spawn() returns', () => {
-  const kernel = setup({ workers: { isolateBootstrap: bootstrap } });
-  const states: string[] = [];
-  kernel.on('isolate:state', (e) => states.push(e.state));
-  kernel.spawn({ id: 'A', src: counter });
-  expect(states).toEqual(['loading']);
+function surface(): HTMLElement {
+  const el = document.createElement('section');
+  document.body.append(el);
+  return el;
+}
+
+/** A kernel with a bus, where another isolate has already reported its events. */
+function busy(): Kernel {
+  const kernel = setup({
+    contracts: { url: 'about:blank', list },
+    workers: { isolateBootstrap: silent, bus: silent },
+    routing: false,
+  });
+  kernel.spawn({ id: 'earlier', src: counter });
+  return kernel;
+}
+
+/** Each causes one event, before it returns. */
+const causes = [
+  {
+    name: 'a headless isolate loads',
+    event: 'isolate:state',
+    cause: (k: Kernel) => void k.spawn({ id: 'A', src: counter }),
+  },
+  {
+    name: 'a visual isolate loads',
+    event: 'isolate:state',
+    cause: (k: Kernel) => void k.spawn({ id: 'A', src: counter, surface: surface() }),
+  },
+  { name: 'the bus crashes', event: 'bus:crash', cause: (k: Kernel) => k.debug.crashBus() },
+] as const;
+
+describe.each(causes)('an event, when $name', ({ event, cause }) => {
+  /** Calls `fn` once, on the first event. */
+  const once = (kernel: Kernel, fn: () => void): void => {
+    const off = kernel.on(event, () => {
+      off();
+      fn();
+    });
+  };
+
+  it('is heard before the call that caused it returns, also from inside a listener', () => {
+    const kernel = busy();
+    const log: string[] = [];
+    once(kernel, () => {
+      log.push(event);
+      kernel.on('isolate:state', (e) => {
+        if (e.id === 'nested') log.push(`nested ${e.state}`);
+      });
+      kernel.spawn({ id: 'nested', src: counter });
+      log.push('spawn() returned');
+      void kernel.stop('nested');
+      log.push('stop() returned');
+    });
+    cause(kernel);
+    log.push('the cause returned');
+    expect(log).toEqual([
+      event,
+      'nested loading',
+      'spawn() returned',
+      'nested stopped',
+      'stop() returned',
+      'the cause returned',
+    ]);
+  });
+
+  it('is told to the inspection feed first, so what a listener causes comes after it there', () => {
+    const kernel = busy();
+    const inspector = kernel.inspect();
+    const read: string[] = [];
+    const before = inspector.snapshot().events.length;
+    inspector.on((m) => {
+      if (m.t === 'event') read.push(`${m.p.event} ${String(m.p.data['id'])}`);
+    });
+    once(kernel, () => void kernel.spawn({ id: 'nested', src: counter }));
+    cause(kernel);
+    const about = event === 'bus:crash' ? 'undefined' : 'A';
+    const expected = [`${event} ${about}`, 'isolate:state nested'];
+    // Both what a reader gets as it happens and the recent events kept for later ones.
+    expect(read).toEqual(expected);
+    const kept = inspector.snapshot().events.slice(before);
+    expect(kept.map((e) => `${e.event} ${String(e.data['id'])}`)).toEqual(expected);
+  });
+
+  it('reaches the listeners there are now: on() and off() from a listener count for it', () => {
+    const kernel = busy();
+    const heard: string[] = [];
+    once(kernel, () => {
+      heard.push('first');
+      off();
+      kernel.on(event, () => heard.push('added'));
+    });
+    const off = kernel.on(event, () => heard.push('removed'));
+    kernel.on(event, () => heard.push('last'));
+    cause(kernel);
+    expect(heard).toEqual(['first', 'last', 'added']);
+  });
 });
 
-it('hands over an event caused inside a listener before the call that caused it returns', () => {
+it('hands over what stop() causes before it returns, for the isolate the event is about', () => {
   const kernel = setup({ workers: { isolateBootstrap: bootstrap } });
   const log: string[] = [];
   kernel.on('isolate:state', (e) => {
@@ -43,39 +135,9 @@ it('hands over an event caused inside a listener before the call that caused it 
   expect(log).toEqual(['loading', 'stopped', 'stop() returned']);
 });
 
-it('on() and off() called from a listener count for the event being handed out', () => {
-  const kernel = setup({ workers: { isolateBootstrap: bootstrap } });
-  const heard: string[] = [];
-  kernel.on('isolate:state', () => {
-    heard.push('first');
-    off();
-    kernel.on('isolate:state', () => heard.push('added'));
-  });
-  const off = kernel.on('isolate:state', () => heard.push('removed'));
-  kernel.on('isolate:state', () => heard.push('last'));
-  kernel.spawn({ id: 'A', src: counter });
-  expect(heard).toEqual(['first', 'last', 'added']);
-});
-
-it('tells the inspection feed first, so what a listener causes comes after it there', () => {
-  const kernel = setup({ workers: { isolateBootstrap: bootstrap } });
-  const inspector = kernel.inspect();
-  const read: unknown[] = [];
-  inspector.on((m) => {
-    if (m.t === 'event') read.push(m.p.data['state']);
-  });
-  kernel.on('isolate:state', (e) => {
-    if (e.state === 'loading') void kernel.stop('A');
-  });
-  kernel.spawn({ id: 'A', src: counter });
-  // Both what a reader gets as it happens and the recent events kept for later ones.
-  expect(read).toEqual(['loading', 'stopped']);
-  expect(inspector.snapshot().events.map((e) => e.data['state'])).toEqual(['loading', 'stopped']);
-});
-
-it('judges the bus before the isolates when both run out of time in one check', () => {
-  // On a faked clock both workers start at the same moment, and neither ever
-  // says `ready`: the same check finds both too late.
+it('judges the bus before the isolates when all run out of time in one check', () => {
+  // On a faked clock the workers start at the same moment, and none ever says
+  // `ready`: the same check finds them all too late.
   vi.useFakeTimers({ toFake: ['performance', 'setInterval', 'clearInterval'] });
   const kernel = setup({
     contracts: { url: 'about:blank', list },
@@ -83,35 +145,39 @@ it('judges the bus before the isolates when both run out of time in one check', 
     heartbeat: { readyTimeoutMs: 1000 },
     routing: false,
   });
-  const crashes: { event: string; reason: string; at: number }[] = [];
-  for (const event of ['isolate:crash', 'bus:crash'] as const)
-    kernel.on(event, (e) => crashes.push({ event, reason: e.reason, at: performance.now() }));
-  kernel.spawn({ id: 'A', src: counter });
+  const crashes: string[] = [];
+  const times = new Set<number>();
+  const crashed = (who: string, reason: string): void => {
+    crashes.push(`${who}: ${reason}`);
+    times.add(performance.now());
+  };
+  kernel.on('isolate:crash', (e) => crashed(e.id, e.reason));
+  kernel.on('bus:crash', (e) => crashed('bus', e.reason));
+  kernel.spawn({ id: 'headless', src: counter });
+  kernel.spawn({ id: 'visual', src: counter, surface: surface() });
   vi.advanceTimersByTime(1200);
-  expect(crashes.map((c) => [c.event, c.reason])).toEqual([
-    ['bus:crash', 'ready_timeout'],
-    ['isolate:crash', 'ready_timeout'],
+  expect(crashes).toEqual([
+    'bus: ready_timeout',
+    'headless: ready_timeout',
+    'visual: ready_timeout',
   ]);
-  expect(crashes[0]?.at).toBe(crashes[1]?.at);
+  expect(times.size).toBe(1);
 });
 
 it('reports a crash of a shared worker one member at a time, the one it was aimed at first', async () => {
   const kernel = setup({ workers: { isolateBootstrap: bootstrap } });
-  for (const id of ['A', 'B']) kernel.spawn({ id, src: counter, pool: 'p' });
+  kernel.spawn({ id: 'A', src: counter, pool: 'p' });
+  kernel.spawn({ id: 'B', src: counter, pool: 'p' });
+  kernel.spawn({ id: 'C', src: counter, pool: 'p', surface: surface() });
   await vi.waitUntil(() => kernel.isolates().every((i) => i.state === 'running'), {
     timeout: 5000,
   });
   const log: string[] = [];
   kernel.on('isolate:state', (e) => log.push(`${e.id} ${e.state}`));
   kernel.on('isolate:crash', (e) => log.push(`${e.id} crash`));
-  // B was spawned last, so its place in the list isn't what puts it first.
+  // B isn't the first in the list: it comes first because the crash is its own.
   await kernel.inspect().kill('B');
-  expect(log).toEqual([
-    'B crashed',
-    'B crash',
-    'B restarting',
-    'A crashed',
-    'A crash',
-    'A restarting',
-  ]);
+  expect(log).toEqual(
+    ['B', 'A', 'C'].flatMap((id) => [`${id} crashed`, `${id} crash`, `${id} restarting`]),
+  );
 });
