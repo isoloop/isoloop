@@ -40,6 +40,7 @@ afterEach(async () => {
   await Promise.all(kernels.splice(0).map((k) => k.destroy()));
   window.removeEventListener('error', collect, true);
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 const noop = (): void => {};
@@ -90,6 +91,30 @@ it('`bus:ready` comes first, then what the bus found while it started', async ()
     'bus:durability_degraded',
     'bus:orphaned_topics',
   ]);
+});
+
+it('a bus that starts at the second try is a first start: no `bus:restart` is reported', async () => {
+  const RealWorker = globalThis.Worker;
+  const bus = standInBus();
+  let tries = 0;
+  vi.stubGlobal(
+    'Worker',
+    class extends RealWorker {
+      constructor(url: string | URL, opts?: WorkerOptions) {
+        // `createKernel` also tries out a worker with a URL of its own.
+        if (url === bus && ++tries === 1) throw new Error('no worker this time');
+        super(url, opts);
+      }
+    },
+  );
+  const kernel = setup(bus, { supervisor: { backoff: { initialMs: 10 } } });
+  const log: string[] = [];
+  kernel.on('bus:restart', () => log.push('bus:restart'));
+  kernel.on('bus:ready', (e) => log.push(e.first ? 'bus:ready, the first' : 'bus:ready'));
+  await until(() => log.some((x) => x.startsWith('bus:ready')));
+  expect(tries).toBe(2);
+  expect(log).toEqual(['bus:ready, the first']);
+  expect(kernel.inspect().snapshot().bus.restarts).toBe(0);
 });
 
 describe('a bus that goes away while an isolate is connected', () => {
