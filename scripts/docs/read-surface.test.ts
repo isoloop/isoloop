@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { readSurface, type Surface } from './read-surface.ts';
+import { plainText, readSurface, type Surface } from './read-surface.ts';
 
 /** A package's declaration files. `index.d.ts` is the entry point. */
 type Files = Record<string, string>;
@@ -136,5 +136,15 @@ describe('readSurface', () => {
     const file = join(at, 'packages/a/dist/index.d.ts');
     const { exports } = readSurface([{ entry: 'a', file }], at);
     expect(exports[0]?.decls[0]?.outside).toEqual([['lib: Report']]);
+  });
+});
+
+describe('plainText', () => {
+  it("drops comments, formatting and a chunk's hash, and leaves strings alone", () => {
+    expect(plainText('export declare  const a : import("./x-AbCd_-12.js").T; // y')).toBe(
+      'const a:import("./x.js").T',
+    );
+    expect(plainText('type A = "a  /* b */" /* c */ | \'//\';')).toBe('type A="a  /* b */"|\'//\'');
+    expect(plainText('type  A = `a${`b //c`}` ;')).toBe('type A=`a${`b //c`}` ');
   });
 });

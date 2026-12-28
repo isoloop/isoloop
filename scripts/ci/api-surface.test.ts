@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { packageDir } from '../docs/read-api.ts';
-import { plainText, readSurface, type SurfaceExport } from '../docs/read-surface.ts';
+import { readSurface, type SurfaceExport } from '../docs/read-surface.ts';
 import {
   changedPackages,
   compareSurfaces,
@@ -388,6 +388,36 @@ const CASES: Record<string, Case> = {
       return [`the local name for ${kind} changed`, pair(text(from), text(to), [])];
     }),
   ),
+  ...Object.fromEntries(
+    [
+      ['{ x }', '{ x: y }'],
+      ['{ x }', '{ x: y, ...z }'],
+      ['{ ...x }', '{ ...y }'],
+      ['[x]', '[y]'],
+    ].map(([outer, inner]): [string, Case] => {
+      const text = (of: string): string =>
+        `export declare function f<T extends { x: 1 } & [1]>(${outer}: T, g: <T extends { x: 2 } & [2]>(${inner}: T) => typeof ${of}): void;`;
+      return [
+        `the type of ${outer} switched to ${inner} of another type parameter with that name`,
+        pair(text('x'), text('y'), ['f']),
+      ];
+    }),
+  ),
+  'a comment after a template literal without a substitution changed': pair(
+    'export type A = [`a`, /* b */ 1];',
+    'export type A = [`a`, /* c */ 1];',
+    [],
+  ),
+  'a template literal with a line break changed': pair(
+    'export type A = `a\n${`b //c`}`;',
+    'export type A = `a\n${`b //d`}`;',
+    ['A'],
+  ),
+  'a comment after a string that looks like a substitution changed': pair(
+    "export type A = ['${', /* b */ 1];",
+    "export type A = ['${', /* c */ 1];",
+    [],
+  ),
   // Other shapes.
   'a type in a file exported as a namespace changed': {
     before: {
@@ -566,16 +596,6 @@ describe('namesOf', () => {
       new Set(['Kernel', 'KernelConfig', 'createKernel']),
     );
     expect(namesOf(side(sides('an ambient module changed')[0]))).toEqual(new Set());
-  });
-});
-
-describe('plainText', () => {
-  it("drops comments, formatting and a chunk's hash, and leaves strings alone", () => {
-    expect(plainText('export declare  const a : import("./x-AbCd_-12.js").T; // y')).toBe(
-      'const a:import("./x.js").T',
-    );
-    expect(plainText('type A = "a  /* b */" /* c */ | \'//\';')).toBe('type A="a  /* b */"|\'//\'');
-    expect(plainText('type  A = `a${`b //c`}` ;')).toBe('type A=`a${`b //c`}` ');
   });
 });
 

@@ -113,6 +113,10 @@ const isInternal = (n: Node): boolean =>
 const isBinding = (n: Node): boolean =>
   isBindingElement(n) || isObjectBindingPattern(n) || isArrayBindingPattern(n);
 
+/** Whether a declaration is a parameter, or a name in one that is taken apart: the function's text has all there is to it. */
+const isParameter = (n: Node): boolean =>
+  isParameterDeclaration(n) || (isBinding(n) && isParameter(n.parent));
+
 /** Whether a node is the `a` in `{ a }`, whose name is a property's as well. */
 const isShorthand = (n: Node): boolean =>
   isBindingElement(n) &&
@@ -480,6 +484,6 @@ function declaredBy(
   const s = found && target(found);
   if (!s || !(s.flags & DECLARED)) return undefined;
   const first = s.declarations[0]?.resolve();
-  if (!first || isParameterDeclaration(first)) return undefined;
+  if (!first || isParameter(first)) return undefined;
   return isSourceFile(first) && isQualifiedName(parent) && parent.left === n ? undefined : s;
 }
