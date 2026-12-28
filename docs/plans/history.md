@@ -4,6 +4,7 @@ What was decided and shipped, by date, newest first. The order ahead is in the [
 
 ## 2026-12-28
 
+- [M11 Pure kernel core](m11-pure-kernel-core.md) has started. The tasks on `main` (0a to 0e) are merged, `milestone/m11-pure-kernel-core` is cut, and the tests before the split (1a to 1c) are its first tasks. Of the 22 faulty edits those tests are for, five already fail a test that came with the fixes, so 17 are left.
 - [M9 Large-file editor](m9-large-file-editor.md): decision 78 is amended for what the editor shows after an engine crash. A finished count whose final lines never came says "Lines not shown" (isoloop/web#544, closing isoloop/web#520). Once the engine is down for good, the editor says "The engine stopped. Reload the page to start it again." (isoloop/web#545, closing isoloop/web#533). A plain query keeps its loaded lines when the engine crashes as it finishes, and "The engine isn’t answering; lines will show when it does." shows only while lines in view are missing (isoloop/web#550, closing isoloop/web#551). Three limits are filed in isoloop/web: #546 (no message in the editor when the engine goes down before any file was open), #547 (the viewers still promise lines after the bus is down for good) and #548 (old and new lines of a file rewritten on disk can mix in Firefox). Of row A10b, the workflow part is merged (isoloop/web#549): `release.yml` accepts `editor-v*` tags, and so does the `github-pages` environment there. The version, the tag, the README link and the post are left.
 
 ## 2026-12-27
