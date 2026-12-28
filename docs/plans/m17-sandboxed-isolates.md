@@ -17,7 +17,7 @@ An app can run an isolate whose code it doesn't trust in a sandbox, planned as a
 **Depends on:**
 
 - **`kernel.respond`,** in `0.3.0` with [M9 Large-file editor](m9-large-file-editor.md), row L6 ([ADR 0030](../adr/0030-kernel-respond.md)): requestable topics the host answers are how a sandboxed isolate reaches anything outside the bus.
-- **[M11 Pure kernel core](m11-pure-kernel-core.md) and [M14 Big-file split](m14-big-file-split.md),** which run alongside `0.3.0` and change the same areas (next item).
+- **[M11 Pure kernel core](m11-pure-kernel-core.md) and [M14 Big-file split](m14-big-file-split.md),** which change the same areas (next item). M14 Big-file split is done.
 
 **Touches:** provisional, set at gate 2. Likely `packages/host` (the loader, worker start-up, pools) and `packages/balancer`, the same areas M11 and M14 restructure: the planning check for overlaps has to look at worker start-up, the loader, pools and the balancer.
 

@@ -1,7 +1,8 @@
+import { fileURLToPath } from 'node:url';
 import { playwright } from '@vitest/browser-playwright';
 import { defaultClientConditions, defaultServerConditions } from 'vite';
 import { defineConfig } from 'vitest/config';
-import { frameworkPlugins, jsxFor } from './frameworks.config';
+import { frameworkPlugins, jsxFor } from './frameworks.config.ts';
 
 // Cross-package imports resolve to src through the @isoloop/source condition
 // (ADR 0009, rule 3), so tests never need a build first.
@@ -18,7 +19,30 @@ const node = (name: string) => ({
   },
 });
 
-type Engine = 'chromium' | 'firefox' | 'webkit';
+const ENGINES = ['chromium', 'firefox', 'webkit'] as const;
+type Engine = (typeof ENGINES)[number];
+
+// Two switches for running the browser projects by hand, off unless set
+// (CONTRIBUTING.md). ISOLOOP_ENGINES names the engines every browser project
+// runs in, instead of its own: `firefox`, or `firefox,webkit`.
+const named = process.env.ISOLOOP_ENGINES?.split(',');
+const isEngine = (name: string): name is Engine => ENGINES.some((e) => e === name);
+const chosen = named?.filter(isEngine);
+if (named?.length !== chosen?.length)
+  throw new Error(`ISOLOOP_ENGINES takes ${ENGINES.join(', ')}, separated by commas`);
+
+// ISOLOOP_LONG_WAITS=1 gives waits and tests that set no limit of their own more
+// time before they give up.
+const waits = process.env.ISOLOOP_LONG_WAITS ?? '0';
+if (waits !== '0' && waits !== '1') throw new Error('ISOLOOP_LONG_WAITS takes 1 (on) or 0 (off)');
+const longWaits =
+  waits === '1'
+    ? {
+        setupFiles: [fileURLToPath(new URL('scripts/test/long-waits.ts', import.meta.url))],
+        testTimeout: 60_000,
+        expect: { poll: { timeout: 10_000 } },
+      }
+    : {};
 
 const browser = (
   name: string,
@@ -28,11 +52,12 @@ const browser = (
   test: {
     name,
     include: [include],
+    ...longWaits,
     browser: {
       enabled: true,
       headless: true,
       provider: playwright(),
-      instances: engines.map((engine) => ({ browser: engine })),
+      instances: (chosen ?? engines).map((engine) => ({ browser: engine })),
     },
   },
 });
