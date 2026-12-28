@@ -1,6 +1,7 @@
 // The host's calls after the bus worker was started again twice, on the real
 // bus worker: one that still used the first or second bus would go nowhere.
 // Each holds for what was set up before the crashes and what is made after.
+// The last test is about one restart: what a page finds right after the event.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import list, { go, page, told, type Answer, type Page } from '../__fixtures__/respond-contracts';
 import { createKernel, type Kernel } from '../index';
@@ -113,5 +114,29 @@ describe('after a second bus restart', () => {
     expect(old).toEqual(['7']);
     expect(made).toEqual(['7']);
     expect(await feed.records(told.name, { last: 1 })).toMatchObject([{ preview: '7' }]);
+  }, 40_000);
+});
+
+describe('a bus restart, seen from a bus:restart listener that awaits', () => {
+  // The kernel turns to its isolates in the same task as the event, so page
+  // code that goes on after an `await` finds them dealt with.
+  it("an isolate with onReset: 'restart' is no longer running", async () => {
+    const { kernel } = setup();
+    const state = (): string | undefined => kernel.isolates()[0]?.state;
+    kernel.spawn({
+      id: 'X',
+      src: url('../__fixtures__/idle.ts'),
+      grants: { publish: ['*'], subscribe: ['*'] },
+      bus: { onReset: 'restart' },
+    });
+    await vi.waitUntil(() => state() === 'running', LONG);
+    const seen: (string | undefined)[] = [];
+    kernel.on('bus:restart', () => {
+      seen.push(state());
+      void Promise.resolve().then(() => seen.push(state()));
+    });
+    kernel.debug.crashBus();
+    await vi.waitUntil(() => seen.length === 2, LONG);
+    expect(seen).toEqual(['running', 'restarting']);
   }, 40_000);
 });
