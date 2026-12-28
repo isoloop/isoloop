@@ -289,8 +289,10 @@ describe('a group', () => {
     const { woken, pub, subscriber, suspend } = setup({ contracts: contracts(short) });
     const h = await subscriber('H', { group: 'g' });
     await pub('a');
-    for (let i = 0; i < 3; i++) await h.call('publish', { topic: T, value: 'mine' });
-    expect(h.values(T)).toEqual(['a', 'mine', 'mine', 'mine']);
+    const mine = () => h.call('publish', { topic: T, value: 'mine' });
+    await Promise.all([mine(), mine()]);
+    await flush();
+    expect(h.values(T)).toEqual(['a', 'mine', 'mine']);
     suspend('H');
     expect(woken).toEqual([]);
   });
