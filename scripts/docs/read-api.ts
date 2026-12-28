@@ -1,21 +1,17 @@
-// What the published `.d.ts` exports, for the docs scripts (M4c, decision 32)
-// and for the API check (`readSurface`, compared in scripts/ci/api-surface.ts).
+// What the published `.d.ts` exports, for the docs scripts (M4c, decision 32).
 // This file is the only one that imports TypeScript's API (`typescript/sync`,
 // `typescript/ast`): `readApi` is our own seam over it, so a change of reader
 // changes this file and nothing else. Its conformance suite is
-// read-api.test.ts. The one exception is scripts/pure/read-pure.ts, which does
-// the same for source files.
+// read-api.test.ts. The two exceptions are read-surface.ts, which reads the same
+// declarations for the API check, and scripts/pure/read-pure.ts, which reads
+// source files.
 import {
   isClassDeclaration,
-  isExportSpecifier,
   isExpressionWithTypeArguments,
   isIdentifier,
   isInterfaceDeclaration,
-  isModuleDeclaration,
-  isParameterDeclaration,
   isPrivateIdentifier,
   isQualifiedName,
-  isSourceFile,
   isStringLiteral,
   isTypeAliasDeclaration,
   isTypeLiteralNode,
@@ -104,19 +100,21 @@ export function kindOf(flags: number): ExportKind {
 export const isTypeKind = (k: ExportKind): boolean => k === 'interface' || k === 'type';
 
 /** The name of a declaration's file. Its `path` is that in lower case where file names ignore case, as on a Mac. */
-const fileOf = (d: Symbol['declarations'][number]): string =>
+export const fileOf = (d: Symbol['declarations'][number]): string =>
   d.resolve()?.getSourceFile().fileName ?? d.path;
 
 /** The declaration a symbol stands for: its first declaration, as `file#index`. */
-const keyOf = (s: Symbol): string | undefined => {
+export const keyOf = (s: Symbol): string | undefined => {
   const d = s.declarations[0];
   return d ? `${fileOf(d)}#${d.index}` : undefined;
 };
 
 /** The package folder (`…/packages/host/`) of a `dist/*.d.ts` file. */
-const packageDir = (file: string): string => {
-  const at = file.lastIndexOf('/dist/');
-  return at < 0 ? file.slice(0, file.lastIndexOf('/') + 1) : file.slice(0, at + 1);
+export const packageDir = (file: string): string => {
+  // TypeScript writes paths with `/` on Windows too; `path.join` doesn't.
+  const path = file.replaceAll('\\', '/');
+  const at = path.lastIndexOf('/dist/');
+  return path.slice(0, (at < 0 ? path.lastIndexOf('/') : at) + 1);
 };
 
 /** The name a type position refers to: `A` in `A<T>`, `C` in `A.B.C`, `X` in `typeof X`. */
@@ -187,10 +185,10 @@ export function readApi(files: readonly EntryFile[], ...place: Place): ApiModel 
 }
 
 /** Where to read. The system says whether file names there ignore case, unless it's given (read-api.test.ts). */
-type Place = [cwd: string, useCaseSensitiveFileNames?: boolean];
+export type Place = [cwd: string, useCaseSensitiveFileNames?: boolean];
 
 /** Opens one program over the entry points, runs `read`, and closes it. */
-function withProgram<T>(
+export function withProgram<T>(
   files: readonly EntryFile[],
   [cwd, useCaseSensitiveFileNames]: Place,
   read: (program: Program, checker: Checker, target: (s: Symbol) => Symbol) => T,
@@ -203,7 +201,8 @@ function withProgram<T>(
         module: ModuleKind.NodeNext,
         moduleResolution: ModuleResolutionKind.NodeNext,
         noEmit: true,
-        skipLibCheck: true,
+        // The declarations read are checked for errors only when a reader asks for them.
+        skipLibCheck: false,
         strict: true,
       },
     );
@@ -217,7 +216,7 @@ function withProgram<T>(
 }
 
 const texts = new Map<string, string>();
-const fileText = (path: string): string => {
+export const fileText = (path: string): string => {
   let t = texts.get(path);
   if (t === undefined) {
     t = readFileSync(path, 'utf8');
@@ -395,272 +394,4 @@ function references(
     refs.set(key, [...out]);
   }
   return refs;
-}
-
-/** One declaration an export reaches. */
-export type SurfaceDecl = {
-  /**
-   * Its text, with each name of one of the package's own declarations replaced
-   * by the number of the declaration it means (`#1`), and each name from
-   * elsewhere by where it comes from (`«lib:Report»`). Two of these are equal
-   * only when they mean the same, whatever files, chunks and private names are
-   * called.
-   */
-  text: string;
-  /** Its text as written, for a report. */
-  shown: string;
-};
-
-/**
- * One export of one entry point: its declaration, then every declaration of its
- * own package that one reaches. A statement that declares a module or a global
- * instead of exporting counts as an export named `AMBIENT`.
- */
-export type SurfaceExport = { entry: string; name: string; decls: readonly SurfaceDecl[] };
-
-/** The name `readSurface` gives a statement that exports nothing. */
-export const AMBIENT = 'declarations';
-
-/** The flags of a symbol a declaration file can name: not a type parameter, a property or an enum member. */
-const DECLARED =
-  SymbolFlags.Interface |
-  SymbolFlags.TypeAlias |
-  SymbolFlags.Class |
-  SymbolFlags.Function |
-  SymbolFlags.Enum |
-  SymbolFlags.Variable |
-  SymbolFlags.Namespace;
-
-/** Strings (kept as they are), comments (dropped), labels, words, spaces, and any other character. */
-const TOKEN =
-  /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*|«[^»]*»|[\w$#]+|\s+|[\s\S]/g;
-
-/** Declaration text without comments, formatting, `export` or `declare`, or a chunk's hash in a path. */
-export function plainText(text: string): string {
-  let out = '';
-  for (const [token, string] of text.matchAll(TOKEN)) {
-    if (string !== undefined) {
-      // tsdown names shared chunks `name-<8 char hash>`: the hash isn't API.
-      out += string.replace(/^(['"]\.{1,2}\/.*)-[\w-]{8}(\.[mc]?js['"])$/, '$1$2');
-    } else if (!/^(?:\/[*/]|\s)/.test(token)) {
-      out += /[\w$#]$/.test(out) && /^[\w$#]/.test(token) ? ` ${token}` : token;
-    }
-  }
-  return out.replace(/^(?:export )?(?:declare )?/, '').replace(/;$/, '');
-}
-
-/** Whether a declaration or a member has the tag `@internal`. */
-const isInternal = (n: Node): boolean =>
-  (n.jsDoc ?? []).some((d) => (d.tags ?? []).some((t) => t.tagName.text === 'internal'));
-
-/** `n`'s statement: a variable's is the whole `declare const …`. */
-const statementOf = (n: Node): Node =>
-  !isSourceFile(n) && isVariableDeclarationList(n.parent) ? n.parent.parent : n;
-
-/** A declaration's node and its file. */
-type Placed = { node: Node; path: string };
-
-/** A symbol's declarations. */
-const placed = (s: Symbol): Placed[] =>
-  s.declarations.flatMap((d) => {
-    const node = d.resolve();
-    return node ? [{ node, path: fileOf(d) }] : [];
-  });
-
-/** The declarations that aren't `@internal`: an overload can be, on its own. */
-const publicOf = (decls: readonly Placed[]): Placed[] =>
-  decls.filter((d) => !isInternal(statementOf(d.node)));
-
-/** What to read of a symbol an export leads to: an `@internal` one too, since the export shows it. */
-const reached = (s: Symbol): Placed[] => {
-  const all = placed(s);
-  const open = publicOf(all);
-  return open.length > 0 ? open : all;
-};
-
-/** A change to a declaration's text: `[from, to, replacement]`. */
-type Edit = readonly [number, number, string];
-
-/** The text of `n` after its doc comment, with `edits` made. They are in the order of the text. */
-function edited(n: Node, text: string, edits: readonly Edit[]): string {
-  let at = n.jsDoc?.at(-1)?.end ?? n.pos;
-  let out = '';
-  for (const [from, to, by] of edits) {
-    out += text.slice(at, from) + by;
-    at = to;
-  }
-  return plainText(out + text.slice(at, n.end));
-}
-
-/** The package a file belongs to: `lib` for TypeScript's own, else its folder or npm name. */
-function packageOf(path: string): string {
-  if (/\/lib\.[\w.]*d\.ts$/.test(path)) return 'lib';
-  const npm = path.split('/node_modules/').at(-1) ?? path;
-  if (npm !== path) return npm.split('/', npm.startsWith('@') ? 2 : 1).join('/');
-  return packageDir(path).split('/').at(-2) ?? path;
-}
-
-/** `package:name`, for a declaration's key and the name it goes by. */
-const labelOf = (key: string, name: string): string =>
-  `${packageOf(key.slice(0, key.lastIndexOf('#')))}:${name}`;
-
-/** An export and the declaration it means. */
-type Found = { entry: string; name: string; key: string; dir: string; sym: Symbol };
-
-/**
- * How a declaration from another package is written: its package and the name
- * that exports it, with the entry point when the package exports two
- * declarations by that name.
- */
-function externalNames(all: readonly Found[]): (s: Symbol) => string {
-  // A package that passes on another's declaration may give it a name of its own.
-  const exports = all.filter((e) => e.key.startsWith(e.dir));
-  const keys = new Map<string, Set<string>>();
-  for (const e of exports) {
-    const label = labelOf(e.key, e.name);
-    keys.set(label, (keys.get(label) ?? new Set()).add(e.key));
-  }
-  const names = new Map<string, string>();
-  for (const e of exports) {
-    const label = labelOf(e.key, e.name);
-    const shared = (keys.get(label)?.size ?? 0) > 1;
-    if (!names.has(e.key)) names.set(e.key, shared ? `${e.entry} ${label}` : label);
-  }
-  return (s) => {
-    // A global another package adds to, such as `ReadableStream`, is still TypeScript's.
-    if (s.declarations.some((d) => packageOf(d.path) === 'lib')) return `«lib:${s.name}»`;
-    const key = keyOf(s) ?? '?#';
-    // A module's own name is its path.
-    const name = s.name.startsWith('"') ? '*' : withoutBundlerSuffixes(s.name);
-    return `«${names.get(key) ?? labelOf(key, name)}»`;
-  };
-}
-
-/** A statement that declares something for the whole program, such as `declare module '…'`. */
-type Ambient = Placed & { entry: string; dir: string };
-
-/** The `declare global` and `declare module '…'` statements in the packages' modules, chunks included. */
-function augmentations(files: readonly EntryFile[], program: Program, checker: Checker): Ambient[] {
-  const homes = new Map<string, string>();
-  for (const f of files) if (!homes.has(packageDir(f.file))) homes.set(packageDir(f.file), f.entry);
-  return program.getSourceFileNames().flatMap((path) => {
-    const dir = packageDir(path);
-    const entry = homes.get(dir);
-    const sf = entry === undefined ? undefined : program.getSourceFile(path);
-    if (entry === undefined || !sf || !checker.getSymbolAtLocation(sf)) return [];
-    return sf.statements.flatMap((node) =>
-      isModuleDeclaration(node) &&
-      (isStringLiteral(node.name) || node.name.text === 'global') &&
-      !isInternal(node)
-        ? [{ entry, dir, node, path }]
-        : [],
-    );
-  });
-}
-
-/**
- * Reads what each entry point exports, for the API check. Names are followed to
- * the declarations they mean, so a declaration that moves to another file reads
- * the same, and one that starts to mean a different type of the same name
- * doesn't. `@internal` exports and members are left out. A declaration marked
- * `@internal` is still read when an export's type leads to it, without its
- * `@internal` members: whoever has the export has those too.
- */
-export function readSurface(files: readonly EntryFile[], ...place: Place): SurfaceExport[] {
-  return withProgram(files, place, (program, checker, target) => {
-    const found: Found[] = [];
-    const ambient: Ambient[] = [];
-    for (const { entry, file } of files) {
-      const sf = program.getSourceFile(file);
-      if (!sf) throw new Error(`readSurface: ${file} isn't in the program`);
-      const dir = packageDir(file);
-      const mod = checker.getSymbolAtLocation(sf);
-      for (const e of mod ? checker.getExportsOfModule(mod) : []) {
-        const sym = target(e);
-        const key = keyOf(sym);
-        if (key && publicOf(placed(sym)).length > 0)
-          found.push({ entry, name: e.name, key, dir, sym });
-      }
-      for (const node of mod ? [] : sf.statements)
-        if (!isInternal(node)) ambient.push({ entry, dir, node, path: file });
-    }
-    ambient.push(...augmentations(files, program, checker));
-    const read = reader(checker, target, externalNames(found));
-    return [
-      ...found.map((e) => ({ entry: e.entry, name: e.name, decls: read(e.dir, e.sym) })),
-      ...ambient.map((a) => ({ entry: a.entry, name: AMBIENT, decls: read(a.dir, a) })),
-    ];
-  });
-}
-
-/** Reads the declarations reached from one, numbered in the order they are met. */
-function reader(
-  checker: Checker,
-  target: (s: Symbol) => Symbol,
-  external: (s: Symbol) => string,
-): (dir: string, start: Symbol | Placed) => SurfaceDecl[] {
-  return (dir, start) => {
-    const ids = new Map<string, string>();
-    const queue: Symbol[] = [];
-    const label = (s: Symbol): string => {
-      const key = keyOf(s);
-      if (!key?.startsWith(dir)) return external(s);
-      const id = ids.get(key) ?? `#${ids.size}`;
-      if (!ids.has(key)) queue.push(s);
-      ids.set(key, id);
-      return id;
-    };
-    const read = ({ node, path }: Placed): SurfaceDecl => {
-      const text = fileText(path);
-      const statement = statementOf(node);
-      const dropped: Edit[] = [];
-      const all: Edit[] = [];
-      const visit = (n: Node): undefined => {
-        if (n !== statement && n !== node && isInternal(n)) {
-          dropped.push([n.pos, n.end, '']);
-          all.push([n.pos, n.end, '']);
-          return undefined;
-        }
-        const s = isIdentifier(n) ? declaredBy(n, node, checker, target) : undefined;
-        if (s && isIdentifier(n)) {
-          // `export { A }` in a namespace names the namespace's member too.
-          const as = isExportSpecifier(n.parent) && n.parent.name === n ? ` as ${n.text}` : '';
-          all.push([n.end - n.text.length, n.end, `${label(s)}${as}`]);
-        }
-        n.forEachChild(visit);
-        return undefined;
-      };
-      visit(statement);
-      return {
-        text: edited(statement, text, all),
-        shown: withoutBundlerSuffixes(edited(statement, text, dropped)),
-      };
-    };
-    const out: SurfaceDecl[] = [];
-    if ('node' in start) out.push(read(start));
-    else {
-      const id = label(start);
-      // Another package's declaration, passed on: which one it is, is all there is to compare.
-      if (queue.length === 0) out.push({ text: id, shown: id });
-    }
-    for (let s = queue.shift(); s; s = queue.shift()) out.push(...reached(s).map(read));
-    return out;
-  };
-}
-
-/** The declaration an identifier in `node` means, unless it names a member, a type parameter, a parameter or a module. */
-function declaredBy(
-  n: Node,
-  node: Node,
-  checker: Checker,
-  target: (s: Symbol) => Symbol,
-): Symbol | undefined {
-  const parent = n.parent;
-  const names = parent !== node && 'name' in parent && parent.name === n;
-  if (names && !(isExportSpecifier(parent) && parent.propertyName === undefined)) return undefined;
-  const found = checker.getSymbolAtLocation(n);
-  const s = found && target(found);
-  if (!s || !(s.flags & DECLARED)) return undefined;
-  const first = s.declarations[0]?.resolve();
-  return first && (isParameterDeclaration(first) || isSourceFile(first)) ? undefined : s;
 }

@@ -1,10 +1,12 @@
 // CI: when a PR changes the public API of a published package, it also
 // documents it (isoloop/web ADR 0004, decision 4). Builds every package on the
 // PR and on its merge base, and compares what their entry points export
-// (scripts/ci/api-surface.ts). Every name is followed to the declaration it
-// means, so files, chunks and private names don't count, and neither do
-// comments, formatting, or `@internal` exports and members. Types written by hand,
-// such as `@isoloop/vite/client`, are compared too.
+// (scripts/ci/api-surface.ts), and which packages and entry points there are.
+// Every name is followed to the declaration it means, so files, chunks and
+// private names don't count, and neither do comments, formatting, or
+// `@internal` exports and members. Types written by hand, such as
+// `@isoloop/vite/client`, are compared too. Declarations with errors fail it,
+// since what TypeScript can't resolve can't be compared.
 // A changed package needs (a) a changeset bumping it at least `minor`,
 // (b) a change under docs/ or to its TSDoc, and (c) a "Site impact:"
 // other than `none`. A package that is gone can't be in a changeset, so for it
@@ -37,7 +39,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { checkRemovedNames } from '../docs/markdown.ts';
-import type { SurfaceExport } from '../docs/read-api.ts';
+import type { SurfaceExport } from '../docs/read-surface.ts';
 import { parseSiteImpact, type SiteImpact } from './site-impact-parse.ts';
 import { prBody } from './site-impact.ts';
 
@@ -177,7 +179,7 @@ function bumps(root: string, base: string): Map<string, string> {
 }
 
 /** True when the PR touches docs/ or adds TSDoc lines in the package's src/ or its hand-written types. */
-function documented(root: string, base: string, pkgDir: string | undefined): boolean {
+export function documented(root: string, base: string, pkgDir: string | undefined): boolean {
   const changed = sh(root, 'git', ['diff', '--name-only', base, 'HEAD']).split('\n');
   if (changed.some((f) => f.startsWith('docs/'))) return true;
   if (pkgDir === undefined) return false;
@@ -247,6 +249,19 @@ function sayQuiet(say: Say, quiet: ReturnType<typeof unannouncedJs>): void {
   );
 }
 
+/** The errors in a side's declarations. The PR's own fail the check: what TypeScript can't resolve can't be compared. */
+function sayErrors(say: Say, errors: readonly string[], side: 'this PR' | 'the base'): boolean {
+  if (errors.length === 0) return false;
+  say(`## API check: the declarations built from ${side} have errors\n`);
+  say("What TypeScript can't resolve can't be compared, so a change there may be missing here.\n");
+  for (const e of errors) say(`- ${side === 'this PR' ? '❌ ' : ''}${e}`);
+  const level = side === 'this PR' ? 'error' : 'warning';
+  console.log(
+    `::${level} title=API check::The declarations built from ${side} have ${errors.length} error(s). See the job summary.`,
+  );
+  return true;
+}
+
 /** The guides that name a removed export. */
 function sayStale(say: Say, stale: ReturnType<typeof guidesNaming>): void {
   if (stale.length === 0) return;
@@ -283,13 +298,18 @@ async function main(): Promise<void> {
     for (const [name, exports] of all) out.set(name, namesOf(exports));
     return out;
   };
-  const head = surfaces(root);
+  const { packages: head, errors } = surfaces(root);
+  if (sayErrors(say, errors, 'this PR')) {
+    process.exitCode = 1;
+    return;
+  }
   const headJs = distJs(root);
   const baseDir = mkdtempSync(join(tmpdir(), 'api-base-'));
   sh(root, 'git', ['worktree', 'add', '--detach', baseDir, base]);
   try {
     build(baseDir);
-    const before = surfaces(baseDir);
+    const { packages: before, errors: baseErrors } = surfaces(baseDir);
+    sayErrors(say, baseErrors, 'the base');
     const beforeJs = distJs(baseDir);
     const bumped = bumps(root, base);
     const dirs = new Map<string, string>();

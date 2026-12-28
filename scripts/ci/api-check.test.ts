@@ -1,10 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
 import {
   bumpOf,
   changedJs,
+  documented,
   isSource,
   normaliseJs,
   removedNames,
+  requirements,
   unannouncedJs,
 } from './api-check.ts';
 
@@ -74,5 +80,62 @@ describe('the JS notice', () => {
     expect(unannouncedJs(before, now, new Map([['@x/b', 'patch']]))).toEqual([
       { name: '@x/a', files: ['extra.js', 'index.js'] },
     ]);
+  });
+});
+
+describe('requirements', () => {
+  type Input = Parameters<typeof requirements>[0];
+  const met: Input = {
+    level: 'minor',
+    documented: true,
+    impact: { ok: true, value: 'update needed' },
+    sync: false,
+  };
+  const ask = (over: Partial<Input>) => requirements({ ...met, ...over });
+  it('asks for a bump of at least minor', () => {
+    expect(ask({})).toEqual({ okBump: true, okDocs: true, okImpact: true });
+    expect(ask({ level: 'major' }).okBump).toBe(true);
+    expect(ask({ level: 'patch' }).okBump).toBe(false);
+    expect(ask({ level: undefined }).okBump).toBe(false);
+  });
+  it('asks for docs and a Site impact, and a sync for nothing', () => {
+    const none: Partial<Input> = {
+      level: undefined,
+      documented: false,
+      impact: { ok: true, value: 'none' },
+    };
+    expect(ask(none)).toEqual({ okBump: false, okDocs: false, okImpact: false });
+    expect(ask({ ...none, sync: true })).toEqual({ okBump: true, okDocs: true, okImpact: true });
+  });
+});
+
+describe('documented', () => {
+  const root = mkdtempSync(join(tmpdir(), 'api-check-'));
+  afterAll(() => rmSync(root, { recursive: true }));
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
+      cwd: root,
+      encoding: 'utf8',
+    });
+  const commit = (files: Record<string, string>): void => {
+    for (const [file, text] of Object.entries(files)) {
+      mkdirSync(dirname(join(root, file)), { recursive: true });
+      writeFileSync(join(root, file), text);
+    }
+    git('add', '-A');
+    git('commit', '-q', '--no-gpg-sign', '-m', 'x');
+  };
+  git('init', '-q');
+  commit({ 'packages/a/client.d.ts': '\n', 'packages/a/src/index.ts': '\n', 'docs/x.md': '\n' });
+
+  it.each([
+    ['TSDoc in src', { 'packages/a/src/index.ts': '/** A. */\nexport type A = 1;\n' }, true],
+    ['TSDoc in hand-written types', { 'packages/a/client.d.ts': '/** A. */\ntype A = 1;\n' }, true],
+    ['a guide', { 'docs/x.md': 'A.\n' }, true],
+    ['code alone', { 'packages/a/src/index.ts': 'export type A = 2;\n' }, false],
+    ["another package's TSDoc", { 'packages/b/src/index.ts': '/** B. */\n' }, false],
+  ])('%s', (_, files, is) => {
+    commit(files);
+    expect(documented(root, 'HEAD~1', 'packages/a')).toBe(is);
   });
 });

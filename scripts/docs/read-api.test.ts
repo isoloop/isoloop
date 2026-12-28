@@ -4,14 +4,8 @@ import { cpSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  kindOf,
-  readApi,
-  readDocs,
-  readSurface,
-  type ApiExport,
-  type ApiModel,
-} from './read-api.ts';
+import { kindOf, readApi, readDocs, type ApiExport, type ApiModel } from './read-api.ts';
+import { readSurface } from './read-surface.ts';
 
 const dir = join(import.meta.dirname, '__fixtures__/api');
 let api: ApiModel;
