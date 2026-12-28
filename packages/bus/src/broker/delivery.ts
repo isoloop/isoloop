@@ -185,7 +185,7 @@ export class Delivery {
     }
     const head = conn.reset && resent === true ? (latest ?? this.#newLog(name)) : latest;
     const old = conn.subs.get(name);
-    const arrived = this.#arrived(name, old);
+    const arrived = this.#arrived(name, old, group);
     if (old) this.leave(old);
     const sub: Subscription = {
       conn,
@@ -268,9 +268,13 @@ export class Delivery {
     return g;
   }
 
-  /** What a new subscription starts with for `missed`: nothing, unless the one it replaces left a record. */
-  #arrived(name: string, old: Subscription | undefined): Arrived {
-    if (!old || !this.missed(old)) {
+  /**
+   * What a new subscription starts with for `missed`: nothing, unless the one
+   * it replaces left a record, or its group goes on with the other members.
+   */
+  #arrived(name: string, old: Subscription | undefined, group: string | undefined): Arrived {
+    const goesOn = old?.group?.name === group && (old?.group?.members.length ?? 0) > 1;
+    if (!old || !(goesOn || this.missed(old))) {
       return { other: -1, since: this.#engine.head(name), own: new Set() };
     }
     return { other: old.other, since: old.since, own: old.own };

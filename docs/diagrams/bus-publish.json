@@ -221,8 +221,8 @@
         },
         {
           "path": "packages/bus/src/broker/delivery.ts",
-          "line": 504,
-          "end_line": 514,
+          "line": 508,
+          "end_line": 518,
           "label": "evicted records paged in",
           "anchor": "#pump(sub: Subscription): void {"
         }
@@ -239,8 +239,8 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/delivery.ts",
-          "line": 479,
-          "end_line": 523,
+          "line": 483,
+          "end_line": 527,
           "label": "deliver under credit",
           "anchor": "#deliver(sub: Subscription, records: BusRecord[], gap?: { from: number; to: number }): number {"
         },
@@ -263,8 +263,8 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/delivery.ts",
-          "line": 528,
-          "end_line": 546,
+          "line": 532,
+          "end_line": 550,
           "label": "by key hash or round-robin",
           "anchor": "/** The member a record goes to: by key hash, or round-robin when keyless. */"
         }
@@ -289,8 +289,8 @@
         },
         {
           "path": "packages/bus/src/broker/delivery.ts",
-          "line": 338,
-          "end_line": 354,
+          "line": 342,
+          "end_line": 358,
           "label": "commit per subscription",
           "anchor": "#commit("
         }

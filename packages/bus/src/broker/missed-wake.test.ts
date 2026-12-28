@@ -253,6 +253,22 @@ describe('a group', () => {
     expect(woken).toEqual([['X', T]]);
   });
 
+  it('a member that subscribed again meanwhile is woken for what the others leave it', async () => {
+    const { woken, pub, subscriber, suspend } = setup();
+    const x = await subscriber('X', { group: 'g' });
+    const h = await subscriber('H', { group: 'g' });
+    await pub('a'); // to H
+    await pub('b'); // to X
+    await commit(h, 0);
+    expect(x.values(T)).toEqual(['b']);
+    await h.call('subscribe', { topic: T, group: 'g', from: 'committed' });
+    suspend('X');
+    await flush();
+    expect(h.values(T)).toEqual(['a', 'b']);
+    suspend('H');
+    expect(woken).toEqual([['H', T]]);
+  });
+
   it('its last member sleeps with only a record from before it joined unfinished', async () => {
     const { woken, pub, subscriber, suspend } = setup();
     await pub('old');
