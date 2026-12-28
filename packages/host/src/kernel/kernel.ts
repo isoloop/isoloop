@@ -1201,8 +1201,9 @@ export function createKernel(config: KernelConfig): Kernel {
     slot.inspectEnd?.();
     slot.inspectEnd = undefined;
     if (!slot.loaded) return;
-    slot.loaded.terminate();
-    slot.loaded = null;
+    // Off the bus before its worker ends: the end of a pool's last member also
+    // ends the pool's hub, and the bus then forgets the joins still in it, so
+    // no watched record would wake that member (ADR 0023, point 42).
     // A suspended headless isolate is woken by records on its topics (ADR 0001).
     // Visual or headless, a suspended isolate's watched topics keep their
     // snapshot maps for its wake (ADR 0023, point 45).
@@ -1210,6 +1211,8 @@ export function createKernel(config: KernelConfig): Kernel {
       wake: slot.sup.state === 'suspended' && !slot.manifest.surface,
       suspended: slot.sup.state === 'suspended',
     });
+    slot.loaded.terminate();
+    slot.loaded = null;
     if (closing.get(slot.manifest.id) === slot) closing.delete(slot.manifest.id);
     slot.onClosed();
   };
