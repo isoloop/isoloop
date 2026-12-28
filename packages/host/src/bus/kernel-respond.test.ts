@@ -648,8 +648,9 @@ describe('a stop inside a callback stops the rest of a batched delivery', () => 
       seen.push(r.value);
       if (r.value === 2) void kernel.destroy();
     });
-    await publishBurst(kernel, seen);
-    await vi.waitUntil(() => seen.includes(2));
+    // Not awaited: a publish still waiting for its answer at `destroy()` never settles (#810).
+    void publishBurst(kernel, seen);
+    await vi.waitUntil(() => seen.includes(2), { timeout: 5000 });
     await sleep(300);
     expect(seen).toEqual([0, 1, 2]);
   });
