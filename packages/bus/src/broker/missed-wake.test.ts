@@ -11,6 +11,11 @@ const notes = topic('notes.v1', {
   schema: unchecked<string>(),
   retention: { kind: 'last-n', n: 100 },
 });
+/** The same topic, with a log of 2 records. */
+const short = topic('notes.v1', {
+  schema: unchecked<string>(),
+  retention: { kind: 'last-n', n: 2 },
+});
 const all: Grants = { publish: ['*'], subscribe: ['*'] };
 const T = 'notes.v1';
 
@@ -267,6 +272,27 @@ describe('a group', () => {
     expect(h.values(T)).toEqual(['a', 'b']);
     suspend('H');
     expect(woken).toEqual([['H', T]]);
+  });
+
+  it('its last member is woken for a record still held back at 0 credit', async () => {
+    const { woken, pub, subscriber, suspend } = setup({ inboxLimit: 1 });
+    const h = await subscriber('H', { group: 'g' });
+    await pub('a');
+    await pub('b');
+    expect(h.values(T)).toEqual(['a']);
+    void commit(h, 0); // `b` goes out in the next microtask
+    suspend('H');
+    expect(woken).toEqual([['H', T]]);
+  });
+
+  it('its last member sleeps when retention removed the records it had left', async () => {
+    const { woken, pub, subscriber, suspend } = setup({ contracts: contracts(short) });
+    const h = await subscriber('H', { group: 'g' });
+    await pub('a');
+    for (let i = 0; i < 3; i++) await h.call('publish', { topic: T, value: 'mine' });
+    expect(h.values(T)).toEqual(['a', 'mine', 'mine', 'mine']);
+    suspend('H');
+    expect(woken).toEqual([]);
   });
 
   it('its last member sleeps with only a record from before it joined unfinished', async () => {
