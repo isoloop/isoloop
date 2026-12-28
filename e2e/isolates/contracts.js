@@ -68,7 +68,20 @@ export const watchView = {
   retention: { kind: 'last-n', n: 10_000 },
 };
 
-const topics = [notes, headless, saved, feed, pooled, watched, watchedSaved, watchView];
+/**
+ * Hangs the bus worker (bus-restart suite): the value is the `Date.now()` its
+ * schema spins until.
+ */
+export const stall = {
+  name: 'stall.v1',
+  schema: schema((v) => {
+    if (typeof v !== 'number') return false;
+    for (;;) if (Date.now() >= v) return true;
+  }),
+  retention: { kind: 'last-n', n: 10 },
+};
+
+const topics = [notes, headless, saved, feed, pooled, watched, watchedSaved, watchView, stall];
 
 export default {
   '~isoloop': 'contracts',
