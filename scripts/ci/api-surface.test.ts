@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { packageDir } from '../docs/read-api.ts';
-import { plainText, readSurface, type Surface, type SurfaceExport } from '../docs/read-surface.ts';
+import { plainText, readSurface, type SurfaceExport } from '../docs/read-surface.ts';
 import {
   changedPackages,
   compareSurfaces,
@@ -86,6 +86,7 @@ const pair = (before: string, after: string, changed: string[]): Case => ({
 });
 
 const CLASS = 'export declare class C { a: 1 }';
+const OBJ = 'export interface A { a: 1 }';
 
 const CASES: Record<string, Case> = {
   'nothing changed': edit('', '', []),
@@ -243,6 +244,11 @@ const CASES: Record<string, Case> = {
     'interface A { a: 1 }\ndeclare namespace n { export { A } }\nexport { n };',
     [],
   ),
+  'a name in a namespace changed': pair(
+    'interface A { a: 1 }\ndeclare namespace n { export { A } }\nexport { n };',
+    'interface A { a: 1 }\ndeclare namespace n { export { A as B } }\nexport { n };',
+    ['n'],
+  ),
   "a namespace's list reordered": pair(
     'interface A { a: 1 }\ninterface B { b: 1 }\ndeclare namespace n { export { A, B } }\nexport { n };',
     'interface A { a: 1 }\ninterface B { b: 1 }\ndeclare namespace n { export { type B, A } }\nexport { n };',
@@ -280,6 +286,50 @@ const CASES: Record<string, Case> = {
     'interface A { a: 1 }\ntype B = 1;\nexport { type A, type B };',
     [],
   ),
+  'an export of its own that hides a value from a star': {
+    before: { 'c.d.ts': CLASS, ...one("export * from './c.js';") },
+    after: { 'c.d.ts': CLASS, ...one("export * from './c.js';\nexport type { C } from './c.js';") },
+    changed: ['C'],
+  },
+  'a star that comes back to its own module': {
+    before: {
+      'c.d.ts': `${CLASS}\nexport * from './index.js';`,
+      ...one("export * from './c.js';"),
+    },
+    after: { 'c.d.ts': CLASS, ...one("export * from './c.js';") },
+    changed: [],
+  },
+  // Default exports.
+  ...Object.fromEntries(
+    ['class C { a: 1 }', 'function C(): void;', 'interface C { a: 1 }'].map((c): [string, Case] => [
+      `a default ${c.split(' ')[0]} exported in a list`,
+      pair(
+        `export default ${c}`,
+        `${c.startsWith('i') ? '' : 'declare '}${c}\nexport { C as default };`,
+        [],
+      ),
+    ]),
+  ),
+  'a default class changed': pair(
+    'export default class C { a: 1 }',
+    'export default class C { a: 2 }',
+    ['default'],
+  ),
+  // Parameters.
+  ...Object.fromEntries(
+    Object.entries({
+      'an object': ['{ a, b }: { a: 1; b: 2 }', 'a', 'b'],
+      'an array': ['[a, b]: [1, 2]', 'a', 'b'],
+      'a nested object': ['{ o: { a, ...b } }: { o: { a: 1; c: 2 } }', 'a', 'b'],
+    }).map(([kind, [param, a, b]]): [string, Case] => [
+      `the type of a name from ${kind} parameter switched to another's`,
+      pair(
+        `export declare function f(${param}): typeof ${a};`,
+        `export declare function f(${param}): typeof ${b};`,
+        ['f'],
+      ),
+    ]),
+  ),
   // Other shapes.
   'a type in a file exported as a namespace changed': {
     before: {
@@ -293,6 +343,17 @@ const CASES: Record<string, Case> = {
       ...one("export * as ns from './a.js';"),
     },
     changed: ['ns'],
+  },
+  "an export added next to a type that's named through its module": {
+    before: {
+      'a.d.ts': OBJ,
+      ...one("import * as ns from './a.js';\nexport type T = ns.A;"),
+    },
+    after: {
+      'a.d.ts': `${OBJ}\nexport type B = 1;`,
+      ...one("import * as ns from './a.js';\nexport type T = ns.A;"),
+    },
+    changed: [],
   },
   "another package's module switched to another": pair(
     "import * as o from '../../other/dist/index.js';\nexport type T = typeof o;",
@@ -346,6 +407,14 @@ const CASES: Record<string, Case> = {
     'ambient declarations',
   ]),
   "an ambient module's comment changed": pair(CLIENT, CLIENT.replace('The URLs', 'URLs'), []),
+  'an ambient module added': pair(CLIENT.slice(0, CLIENT.indexOf("declare module '*")), CLIENT, [
+    'ambient declarations',
+  ]),
+  "a module's global name changed": pair(
+    'export declare const a: 1;\nexport as namespace A;',
+    'export declare const a: 1;\nexport as namespace B;',
+    ['ambient declarations'],
+  ),
   'an ambient module removed': pair(CLIENT, CLIENT.slice(0, CLIENT.indexOf("declare module '*")), [
     'ambient declarations',
   ]),
@@ -495,6 +564,20 @@ function reported(before: string, after: string): Record<string, string[]> {
   );
 }
 
+/** A module that declares a global. */
+const w = (a: 1 | 2): string => `export {};\ndeclare global { interface W { a: ${a} } }`;
+
+/** A package whose ambient module passes on `names` of another. `A` and `B` there are one declaration. */
+const passing = (names: string): string =>
+  repo({
+    a: {
+      json: { exports: { '.': typed('index') } },
+      files: one(
+        `declare module 'k' { type T = 1; export { T as A, T as B }; }\ndeclare module 'm' { export { ${names} } from 'k'; }`,
+      ),
+    },
+  });
+
 describe('surfaces', () => {
   const files = one('export type A = 1;');
 
@@ -555,6 +638,126 @@ describe('surfaces', () => {
     });
   });
 
+  it('reads a target with a fallback, ignores a closed path, and the order of conditions', () => {
+    const { types, import: js } = typed('index');
+    const fallback = { exports: { '.': [{ types, import: js }, './dist/index.js'] } };
+    const at = repo({ a: { json: fallback, files } });
+    expect(publishedEntries(at).get('@x/a')).toMatchObject([
+      { conditions: ['types', 'import', 'default'], types: [{ entry: '@x/a' }] },
+    ]);
+    const closed = { exports: { '.': { import: js, types }, './internal': null } };
+    expect(
+      reported(
+        repo({ a: { json: { exports: { '.': { types, import: js } } }, files } }),
+        repo({ a: { json: closed, files } }),
+      ),
+    ).toEqual({});
+  });
+
+  it('gives a global to the entry points that import it, whichever file declares it', () => {
+    const json = { exports: { '.': typed('index'), './b': typed('b'), './c': typed('c') } };
+    const a = (more: Files) =>
+      repo({ a: { json, files: { ...files, 'c.d.ts': 'export {};', ...more } } });
+    const inEntry = a({ 'b.d.ts': w(1) });
+    const chunk = (text: string, c = 'export {};') =>
+      a({
+        'g-AAAAAAAA.d.ts': text,
+        'h.d.ts': "import './g-AAAAAAAA.js';\nexport {};",
+        'b.d.ts': "import './h.js';\nexport {};",
+        'c.d.ts': c,
+      });
+    expect(reported(inEntry, chunk(w(1)))).toEqual({});
+    expect(reported(inEntry, chunk(w(2)))).toEqual({ '@x/a': ['@x/a/b: ambient declarations'] });
+    expect(reported(inEntry, chunk(w(1), "import './h.js';\nexport {};"))).toEqual({
+      '@x/a': ['@x/a/c: ambient declarations (new)'],
+    });
+  });
+
+  it('reports another name for what an ambient module passes on', () => {
+    const changed = { '@x/a': ['@x/a: ambient declarations'] };
+    expect(reported(passing('A'), passing('B'))).toEqual(changed);
+    expect(reported(passing('A as X'), passing('A as Y'))).toEqual(changed);
+    expect(reported(passing('A as B'), passing('B'))).toEqual({});
+  });
+
+  it('gives a global in a file no import leads to to the first entry point', () => {
+    const json = { exports: { '.': typed('index'), './b': typed('b') } };
+    const at = (a: 1 | 2) =>
+      repo({
+        a: {
+          json,
+          files: {
+            ...files,
+            'b.d.ts': '/// <reference path="./g.d.ts" />\nexport {};',
+            'g.d.ts': `interface W { a: ${a} }`,
+          },
+        },
+      });
+    expect(reported(at(1), at(2))).toEqual({ '@x/a': ['@x/a: ambient declarations'] });
+  });
+
+  it.each<[string, object, Files, string]>([
+    [
+      'conditions under `types`',
+      { exports: { '.': { types: { import: './dist/index.d.ts' }, import: './dist/index.js' } } },
+      {},
+      "can't compare types under `types.import`",
+    ],
+    [
+      'types for a TypeScript version',
+      { exports: { '.': { 'types@>=5': './dist/index.d.ts', import: './dist/index.js' } } },
+      {},
+      "can't compare types under `types@>=5`",
+    ],
+    [
+      'a declaration file as the target',
+      { exports: './dist/index.d.ts' },
+      {},
+      "can't compare ./dist/index.d.ts without a `types` condition",
+    ],
+    [
+      'types next to an entry point',
+      { exports: './dist/index.js' },
+      {},
+      "can't compare the types next to ./dist/index.js",
+    ],
+    [
+      'types next to one of two builds',
+      { exports: { import: typed('index'), require: './dist/c.cjs' } },
+      { 'c.d.cts': 'export type B = 1;' },
+      "can't compare the types next to ./dist/c.cjs",
+    ],
+    [
+      'a pattern',
+      { exports: { './*': './dist/*.js' } },
+      {},
+      "can't compare the pattern ./dist/*.js",
+    ],
+    [
+      '`types` without `exports`',
+      { types: './dist/index.d.ts' },
+      {},
+      "can't compare `types` without `exports`",
+    ],
+    [
+      '`main` alone',
+      { publishConfig: { main: './dist/index' } },
+      {},
+      "can't compare the types next to ./dist/index",
+    ],
+  ])("gives an error for types declared in a way it can't read: %s", (_, json, more, error) => {
+    const { errors } = surfaces(repo({ a: { json, files: { ...files, ...more } } }));
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain(error);
+  });
+
+  it('gives no error for an entry point that has no types, or whose types are read', () => {
+    const { types, import: js } = typed('index');
+    const exports = { '.': { import: js, types }, './w': './dist/w.js', './x': './x.css' };
+    expect(surfaces(repo({ a: { json: { exports }, files } })).errors).toEqual([]);
+    expect(surfaces(repo({ a: { json: { main: './dist/cli.js' }, files } })).errors).toEqual([]);
+  });
+
   it("doesn't report a package when another one it uses exports more", () => {
     const user = {
       json: { exports: { '.': typed('index') } },
@@ -583,64 +786,5 @@ describe('surfaces', () => {
     expect(reported(before, repo({ p: alias, user }))).toEqual({
       '@x/p': ['@x/p/more: Aaa (new)'],
     });
-  });
-});
-
-/** Reads one package's declarations. */
-function surface(files: Files): Surface {
-  const at = repo({ a: { json: {}, files } });
-  return readSurface([{ entry: 'a', file: join(at, 'packages/a/dist/index.d.ts') }], at);
-}
-
-describe('readSurface', () => {
-  it("throws for a file that isn't there", () => {
-    const file = join(root, 'missing/dist/index.d.ts');
-    expect(() => readSurface([{ entry: 'a', file }], root)).toThrow("isn't in the program");
-  });
-
-  it.each([
-    [
-      'a re-export',
-      "export type { X } from 'not-installed';",
-      "Cannot find module 'not-installed'",
-    ],
-    ['a hidden re-export', "// @ts-ignore\nexport type { X } from 'not-installed';", "X can't be"],
-    ['a hidden star', "// @ts-ignore\nexport * from 'not-installed';", 'hides its errors'],
-    ['a star', "export * from 'not-installed';", "Cannot find module 'not-installed'"],
-    ['a name', 'export declare const a: Missing;', "Cannot find name 'Missing'"],
-    ['the syntax', 'export declare const a: {;', 'expected'],
-  ])("gives an error for %s it can't resolve", (_, text, error) => {
-    expect(surface(one(text)).errors.join('\n')).toContain(error);
-    expect(surface({ 'c.d.ts': text, ...one("import './c.js';\nexport {};") }).errors).not.toEqual(
-      [],
-    );
-  });
-
-  it("says where a name from elsewhere comes from, and keeps a parameter's name", () => {
-    const { exports } = surface({
-      'g.d.ts': 'export {};\ndeclare global { interface Report { mine: 1 } }',
-      ...one(
-        "import './g.js';\nexport declare function f(a: Intl.NumberFormat, b: typeof a, r: ReadableStream): void;",
-      ),
-    });
-    expect(exports[0]?.decls).toMatchObject([
-      {
-        text: 'function #0(a:«».«»,b:typeof a,r:«»):void',
-        outside: [['lib: Intl'], ['lib: Intl.NumberFormat'], ['lib: ReadableStream']],
-      },
-    ]);
-  });
-
-  it("gives TypeScript's name to a global another package adds to", () => {
-    const at = repo({
-      other: { json: {}, files: one('export {};\ndeclare global { interface Report { x: 1 } }') },
-      a: {
-        json: {},
-        files: one("import '../../other/dist/index.js';\nexport declare const r: Report;"),
-      },
-    });
-    const file = join(at, 'packages/a/dist/index.d.ts');
-    const { exports } = readSurface([{ entry: 'a', file }], at);
-    expect(exports[0]?.decls[0]?.outside).toEqual([['lib: Report']]);
   });
 });

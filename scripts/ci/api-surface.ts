@@ -19,11 +19,11 @@ const field = (v: unknown, k: string): unknown =>
 /** One published entry point: the conditions it can be imported under, and its declaration files. One without types, such as a worker's script, has none. */
 export type PublishedEntry = { entry: string; conditions: string[]; types: EntryFile[] };
 
+/** A file an `exports` target names, and the conditions that lead to it. */
+type Target = { path: string[]; file: string };
+
 /** The files an `exports` target names, each with the conditions that lead to it. */
-function targets(
-  target: unknown,
-  path: readonly string[] = [],
-): { path: string[]; file: string }[] {
+function targets(target: unknown, path: readonly string[] = []): Target[] {
   if (typeof target === 'string') return [{ path: [...path], file: target }];
   if (Array.isArray(target)) return target.flatMap((t) => targets(t, path));
   return Object.entries(target ?? {}).flatMap(([k, t]) => targets(t, [...path, k]));
@@ -43,9 +43,16 @@ function publishedEntry(entry: string, target: unknown, dir: string): PublishedE
   };
 }
 
-/** Published package name → its entry points: `dist` ones and hand-written ones (`@isoloop/vite/client`). */
-export function publishedEntries(root: string): Map<string, PublishedEntry[]> {
-  const out = new Map<string, PublishedEntry[]>();
+/** A published package: its folder and each path of its `exports`, or `undefined` without any. `get` reads a field as published. */
+type Published = {
+  name: string;
+  dir: string;
+  exports: [path: string, target: unknown][] | undefined;
+  get: (k: string) => unknown;
+};
+
+function publishedPackages(root: string): Published[] {
+  const out: Published[] = [];
   for (const name of readdirSync(join(root, 'packages'))) {
     const dir = join(root, 'packages', name);
     const file = join(dir, 'package.json');
@@ -53,19 +60,66 @@ export function publishedEntries(root: string): Map<string, PublishedEntry[]> {
     const pkg: unknown = JSON.parse(readFileSync(file, 'utf8'));
     const as = field(pkg, 'name');
     if (typeof as !== 'string' || field(pkg, 'private') === true) continue;
-    const exports = field(field(pkg, 'publishConfig'), 'exports') ?? field(pkg, 'exports') ?? {};
-    const paths = Object.entries(exports);
+    const get = (k: string): unknown => field(field(pkg, 'publishConfig'), k) ?? field(pkg, k);
+    const exports = get('exports');
+    const paths = Object.entries(exports ?? {});
     // `exports` can be the main entry point's target itself.
-    const byPath = paths.every(([p]) => p.startsWith('.')) ? paths : [['.', exports] as const];
-    out.set(
-      as,
-      // A path set to `null` is closed.
-      byPath
-        .map(([path, target]) => publishedEntry(as + path.slice(1), target, dir))
-        .filter((e) => e.conditions.length > 0),
-    );
+    const byPath = paths.every(([p]) => p.startsWith('.'));
+    out.push({
+      name: as,
+      dir,
+      exports: exports === undefined ? undefined : byPath ? paths : [['.', exports]],
+      get,
+    });
   }
   return out;
+}
+
+/** Published package name → its entry points: `dist` ones and hand-written ones (`@isoloop/vite/client`). */
+export const publishedEntries = (root: string): Map<string, PublishedEntry[]> =>
+  new Map(
+    publishedPackages(root).map(({ name, dir, exports = [] }) => [
+      name,
+      // A path set to `null` is closed.
+      exports
+        .map(([path, target]) => publishedEntry(name + path.slice(1), target, dir))
+        .filter((e) => e.conditions.length > 0),
+    ]),
+  );
+
+/** Whether TypeScript finds declarations through a JS file: `x.d.ts` next to `x.js` or `x`. Not one that `exports` names, which is read or an error itself. */
+const typedBeside = (dir: string, file: string, named: readonly string[] = []): boolean => {
+  const types = file.replace(/(?:\.([mc]?)jsx?)?$/, '.d.$1ts');
+  return !named.includes(join(dir, types)) && existsSync(join(dir, types));
+};
+
+/** Why TypeScript may read types from a target where `publishedEntry` reads none. */
+function unreadTarget(t: Target, dir: string, named: readonly string[]): string | undefined {
+  if (t.path.at(-1) === 'types') return undefined;
+  const condition = t.path.find((p) => /^types(?:@|$)/.test(p));
+  if (condition) return `types under \`${t.path.join('.')}\``;
+  if (/\.[mc]?tsx?$/.test(t.file)) return `${t.file} without a \`types\` condition`;
+  if (/\*(?:\.[mc]?jsx?)?$/.test(t.file)) return `the pattern ${t.file}`;
+  return typedBeside(dir, t.file, named) ? `the types next to ${t.file}` : undefined;
+}
+
+/** The types packages declare in a way this check doesn't read. They are errors: a change in them would go unnoticed. */
+export function unreadTypes(root: string): string[] {
+  return publishedPackages(root).flatMap(({ name, dir, exports, get }) => {
+    const found = (exports ?? []).flatMap(([path, target]) => {
+      const files = targets(target);
+      const named = files.map((t) => join(dir, t.file));
+      return files.map((t) => [name + path.slice(1), unreadTarget(t, dir, named)] as const);
+    });
+    if (!exports) {
+      const main = get('main') ?? 'index.js';
+      const by = ['types', 'typings', 'typesVersions'].find((k) => get(k) !== undefined);
+      if (by) found.push([name, `\`${by}\` without \`exports\``]);
+      else if (typeof main === 'string' && typedBeside(dir, main))
+        found.push([name, `the types next to ${main}`]);
+    }
+    return found.flatMap(([entry, why]) => (why ? [`${entry}: can't compare ${why}`] : []));
+  });
 }
 
 const named = (entry: string, name: string, text: string): SurfaceExport => ({
@@ -98,7 +152,7 @@ export function surfaces(root: string): {
       return [name, [...presence(name, own), ...exports.filter((e) => files.has(e.entry))]];
     }),
   );
-  return { packages, errors };
+  return { packages, errors: [...unreadTypes(root), ...errors] };
 }
 
 /** The names a package exports, from any entry point: not what this check adds, whose names have a space. */

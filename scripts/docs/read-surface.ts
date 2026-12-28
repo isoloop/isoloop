@@ -1,8 +1,10 @@
 // What the published `.d.ts` exports, for the API check: read here with
 // TypeScript's API, compared in scripts/ci/api-surface.ts. It opens the
-// declarations as read-api.ts does. Its tests are in read-api.test.ts and
-// scripts/ci/api-surface.test.ts.
+// declarations as read-api.ts does. Its tests are in read-surface.test.ts,
+// read-api.test.ts and scripts/ci/api-surface.test.ts.
 import {
+  isArrayBindingPattern,
+  isBindingElement,
   isExportAssignment,
   isExportDeclaration,
   isExportSpecifier,
@@ -10,6 +12,7 @@ import {
   isModuleDeclaration,
   isNamedExports,
   isNamespaceExportDeclaration,
+  isObjectBindingPattern,
   isParameterDeclaration,
   isQualifiedName,
   isSourceFile,
@@ -84,7 +87,7 @@ const DECLARED =
 const TOKEN =
   /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*|[\w$#]+|\s+|[\s\S]/g;
 
-/** Declaration text without comments, formatting, `export` or `declare`, a list's last separator, or a chunk's hash in a path. */
+/** Declaration text without comments, formatting, `export`, `default` or `declare`, a list's last separator, or a chunk's hash in a path. */
 export function plainText(text: string): string {
   let out = '';
   for (const [token, string] of text.matchAll(TOKEN)) {
@@ -96,7 +99,7 @@ export function plainText(text: string): string {
       out += /[\w$#]$/.test(out) && /^[\w$#]/.test(token) ? ` ${token}` : token;
     }
   }
-  return out.replace(/^(?:export )?(?:declare )?/, '').replace(/;$/, '');
+  return out.replace(/^(?:export )?(?:default )?(?:declare )?/, '').replace(/;$/, '');
 }
 
 /** Whether a declaration or a member has the tag `@internal`. */
@@ -230,16 +233,30 @@ const augments = (n: Node): boolean =>
   isNamespaceExportDeclaration(n) ||
   (isModuleDeclaration(n) && (isStringLiteral(n.name) || n.name.text === 'global'));
 
-/** The packages' own files, chunks included, each with the entry point it's reported under. */
+/** The file at `path` and those of its package it imports, directly or not. */
+function importedBy(path: string, program: Program, seen = new Set<string>()): Set<string> {
+  const sf = program.getSourceFile(path);
+  if (!sf || seen.has(sf.fileName)) return seen;
+  seen.add(sf.fileName);
+  for (const n of sf.imports) {
+    const to = isStringLiteral(n) && program.getResolvedModuleFromModuleSpecifier(n, path);
+    if (to && packageDir(to.resolvedFileName) === packageDir(path))
+      importedBy(to.resolvedFileName, program, seen);
+  }
+  return seen;
+}
+
+/** The packages' own files, chunks included, each with the entry points that import it, or its package's first one when none does. */
 function ownFiles(
   files: readonly EntryFile[],
   program: Program,
-): { path: string; entry: string }[] {
-  const homes = new Map<string, string>();
-  for (const f of files) if (!homes.has(packageDir(f.file))) homes.set(packageDir(f.file), f.entry);
+): { path: string; entries: string[] }[] {
+  const imported = files.map((f) => ({ ...f, paths: importedBy(f.file, program) }));
   return program.getSourceFileNames().flatMap((path) => {
-    const entry = files.find((f) => f.file === path)?.entry ?? homes.get(packageDir(path));
-    return entry === undefined ? [] : [{ path, entry }];
+    const by = imported.filter((f) => f.paths.has(path));
+    const first = imported.find((f) => packageDir(f.file) === packageDir(path));
+    const entries = (by.length > 0 || !first ? by : [first]).map((f) => f.entry);
+    return entries.length > 0 ? [{ path, entries }] : [];
   });
 }
 
@@ -249,21 +266,27 @@ function ambientOf(
   program: Program,
   checker: Checker,
 ): Ambient[] {
-  return files.flatMap(({ path, entry }) => {
+  return files.flatMap(({ path, entries }) => {
     const sf = program.getSourceFile(path);
     if (!sf) throw new Error(`readSurface: ${path} isn't in the program`);
     const module = checker.getSymbolAtLocation(sf) !== undefined;
     return sf.statements
       .filter((node) => !isInternal(node) && (!module || augments(node)))
-      .map((node) => ({ entry, dir: packageDir(path), node, path }));
+      .flatMap((node) => entries.map((entry) => ({ entry, dir: packageDir(path), node, path })));
   });
 }
+
+/** Whether a comment stops TypeScript from reporting errors. It reads the tag at the start of a comment, or of a block's last line. */
+const hidesErrors = (comment: string): boolean =>
+  /^\s*[/*]*\s*@ts-(?:ignore|expect-error|nocheck)/.test(
+    comment.startsWith('/*') ? comment.slice(comment.lastIndexOf('\n') + 1) : comment,
+  );
 
 /** TypeScript's errors in a file. A type it can't find is an `any`, which compares equal to any other. */
 function errorsIn(path: string, program: Program): string[] {
   const found = [...program.getSyntacticDiagnostics(path), ...program.getSemanticDiagnostics(path)];
   const texts = found.map((d) => d.text);
-  if (/^\s*(?:\/\/|\/\*)\s*@ts-(?:ignore|expect-error|nocheck)/m.test(fileText(path)))
+  if ([...fileText(path).matchAll(TOKEN)].some(([token]) => hidesErrors(token)))
     texts.push('a `@ts-` comment hides its errors');
   const dir = packageDir(path);
   const at = dir.lastIndexOf('/', dir.length - 2) + 1;
@@ -287,7 +310,10 @@ export function readSurface(files: readonly EntryFile[], ...place: Place): Surfa
     const modules = new Map<string, string[]>();
     for (const { entry, file } of files) {
       const sf = program.getSourceFile(file);
-      if (!sf) throw new Error(`readSurface: ${file} isn't in the program`);
+      if (!sf) {
+        errors.push(`${entry}: ${file.slice(packageDir(file).length)} isn't there`);
+        continue;
+      }
       const module = checker.getSymbolAtLocation(sf);
       if (sf.statements.some((st) => isExportAssignment(st) && st.isExportEquals))
         errors.push(`${entry}: \`export =\` isn't compared`);
@@ -415,6 +441,12 @@ function localNames(n: ExportDeclaration, names: Names): Exported[] | undefined 
   });
 }
 
+/** Whether a declaration is a parameter, or a name in one that is taken apart (`{ a, b }`). */
+const isParameter = (n: Node): boolean =>
+  isParameterDeclaration(n) ||
+  ((isBindingElement(n) || isObjectBindingPattern(n) || isArrayBindingPattern(n)) &&
+    isParameter(n.parent));
+
 /**
  * The declaration an identifier in `node` means, unless it names a member, a
  * type parameter or a parameter, or a module before a dot. `ambient`: `node`'s
@@ -433,6 +465,6 @@ function declaredBy(
   const s = found && target(found);
   if (!s || !(s.flags & DECLARED)) return undefined;
   const first = s.declarations[0]?.resolve();
-  if (!first || isParameterDeclaration(first)) return undefined;
+  if (!first || isParameter(first)) return undefined;
   return isSourceFile(first) && isQualifiedName(parent) && parent.left === n ? undefined : s;
 }
