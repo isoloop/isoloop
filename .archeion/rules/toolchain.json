@@ -1180,7 +1180,7 @@
   },
   {
     "id": "tool.moves-keep-names",
-    "statement": "A file that moves keeps its name, and a move changes nothing in `dist` except tsdown's source-path comments.",
+    "statement": "A file that moves keeps its name, and a move changes nothing in `dist` except tsdown's source-path comments. A split, which takes declarations from one file to another, isn't a move: its PR shows that the API check reports no change and that every test that ran before still runs and passes.",
     "status": "active",
     "repo": true,
     "keywords": ["placement"],
@@ -1196,6 +1196,41 @@
         "date": "2026-11-21",
         "ref": "#347",
         "why": "In force from the ADR's PR."
+      },
+      {
+        "type": "amended",
+        "date": "2026-12-28",
+        "ref": "adr/0021#5-moving-files",
+        "why": "A file that keeps its name leaves `dist` as it was, which is how a move is shown to change nothing. A split can't be shown that way, since tsdown may arrange the files differently. The API check no longer reads the chunks' file names.",
+        "prev": "A file that moves keeps its name, and a move changes nothing in `dist` except tsdown's source-path comments."
+      }
+    ]
+  },
+  {
+    "id": "tool.api-check",
+    "statement": "The API check compares what each published entry point exports: every name is followed to the declaration it means, and on to the declarations of the same package that one uses. Files, chunks, the names of private declarations, comments, and `@internal` exports and members don't count. A declaration marked `@internal` still counts, without its `@internal` members, where the type of a public export of its package leads to it. Which packages and entry points there are, and each entry point's import conditions, count too, with or without types, and so does a class, function, const or enum that is exported as a type only. It runs when a package's source, hand-written types or package.json change.",
+    "status": "active",
+    "repo": true,
+    "code": [
+      "scripts/ci/api-check.ts",
+      "scripts/ci/api-surface.ts",
+      "scripts/docs/read-api.ts",
+      "scripts/docs/read-surface.ts"
+    ],
+    "related": ["tool.moves-keep-names", "ver.codemod-rule"],
+    "keywords": ["ci"],
+    "events": [
+      {
+        "type": "decided",
+        "date": "2026-12-28",
+        "ref": "adr/0021#8-enforcement",
+        "why": "Comparing the text of the declaration files missed changes to `createKernel`, and reported types that only moved to another file."
+      },
+      {
+        "type": "built",
+        "date": "2026-12-28",
+        "ref": "#817",
+        "why": "`readSurface` reads the exports with TypeScript's API, and `api-surface.ts` compares them."
       }
     ]
   },

@@ -1,8 +1,11 @@
 // The conformance suite for readApi (M4c, decision 32): what the docs scripts
 // rely on, whatever reads the `.d.ts` behind it.
+import { cpSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { beforeAll, describe, expect, it } from 'vitest';
-import { kindOf, readApi, type ApiExport, type ApiModel } from './read-api.ts';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { kindOf, readApi, readDocs, type ApiExport, type ApiModel } from './read-api.ts';
+import { readSurface } from './read-surface.ts';
 
 const dir = join(import.meta.dirname, '__fixtures__/api');
 let api: ApiModel;
@@ -93,5 +96,22 @@ describe('readApi', () => {
       expect(from.has(get('alpha', n).key)).toBe(true);
     expect(from.has(get('alpha', 'Lonely').key)).toBe(false);
     expect(reach(get('beta', 'use').key).has(get('alpha', 'Base').key)).toBe(true);
+  });
+});
+
+describe('where file names ignore case, as on a Mac', () => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'Read-Api-')));
+  const files = ['api/alpha', 'api/beta', 'reference/main', 'reference/extra', 'tsdoc'].map(
+    (entry) => ({ entry, file: join(root, entry, 'index.d.ts') }),
+  );
+  beforeAll(() => cpSync(join(import.meta.dirname, '__fixtures__'), root, { recursive: true }));
+  afterAll(() => rmSync(root, { recursive: true }));
+
+  it.each([
+    ['readApi', readApi],
+    ['readDocs', readDocs],
+    ['readSurface', readSurface],
+  ])('%s reads the same as elsewhere', (_, read) => {
+    expect(read(files, root, false)).toEqual(read(files, root, true));
   });
 });

@@ -5091,7 +5091,7 @@ Version numbers, what a release may change, and how a version ships. Prefix `ver
 | `ver.deprecate-known-bug` | A version range is deprecated on npm, with the message "Upgrade to latest", only for a known security or data-loss bug. |  | active | since `0.1.0` |
 | `ver.no-support-window` | The previous minor gets no support window on 0.x. |  | rejected |  |
 | `ver.breaking-listed` | Each minor's changesets name its breaking changes and how to migrate. The steward checks it. |  | active, repo | in force since [#396](https://github.com/isoloop/isoloop/issues/396) |
-| `ver.codemod-rule` | A breaking change to a stable API ships with a codemod that migrates it, in the same release, or it doesn't ship. A removal that ends a deprecation needs no new codemod when one from an earlier release already covers it and is still in the CLI (`ver.codemod-gate`). Stable means every export the API check compares, except `@internal` ones. |  | active, repo | in force since [#462](https://github.com/isoloop/isoloop/issues/462) |
+| `ver.codemod-rule` | A breaking change to a stable API ships with a codemod that migrates it, in the same release, or it doesn't ship. A removal that ends a deprecation needs no new codemod when one from an earlier release already covers it and is still in the CLI (`ver.codemod-gate`). Stable means every export the API check compares (`tool.api-check`), with the types it leads to, except `@internal` exports. A type of `@isoloop/protocol` that only travels between the host, the workers and the bus needs no codemod; one that an app can reach through another package's public export does. |  | active, repo | in force since [#462](https://github.com/isoloop/isoloop/issues/462) |
 | `ver.codemod-gate` | A changeset whose summary starts with `breaking:` fails the changeset check unless the PR adds codemod fixtures under `packages/cli/src/migrate/<version>/fixtures/`. A removal that ends a deprecation passes without fixtures when a codemod from an earlier release, still in the CLI, already covers it. It has to be in a PR of its own, with no other breaking change: its changeset gives that release's `isoloop migrate <version>` command, and the maintainer labels the PR `codemod-shipped` after checking the coverage. A commit after the label goes back to the maintainer. |  | active, repo | in force since [#462](https://github.com/isoloop/isoloop/issues/462) |
 | `ver.migrate-command` | `npx isoloop migrate` reads the installed `@isoloop/*` version and applies each codemod up to the latest; `npx isoloop migrate 0.2` names the target. It's a dry run that prints the diff unless given `--write`. |  | active | since `0.2.0` |
 | `ver.migrate-comments` | A behaviour change with no syntax to rewrite gets an `// isoloop-migrate:` comment where the code uses it, and a migration section in the guide. |  | active | since `0.2.0` |
@@ -5575,14 +5575,15 @@ History:
 
 ### `ver.codemod-rule`
 
-- **Related:** `ver.codemod-gate`, `ver.migrate-command`, `ver.experimental-codemods`
-- **Why:** A codemod from an earlier release that is still in the CLI counts for a removal that ends a deprecation; the wording read as if every release needed a new one.
+- **Related:** `ver.codemod-gate`, `ver.migrate-command`, `ver.experimental-codemods`, `ver.protocol-unversioned`
+- **Why:** The API check skipped `createKernel` and `@isoloop/vite/client` by mistake, and compares them now. It also compares a type tagged `@internal` where a public export leads to it, which brings in the DOM subset that ADR 0019, decision 10 names as stable: `WElement`, `WNode`, `WDocument`, `WText`, `WComment`, `WDocumentFragment`, `WStyle` and `WCharacterData`. The types of `@isoloop/protocol` are compared too. Both ends of a message ship in one build, so one that no app can reach through another package needs no codemod.
 
 History:
 
 - 2026-11-24 · decided · [ADR 0019 · 10. A breaking change ships with a codemod (amended 2026-11-24)](../../docs/adr/0019-versioning-and-releases.md#10-a-breaking-change-ships-with-a-codemod-amended-2026-11-24) · Moving the web apps to 0.1.0 meant migrating each API change by hand.
 - 2026-11-26 · built · [#462](https://github.com/isoloop/isoloop/issues/462) · `isoloop migrate`, the codemod gate and the parser interface.
 - 2026-12-24 · clarified · [ADR 0019 · 10. A breaking change ships with a codemod (amended 2026-11-24)](../../docs/adr/0019-versioning-and-releases.md#10-a-breaking-change-ships-with-a-codemod-amended-2026-11-24) · A codemod from an earlier release that is still in the CLI counts for a removal that ends a deprecation; the wording read as if every release needed a new one. Before: A breaking change to a stable API ships with a codemod that migrates it, in the same release, or it doesn't ship. Stable means every export the API check compares, except `@internal` ones.
+- 2026-12-28 · amended · [ADR 0021 · 8. Enforcement](../../docs/adr/0021-source-layout-and-entry-points.md#8-enforcement) · The API check skipped `createKernel` and `@isoloop/vite/client` by mistake, and compares them now. It also compares a type tagged `@internal` where a public export leads to it, which brings in the DOM subset that ADR 0019, decision 10 names as stable: `WElement`, `WNode`, `WDocument`, `WText`, `WComment`, `WDocumentFragment`, `WStyle` and `WCharacterData`. The types of `@isoloop/protocol` are compared too. Both ends of a message ship in one build, so one that no app can reach through another package needs no codemod. Before: A breaking change to a stable API ships with a codemod that migrates it, in the same release, or it doesn't ship. A removal that ends a deprecation needs no new codemod when one from an earlier release already covers it and is still in the CLI (`ver.codemod-gate`). Stable means every export the API check compares, except `@internal` ones.
 
 ### `ver.codemod-gate`
 
@@ -5708,7 +5709,8 @@ Tools, source layout, checks and the repo's own process. Prefix `tool`.
 | `tool.no-barrels` | `index.ts` is only ever an entry, a module imports the file that defines what it needs, and entries list what they export instead of `export *`. |  | active, repo | in force since [#352](https://github.com/isoloop/isoloop/issues/352) |
 | `tool.tests-next-to-code` | A test sits next to the code it tests. Files tests load by URL live in `src/__fixtures__/`, and helpers tests import live in `test/` at the package root, which holds no test files. |  | active, repo | in force since [#360](https://github.com/isoloop/isoloop/issues/360) |
 | `tool.no-relative-escape` | Shipped code never uses a relative path to leave its package; it imports other packages by name. Tests and fixtures may, for example to start another package's worker or to import its source. |  | active, repo | in force since [#349](https://github.com/isoloop/isoloop/issues/349) |
-| `tool.moves-keep-names` | A file that moves keeps its name, and a move changes nothing in `dist` except tsdown's source-path comments. |  | active, repo | in force since [#347](https://github.com/isoloop/isoloop/issues/347) |
+| `tool.moves-keep-names` | A file that moves keeps its name, and a move changes nothing in `dist` except tsdown's source-path comments. A split, which takes declarations from one file to another, isn't a move: its PR shows that the API check reports no change and that every test that ran before still runs and passes. |  | active, repo | in force since [#347](https://github.com/isoloop/isoloop/issues/347) |
+| `tool.api-check` | The API check compares what each published entry point exports: every name is followed to the declaration it means, and on to the declarations of the same package that one uses. Files, chunks, the names of private declarations, comments, and `@internal` exports and members don't count. A declaration marked `@internal` still counts, without its `@internal` members, where the type of a public export of its package leads to it. Which packages and entry points there are, and each entry point's import conditions, count too, with or without types, and so does a class, function, const or enum that is exported as a type only. It runs when a package's source, hand-written types or package.json change. |  | active, repo | in force since [#817](https://github.com/isoloop/isoloop/issues/817) |
 | `tool.docs-paths` | History docs (ADRs, plans, posts, investigations) keep the paths of their day, living docs follow the code, and no living doc carries a folder map. |  | active, repo | in force since [#347](https://github.com/isoloop/isoloop/issues/347) |
 | `tool.esm-only` | Packages ship ESM only, one bundled file per entry plus tsdown's shared chunks. |  | active | since `0.1.0` |
 | `tool.side-effects` | Every package declares `sideEffects: false` except for its scripts (bus's worker, runtime's bootstrap and worker, the devtools panel), which are listed by both their `./src/` and `./dist/` paths. |  | active | since `0.1.0` |
@@ -6277,12 +6279,24 @@ History:
 
 ### `tool.moves-keep-names`
 
-- **Why:** tsdown names shared declaration chunks after their first module, and the API check reads those names.
+- **Why:** A file that keeps its name leaves `dist` as it was, which is how a move is shown to change nothing. A split can't be shown that way, since tsdown may arrange the files differently. The API check no longer reads the chunks' file names.
 
 History:
 
 - 2026-11-21 · decided · [ADR 0021 · 5. Moving files](../../docs/adr/0021-source-layout-and-entry-points.md#5-moving-files) · tsdown names shared declaration chunks after their first module, and the API check reads those names.
 - 2026-11-21 · built · [#347](https://github.com/isoloop/isoloop/issues/347) · In force from the ADR's PR.
+- 2026-12-28 · amended · [ADR 0021 · 5. Moving files](../../docs/adr/0021-source-layout-and-entry-points.md#5-moving-files) · A file that keeps its name leaves `dist` as it was, which is how a move is shown to change nothing. A split can't be shown that way, since tsdown may arrange the files differently. The API check no longer reads the chunks' file names. Before: A file that moves keeps its name, and a move changes nothing in `dist` except tsdown's source-path comments.
+
+### `tool.api-check`
+
+- **Code:** `scripts/ci/api-check.ts`, `scripts/ci/api-surface.ts`, `scripts/docs/read-api.ts`, `scripts/docs/read-surface.ts`
+- **Related:** `tool.moves-keep-names`, `ver.codemod-rule`
+- **Why:** Comparing the text of the declaration files missed changes to `createKernel`, and reported types that only moved to another file.
+
+History:
+
+- 2026-12-28 · decided · [ADR 0021 · 8. Enforcement](../../docs/adr/0021-source-layout-and-entry-points.md#8-enforcement) · Comparing the text of the declaration files missed changes to `createKernel`, and reported types that only moved to another file.
+- 2026-12-28 · built · [#817](https://github.com/isoloop/isoloop/issues/817) · `readSurface` reads the exports with TypeScript's API, and `api-surface.ts` compares them.
 
 ### `tool.docs-paths`
 

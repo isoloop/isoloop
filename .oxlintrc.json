@@ -537,7 +537,6 @@
         "packages/host/src/supervisor/machine.ts",
         "packages/protocol/src/topics/watches.ts",
         "packages/runtime/src/bootstrap.ts",
-        "scripts/ci/api-check.ts",
         "scripts/ci/last-verdict.ts",
         "scripts/ci/sync-check.ts",
         "scripts/docs/api.ts",
@@ -550,7 +549,6 @@
       "files": [
         "packages/cli/src/migrate/parser.ts",
         "packages/protocol/src/topics/freeze.ts",
-        "scripts/ci/api-check.ts",
         "scripts/docs/check.ts"
       ],
       "rules": { "max-depth": "off" }
