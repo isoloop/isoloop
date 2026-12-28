@@ -1,6 +1,6 @@
 # ADR 0009: Toolchain: pnpm, TypeScript 7, OXC, Vite 8
 
-- **Status:** Accepted. Amended 2026-11-27 for what CI runs when: docs-only pull requests run only `check`, and a nightly replaces the weekly run (*What runs when*, below; grilled Q1–Q7, yes to all). Rule 12's job count corrected the same day. Amended 2026-12-08 (accepted the same day, in [ADR 0029](0029-delivery-workflow.md), decision 6): pushes to `milestone/*` branches run what pushes to `main` run; the release branch is named as the current `release/0.N`. Tools row updated 2026-12-27: TypeScript 7.1.2, was 7.0.2; the decision is unchanged.
+- **Status:** Accepted. Amended 2026-11-27 for what CI runs when: docs-only pull requests run only `check`, and a nightly replaces the weekly run (*What runs when*, below; grilled Q1–Q7, yes to all). Rule 12's job count corrected the same day. Amended 2026-12-08 (accepted the same day, in [ADR 0029](0029-delivery-workflow.md), decision 6): pushes to `milestone/*` branches run what pushes to `main` run; the release branch is named as the current `release/0.N`. Tools row updated 2026-12-28: TypeScript 7.1.2, was 7.0.2; the decision is unchanged.
 - **Date:** 2026-11-04
 - **Answers:** which tools M0 sets up, and the rules around them. The plan had assumed ESLint, Prettier, Vite library mode and pnpm 10.
 
