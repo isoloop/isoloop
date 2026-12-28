@@ -262,6 +262,9 @@ function sayErrors(say: Say, errors: readonly string[], side: 'this PR' | 'the b
   return true;
 }
 
+const unchanged = (partly: boolean): string =>
+  `## API check\n\nThe public API is unchanged${partly ? ', as far as it can be compared' : ''}.`;
+
 /** The guides that name a removed export. */
 function sayStale(say: Say, stale: ReturnType<typeof guidesNaming>): void {
   if (stale.length === 0) return;
@@ -309,7 +312,7 @@ async function main(): Promise<void> {
   try {
     build(baseDir);
     const { packages: before, errors: baseErrors } = surfaces(baseDir);
-    sayErrors(say, baseErrors, 'the base');
+    const partly = sayErrors(say, baseErrors, 'the base');
     const beforeJs = distJs(baseDir);
     const bumped = bumps(root, base);
     const dirs = new Map<string, string>();
@@ -321,7 +324,7 @@ async function main(): Promise<void> {
     const quiet = unannouncedJs(beforeJs, headJs, bumped);
     const changes = changedPackages(before, head);
     if (changes.length === 0) {
-      say('## API check\n\nThe public API is unchanged.');
+      say(unchanged(partly));
       sayQuiet(say, quiet);
       return;
     }
