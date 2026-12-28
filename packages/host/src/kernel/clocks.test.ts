@@ -57,10 +57,13 @@ describe('a page that stalls', () => {
 
   it("restarts the isolates' clocks on the page's `resume` event", () => {
     const { events, forward, check } = silentIsolate();
-    forward(BLOCKED_MS * 5);
-    document.dispatchEvent(new Event('resume'));
-    check();
-    expect(events).toEqual([]);
+    // Each time: a page can be frozen more than once.
+    for (let i = 0; i < 2; i++) {
+      forward(BLOCKED_MS * 5);
+      document.dispatchEvent(new Event('resume'));
+      check();
+      expect(events).toEqual([]);
+    }
     // Without the event, the same silence blocks it.
     forward(BLOCKED_MS * 5);
     check();

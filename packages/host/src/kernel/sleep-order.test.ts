@@ -48,26 +48,35 @@ const withBus = {
 describe('when a worker cannot be created', () => {
   it('idle isolates that may sleep do so at once, before the failure is handled', () => {
     const { kernel, workers, events, running } = setup();
-    running('idle');
+    running('idle 1');
+    running('idle 2');
     running('busy');
     running('awake', { suspend: 'never' });
-    workers.last('idle').beat(IDLE_MS);
+    for (const id of ['idle 1', 'idle 2']) workers.last(id).beat(IDLE_MS);
     workers.last('busy').beat(IDLE_MS - 1);
     workers.last('awake').beat(IDLE_MS);
     events.length = 0;
     workers.refused.add('new');
     kernel.spawn({ id: 'new', src: 'unused.js' });
-    // No supervision check has run: the failed start alone puts it to sleep.
+    // No supervision check has run: the failed start alone puts them to sleep.
     expect(events).toEqual([
-      'idle suspended',
+      'idle 1 suspended',
+      'idle 2 suspended',
       'new crashed',
       'new crash: spawn_failed',
       'new restarting',
     ]);
-    expect(workers.last('idle').got.at(-1)).toMatchObject({
-      t: 'shutdown',
-      p: { reason: 'suspend' },
-    });
+    for (const id of ['idle 1', 'idle 2'])
+      expect(workers.last(id).got.at(-1)).toMatchObject({
+        t: 'shutdown',
+        p: { reason: 'suspend' },
+      });
+    // And again for the next one that fails.
+    workers.last('busy').beat(IDLE_MS);
+    events.length = 0;
+    workers.refused.add('newer');
+    kernel.spawn({ id: 'newer', src: 'unused.js' });
+    expect(events[0]).toBe('busy suspended');
   });
 });
 
@@ -76,40 +85,56 @@ describe('a sleeping isolate and the bus', () => {
     const { kernel, workers, running, state, check } = setup(withBus);
     const bus = workers.last(BUS);
     bus.ready();
-    running('A');
-    const detached = () => bus.got.filter((m) => m.t === 'detach').map((m) => m.p);
-    workers.last('A').beat(IDLE_MS);
+    const detached = (id: string) =>
+      bus.got.filter((m) => m.t === 'detach' && m.p['isolateId'] === id).map((m) => m.p);
+    for (const id of ['A', 'B']) {
+      running(id);
+      workers.last(id).beat(IDLE_MS);
+    }
     check();
-    expect(state('A')).toBe('suspended');
-    const asleep = { isolateId: 'A', keepOffsets: true, wake: true, suspended: true };
-    await vi.waitFor(() => expect(detached()).toEqual([asleep]));
-    await kernel.stop('A');
-    expect(detached()).toEqual([asleep, { isolateId: 'A', keepOffsets: true }]);
+    expect([state('A'), state('B')]).toEqual(['suspended', 'suspended']);
+    const asleep = { keepOffsets: true, wake: true, suspended: true };
+    await vi.waitFor(() => expect(kernel.debug.workers().live).toBe(0));
+    for (const isolateId of ['A', 'B']) {
+      expect(detached(isolateId)).toEqual([{ isolateId, ...asleep }]);
+      // Told before `stop` returns, so before a new isolate can take the id.
+      void kernel.stop(isolateId);
+      expect(detached(isolateId)).toEqual([
+        { isolateId, ...asleep },
+        { isolateId, keepOffsets: true },
+      ]);
+    }
   });
 
-  it('a new bus wakes the headless ones, and not a visual one that is out of view', async () => {
+  it('each new bus wakes the headless ones, and not a visual one that is out of view', async () => {
     const { kernel, workers, events, running, state, forward, check } = setup(withBus);
     workers.last(BUS).ready();
     const surface = document.createElement('div');
     surface.style.display = 'none';
     document.body.append(surface);
-    running('headless');
+    const headless = ['headless 1', 'headless 2'];
+    for (const id of headless) running(id);
     running('visual', { surface });
-    // The page tells the kernel in its own time that the surface isn't in view.
-    await vi.waitFor(() => {
-      forward(IDLE_MS);
-      for (const id of ['headless', 'visual']) workers.last(id).beat(IDLE_MS);
-      check();
-      expect([state('headless'), state('visual')]).toEqual(['suspended', 'suspended']);
-    });
-    await vi.waitFor(() => expect(kernel.debug.workers().live).toBe(0));
-    events.length = 0;
-    const old = workers.last(BUS);
-    kernel.debug.crashBus();
-    await vi.waitFor(() => expect(workers.last(BUS)).not.toBe(old));
-    expect(events).toEqual([]);
-    workers.last(BUS).ready();
-    expect(events).toEqual(['headless loading']);
-    expect(state('visual')).toBe('suspended');
+    for (let i = 0; i < 2; i++) {
+      // The page tells the kernel in its own time that the surface isn't in view.
+      // oxlint-disable-next-line no-await-in-loop -- one restart after the other
+      await vi.waitFor(() => {
+        forward(IDLE_MS);
+        for (const id of [...headless, 'visual']) workers.last(id).beat(IDLE_MS);
+        check();
+        expect([...headless, 'visual'].map(state)).toEqual(Array(3).fill('suspended'));
+        expect(kernel.debug.workers().live).toBe(0);
+      });
+      events.length = 0;
+      const old = workers.last(BUS);
+      kernel.debug.crashBus();
+      // oxlint-disable-next-line no-await-in-loop -- as above
+      await vi.waitFor(() => expect(workers.last(BUS)).not.toBe(old));
+      expect(events).toEqual([]);
+      workers.last(BUS).ready();
+      expect(events).toEqual(['headless 1 loading', 'headless 2 loading']);
+      expect(state('visual')).toBe('suspended');
+      for (const id of headless) workers.last(id).ready();
+    }
   });
 });

@@ -79,7 +79,7 @@ describe("a removed isolate's fallback", () => {
   });
 });
 
-it("disconnects a canvas's resize observer when the worker it was for is gone", async () => {
+it("disconnects every canvas's resize observer when the worker it was for is gone", async () => {
   const observers: { canvas: boolean; disconnected: number }[] = [];
   vi.stubGlobal(
     'ResizeObserver',
@@ -101,14 +101,14 @@ it("disconnects a canvas's resize observer when the worker it was for is gone", 
       isolateBootstrap: `${url('../../../runtime/src/bootstrap.ts')}?worker_file&type=module`,
     },
   });
-  kernel.spawn({ id: 'A', src: url('../__fixtures__/dom-canvas.ts'), surface: newSurface() });
+  kernel.spawn({ id: 'A', src: url('../__fixtures__/sleep-canvases.ts'), surface: newSurface() });
   const seen = () => observers.filter((o) => o.canvas).map((o) => o.disconnected);
-  await vi.waitFor(() => expect(seen()).toEqual([0]), { timeout: 8000 });
-  await kernel.restart('A');
-  expect(seen()).toEqual([1]);
-  await vi.waitFor(() => expect(seen()).toEqual([1, 0]), { timeout: 8000 });
-  await kernel.stop('A');
+  await vi.waitFor(() => expect(seen()).toEqual([0, 0]), { timeout: 8000 });
+  void kernel.restart('A');
   expect(seen()).toEqual([1, 1]);
+  await vi.waitFor(() => expect(seen()).toEqual([1, 1, 0, 0]), { timeout: 8000 });
+  await kernel.stop('A');
+  expect(seen()).toEqual([1, 1, 1, 1]);
 });
 
 describe('kernel.destroy()', () => {
@@ -122,15 +122,25 @@ describe('kernel.destroy()', () => {
     );
     expect(calls[1]?.map(([type]) => type)).toContain('pagehide');
     const removed = targets.map((t) => vi.spyOn(t, 'removeEventListener'));
-    await kernel.destroy();
     // `removeEventListener` only works with the function that was added.
-    const left = calls.flatMap((of, i) =>
-      of.filter(([type, fn]) => !removed[i]?.mock.calls.some(([t, f]) => t === type && f === fn)),
-    );
-    expect(left.map(([type]) => type)).toEqual([]);
+    const left = () =>
+      calls
+        .flatMap((of, i) =>
+          of.filter(
+            ([type, fn]) => !removed[i]?.mock.calls.some(([t, f]) => t === type && f === fn),
+          ),
+        )
+        .map(([type]) => type);
+    const destroyed = kernel.destroy();
+    // At once, so that none of them runs while the isolates stop. The
+    // router's may stay until they have.
+    for (const type of ['visibilitychange', 'resume', 'freeze', 'pagehide'])
+      expect(left()).not.toContain(type);
+    await destroyed;
+    expect(left()).toEqual([]);
   });
 
-  it('ends the supervision check', async () => {
+  it('ends the supervision check at once', () => {
     const started = vi.spyOn(globalThis, 'setInterval');
     const kernel = setup();
     const checks = started.mock.results.flatMap((r, i): unknown[] =>
@@ -138,7 +148,7 @@ describe('kernel.destroy()', () => {
     );
     expect(checks).toHaveLength(1);
     const cleared = vi.spyOn(globalThis, 'clearInterval');
-    await kernel.destroy();
+    void kernel.destroy();
     expect(cleared.mock.calls.map(([id]) => id)).toEqual(expect.arrayContaining(checks));
   });
 });

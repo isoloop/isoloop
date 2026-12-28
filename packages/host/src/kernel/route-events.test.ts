@@ -29,7 +29,7 @@ function setup() {
   return { kernel, routes };
 }
 
-it('a new bus gets the current route, though the URL is the same', async () => {
+it('each new bus gets the current route, though the URL is the same', async () => {
   history.replaceState({ n: 1 }, '', '/orders?tab=open#top');
   const current = {
     href: location.href,
@@ -41,11 +41,15 @@ it('a new bus gets the current route, though the URL is the same', async () => {
   };
   const { kernel, routes } = setup();
   await vi.waitFor(() => expect(routes).toEqual([current]), WAIT);
-  // Answered after the route's publish, so that one isn't sent again by itself.
-  await kernel.publish(count, 1);
-  routes.length = 0;
-  kernel.debug.crashBus();
-  await vi.waitFor(() => expect(routes.at(-1)).toEqual(current), WAIT);
+  for (let i = 0; i < 2; i++) {
+    // Answered after the route's publish, so that one isn't sent again by itself.
+    // oxlint-disable-next-line no-await-in-loop -- one restart after the other
+    await kernel.publish(count, i);
+    routes.length = 0;
+    kernel.debug.crashBus();
+    // oxlint-disable-next-line no-await-in-loop -- as above
+    await vi.waitFor(() => expect(routes.at(-1)).toEqual(current), WAIT);
+  }
 });
 
 it('a state too large for a record is dropped: an event with its size, and the route without it', async () => {
