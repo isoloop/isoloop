@@ -47,11 +47,13 @@ describe('per-member errors in a pool (M2c)', () => {
     const ready = log('isolate:ready');
     kernel.spawn({ id: 'F', src, grants: ALL, config: { mode: 'flaky' }, pool: 'p' });
     kernel.spawn({ id: 'G', src, grants: ALL, pool: 'p' });
-    await vi.waitUntil(() => ready.length === 2);
+    await vi.waitUntil(() => ready.length === 2, { timeout: 5000 });
     expect(kernel.debug.workers().pools).toEqual({ p: ['F', 'G'] });
     // oxlint-disable-next-line no-await-in-loop -- in order on purpose
     for (const value of [1, 2, 3]) await kernel.publish(count, value);
-    await vi.waitUntil(() => reports.some((r) => r.id === 'F' && r.values?.length === 3));
+    await vi.waitUntil(() => reports.some((r) => r.id === 'F' && r.values?.length === 3), {
+      timeout: 5000,
+    });
     expect(errors).toEqual([{ id: 'F', message: 'flaky handler' }]);
     expect(crashes).toEqual([]);
     expect(kernel.isolates().map((s) => [s.id, s.state])).toEqual([

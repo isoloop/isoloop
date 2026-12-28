@@ -3,7 +3,8 @@
 // This file is the only one that imports TypeScript's API (`typescript/sync`,
 // `typescript/ast`): `readApi` is our own seam over it, so a change of reader
 // changes this file and nothing else. Its conformance suite is
-// read-api.test.ts.
+// read-api.test.ts. The one exception is scripts/pure/read-pure.ts, which does
+// the same for source files.
 import {
   isClassDeclaration,
   isExportSpecifier,
