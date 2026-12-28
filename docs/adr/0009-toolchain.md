@@ -1,6 +1,6 @@
 # ADR 0009: Toolchain: pnpm, TypeScript 7, OXC, Vite 8
 
-- **Status:** Accepted. Amended 2026-11-27 for what CI runs when: docs-only pull requests run only `check`, and a nightly replaces the weekly run (*What runs when*, below; grilled Q1–Q7, yes to all). Rule 12's job count corrected the same day. Amended 2026-12-08 (accepted the same day, in [ADR 0029](0029-delivery-workflow.md), decision 6): pushes to `milestone/*` branches run what pushes to `main` run; the release branch is named as the current `release/0.N`.
+- **Status:** Accepted. Amended 2026-11-27 for what CI runs when: docs-only pull requests run only `check`, and a nightly replaces the weekly run (*What runs when*, below; grilled Q1–Q7, yes to all). Rule 12's job count corrected the same day. Amended 2026-12-08 (accepted the same day, in [ADR 0029](0029-delivery-workflow.md), decision 6): pushes to `milestone/*` branches run what pushes to `main` run; the release branch is named as the current `release/0.N`. Tools row updated 2026-12-28: TypeScript 7.1.2, was 7.0.2; the decision is unchanged.
 - **Date:** 2026-11-04
 - **Answers:** which tools M0 sets up, and the rules around them. The plan had assumed ESLint, Prettier, Vite library mode and pnpm 10.
 
@@ -35,7 +35,7 @@ Checked on the npm registry, 2026-11-04:
 | --- | --- |
 | Package manager, monorepo | **pnpm 12 workspaces**, with plain `pnpm -r` (dependency order) and no task runner on top. |
 | Node (development and CI only) | **26 LTS**, pinned in `.nvmrc`. |
-| Language, type checking, editor | **TypeScript 7** (`typescript@7.0.2`). `typecheck` runs `tsc --noEmit` in every package, and editors use the same version's language server. Checker, editor and tsgolint are all on 7.0.2. |
+| Language, type checking, editor | **TypeScript 7** (`typescript@7.1.2`; 7.0.2 until 2026-12-27). `typecheck` runs `tsc --noEmit` in every package, and editors use the same version's language server. Checker, editor and tsgolint are all on 7.1.2. |
 | Lint | **oxlint** with `oxlint-tsgolint`, type-aware on every run. |
 | Format | **oxfmt**. |
 | Package builds (JS + `.d.ts`) | **tsdown**. OXC writes `.d.ts` files through `isolatedDeclarations`, with no type checker in the build. |
@@ -104,7 +104,7 @@ Rules: `tool.supply-chain`
 **Good**
 
 - The checker, linter, formatter, bundler and dev server all run on Go or Rust (TS 7, OXC, Rolldown), so feedback takes seconds even as the repo grows.
-- One TypeScript version (7.0.2) for the checker, the editor and type-aware lint, so they can't disagree.
+- One TypeScript version for the checker, the editor and type-aware lint, so they can't disagree.
 - Releases don't depend on any type checker: `.d.ts` output is mechanical, and the checker only gates CI.
 - Each tool sits behind a root script and a pinned catalog version, so a swap or an upgrade touches one place.
 - No task runner, no git hooks and no paid services: fewer moving parts to learn and keep updated.

@@ -12,6 +12,7 @@ How the benches in this folder run, and how the benchmark gate uses some of them
 | `codec` | Our codec against MessagePack, CBOR and JSON, in Node and in three engines. | `pnpm bench:codec` |
 | `freeze` | What the pool freeze costs ordinary code. | `pnpm bench` |
 | `gate` | The benchmark gate: runner, budgets, baseline comparison and report. | see below |
+| `host` | The kernel's own work on the main thread: requests, responses and records, starting, restarting and waking isolates, its 50 ms check, and calls that have to wait. Report only, and not part of the gate or of CI. See its [README](host/README.md). | `pnpm bench:host` |
 | `memory-ladder` | A bare page for the plant memory investigation. See its [README](memory-ladder/README.md). | by hand |
 | `hidden-tab` | A page for checking by hand whether a hidden tab slows bus delivery. See its [README](hidden-tab/README.md). | `pnpm hidden-tab` |
 | `memory-per-isolate` | Memory of an idle isolate (vanilla, Preact, React), in Chromium. | `pnpm bench:memory` |
