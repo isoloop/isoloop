@@ -2,6 +2,10 @@
 
 What was decided and shipped, by date, newest first. The order ahead is in the [roadmap](roadmap.md), and each milestone's status in the [plans index](README.md#milestones). Until 2026-11-25 this was one paragraph in the plans index; it was split into dates with its wording kept.
 
+## 2026-12-28
+
+- [M9 Large-file editor](m9-large-file-editor.md): decision 78 is amended for what the editor shows after an engine crash. A finished count whose final lines never came says "Lines not shown" (isoloop/web#544, closing isoloop/web#520). Once the engine is down for good, the editor says "The engine stopped. Reload the page to start it again." (isoloop/web#545, closing isoloop/web#533). A plain query keeps its loaded lines when the engine crashes as it finishes, and "The engine isn’t answering; lines will show when it does." shows only while lines in view are missing (isoloop/web#550, closing isoloop/web#551). Three limits are filed in isoloop/web: #546 (no message in the editor when the engine goes down before any file was open), #547 (the viewers still promise lines after the bus is down for good) and #548 (old and new lines of a file rewritten on disk can mix in Firefox). Of row A10b, the workflow part is merged (isoloop/web#549): `release.yml` accepts `editor-v*` tags, and so does the `github-pages` environment there. The version, the tag, the README link and the post are left.
+
 ## 2026-12-27
 
 - [M11 Pure kernel core](m11-pure-kernel-core.md) is planned, and its outline is now a full plan. Bus recovery and the wake queue become step functions, and the other decisions in `kernel.ts` and `bus/controller.ts` become plain functions in pure modules. Each host page may grow by at most 6,656 B. It needs no decision record. The fixes in the code to be split, the API check and new tests come before the split, which happens on `milestone/m11-pure-kernel-core`. M17 Sandboxed isolates waits for it, so the roadmap's diagram has an arrow between them.
