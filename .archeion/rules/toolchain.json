@@ -1208,10 +1208,15 @@
   },
   {
     "id": "tool.api-check",
-    "statement": "The API check compares what each published entry point exports: every name is followed to the declaration it means, and on to the declarations of the same package that one uses. Files, chunks, the names of private declarations, comments, and `@internal` exports and members don't count. A declaration marked `@internal` still counts, without its `@internal` members, where the type of a public export of its package leads to it. It runs when a package's source, hand-written types or package.json change.",
+    "statement": "The API check compares what each published entry point exports: every name is followed to the declaration it means, and on to the declarations of the same package that one uses. Files, chunks, the names of private declarations, comments, and `@internal` exports and members don't count. A declaration marked `@internal` still counts, without its `@internal` members, where the type of a public export of its package leads to it. Which packages and entry points there are, and each entry point's import conditions, count too, with or without types, and so does a class, function, const or enum that is exported as a type only. It runs when a package's source, hand-written types or package.json change.",
     "status": "active",
     "repo": true,
-    "code": ["scripts/ci/api-check.ts", "scripts/ci/api-surface.ts", "scripts/docs/read-api.ts"],
+    "code": [
+      "scripts/ci/api-check.ts",
+      "scripts/ci/api-surface.ts",
+      "scripts/docs/read-api.ts",
+      "scripts/docs/read-surface.ts"
+    ],
     "related": ["tool.moves-keep-names", "ver.codemod-rule"],
     "keywords": ["ci"],
     "events": [
