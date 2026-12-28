@@ -1,16 +1,16 @@
 // CI: when a PR changes the public API of a published package, it also
 // documents it (isoloop/web ADR 0004, decision 4). Builds every package on the
-// PR and on its merge base, and compares the published declarations
-// (`dist/**/*.d.ts`, written by tsdown from `isolatedDeclarations`):
-// - normalised: comments and formatting ignored, chunk hashes ignored, export
-//   lists sorted, declarations marked `@internal` left out;
-// - compared per package by exported names and their declarations (ADR 0021,
-//   decision 8): `export type X = …` reads the same as `type X = …` with
-//   `export { X }`, `type` modifiers in lists don't count, and an `@internal`
-//   name goes out of the lists with its declaration.
+// PR and on its merge base, and compares what their entry points export
+// (scripts/ci/api-surface.ts), and which packages and entry points there are.
+// Every name is followed to the declaration it means, so files, chunks and
+// private names don't count, and neither do comments, formatting, or
+// `@internal` exports and members. Types written by hand, such as
+// `@isoloop/vite/client`, are compared too. Declarations with errors fail it,
+// since what TypeScript can't resolve can't be compared.
 // A changed package needs (a) a changeset bumping it at least `minor`,
-// (b) a change under docs/ or to TSDoc in its src/, and (c) a "Site impact:"
-// other than `none`. The changed declarations go to the job summary.
+// (b) a change under docs/ or to its TSDoc, and (c) a "Site impact:"
+// other than `none`. A package that is gone can't be in a changeset, so for it
+// a `minor` for any package counts. The changed declarations go to the job summary.
 //
 // A sync of `main` into a milestone branch (scripts/ci/sync-check.ts, ADR 0029,
 // decision 8) needs none of (a) to (c): each change in it passed this check on
@@ -39,6 +39,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { checkRemovedNames } from '../docs/markdown.ts';
+import type { SurfaceExport } from '../docs/read-surface.ts';
 import { parseSiteImpact, type SiteImpact } from './site-impact-parse.ts';
 import { prBody } from './site-impact.ts';
 
@@ -49,239 +50,6 @@ const sh = (cwd: string, cmd: string, args: string[]): string =>
     stdio: ['ignore', 'pipe', 'inherit'],
     maxBuffer: 1 << 28,
   });
-
-/** After a closing brace, the statement goes on (`} from`, `} | X`, `}[]`…). */
-const CONTINUES = /^\s*(?:[|&=;,.)\]>[]|from\b|as\b|extends\b|implements\b)/;
-
-/** Removes each declaration or member whose doc comment says `@internal`. */
-export function dropInternal(src: string): string {
-  let out = src;
-  for (;;) {
-    const m = /\/\*\*(?:(?!\*\/)[\s\S])*@internal[\s\S]*?\*\//.exec(out);
-    if (!m) return out;
-    const end = itemEnd(out, m.index + m[0].length);
-    out = out.slice(0, m.index) + out.slice(end);
-  }
-}
-
-/**
- * End of the item starting at `from`: after `;` or `,` at depth 0, or after a
- * block that closes at depth 0. Type arguments (`Envelope<'a', P>`) count as
- * depth, so their commas don't end the item; the `>` of `=>` doesn't.
- */
-function itemEnd(s: string, from: number): number {
-  let depth = 0;
-  let angles = 0;
-  let opened = false;
-  for (let i = from; i < s.length; i++) {
-    const c = s[i];
-    if (s.startsWith('/*', i)) {
-      const close = s.indexOf('*/', i + 2);
-      i = close < 0 ? s.length : close + 1;
-    } else if (s.startsWith('//', i)) {
-      const close = s.indexOf('\n', i);
-      i = close < 0 ? s.length : close;
-    } else if (c === '"' || c === "'" || c === '`') {
-      const close = s.indexOf(c, i + 1);
-      i = close < 0 ? s.length : close;
-    } else if (c === '{' || c === '(' || c === '[') {
-      depth++;
-      if (c === '{') opened = true;
-    } else if (c === '<') {
-      angles++;
-    } else if (c === '>' && s[i - 1] !== '=') {
-      if (angles > 0) angles--;
-    } else if (c === '}' || c === ')' || c === ']') {
-      if (depth === 0) return i;
-      depth--;
-      if (depth === 0 && c === '}' && opened && !CONTINUES.test(s.slice(i + 1))) {
-        const semi = /^\s*;/.exec(s.slice(i + 1));
-        return i + 1 + (semi ? semi[0].length : 0);
-      }
-    } else if ((c === ';' || c === ',') && depth === 0 && angles === 0) {
-      return i + 1;
-    }
-  }
-  return s.length;
-}
-
-/**
- * An import or export list, sorted, with tsdown's minified chunk aliases
- * dropped (`i as DomRecord` and `DomRecord as i` are both `DomRecord`): the
- * letters shift whenever a shared chunk changes, which isn't an API change.
- */
-function names(list: string): string {
-  // One or two characters, as tsdown's minifier picks them (`t`, `_`, `$1`).
-  const minified = /^[a-z_$][a-z0-9_$]?$/;
-  const out = list
-    .split(',')
-    .map((item) => {
-      const [left = '', right] = item.trim().split(/\s*\bas\b\s*/);
-      if (right === undefined) return left;
-      if (minified.test(left)) return right;
-      if (minified.test(right)) return left;
-      return `${left} as ${right}`;
-    })
-    .filter(Boolean);
-  out.sort();
-  return out.join(',');
-}
-
-/** Top-level statements of a declaration file, normalised for comparison. */
-export function statements(src: string): string[] {
-  const text = dropInternal(src)
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/(^|[^:"'`])\/\/[^\n]*/g, '$1')
-    // tsdown names shared chunks `name-<8 char hash>`: the hash isn't API.
-    .replace(/-[A-Za-z0-9_-]{8}(\.(?:d\.)?[mc]?[jt]s)/g, '-#$1');
-  const out: string[] = [];
-  let start = 0;
-  let depth = 0;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (c === '"' || c === "'" || c === '`') {
-      const close = text.indexOf(c, i + 1);
-      i = close < 0 ? text.length : close;
-    } else if (c === '{' || c === '(' || c === '[') depth++;
-    else if (c === '}' || c === ')' || c === ']') depth--;
-    if (depth === 0 && (c === ';' || (c === '}' && !CONTINUES.test(text.slice(i + 1))))) {
-      out.push(text.slice(start, i + 1));
-      start = i + 1;
-    }
-  }
-  out.push(text.slice(start));
-  return out
-    .map((s) =>
-      s
-        .replace(/\s+/g, ' ')
-        .replace(/\s*([{}()[\];,:<>=|&?])\s*/g, '$1')
-        .trim(),
-    )
-    .map((s) =>
-      s.replace(
-        /^((?:export|import)(?: type)?)\{([^}]*)\}/,
-        (_, kw: string, list: string) => `${kw}{${names(list)}}`,
-      ),
-    )
-    .filter((s) => s !== '' && s !== ';' && s !== 'export{}');
-}
-
-/**
- * The names a package's normalised statements export: `export{a,b as c}`
- * lists (the exported side of `as`) and `export` declarations.
- */
-export function exportedNames(stmts: Iterable<string>): Set<string> {
-  const out = new Set<string>();
-  for (const s of stmts) {
-    const list = /^export(?: type)?\{([^}]*)\}/.exec(s);
-    if (list) {
-      for (const item of (list[1] ?? '').split(',')) {
-        const name = item
-          .trim()
-          .split(/\s+as\s+/)
-          .pop()
-          ?.replace(/^type\s+/, '');
-        if (name && name !== 'default') out.add(name);
-      }
-      continue;
-    }
-    const decl =
-      /^export (?:declare )?(?:abstract )?(?:function|const|let|class|interface|type|enum|namespace)\s*([A-Za-z_$][\w$]*)/.exec(
-        s,
-      );
-    if (decl?.[1]) out.add(decl[1]);
-  }
-  return out;
-}
-
-const DECLARATION =
-  /^(?:abstract )?(?:function|const|let|class|interface|type|enum|namespace)\s*([A-Za-z_$][\w$]*)/;
-
-/** The top-level names a declaration file marks `@internal`: the declarations `dropInternal` removes. */
-export function internalNames(src: string): Set<string> {
-  const out = new Set<string>();
-  const re =
-    /\/\*\*(?:(?!\*\/)[\s\S])*?@internal[\s\S]*?\*\/\s*(?:export\s+)?(?:declare\s+)?((?:abstract\s+)?(?:function|const|let|class|interface|type|enum|namespace)\s+[A-Za-z_$][\w$]*)/g;
-  for (const m of src.matchAll(re)) {
-    const name = DECLARATION.exec((m[1] ?? '').replace(/\s+/g, ' '))?.[1];
-    if (name) out.add(name);
-  }
-  return out;
-}
-
-/**
- * A package's declaration files as a set of normalised statements in which only
- * exported names and their declarations count. Declarations lose `export` and
- * `declare`, and each file's exported names become one sorted `export{…}`, so a
- * list and an exported declaration read the same. `type` modifiers in lists
- * don't count, and `@internal` names leave the lists along with their
- * declarations. Imports don't count either, and neither does a private
- * declaration no exported one reaches: a helper type that only a removed
- * `@internal` declaration used isn't API.
- */
-export function surfaceOf(files: readonly string[]): Set<string> {
-  const internal = new Set(files.flatMap((f) => [...internalNames(f)]));
-  const keep = (item: string): string | undefined => {
-    const bare = item.trim().replace(/^type /, '');
-    const [left = '', right] = bare.split(/ as /);
-    return bare === '' || internal.has(left) || (right !== undefined && internal.has(right))
-      ? undefined
-      : bare;
-  };
-  const out = new Set<string>();
-  const declarations = new Map<string, string[]>();
-  const roots = new Set<string>();
-  for (const src of files) {
-    const exported = new Set<string>();
-    for (const s of statements(src)) {
-      const list = /^(export|import)(?: type)?\{([^}]*)\}(from ?['"][^'"]*['"])?;?$/.exec(s);
-      if (list) {
-        const [, kw = '', items = '', from = ''] = list;
-        if (kw === 'import') continue;
-        const kept = items.split(',').flatMap((i) => keep(i) ?? []);
-        for (const k of kept) roots.add(k.split(' as ')[0] ?? k);
-        if (from === '') for (const k of kept) exported.add(k);
-        else if (kept.length > 0) {
-          kept.sort();
-          out.add(`${kw}{${kept.join(',')}}${from};`);
-        }
-        continue;
-      }
-      if (s.startsWith('export default')) {
-        out.add(s);
-        continue;
-      }
-      const body = s.replace(/^export /, '').replace(/^declare /, '');
-      const name = DECLARATION.exec(body)?.[1];
-      if (name === undefined) {
-        out.add(s);
-        continue;
-      }
-      declarations.set(name, [...(declarations.get(name) ?? []), body]);
-      if (s.startsWith('export ') && !internal.has(name)) {
-        exported.add(name);
-        roots.add(name);
-      }
-    }
-    if (exported.size > 0) {
-      const list = [...exported];
-      list.sort();
-      out.add(`export{${list.join(',')}}`);
-    }
-  }
-  // The declarations exported names reach, through the names their text uses.
-  const reached = new Set<string>();
-  const queue = [...roots];
-  for (let name = queue.pop(); name !== undefined; name = queue.pop()) {
-    if (reached.has(name) || !declarations.has(name)) continue;
-    reached.add(name);
-    for (const body of declarations.get(name) ?? [])
-      for (const id of body.match(/[A-Za-z_$][\w$]*/g) ?? []) if (!reached.has(id)) queue.push(id);
-  }
-  for (const [name, bodies] of declarations)
-    if (reached.has(name)) for (const b of bodies) out.add(b);
-  return out;
-}
 
 /** Dist JS without tsdown's module comments (`// src/<path>`, `// ../protocol/dist/index.js`) or chunk hashes. */
 export function normaliseJs(text: string): string {
@@ -301,19 +69,15 @@ export function changedJs(
   return out;
 }
 
-function allNames(m: Map<string, Set<string>>): Set<string> {
-  const out = new Set<string>();
-  for (const stmts of m.values()) for (const n of exportedNames(stmts)) out.add(n);
-  return out;
-}
-
 /** Names some package exported before and no package exports now. */
 export function removedNames(
   before: Map<string, Set<string>>,
   now: Map<string, Set<string>>,
 ): Set<string> {
-  const still = allNames(now);
-  return new Set([...allNames(before)].filter((n) => !still.has(n)));
+  const out = new Set<string>();
+  for (const names of before.values()) for (const n of names) out.add(n);
+  for (const names of now.values()) for (const n of names) out.delete(n);
+  return out;
 }
 
 /** The `name` and `private` fields of a package.json. */
@@ -352,16 +116,6 @@ function published(root: string): Map<string, string> {
     if (!existsSync(pkgFile)) continue;
     const pkg = readPackage(pkgFile);
     if (!pkg.private) out.set(pkg.name, join(root, 'packages', dir));
-  }
-  return out;
-}
-
-/** Published package name → its normalised declarations (`surfaceOf`). */
-function surface(root: string): Map<string, Set<string>> {
-  const out = new Map<string, Set<string>>();
-  for (const [name, dir] of published(root)) {
-    const files = distFiles(join(dir, 'dist'), /\.d\.[mc]?ts$/);
-    out.set(name, surfaceOf(files.map((f) => readFileSync(f, 'utf8'))));
   }
   return out;
 }
@@ -424,11 +178,20 @@ function bumps(root: string, base: string): Map<string, string> {
   return out;
 }
 
-/** True when the PR touches docs/ or adds TSDoc lines in the package's src/. */
-function documented(root: string, base: string, pkgDir: string): boolean {
+/** True when the PR touches docs/ or adds TSDoc lines in the package's src/ or its hand-written types. */
+export function documented(root: string, base: string, pkgDir: string | undefined): boolean {
   const changed = sh(root, 'git', ['diff', '--name-only', base, 'HEAD']).split('\n');
   if (changed.some((f) => f.startsWith('docs/'))) return true;
-  const diff = sh(root, 'git', ['diff', '-U0', base, 'HEAD', '--', `${pkgDir}/src`]);
+  if (pkgDir === undefined) return false;
+  const diff = sh(root, 'git', [
+    'diff',
+    '-U0',
+    base,
+    'HEAD',
+    '--',
+    `${pkgDir}/src`,
+    `:(glob)${pkgDir}/*.d.ts`,
+  ]);
   return diff.split('\n').some((l) => /^\+(?!\+\+)\s*(\/\*\*|\*(?!\/))/.test(l));
 }
 
@@ -440,8 +203,8 @@ export interface Requirement {
 
 /**
  * What a package whose declarations changed needs: a changeset bumping it at
- * least `minor`, docs, and a Site impact other than `none`. A sync of `main`
- * needs none of them.
+ * least `minor` (`bumpOf`: any package's, when it is gone), docs, and a Site
+ * impact other than `none`. A sync of `main` needs none of them.
  */
 export function requirements(input: {
   level: string | undefined;
@@ -457,33 +220,99 @@ export function requirements(input: {
   };
 }
 
-function main(): void {
+/** Whether a file under `packages/` can change what its package publishes: its source, types written by hand, or the entry points in its package.json. */
+export const isSource = (file: string): boolean =>
+  /^packages\/[^/]+\/(?:src\/|[^/]+\.d\.ts$|package\.json$)/.test(file) &&
+  !/\.(test|spec|browser\.test)\.[jt]sx?$/.test(file);
+
+/** The changeset bump that counts for a package. One that is gone can't be in a changeset. The packages share one version (a fixed group), so the strongest bump of any counts. */
+export function bumpOf(
+  bumped: ReadonlyMap<string, string>,
+  pkg: { name: string; gone: boolean },
+): string | undefined {
+  if (!pkg.gone) return bumped.get(pkg.name);
+  return ['major', 'minor', 'patch'].find((level) => [...bumped.values()].includes(level));
+}
+
+type Say = (text: string) => void;
+
+/** The JS notice (ADR 0021, decision 8): output that changed with no changeset. */
+function sayQuiet(say: Say, quiet: ReturnType<typeof unannouncedJs>): void {
+  if (quiet.length === 0) return;
+  say('\n### Changed output without a changeset\n');
+  say(
+    "The dist JS of these packages changed beyond tsdown's source-path comments, and no changeset in this PR bumps them. A refactor may do that on purpose; a change users can see needs a changeset.\n",
+  );
+  for (const q of quiet) say(`- \`${q.name}\`: ${q.files.map((f) => `\`${f}\``).join(', ')}`);
+  console.log(
+    `::notice title=API check::dist JS changed without a changeset: ${quiet.map((q) => q.name).join(', ')}`,
+  );
+}
+
+/** The errors in a side's declarations. The PR's own fail the check: what TypeScript can't resolve can't be compared. */
+function sayErrors(say: Say, errors: readonly string[], side: 'this PR' | 'the base'): boolean {
+  if (errors.length === 0) return false;
+  say(`## API check: the declarations built from ${side} have errors\n`);
+  say("What TypeScript can't resolve can't be compared, so a change there may be missing here.\n");
+  for (const e of errors) say(`- ${side === 'this PR' ? '❌ ' : ''}${e}`);
+  const level = side === 'this PR' ? 'error' : 'warning';
+  console.log(
+    `::${level} title=API check::The declarations built from ${side} have ${errors.length} error(s). See the job summary.`,
+  );
+  return true;
+}
+
+const unchanged = (partly: boolean): string =>
+  `## API check\n\nThe public API is unchanged${partly ? ', as far as it can be compared' : ''}.`;
+
+/** The guides that name a removed export. */
+function sayStale(say: Say, stale: ReturnType<typeof guidesNaming>): void {
+  if (stale.length === 0) return;
+  say('\n### Guides that name a removed export\n');
+  for (const p of stale) {
+    say(`- ❌ \`${p.file}\`: ${p.message}`);
+    console.error(`::error file=${p.file.replace(/:\d+$/, '')}::${p.message}`);
+  }
+}
+
+async function main(): Promise<void> {
   const root = process.cwd();
   const summaryFile = process.env['GITHUB_STEP_SUMMARY'];
-  const say = (t: string): void => {
+  const say: Say = (t) => {
     console.log(t);
     if (summaryFile) appendFileSync(summaryFile, `${t}\n`);
   };
   const baseRef = process.env['BASE_SHA'] ?? 'origin/main';
   const base = sh(root, 'git', ['merge-base', baseRef, 'HEAD']).trim();
-  const touched = sh(root, 'git', ['diff', '--name-only', base, 'HEAD', '--', 'packages'])
-    .split('\n')
-    .filter(
-      (f) => /^packages\/[^/]+\/src\//.test(f) && !/\.(test|spec|browser\.test)\.[jt]sx?$/.test(f),
+  const touched = sh(root, 'git', ['diff', '--name-only', base, 'HEAD', '--', 'packages']);
+  if (!touched.split('\n').some(isSource)) {
+    say(
+      '## API check\n\nNo package source, hand-written types or package.json changed: nothing to compare.',
     );
-  if (touched.length === 0) {
-    say('## API check\n\nNo package source changed: nothing to compare.');
     return;
   }
 
   build(root);
-  const head = surface(root);
+  // Loaded here, since it needs TypeScript, which the build above installs: the
+  // workflow has no install step of its own.
+  const { changedPackages, namesOf, surfaces } = await import('./api-surface.ts');
+  const names = (all: ReadonlyMap<string, readonly SurfaceExport[]>): Map<string, Set<string>> => {
+    const out = new Map<string, Set<string>>();
+    for (const [name, exports] of all) out.set(name, namesOf(exports));
+    return out;
+  };
+  const { packages: head, errors } = surfaces(root);
+  if (sayErrors(say, errors, 'this PR')) {
+    process.exitCode = 1;
+    return;
+  }
   const headJs = distJs(root);
   const baseDir = mkdtempSync(join(tmpdir(), 'api-base-'));
   sh(root, 'git', ['worktree', 'add', '--detach', baseDir, base]);
   try {
     build(baseDir);
-    const before = surface(baseDir);
+    const { packages: before, errors: baseErrors } = surfaces(baseDir);
+    const partly = sayErrors(say, baseErrors, 'the base');
     const beforeJs = distJs(baseDir);
     const bumped = bumps(root, base);
     const dirs = new Map<string, string>();
@@ -492,35 +321,16 @@ function main(): void {
       if (existsSync(f)) dirs.set(readPackage(f).name, relative(root, join(root, 'packages', dir)));
     }
 
-    // The JS notice (ADR 0021, decision 8): output that changed with no changeset.
     const quiet = unannouncedJs(beforeJs, headJs, bumped);
-    const jsNotice = (): void => {
-      if (quiet.length === 0) return;
-      say('\n### Changed output without a changeset\n');
-      say(
-        "The dist JS of these packages changed beyond tsdown's source-path comments, and no changeset in this PR bumps them. A refactor may do that on purpose; a change users can see needs a changeset.\n",
-      );
-      for (const q of quiet) say(`- \`${q.name}\`: ${q.files.map((f) => `\`${f}\``).join(', ')}`);
-      console.log(
-        `::notice title=API check::dist JS changed without a changeset: ${quiet.map((q) => q.name).join(', ')}`,
-      );
-    };
-
-    const changes: { name: string; added: string[]; removed: string[] }[] = [];
-    for (const [name, now] of head) {
-      const was = before.get(name) ?? new Set<string>();
-      const added = [...now].filter((s) => !was.has(s));
-      const removed = [...was].filter((s) => !now.has(s));
-      if (added.length || removed.length) changes.push({ name, added, removed });
-    }
+    const changes = changedPackages(before, head);
     if (changes.length === 0) {
-      say('## API check\n\nThe published declarations are unchanged.');
-      jsNotice();
+      say(unchanged(partly));
+      sayQuiet(say, quiet);
       return;
     }
 
     // docs:check item 5 (M4c, decision 22): a guide naming a removed export.
-    const gone = removedNames(before, head);
+    const gone = removedNames(names(before), names(head));
     const stale = guidesNaming(root, gone);
 
     const impact = parseSiteImpact(prBody());
@@ -532,8 +342,8 @@ function main(): void {
         '\nThis PR merges `main` into a milestone branch and nothing else: each change below passed this check on its PR into `main`, so it needs no changeset, docs or Site impact here.',
       );
     for (const c of changes) {
-      const level = bumped.get(c.name);
-      const okDocs = sync || documented(root, base, dirs.get(c.name) ?? '');
+      const level = bumpOf(bumped, c);
+      const okDocs = sync || documented(root, base, dirs.get(c.name));
       const { okBump, okImpact } = requirements({ level, documented: okDocs, impact, sync });
       failed ||= !okBump || !okDocs || !okImpact;
       say(`\n### \`${c.name}\`\n`);
@@ -541,25 +351,20 @@ function main(): void {
         say(
           `- ${mark(okBump)} a changeset bumping it at least \`minor\` (found: ${level ?? 'none'})`,
         );
-        say(`- ${mark(okDocs)} a change under \`docs/\` or to TSDoc in its \`src/\``);
+        say(`- ${mark(okDocs)} a change under \`docs/\` or to its TSDoc`);
         say(
           `- ${mark(okImpact)} \`Site impact:\` other than \`none\` (found: ${impact.ok ? impact.value : 'missing or invalid'})`,
         );
       }
+      say(`- changed: ${c.exports.map((e) => `\`${e}\``).join(', ')}`);
       say('\n```diff');
       for (const s of c.removed) say(`- ${s}`);
       for (const s of c.added) say(`+ ${s}`);
       say('```');
     }
-    jsNotice();
-    if (stale.length > 0) {
-      failed = true;
-      say('\n### Guides that name a removed export\n');
-      for (const p of stale) {
-        say(`- ❌ \`${p.file}\`: ${p.message}`);
-        console.error(`::error file=${p.file.replace(/:\d+$/, '')}::${p.message}`);
-      }
-    }
+    sayQuiet(say, quiet);
+    failed ||= stale.length > 0;
+    sayStale(say, stale);
     if (failed) {
       say("\nMark an export `@internal` in its TSDoc if it isn't meant to be public.");
       console.error(
@@ -572,4 +377,4 @@ function main(): void {
   }
 }
 
-if (import.meta.main) main();
+if (import.meta.main) await main();

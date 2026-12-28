@@ -2,8 +2,9 @@
 // This file is the only one that imports TypeScript's API (`typescript/sync`,
 // `typescript/ast`): `readApi` is our own seam over it, so a change of reader
 // changes this file and nothing else. Its conformance suite is
-// read-api.test.ts. The one exception is scripts/pure/read-pure.ts, which does
-// the same for source files.
+// read-api.test.ts. The two exceptions are read-surface.ts, which reads the same
+// declarations for the API check, and scripts/pure/read-pure.ts, which reads
+// source files.
 import {
   isClassDeclaration,
   isExpressionWithTypeArguments,
@@ -98,16 +99,22 @@ export function kindOf(flags: number): ExportKind {
 /** Whether exports of this kind count as covered when a covered export refers to them (decision 41). */
 export const isTypeKind = (k: ExportKind): boolean => k === 'interface' || k === 'type';
 
-/** The declaration a symbol stands for: its first declaration, as `path#index`. */
-const keyOf = (s: Symbol): string | undefined => {
+/** The name of a declaration's file. Its `path` is that in lower case where file names ignore case, as on a Mac. */
+export const fileOf = (d: Symbol['declarations'][number]): string =>
+  d.resolve()?.getSourceFile().fileName ?? d.path;
+
+/** The declaration a symbol stands for: its first declaration, as `file#index`. */
+export const keyOf = (s: Symbol): string | undefined => {
   const d = s.declarations[0];
-  return d ? `${d.path}#${d.index}` : undefined;
+  return d ? `${fileOf(d)}#${d.index}` : undefined;
 };
 
 /** The package folder (`…/packages/host/`) of a `dist/*.d.ts` file. */
-const packageDir = (file: string): string => {
-  const at = file.lastIndexOf('/dist/');
-  return at < 0 ? file.slice(0, file.lastIndexOf('/') + 1) : file.slice(0, at + 1);
+export const packageDir = (file: string): string => {
+  // TypeScript writes paths with `/` on Windows too; `path.join` doesn't.
+  const path = file.replaceAll('\\', '/');
+  const at = path.lastIndexOf('/dist/');
+  return path.slice(0, (at < 0 ? path.lastIndexOf('/') : at) + 1);
 };
 
 /** The name a type position refers to: `A` in `A<T>`, `C` in `A.B.C`, `X` in `typeof X`. */
@@ -128,8 +135,8 @@ function referencedName(n: Node): Node | undefined {
  * package that isn't read, such as `@isoloop/protocol`) the first entry point
  * that exports it, in the order given.
  */
-export function readApi(files: readonly EntryFile[], cwd: string): ApiModel {
-  return withProgram(files, cwd, (program, checker, target) => {
+export function readApi(files: readonly EntryFile[], ...place: Place): ApiModel {
+  return withProgram(files, place, (program, checker, target) => {
     const raw: { entry: string; name: string; sym: Symbol; key: string }[] = [];
     const exporters = new Map<string, string[]>();
     for (const f of files) {
@@ -167,7 +174,7 @@ export function readApi(files: readonly EntryFile[], cwd: string): ApiModel {
           .map((t) => ({ name: t.name, text: t.text ?? '' })),
         documented: checker.getDocumentationCommentOfSymbol(r.sym).trim() !== '',
         decls: r.sym.declarations.flatMap((d) => {
-          const decl = declOf(d.resolve(), d.path);
+          const decl = declOf(d.resolve(), fileOf(d));
           return decl ? [decl] : [];
         }),
       });
@@ -177,13 +184,16 @@ export function readApi(files: readonly EntryFile[], cwd: string): ApiModel {
   });
 }
 
+/** Where to read. The system says whether file names there ignore case, unless it's given (read-api.test.ts). */
+export type Place = [cwd: string, useCaseSensitiveFileNames?: boolean];
+
 /** Opens one program over the entry points, runs `read`, and closes it. */
-function withProgram<T>(
+export function withProgram<T>(
   files: readonly EntryFile[],
-  cwd: string,
+  [cwd, useCaseSensitiveFileNames]: Place,
   read: (program: Program, checker: Checker, target: (s: Symbol) => Symbol) => T,
 ): T {
-  const api = new API({ cwd });
+  const api = new API({ cwd, useCaseSensitiveFileNames });
   try {
     const program = api.createProgram(
       files.map((f) => f.file),
@@ -191,7 +201,8 @@ function withProgram<T>(
         module: ModuleKind.NodeNext,
         moduleResolution: ModuleResolutionKind.NodeNext,
         noEmit: true,
-        skipLibCheck: true,
+        // The declarations read are checked for errors only when a reader asks for them.
+        skipLibCheck: false,
         strict: true,
       },
     );
@@ -205,7 +216,7 @@ function withProgram<T>(
 }
 
 const texts = new Map<string, string>();
-const fileText = (path: string): string => {
+export const fileText = (path: string): string => {
   let t = texts.get(path);
   if (t === undefined) {
     t = readFileSync(path, 'utf8');
@@ -295,8 +306,8 @@ export type DocExport = DocComment & {
 const VOID = new Set(['void', 'undefined', 'never', 'Promise<void>', 'Promise<undefined>']);
 
 /** Reads the TSDoc of every exported declaration, `@internal` ones left out. */
-export function readDocs(files: readonly EntryFile[], cwd: string): DocExport[] {
-  return withProgram(files, cwd, (program, checker, target) => {
+export function readDocs(files: readonly EntryFile[], ...place: Place): DocExport[] {
+  return withProgram(files, place, (program, checker, target) => {
     const dirs = files.map((f) => packageDir(f.file));
     const comment = (s: Symbol): DocComment => ({
       doc: checker.getDocumentationCommentOfSymbol(s).trim(),
