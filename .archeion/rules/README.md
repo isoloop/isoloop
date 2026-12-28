@@ -212,7 +212,7 @@ History:
 - 2026-11-03 · decided · [ADR 0001 · Suspension (opt-in)](../../docs/adr/0001-one-worker-per-isolate.md#suspension-opt-in) · Each kind wakes when it has something to do.
 - 2026-11-05 · built · [#49](https://github.com/isoloop/isoloop/issues/49) · Opt-in suspension, built in M2 (task 12b).
 - 2026-11-23 · shipped · [v0.1.0](https://github.com/isoloop/isoloop/releases/tag/v0.1.0) · First released in 0.1.0.
-- 2026-12-27 · amended · [ADR 0001 · Suspension (opt-in)](../../docs/adr/0001-one-worker-per-isolate.md#suspension-opt-in) · A record that arrives while the isolate is being suspended would otherwise wait until another one comes. Before: A suspended visual isolate wakes when its surface becomes visible. A suspended headless isolate wakes when a record arrives on a topic it subscribes to, or a request does while it's the last member of its group. Either wakes on `kernel.resume(id)`.
+- 2026-12-28 · amended · [ADR 0001 · Suspension (opt-in)](../../docs/adr/0001-one-worker-per-isolate.md#suspension-opt-in) · A record that arrives while the isolate is being suspended would otherwise wait until another one comes. Before: A suspended visual isolate wakes when its surface becomes visible. A suspended headless isolate wakes when a record arrives on a topic it subscribes to, or a request does while it's the last member of its group. Either wakes on `kernel.resume(id)`.
 
 ### `iso.wake-queue`
 
