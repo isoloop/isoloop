@@ -716,7 +716,8 @@ export interface Kernel {
    * @param event The event's name, a key of `KernelEvents`.
    * @param fn Called with each event's data. If it throws, the error is logged
    *   with `console.error`: the other listeners still run, and the kernel
-   *   carries on.
+   *   carries on. An `async` listener's rejection isn't caught or logged: it
+   *   reaches the page's `unhandledrejection` event.
    * @returns The function that stops listening.
    */
   on<E extends KernelEvent>(event: E, fn: (e: KernelEvents[E]) => void): () => void;

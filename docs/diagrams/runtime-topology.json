@@ -51,8 +51,8 @@
       "sources": [
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 954,
-          "end_line": 960,
+          "line": 955,
+          "end_line": 961,
           "label": "unsupported_browser",
           "anchor": "export function createKernel(config: KernelConfig): Kernel {"
         },
@@ -82,8 +82,8 @@
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1339,
-          "end_line": 1360,
+          "line": 1340,
+          "end_line": 1361,
           "label": "pool fate",
           "anchor": "* A pool's members share fate (M2c, ADR 0001). When one crashes for a",
           "anchor_offset": 1
@@ -310,24 +310,24 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/publishing.ts",
-          "line": 172,
-          "end_line": 228,
+          "line": 178,
+          "end_line": 237,
           "label": "publish gates",
           "anchor": "publish("
         },
         {
           "path": "packages/bus/src/broker/publishing.ts",
-          "line": 260,
-          "end_line": 299,
+          "line": 269,
+          "end_line": 308,
           "label": "dedup, check, append",
           "anchor": "#finish(name: string, topic: Topic, p: Pending): void {"
         },
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 539,
-          "end_line": 545,
+          "line": 554,
+          "end_line": 567,
           "label": "fan out",
-          "anchor": "#appended(name: string, rec: NewRecord, offset: number, bytes: number): void {"
+          "anchor": "#appended("
         },
         {
           "path": "packages/bus/src/server/server.ts",

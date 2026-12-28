@@ -49,7 +49,13 @@ export type PublishingOptions = {
   conns: ReadonlyMap<string, Connection>;
   requests: RequestBook;
   /** A record is in the log: whoever waits for it hears of it here. */
-  onAppended: (topic: string, rec: NewRecord, offset: number, bytes: number) => void;
+  onAppended: (
+    topic: string,
+    rec: NewRecord,
+    offset: number,
+    bytes: number,
+    pool: string | undefined,
+  ) => void;
   /** A malformed message was dropped. */
   onDropped: () => void;
 };
@@ -187,8 +193,10 @@ export class Publishing {
       settle(fail('forbidden', `${from.kind} may not publish to ${name}`));
       return;
     }
+    let pool: string | undefined;
     if (from.kind === 'isolate') {
       const conn = this.#conns.get(from.isolateId);
+      pool = conn?.pool;
       if (!conn || !matchAny(conn.grants.publish, name)) {
         settle(fail('forbidden', `no publish grant for ${name}`));
         return;
@@ -217,6 +225,7 @@ export class Publishing {
           : from.kind === 'host'
             ? HOST_PRODUCER
             : KERNEL_PRODUCER,
+      pool,
       key,
       req,
       ...(id ? { id } : {}),
@@ -295,7 +304,7 @@ export class Publishing {
     if (durable) this.#ackDurable(name, offset, p);
     else p.settle({ ok: true, value: { offset } });
     this.#requests.dropEvicted(name);
-    this.#onAppended(name, rec, offset, p.bytes);
+    this.#onAppended(name, rec, offset, p.bytes, p.pool);
   }
 
   /** Acknowledged once its batch is on disk (ADR 0007, decision 2). */

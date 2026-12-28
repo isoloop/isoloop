@@ -24,6 +24,9 @@ import { newWindow, type Pacer } from './pacing';
 import type { RequestBook } from './requests';
 import type { WatchBook } from './watch';
 
+/** What a subscription keeps for `Delivery.missed`. */
+type Arrived = Pick<Subscription, 'other' | 'since' | 'own'>;
+
 /** What delivery needs from the broker. */
 export type DeliveryOptions = {
   engine: LogEngine;
@@ -182,6 +185,7 @@ export class Delivery {
     }
     const head = conn.reset && resent === true ? (latest ?? this.#newLog(name)) : latest;
     const old = conn.subs.get(name);
+    const arrived = this.#arrived(name, old, group);
     if (old) this.leave(old);
     const sub: Subscription = {
       conn,
@@ -190,6 +194,7 @@ export class Delivery {
       cursor: 0,
       credit: this.#inboxLimit,
       unacked: [],
+      ...arrived,
       seq: 0,
       scheduled: false,
       win: newWindow(),
@@ -261,6 +266,32 @@ export class Delivery {
     g.members.sort((a, b) => (a.conn.isolateId < b.conn.isolateId ? -1 : 1));
     this.#scheduleGroup(g);
     return g;
+  }
+
+  /**
+   * What a new subscription starts with for `missed`: nothing, unless the one
+   * it replaces left a record, or its group goes on with the other members.
+   */
+  #arrived(name: string, old: Subscription | undefined, group: string | undefined): Arrived {
+    const goesOn = old?.group?.name === group && (old?.group?.members.length ?? 0) > 1;
+    if (!old || !(goesOn || this.missed(old))) {
+      return { other: -1, since: this.#engine.head(name), own: new Set() };
+    }
+    return { other: old.other, since: old.since, own: old.own };
+  }
+
+  /**
+   * Whether a record from outside (`Subscription.other`) is unfinished:
+   * delivered and not committed, or held back by credit or pacing. In a
+   * group, only for its last member: the others take what a member leaves.
+   */
+  missed(sub: Subscription): boolean {
+    const g = sub.group;
+    if (g && g.members.length > 1) return false;
+    if (!g) return sub.other >= (sub.unacked[0]?.offset ?? sub.cursor);
+    if (sub.other >= g.cursor) return true;
+    const from = Math.max(sub.since, this.#engine.tail(sub.topic));
+    return g.unacked.some((u) => u.offset >= from && !sub.own.has(u.offset));
   }
 
   /** Ends a subscription. A group member's uncommitted records go to the others. */
@@ -351,13 +382,27 @@ export class Delivery {
     return { ok: true, value: null };
   }
 
-  fanOut(name: string): void {
+  /** `producer`'s record, published from `pool`, landed on the topic at `offset`: its subscriptions deliver. */
+  fanOut(name: string, producer: string, pool: string | undefined, offset: number): void {
     for (const conn of this.#conns.values()) {
       const sub = conn.subs.get(name);
       if (!sub) continue;
-      if (sub.group) this.#scheduleGroup(sub.group);
+      const g = sub.group;
+      if (producer !== conn.isolateId && (!pool || pool !== conn.pool)) sub.other = offset;
+      else if (g) this.#ownRecord(sub, g, offset);
+      if (g) this.#scheduleGroup(g);
       else this.#schedule(sub);
     }
+  }
+
+  /** Keeps `offset` as `sub`'s own, and forgets those finished by its group or gone from the log. */
+  #ownRecord(sub: Subscription, g: Group, offset: number): void {
+    const from = Math.max(g.unacked[0]?.offset ?? g.cursor, this.#engine.tail(sub.topic));
+    for (const o of sub.own) {
+      if (o >= from) break;
+      sub.own.delete(o);
+    }
+    sub.own.add(offset);
   }
 
   /**
