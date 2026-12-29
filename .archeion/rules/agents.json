@@ -314,7 +314,7 @@
     "status": "active",
     "experimental": true,
     "knob": "`kernel.request`",
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/kernel-types.ts"],
     "since": "0.1.0",
     "related": ["agent.request-errors"],
     "keywords": ["keys", "requests", "timeouts", "host-api"],
