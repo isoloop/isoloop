@@ -8,6 +8,8 @@ type PendingPublish = {
   msg: HostToBus;
   /** A publish or a request, sent again if the bus dies before answering it (ADR 0007, step 6). */
   resend: boolean;
+  /** The generation it was made in. */
+  gen: number;
 };
 
 /** A random epoch for the host's publish ids: one per page load (controller). */
@@ -61,7 +63,7 @@ export function createCalls(
       return new Promise((resolve) => {
         const p = key === undefined ? { topic, value } : { topic, key, value };
         const msg: HostToBus = { v: 1, t: 'publish', id, p: { ...p, epoch, seq: ++seq } };
-        results.set(id, { resolve, msg, resend: true });
+        results.set(id, { resolve, msg, resend: true, gen: link.gen() });
         link.send(msg);
       });
     },
@@ -84,7 +86,7 @@ export function createCalls(
       };
       const msg: HostToBus = { v: 1, t: 'request', id, p: { ...p, epoch, seq: ++seq } };
       const result = new Promise<CallResult>((resolve) => {
-        results.set(id, { resolve, msg, resend: true });
+        results.set(id, { resolve, msg, resend: true, gen: link.gen() });
         if (!waiting.hold(msg)) link.send(msg);
       });
       return {
@@ -103,7 +105,7 @@ export function createCalls(
       const id = `h${nextId()}`;
       return new Promise((resolve) => {
         const msg: HostToBus = { v: 1, t: 'drop', id, p: { topic, force } };
-        results.set(id, { resolve, msg, resend: false });
+        results.set(id, { resolve, msg, resend: false, gen: link.gen() });
         link.send(msg);
       });
     },
@@ -113,7 +115,7 @@ export function createCalls(
       const id = `h${nextId()}`;
       return new Promise((resolve) => {
         const msg: HostToBus = { v: 1, t: 'read', id, p: { topic, last } };
-        results.set(id, { resolve, msg, resend: false });
+        results.set(id, { resolve, msg, resend: false, gen: link.gen() });
         link.send(msg);
       });
     },
@@ -133,7 +135,12 @@ export function createCalls(
     },
 
     open: () =>
-      [...results].map(([id, { msg, resend }]) => ({ id, q: { msg, transfer: [] }, resend })),
+      [...results].map(([id, { msg, resend, gen }]) => ({
+        id,
+        q: { msg, transfer: [] },
+        resend,
+        gen,
+      })),
 
     fail(message, ids = results.keys()) {
       for (const id of ids) {

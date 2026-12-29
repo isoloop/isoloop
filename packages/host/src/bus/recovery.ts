@@ -30,13 +30,20 @@ const SAFE_MODE_WINDOW_MS = 2000;
 /** Crashes while loading, in a row, before the next bus boots in safe mode. */
 const SAFE_MODE_AFTER = 2;
 
-/** A message for the bus worker, with what goes along. Only `msg` is looked at, and only by identity. */
-export type Queued = { msg: unknown };
+/**
+ * A call the bus hasn't answered. `Q` is a message for the bus worker, which
+ * the step only passes on.
+ */
+export type OpenCall<Q> = {
+  id: string;
+  q: Q;
+  /** It goes to the next bus if this one dies before answering; without, it rejects. */
+  resend: boolean;
+  /** The generation it was made in: of the bus that ran, or of the next one while none did. */
+  gen: number;
+};
 
-/** A call the bus hasn't answered. With `resend` it goes to the next bus; without, it rejects. */
-export type OpenCall<Q extends Queued> = { id: string; q: Q; resend: boolean };
-
-export type BusRecovery<Q extends Queued> = {
+export type BusRecovery<Q> = {
   sup: IsolateSupervision;
   /** A bus worker runs. */
   live: boolean;
@@ -56,7 +63,7 @@ export type BusRecovery<Q extends Queued> = {
   queue: readonly Q[];
 };
 
-export type RecoveryInput<Q extends Queued> =
+export type RecoveryInput<Q> =
   | SupervisorInput
   /** A bus worker was created. `spawned` follows from inside `send`, once the queue is out. */
   | { k: 'started' }
@@ -69,7 +76,7 @@ export type RecoveryInput<Q extends Queued> =
   | { k: 'unqueue'; q: Q }
   | { k: 'destroyed' };
 
-export type RecoveryEffect<Q extends Queued> =
+export type RecoveryEffect<Q> =
   /** End the worker, abort the respond handlers, then feed `lost`. */
   | { k: 'terminate' }
   /** Start a new worker after `afterMs`, then feed `started`. Replaces a pending spawn. */
@@ -93,9 +100,9 @@ export type RecoveryEffect<Q extends Queued> =
   /** Move every other connection made to a bus older than `gen`. */
   | { k: 'reconnect'; gen: number };
 
-export type RecoveryStep<Q extends Queued> = { s: BusRecovery<Q>; effects: RecoveryEffect<Q>[] };
+export type RecoveryStep<Q> = { s: BusRecovery<Q>; effects: RecoveryEffect<Q>[] };
 
-export const initialRecovery = <Q extends Queued>(at: number): BusRecovery<Q> => ({
+export const initialRecovery = <Q>(at: number): BusRecovery<Q> => ({
   sup: initialSupervision(at),
   live: false,
   gen: 0,
@@ -108,10 +115,10 @@ export const initialRecovery = <Q extends Queued>(at: number): BusRecovery<Q> =>
 });
 
 /** The bus is down for good. */
-export const isDown = (s: BusRecovery<Queued>): boolean => s.fatal || s.sup.state === 'failed';
+export const isDown = (s: BusRecovery<unknown>): boolean => s.fatal || s.sup.state === 'failed';
 
 /** One input. `hostLagMs` is the host's lateness so far, as for the supervisor's `step`. */
-export function recoveryStep<Q extends Queued>(
+export function recoveryStep<Q>(
   s: BusRecovery<Q>,
   input: RecoveryInput<Q>,
   cfg: SupervisorConfig,
@@ -148,7 +155,7 @@ export function recoveryStep<Q extends Queued>(
 }
 
 /** What the supervisor's step means for the bus, in the supervisor's order. */
-function supervised<Q extends Queued>(
+function supervised<Q>(
   s: BusRecovery<Q>,
   input: SupervisorInput,
   { s: sup, effects }: Step,
@@ -184,10 +191,9 @@ function supervised<Q extends Queued>(
 }
 
 /** The bus died, and none runs: which open calls wait for the next one, and which reject. */
-function lost<Q extends Queued>(s: BusRecovery<Q>, calls: readonly OpenCall<Q>[]): RecoveryStep<Q> {
-  // A call still in the queue never reached the dead bus: it waits on.
-  const waiting = new Set(s.queue.map((q) => q.msg));
-  const sent = calls.filter((c) => !waiting.has(c.q.msg));
+function lost<Q>(s: BusRecovery<Q>, calls: readonly OpenCall<Q>[]): RecoveryStep<Q> {
+  // One made since the bus died (in an `abort` listener) is the next bus's already.
+  const sent = calls.filter((c) => c.gen < s.gen);
   // Calls the dead worker never answered. Publishes go to the next bus, in
   // order: a persistent topic answers one it already wrote by its id, and a
   // memory topic's log is gone, so nothing duplicates (ADR 0007, step 6).
@@ -201,13 +207,13 @@ function lost<Q extends Queued>(s: BusRecovery<Q>, calls: readonly OpenCall<Q>[]
 }
 
 /** The live bus worker ends, if one runs. The next one is a new generation. */
-const ended = <Q extends Queued>(s: BusRecovery<Q>): RecoveryStep<Q> =>
+const ended = <Q>(s: BusRecovery<Q>): RecoveryStep<Q> =>
   s.live
     ? { s: { ...s, live: false, gen: s.gen + 1 }, effects: [{ k: 'terminate' }] }
     : { s, effects: [] };
 
 /** No bus starts any more. */
-function failed<Q extends Queued>(s: BusRecovery<Q>, failure: BusFailure): RecoveryStep<Q> {
+function failed<Q>(s: BusRecovery<Q>, failure: BusFailure): RecoveryStep<Q> {
   const end = ended(s);
   return {
     s: { ...end.s, queue: [] },

@@ -44,8 +44,8 @@
       "sources": [
         {
           "path": "packages/host/src/bus/recovery.ts",
-          "line": 127,
-          "end_line": 146,
+          "line": 134,
+          "end_line": 153,
           "label": "new bus, safe mode",
           "anchor": "if (input.k === 'started') {"
         },

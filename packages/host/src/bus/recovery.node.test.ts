@@ -248,46 +248,56 @@ const KINDS = [
   ['drop', false],
   ['read', false],
 ] as const;
-/** One open call of each kind. */
-const open = (when: string): OpenCall<Q>[] =>
-  KINDS.map(([kind, resend]) => ({ id: `${when} ${kind}`, q: q(`${when} ${kind}`), resend }));
+/** One open call of each kind, made in generation `gen`. */
+const open = (when: string, gen: number): OpenCall<Q>[] =>
+  KINDS.map(([kind, resend]) => ({ id: `${when} ${kind}`, q: q(`${when} ${kind}`), resend, gen }));
 
 describe('the calls open when a bus dies', () => {
   it('publishes and requests go to the next bus together, in order; drops and reads reject', () => {
-    const { s, effects } = step(at('restarting', { gen: 1 }), { k: 'lost', calls: open('sent') });
+    const { s, effects } = step(at('restarting', { gen: 1 }), {
+      k: 'lost',
+      calls: open('sent', 0),
+    });
     expect(s.queue).toEqual([q('sent publish'), q('sent request')]);
     expect(effects).toEqual([{ k: 'reject', ids: ['sent drop', 'sent read'] }]);
   });
 
-  it('those still in the queue wait on, once: none rejects', () => {
-    const waiting = open('new');
-    // What waits is known by its message, whatever carries it.
-    const queue = [q('attach'), ...waiting.map((c) => q(c.q.msg))];
-    const s = at('restarting', { gen: 1, queue });
-    const out = step(s, { k: 'lost', calls: waiting });
+  it('those made since it died are in the queue already: each waits there once, and none rejects', () => {
+    const calls = open('new', 1);
+    const queue = [q('attach'), ...calls.map((c) => c.q)];
+    const out = step(at('restarting', { gen: 1, queue }), { k: 'lost', calls });
     expect(out.s.queue).toEqual(queue);
     expect(out.effects).toEqual([{ k: 'reject', ids: [] }]);
   });
 
-  it('some sent, some waiting', () => {
-    const waiting = open('new');
-    const s = at('restarting', { gen: 1, queue: waiting.map((c) => c.q) });
-    const out = step(s, { k: 'lost', calls: [...open('sent'), ...waiting] });
+  it('those of an earlier bus, of the dead one, and made since', () => {
+    const waiting = open('new', 3);
+    const s = at('restarting', { gen: 3, queue: waiting.map((c) => c.q) });
+    const calls = [...open('early', 0), ...open('sent', 2), ...waiting];
+    const out = step(s, { k: 'lost', calls });
     // Not in which order: only that each goes out once.
+    expect(out.s.queue).toHaveLength(8);
     expect(new Set(out.s.queue.map((x) => x.msg))).toEqual(
-      new Set([...waiting.map((c) => c.q.msg), 'sent publish', 'sent request']),
+      new Set([
+        ...waiting.map((c) => c.q.msg),
+        'early publish',
+        'early request',
+        'sent publish',
+        'sent request',
+      ]),
     );
-    expect(out.s.queue).toHaveLength(6);
-    expect(out.effects).toEqual([{ k: 'reject', ids: ['sent drop', 'sent read'] }]);
+    expect(out.effects).toEqual([
+      { k: 'reject', ids: ['early drop', 'early read', 'sent drop', 'sent read'] },
+    ]);
   });
 
   it.each<[string, State]>([
-    ['a crash loop', at('failed')],
-    ['a contracts error', at('running', { live: false, fatal: true })],
+    ['a crash loop', at('failed', { gen: 1 })],
+    ['a contracts error', at('running', { live: false, fatal: true, gen: 1 })],
   ])(
     'after %s: drops and reads reject the same way, and nothing waits for a bus that never comes',
     (_, s) => {
-      const out = step(s, { k: 'lost', calls: open('sent') });
+      const out = step(s, { k: 'lost', calls: open('sent', 0) });
       expect(out.s.queue).toEqual([]);
       expect(out.effects).toEqual([{ k: 'reject', ids: ['sent drop', 'sent read'] }]);
     },
@@ -301,7 +311,7 @@ describe('several steps', () => {
   it('a second crash before the first restart, by a worker that cannot be created: one end, one generation, then one bus', () => {
     const { s, effects } = run(at('loading'), [
       crash(1),
-      { k: 'lost', calls: open('sent') },
+      { k: 'lost', calls: open('sent', 0) },
       noSpawn,
       ...start(6),
     ]);
