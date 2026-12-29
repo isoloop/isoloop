@@ -247,9 +247,9 @@ jobs:
             cat <<EOF
           \`$RUNNER_TEMP/steward/linked-prs.txt\` gives the state, base branch and merge commit of each PR the description
           names, and for a merged one the file its diff is in, under \`$RUNNER_TEMP/steward/linked/\`.
-          In the checkout, \`AGENTS.md\`, \`CLAUDE.md\`, \`.claude/\`, \`.husky/\` and other settings files are
-          the base branch's. The PR's versions are in \`.claude-pr/\`, which a search of the
-          whole checkout skips: read them there, or search that folder by name.
+          Before this session started, the action that runs it put the base branch's \`AGENTS.md\`,
+          \`CLAUDE.md\`, \`.claude/\`, \`.husky/\` and other settings files in the checkout, and the PR's
+          versions in \`.claude-pr/\`. A search of the whole checkout skips that folder: read them there, or search that folder by name.
           You can read and search files, and run no commands. Where the rules name one: for
           \`git show origin/<base>:<path>\` read \`$RUNNER_TEMP/steward/base/<path>\`, for \`git grep\` search the
           checkout, and \`$RUNNER_TEMP/steward/commits.txt\` is the PR's log.
@@ -275,6 +275,8 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           prompt: ${{ steps.prompt.outputs.text }}
           # The review only reads files: the checkout, and what the steps above wrote.
+          # On a PR the action first swaps AGENTS.md, CLAUDE.md, .claude/ and other settings
+          # files in the checkout for the base branch's, and keeps the PR's in .claude-pr/.
           # `default` denies any other read. `user` leaves out the project's settings,
           # whose hook is for opening PRs.
           claude_args: >-
