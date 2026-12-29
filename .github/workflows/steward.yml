@@ -139,53 +139,71 @@ jobs:
           base=https://raw.githubusercontent.com/isoloop/web/main
           curl -fsSL "$base/.claude/agents/steward.md" -o "$RUNNER_TEMP/steward/steward.md"
           curl -fsSL "$base/AGENTS.md" -o "$RUNNER_TEMP/steward/agents-web.md"
-      - name: The PR's description, and the state of the PRs it names
+      - name: The PR's description, and the PRs it names
         # Written to files, so the review itself needs no gh. Of the other PRs, only
         # the state, base branch, merge commit and merged change: never their text.
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.ref }}
         run: |
-          gh pr view "$PR" --repo "$REPO" --json title,body > "$RUNNER_TEMP/pr.json"
-          jq -r '.title, "", .body' "$RUNNER_TEMP/pr.json" > "$RUNNER_TEMP/steward/pr-description.md"
+          out="$RUNNER_TEMP/steward"
+          gh pr view "$PR" --repo "$REPO" --json title,body,labels > "$RUNNER_TEMP/pr.json"
+          jq -r '.title, "Labels: \([.labels[].name] | join(", ") | if . == "" then "none" else . end)", "", .body' \
+            "$RUNNER_TEMP/pr.json" > "$out/pr-description.md"
           # `#N` is this repository's; `web#N`, `isoloop/web#N` and links name theirs.
           # Only the two public repositories are looked up.
           jq -r --arg repo "$REPO" '
-            [.body | scan("(?:github\\.com/([\\w.-]+/[\\w.-]+)/pull/|(?<![\\w./&-])([\\w.-]+(?:/[\\w.-]+)?)?#)([0-9]{1,6})(?![0-9A-Za-z])")
-              | [(.[0] // .[1] // $repo | if contains("/") then . else "isoloop/" + . end), .[2]]
+            [.body | scan("(?:github\\.com/([\\w.-]+/[\\w.-]+)/pull/|(?:(?<![\\w./&-])(\\w[\\w.-]*(?:/[\\w.-]+)?)|(?<![\\w.&]))#)([0-9]{1,6})(?![0-9A-Za-z])")
+              | [(.[0] // .[1] // $repo | ascii_downcase | if contains("/") then . else "isoloop/" + . end), (.[2] | tonumber)]
               | select(.[0] == ("isoloop/isoloop", "isoloop/web"))]
-            | unique | .[:20][] | @tsv' "$RUNNER_TEMP/pr.json" > "$RUNNER_TEMP/named-prs.tsv"
-          : > "$RUNNER_TEMP/steward/linked-prs.txt"
+            | reduce .[] as $pr ([]; if any(.[]; . == $pr) then . else . + [$pr] end)
+            | .[] | @tsv' "$RUNNER_TEMP/pr.json" > "$RUNNER_TEMP/named-prs.tsv"
+          count=0
           while IFS=$'\t' read -r repo n; do
-            if line=$(gh pr view "$n" --repo "$repo" --json state,baseRefName,mergeCommit \
+            count=$((count + 1))
+            if [ "$count" -gt 20 ]; then
+              echo "$repo#$n: not looked up, only the first 20 are"
+            elif line=$(gh pr view "$n" --repo "$repo" --json state,baseRefName,mergeCommit \
               --jq '"\(.state), base \(.baseRefName), merge commit \(.mergeCommit.oid // "none")"' 2>&1); then
-              echo "$repo#$n: $line"
+              file="linked/${repo#*/}-$n.diff"
               commit=${line##* }
-              if [ "$repo" = "$REPO" ] && git rev-parse --quiet --verify "$commit^1" > /dev/null; then
-                git diff --no-ext-diff --no-textconv "$commit^1" "$commit" > "$RUNNER_TEMP/steward/linked/$n.diff"
+              if [[ $line != MERGED,* ]]; then
+                echo "$repo#$n: $line"
+              elif { [ "$repo" = "$REPO" ] && git rev-parse --quiet --verify "$commit^1" > /dev/null &&
+                git --attr-source="origin/$BASE" diff --no-ext-diff --no-textconv "$commit^1" "$commit" > "$out/$file"; } ||
+                gh pr diff "$n" --repo "$repo" > "$out/$file" 2> /dev/null; then
+                echo "$repo#$n: $line, diff in $file"
+              else
+                rm -f "$out/$file"
+                echo "$repo#$n: $line, its diff couldn't be read"
               fi
             elif [[ $line == *"Could not resolve to a PullRequest"* ]]; then
               echo "$repo#$n: not a pull request"
             else
               echo "$repo#$n: couldn't be read"
             fi
-          done < "$RUNNER_TEMP/named-prs.tsv" >> "$RUNNER_TEMP/steward/linked-prs.txt"
-          cat "$RUNNER_TEMP/steward/linked-prs.txt"
+          done < "$RUNNER_TEMP/named-prs.tsv" > "$out/linked-prs.txt"
+          cat "$out/linked-prs.txt"
       - name: The change and the base branch, as files
-        # The review runs no commands: it reads these and the checkout.
+        # The review runs no commands: it reads these and the checkout. The diffs use the
+        # base branch's .gitattributes, so the PR's can't leave a file's text out.
         env:
           BASE: ${{ github.event.pull_request.base.ref }}
           KIND: ${{ needs.gate.outputs.kind }}
+          CONFLICTS: ${{ needs.gate.outputs.conflicts }}
         run: |
           out="$RUNNER_TEMP/steward"
-          git diff --no-ext-diff --no-textconv "origin/$BASE...HEAD" > "$out/change.diff"
-          git diff --stat=200 "origin/$BASE...HEAD" > "$out/change-stat.txt"
+          git --attr-source="origin/$BASE" diff --no-ext-diff --no-textconv "origin/$BASE...HEAD" > "$out/change.diff"
+          git --attr-source="origin/$BASE" diff --stat=200 "origin/$BASE...HEAD" > "$out/change-stat.txt"
           git log --format='%H%n%an, %ad%n%B' "origin/$BASE..HEAD" > "$out/commits.txt"
           git archive --output="$RUNNER_TEMP/base.tar" "origin/$BASE"
           tar -xf "$RUNNER_TEMP/base.tar" -C "$out/base"
           if [ "$KIND" = resolved ]; then
             git --attr-source=HEAD^1 show --no-ext-diff --no-textconv --remerge-diff HEAD > "$out/resolution.diff"
+            printf '%s\n' "$CONFLICTS" > "$out/conflicts.txt"
+            git ls-tree -r HEAD > "$out/head-modes.txt"
           fi
       - name: The prompt
         id: prompt
@@ -194,7 +212,6 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           BASE: ${{ github.event.pull_request.base.ref }}
           KIND: ${{ needs.gate.outputs.kind }}
-          CONFLICTS: ${{ needs.gate.outputs.conflicts }}
           # From the event's labels, never from the PR's text or comments.
           APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'maintainer-approved') && 'yes' || 'no' }}
         run: |
@@ -216,11 +233,9 @@ jobs:
           \`git show --remerge-diff HEAD\`, with the first parent's attributes, as the sync check merges with). The rest is \`main\`'s changes,
           each reviewed on its own PR into \`main\`: report nothing on them. "Needs the maintainer"
           applies to the resolution as to any change.
-          Git's conflicts, from \`git merge-tree\`. Those without markers (modify/delete, rename,
-          binary, mode) don't show in the diff: for each, check what the merge kept.
-          \`\`\`
-          $CONFLICTS
-          \`\`\`
+          Git's conflicts, from \`git merge-tree\`, are in \`$RUNNER_TEMP/steward/conflicts.txt\`. Those without
+          markers (modify/delete, rename, binary, mode) don't show in the diff: for each, check what
+          the merge kept. The file modes it kept are in \`$RUNNER_TEMP/steward/head-modes.txt\`.
           The PR's head is checked out in the working directory; read the description in \`$RUNNER_TEMP/steward/pr-description.md\`.
           EOF
             else
@@ -231,7 +246,10 @@ jobs:
             fi
             cat <<EOF
           \`$RUNNER_TEMP/steward/linked-prs.txt\` gives the state, base branch and merge commit of each PR the description
-          names; the change of a merged one in this repository is in \`$RUNNER_TEMP/steward/linked/<number>.diff\`.
+          names, and for a merged one the file its diff is in, under \`$RUNNER_TEMP/steward/linked/\`.
+          In the checkout, \`AGENTS.md\`, \`CLAUDE.md\`, \`.claude/\`, \`.husky/\` and other settings files are
+          the base branch's. The PR's versions are in \`.claude-pr/\`, which a search of the
+          whole checkout skips: read them there, or search that folder by name.
           You can read and search files, and run no commands. Where the rules name one: for
           \`git show origin/<base>:<path>\` read \`$RUNNER_TEMP/steward/base/<path>\`, for \`git grep\` search the
           checkout, and \`$RUNNER_TEMP/steward/commits.txt\` is the PR's log.
@@ -268,7 +286,7 @@ jobs:
             --disallowedTools "Bash,Read(//proc/**),Grep(//proc/**),Glob(//proc/**),Read(.git/**)"
             --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["pass","must-fix"]},"must_fix":{"type":"integer","minimum":0},"review":{"type":"string"}},"required":["verdict","must_fix","review"]}'
       - name: The review's tools, and the calls it was refused
-        # Fails if the review could do more than read files.
+        # Fails if the review had other tools than for reading files, or another mode.
         env:
           LOG: ${{ steps.steward.outputs.execution_file }}
         run: |
@@ -276,9 +294,10 @@ jobs:
             | "Mode: \(.permissionMode | tojson)", "Tools: \(.tools | tojson)", "MCP servers: \(.mcp_servers | tojson)"' "$LOG"
           jq -r '.[] | select(.type == "result")
             | "Turns: \(.num_turns)", (.permission_denials[]? | "Refused: \([.tool_name, .tool_input.file_path // .tool_input.path] | tojson)")' "$LOG"
-          jq -e '[.[] | select(.type == "system" and .subtype == "init") | .tools[]]
-            | length > 0 and all(IN("Read", "Grep", "Glob", "StructuredOutput"))' "$LOG" > /dev/null || {
-            echo "::error::The review had other tools than Read, Grep and Glob."
+          jq -e '[.[] | select(.type == "system" and .subtype == "init")]
+            | length > 0 and all(.permissionMode == "default" and (.tools | length > 0
+              and all(IN("Read", "Grep", "Glob", "StructuredOutput"))))' "$LOG" > /dev/null || {
+            echo "::error::The review had other tools than Read, Grep and Glob, or another mode than default."
             exit 1
           }
 
