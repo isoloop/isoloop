@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import list, { count } from '../__fixtures__/contracts';
 import { BusError, createKernel, type Kernel, type KernelConfig } from '../index';
 import { DEFAULT_SUPERVISOR_CONFIG, type SupervisorConfig } from '../supervisor/machine';
-import { createBusController, type BusController } from './controller';
+import { createBusController } from './controller';
+import type { BusController } from './controller-types';
 
 /** A stand-in bus that answers `boot` with `ready`, carrying `p`, and runs `more` on each message `m`. */
 const standInBus = (p: object = {}, more = ''): string =>

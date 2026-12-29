@@ -7,12 +7,8 @@ import type { BusToIsolate, HostToBus } from '@isoloop/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import list from '../__fixtures__/contracts';
 import { DEFAULT_SUPERVISOR_CONFIG, type SupervisorConfig } from '../supervisor/machine';
-import {
-  createBusController,
-  type BusController,
-  type BusControllerEvents,
-  type BusControllerOptions,
-} from './controller';
+import { createBusController } from './controller';
+import type { BusController, BusControllerEvents, BusControllerOptions } from './controller-types';
 
 const TOPIC = 'count.v1';
 const GRANTS = { publish: ['*'], subscribe: ['*'] };

@@ -595,7 +595,7 @@ History:
 
 - **Change it:** `KernelConfig.supervisor`
 - **Errors and events:** `bus:failed`, `bus_unavailable`
-- **Code:** `packages/host/src/bus/controller.ts`, `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/bus/controller.ts`, `packages/host/src/bus/controller-types.ts`, `packages/host/src/kernel/kernel.ts`
 - **Related:** `sup.bus-supervised`, `sup.restart-window`, `sup.short-runs`
 - **Why:** Found while writing the supervision guide (#320): an app that sets `supervisor` sets it for the bus worker too.
 
@@ -704,7 +704,7 @@ History:
 
 ### `bus.host-subscriptions`
 
-- **Code:** `packages/host/src/bus/controller.ts`
+- **Code:** `packages/host/src/bus/host-subscriptions.ts`, `packages/host/src/bus/controller.ts`
 - **Related:** `bus.reserved-ids`, `bus.direct-ports`, `bus.respond-own-connection`
 - **Why:** The host reads records it asked for over its own port, without a bridge on the main thread for everyone else.
 
@@ -716,7 +716,7 @@ History:
 ### `bus.kernel-respond`
 
 - **Change it:** `kernel.respond`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`, `packages/host/src/bus/controller.ts`
+- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`, `packages/host/src/bus/responders.ts`
 - **Related:** `bus.respond-handler`, `bus.respond-crosses-main-thread`, `agent.kernel-request`, `tauri.expose-commands`
 - **Old ids:** `tauri.kernel-respond`
 - **Why:** M9 Large-file editor's main-thread engine has to answer `results.page` in `0.3.0`, ahead of M12 Tauri, and the API is generic.
@@ -777,7 +777,7 @@ History:
 
 ### `bus.respond-own-connection`
 
-- **Code:** `packages/host/src/bus/controller.ts`
+- **Code:** `packages/host/src/bus/responders.ts`
 - **Related:** `bus.host-subscriptions`, `bus.respond-crosses-main-thread`
 - **Why:** The broker already takes a reply from any connection it delivered the request to, so neither the protocol nor the broker changes.
 
@@ -788,7 +788,7 @@ History:
 
 ### `bus.respond-crosses-main-thread`
 
-- **Code:** `packages/host/src/bus/controller.ts`
+- **Code:** `packages/host/src/bus/responders.ts`
 - **Related:** `bus.no-main-thread-routing`, `bus.respond-own-connection`
 - **Old ids:** `tauri.respond-crosses-main-thread`
 - **Why:** It's a host consumer the app asked for, like `kernel.subscribe`, so ADR 0005 holds.
@@ -801,7 +801,7 @@ History:
 
 ### `bus.respond-host-request-through-bus`
 
-- **Code:** `packages/host/src/bus/controller.ts`
+- **Code:** `packages/host/src/bus/responders.ts`, `packages/host/src/bus/controller.ts`
 - **Related:** `agent.kernel-request`
 - **Why:** One path keeps the schema checks, the record in the log for inspection and taps, and timeouts and `via`; a shortcut in the kernel would skip them all.
 
@@ -812,7 +812,7 @@ History:
 
 ### `bus.respond-every-handler-runs`
 
-- **Code:** `packages/host/src/bus/controller.ts`
+- **Code:** `packages/host/src/bus/responders.ts`
 - **Related:** `bus.respond-one-per-topic`
 - **Why:** No special rule: the host's connection is one more recipient, so the broker doesn't change, and one responder per topic stays the usual case.
 
@@ -823,7 +823,7 @@ History:
 
 ### `bus.respond-handler-throws`
 
-- **Code:** `packages/host/src/bus/controller.ts`
+- **Code:** `packages/host/src/bus/responders.ts`
 - **Related:** `bus.respond-handler`, `bus.respond-signal`
 - **Why:** After the abort the reply is dropped whatever the handler does, so the log reported nothing the app can act on.
 
@@ -849,7 +849,7 @@ History:
 
 ### `bus.respond-concurrent`
 
-- **Code:** `packages/host/src/bus/controller.ts`
+- **Code:** `packages/host/src/bus/responders.ts`
 - **Related:** `bus.respond-commit-before-running`
 - **Why:** A slow request shouldn't hold up the ones behind it; unlike an isolate's subscription, which runs one record at a time.
 
@@ -860,7 +860,7 @@ History:
 
 ### `bus.respond-commit-before-running`
 
-- **Code:** `packages/host/src/bus/controller.ts`, `packages/host/src/bus/respond.ts`
+- **Code:** `packages/host/src/bus/responders.ts`, `packages/host/src/bus/respond.ts`
 - **Related:** `bus.respond-hung-handler`, `bus.combined-commits`
 - **Why:** A commit is a prefix and gives back credit, so committing past a running handler would remove the bound on how many run at once.
 
@@ -871,7 +871,7 @@ History:
 
 ### `bus.respond-hung-handler`
 
-- **Code:** `packages/host/src/bus/controller.ts`, `packages/host/src/bus/respond.ts`
+- **Code:** `packages/host/src/bus/responders.ts`, `packages/host/src/bus/respond.ts`
 - **Related:** `bus.respond-commit-before-running`, `bus.respond-off-no-timer`
 - **Why:** It's the cost of bounding the handlers that run at once; handlers must settle and watch `signal`.
 
@@ -882,7 +882,7 @@ History:
 
 ### `bus.respond-off`
 
-- **Code:** `packages/host/src/bus/controller.ts`
+- **Code:** `packages/host/src/bus/responders.ts`
 - **Related:** `bus.respond-off-frees-topic`, `bus.respond-off-drops-offsets`, `bus.respond-off-no-timer`
 - **Why:** Callers in flight get the answer they were already owed instead of waiting out their timeout.
 
@@ -904,7 +904,7 @@ History:
 
 ### `bus.respond-off-drops-offsets`
 
-- **Code:** `packages/host/src/bus/controller.ts`
+- **Code:** `packages/host/src/bus/responders.ts`, `packages/host/src/bus/controller.ts`
 - **Related:** `bus.host-subscriptions`
 - **Why:** The broker refuses a commit after the unsubscribe, and the offsets are dropped at detach as a `kernel.subscribe` connection's are.
 
@@ -915,7 +915,7 @@ History:
 
 ### `bus.respond-off-no-timer`
 
-- **Code:** `packages/host/src/bus/controller.ts`
+- **Code:** `packages/host/src/bus/responders.ts`
 - **Related:** `bus.respond-hung-handler`, `bus.respond-signal`
 - **Why:** A fixed drain time could drop a reply promised to a caller with a longer timeout, and the delivery doesn't carry each request's deadline.
 
@@ -926,7 +926,7 @@ History:
 
 ### `bus.respond-bound-first`
 
-- **Code:** `packages/host/src/bus/controller.ts`
+- **Code:** `packages/host/src/bus/responders.ts`, `packages/host/src/bus/controller.ts`
 - **Related:** `bus.respond-from-latest`, `bus.respond-old-replies-dropped`
 - **Why:** A request re-sent by the host or an isolate then reaches a responder that reads from `latest`.
 
@@ -938,7 +938,7 @@ History:
 
 ### `bus.respond-old-replies-dropped`
 
-- **Code:** `packages/host/src/bus/controller.ts`
+- **Code:** `packages/host/src/bus/responders.ts`, `packages/host/src/bus/controller.ts`
 - **Related:** `bus.respond-signal`, `bus.respond-idempotent`
 - **Why:** The broker matches a reply by topic, offset and recipient only, and a memory topic's offsets start again from 0 on a new bus.
 
@@ -949,7 +949,7 @@ History:
 
 ### `bus.respond-idempotent`
 
-- **Code:** `packages/host/src/bus/controller.ts`
+- **Code:** `packages/host/src/bus/responders.ts`
 - **Related:** `agent.idempotent-handlers`
 - **Why:** The old bus's delivery and the re-sent request both reach the handler; delivery is at least once.
 
@@ -960,7 +960,7 @@ History:
 
 ### `bus.respond-signal`
 
-- **Code:** `packages/host/src/bus/controller.ts`
+- **Code:** `packages/host/src/bus/responders.ts`, `packages/host/src/bus/controller.ts`
 - **Related:** `bus.respond-handler`, `bus.respond-off-no-timer`
 - **Why:** It aborts exactly when the reply can no longer be delivered; the broker doesn't tell recipients when a caller gives up.
 
@@ -971,7 +971,7 @@ History:
 
 ### `bus.respond-from-latest`
 
-- **Code:** `packages/host/src/bus/controller.ts`
+- **Code:** `packages/host/src/bus/responders.ts`
 - **Related:** `bus.respond-bound-first`, `bus.respond-first-commit-gap`, `con.seed`
 - **Why:** Reading from `earliest` would hand answered and expired requests to the handler again. On a seeding topic, `latest` starts where the copied records end, so the responder gets the requests that waited with it (#767).
 
@@ -983,7 +983,7 @@ History:
 
 ### `bus.respond-first-commit-gap`
 
-- **Code:** `packages/host/src/bus/controller.ts`
+- **Code:** `packages/host/src/bus/responders.ts`
 - **Related:** `bus.respond-from-latest`
 - **Why:** An accepted limit: a reattached subscription with no commit starts again at `latest`, and closing the window belongs in the broker.
 
@@ -994,7 +994,7 @@ History:
 
 ### `bus.respond-host-requests-wait`
 
-- **Code:** `packages/host/src/bus/controller.ts`
+- **Code:** `packages/host/src/bus/responders.ts`, `packages/host/src/bus/controller.ts`
 - **Related:** `bus.respond-from-latest`, `bus.host-responder-counts`, `bus.respond-host-request-through-bus`
 - **Why:** A queued or re-sent request sent as soon as the new worker exists can reach the new bus before the subscribe, and its caller can then time out (#770).
 
@@ -1042,7 +1042,7 @@ History:
 ### `bus.combined-commits`
 
 - **Change it:** `KernelConfig.bus.commitIntervalMs`
-- **Code:** `packages/protocol/src/topics/commits.ts`, `packages/runtime/src/bus/bus-client.ts`, `packages/host/src/bus/controller.ts`
+- **Code:** `packages/protocol/src/topics/commits.ts`, `packages/runtime/src/bus/bus-client.ts`, `packages/host/src/bus/host-subscriptions.ts`, `packages/host/src/bus/responders.ts`
 - **Related:** `bus.commit-interval`, `bus.commit-early`, `bus.redelivery-window`
 - **Why:** Most of the CPU Isoloop adds goes into moving messages between threads, at a fixed price per port message; combining commits cut port messages by 20% on the plant dashboard.
 
@@ -4425,7 +4425,7 @@ History:
 
 ### `watch.values-not-frozen`
 
-- **Code:** `packages/protocol/src/topics/freeze.ts`, `packages/runtime/src/bus/bus-client.ts`, `packages/host/src/bus/controller.ts`, `packages/runtime/src/bus/hub.ts`
+- **Code:** `packages/protocol/src/topics/freeze.ts`, `packages/runtime/src/bus/bus-client.ts`, `packages/host/src/bus/host-watch.ts`, `packages/runtime/src/bus/hub.ts`
 - **Related:** `watch.current-value`, `watch.pool-values-frozen`, `watch.dev-values-frozen`
 - **Why:** Freezing costs time on every value, so it's done only in a pool, where members share one realm, and in dev, where a mutation then shows before the isolate moves into a pool; the walk doesn't go into an `Error`, but what its `cause` holds is frozen when the value also reaches it through a plain object, an array, a `Map` or a `Set` (point 40).
 
@@ -4769,7 +4769,7 @@ History:
 
 ### `watch.kernel-watch`
 
-- **Code:** `packages/host/src/bus/controller.ts`
+- **Code:** `packages/host/src/bus/host-watch.ts`
 - **Related:** `watch.bus-watch`, `watch.host-shares`
 - **Why:** The M9 shop's header on the main thread shows the cart count, and `kernel.subscribe` would bring every cart record to the main thread for one number.
 
@@ -4781,7 +4781,7 @@ History:
 
 ### `watch.host-shares`
 
-- **Code:** `packages/protocol/src/watches.ts`, `packages/protocol/src/topics/watches.ts`, `packages/protocol/src/topics/watch-connection.ts`, `packages/host/src/bus/controller.ts`
+- **Code:** `packages/protocol/src/watches.ts`, `packages/protocol/src/topics/watches.ts`, `packages/protocol/src/topics/watch-connection.ts`, `packages/host/src/bus/host-watch.ts`
 - **Related:** `watch.kernel-watch`, `watch.many-watches`, `watch.metrics-rows`, `watch.host-lazy`
 - **Why:** The watch code moved to an entry of its own, so a bundle that never calls `kernel.watch` can leave it out (point 47).
 

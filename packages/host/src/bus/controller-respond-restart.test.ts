@@ -16,7 +16,7 @@ import {
   tick,
 } from '../../test/scripted-bus';
 import { BusError, createKernel } from '../index';
-import type { BusController } from './controller';
+import type { BusController } from './controller-types';
 
 afterEach(cleanUp);
 

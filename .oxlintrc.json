@@ -490,11 +490,7 @@
       }
     },
     {
-      "files": [
-        "packages/cli/src/migrate/0.2/publish.ts",
-        "packages/host/src/bus/controller.ts",
-        "packages/host/src/kernel/kernel.ts"
-      ],
+      "files": ["packages/cli/src/migrate/0.2/publish.ts", "packages/host/src/kernel/kernel.ts"],
       "rules": { "max-lines": "off" }
     },
     {
@@ -530,6 +526,7 @@
         "packages/dom/src/shared/records.ts",
         "packages/dom/src/worker/dom.ts",
         "packages/host/src/bus/controller.ts",
+        "packages/host/src/bus/responders.ts",
         "packages/host/src/inspect/inspect.ts",
         "packages/host/src/kernel/kernel.ts",
         "packages/host/src/supervisor/host-lag.test.ts",

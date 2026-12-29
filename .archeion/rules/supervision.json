@@ -679,7 +679,11 @@
     "values": ["3 restarts", "60 000 ms"],
     "knob": "`KernelConfig.supervisor`",
     "errors": ["bus:failed", "bus_unavailable"],
-    "code": ["packages/host/src/bus/controller.ts", "packages/host/src/kernel/kernel.ts"],
+    "code": [
+      "packages/host/src/bus/controller.ts",
+      "packages/host/src/bus/controller-types.ts",
+      "packages/host/src/kernel/kernel.ts"
+    ],
     "since": "0.1.0",
     "related": ["sup.bus-supervised", "sup.restart-window", "sup.short-runs"],
     "keywords": ["crash-loop", "bus-restart", "observability", "errors"],
