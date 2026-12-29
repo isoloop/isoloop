@@ -203,7 +203,10 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           prompt: ${{ steps.prompt.outputs.text }}
+          # `default` denies a call outside --allowedTools, except some built-in
+          # read-only commands such as `ls`. The action's own default can run others.
           claude_args: >-
+            --permission-mode default
             --max-turns 60
             --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*)"
             --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["pass","must-fix"]},"must_fix":{"type":"integer","minimum":0},"review":{"type":"string"}},"required":["verdict","must_fix","review"]}'
