@@ -304,7 +304,7 @@
     "related": ["agent.kernel-request"],
     "target": "0.3.0",
     "keywords": ["requests", "host-api"],
-    "code": ["packages/host/src/bus/responders.ts", "packages/host/src/bus/controller.ts"],
+    "code": ["packages/host/src/bus/responders.ts", "packages/host/src/bus/calls.ts"],
     "events": [
       {
         "type": "decided",
@@ -755,7 +755,11 @@
     ],
     "target": "0.3.0",
     "keywords": ["requests", "timeouts"],
-    "code": ["packages/host/src/bus/responders.ts", "packages/host/src/bus/controller.ts"],
+    "code": [
+      "packages/host/src/bus/responders.ts",
+      "packages/host/src/bus/calls.ts",
+      "packages/host/src/bus/controller.ts"
+    ],
     "events": [
       {
         "type": "built",

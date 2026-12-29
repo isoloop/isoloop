@@ -595,7 +595,7 @@ History:
 
 - **Change it:** `KernelConfig.supervisor`
 - **Errors and events:** `bus:failed`, `bus_unavailable`
-- **Code:** `packages/host/src/bus/controller.ts`, `packages/host/src/bus/controller-types.ts`, `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/bus/controller.ts`, `packages/host/src/bus/controller-types.ts`, `packages/host/src/bus/calls.ts`, `packages/host/src/kernel/kernel.ts`
 - **Related:** `sup.bus-supervised`, `sup.restart-window`, `sup.short-runs`
 - **Why:** Found while writing the supervision guide (#320): an app that sets `supervisor` sets it for the bus worker too.
 
@@ -801,7 +801,7 @@ History:
 
 ### `bus.respond-host-request-through-bus`
 
-- **Code:** `packages/host/src/bus/responders.ts`, `packages/host/src/bus/controller.ts`
+- **Code:** `packages/host/src/bus/responders.ts`, `packages/host/src/bus/calls.ts`
 - **Related:** `agent.kernel-request`
 - **Why:** One path keeps the schema checks, the record in the log for inspection and taps, and timeouts and `via`; a shortcut in the kernel would skip them all.
 
@@ -994,7 +994,7 @@ History:
 
 ### `bus.respond-host-requests-wait`
 
-- **Code:** `packages/host/src/bus/responders.ts`, `packages/host/src/bus/controller.ts`
+- **Code:** `packages/host/src/bus/responders.ts`, `packages/host/src/bus/calls.ts`, `packages/host/src/bus/controller.ts`
 - **Related:** `bus.respond-from-latest`, `bus.host-responder-counts`, `bus.respond-host-request-through-bus`
 - **Why:** A queued or re-sent request sent as soon as the new worker exists can reach the new bus before the subscribe, and its caller can then time out (#770).
 
@@ -1516,7 +1516,7 @@ History:
 
 ### `dur.host-resend`
 
-- **Code:** `packages/host/src/bus/controller.ts`
+- **Code:** `packages/host/src/bus/calls.ts`, `packages/host/src/bus/controller.ts`
 - **Related:** `dur.dedupe`
 - **Why:** Deduplication makes the re-send safe for both calls. The rule named only `kernel.publish`, but `kernel.request` calls have been re-sent the same way since it was built (#242).
 
@@ -1991,7 +1991,7 @@ History:
 ### `con.drop-topic`
 
 - **Errors and events:** `seed_pending`
-- **Code:** `packages/bus/src/broker/seeding.ts`, `packages/host/src/bus/controller.ts`
+- **Code:** `packages/bus/src/broker/seeding.ts`, `packages/host/src/bus/calls.ts`
 - **Related:** `con.orphaned-topics`, `con.seed-rejects`
 - **Why:** Losing data a pending seed still needs is always deliberate.
 
@@ -4807,7 +4807,7 @@ History:
 
 ### `watch.pool-hub`
 
-- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`, `packages/host/src/kernel/loader.ts`, `packages/host/src/bus/controller.ts`, `packages/runtime/src/bus/hub.ts`, `packages/runtime/src/bootstrap.ts`
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`, `packages/host/src/kernel/loader.ts`, `packages/host/src/bus/hubs.ts`, `packages/runtime/src/bus/hub.ts`, `packages/runtime/src/bootstrap.ts`
 - **Related:** `watch.many-watches`, `watch.pool-join-token`, `watch.no-carrier-port`
 - **Why:** N members watching one topic cost N bus watches, N views and N decodes, and views on one member's port would break the ordering the client relies on.
 
@@ -4820,7 +4820,7 @@ History:
 
 ### `watch.pool-join-token`
 
-- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/hub-joins.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/bus/controller.ts`, `packages/runtime/src/bus/hub.ts`
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/hub-joins.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/bus/hubs.ts`, `packages/host/src/bus/controller.ts`, `packages/runtime/src/bus/hub.ts`
 - **Related:** `watch.pool-hub`, `watch.pool-member-grant`
 - **Why:** A pool hub adds `join` and `leave` to the bus port, and a member's `attach` gains its pool and a token.
 
@@ -4929,7 +4929,7 @@ History:
 
 ### `watch.pool-reattach`
 
-- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`, `packages/host/src/bus/controller.ts`, `packages/runtime/src/bus/hub.ts`, `packages/runtime/src/bootstrap.ts`
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/broker.ts`, `packages/host/src/bus/hubs.ts`, `packages/host/src/bus/controller.ts`, `packages/runtime/src/bus/hub.ts`, `packages/runtime/src/bootstrap.ts`
 - **Related:** `watch.reattach-have`, `watch.pool-join-token`
 - **Why:** The new bus has lost the hub's members.
 

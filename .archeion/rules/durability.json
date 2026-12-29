@@ -479,7 +479,7 @@
     "statement": "`kernel.publish` and `kernel.request` calls the old bus never answered are sent again on the new bus, with the host as the producer. Calls made while no bus is running wait for the new one, up to 1,000.",
     "status": "active",
     "values": ["1 000 calls"],
-    "code": ["packages/host/src/bus/controller.ts"],
+    "code": ["packages/host/src/bus/calls.ts", "packages/host/src/bus/controller.ts"],
     "since": "0.1.0",
     "related": ["dur.dedupe"],
     "keywords": ["host-api"],

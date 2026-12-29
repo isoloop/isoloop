@@ -106,4 +106,16 @@ describe('the limit on calls waiting for a bus', () => {
     expect(await now(publish(c))).toBe('waiting');
     expect(await Promise.all(waiting.map(now))).toEqual(['waiting', 'waiting']);
   });
+
+  it("a call whose value couldn't be copied takes none, once the bus it was made on is gone", async () => {
+    const c = await setup();
+    const bad = [
+      c.publish('count.v1', undefined, noop),
+      c.request('count.v1', undefined, noop, { timeoutMs: 1000 }).result,
+    ];
+    expect(await Promise.all(bad.map(now))).toEqual(['not_encodable', 'not_encodable']);
+    c.crash();
+    const waiting = [publish(c), request(c), publish(c)];
+    expect(await Promise.all(waiting.map(now))).toEqual(['waiting', 'waiting', 'waiting']);
+  });
 });
