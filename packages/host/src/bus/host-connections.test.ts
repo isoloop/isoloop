@@ -734,6 +734,30 @@ describe('the calls of the host itself', () => {
     }
   });
 
+  it('a `drop` and a `read` made in an `abort` listener as the bus dies go to the next bus, once', async () => {
+    const c = setup();
+    let running = false;
+    let made: CallResult[] | undefined;
+    c.respond(TOPIC, (_r, signal) => {
+      running = true;
+      signal.addEventListener('abort', () => {
+        made = collect([c.drop('a', false), c.read('b', 1)]);
+      });
+      return new Promise(noop);
+    });
+    deliver(await portOf(FIRST), 1, 0);
+    await until(() => running);
+    c.crash();
+    await sleep(20);
+    expect(made).toEqual([]);
+    sent.length = 0;
+    startNext();
+    expect(asked()).toEqual([
+      { topic: 'a', force: false },
+      { topic: 'b', last: 1 },
+    ]);
+  });
+
   it('a publish and a request carry what they were called with', () => {
     const c = setup();
     void c.publish('t', undefined, 'a');
