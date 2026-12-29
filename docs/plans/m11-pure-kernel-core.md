@@ -10,7 +10,7 @@ Later milestones build on the result. [M17 Sandboxed isolates](m17-sandboxed-iso
 
 It comes after M14 Big-file split and before M17 Sandboxed isolates and M12 Tauri. App developers get no new feature from it, and each host page grows by a few KB ([The size ceiling](#the-size-ceiling)).
 
-**Status:** Planned. No task on the milestone branch has started.
+**Status:** In progress. Tasks 0a to 0e are merged, and the milestone branch was cut on 2026-12-28. The tests before the split, 1a to 1c, have started. No code has moved.
 
 ## Goal
 
@@ -31,19 +31,19 @@ Nothing a page or an isolate can observe changes, odd cases included: the order 
 - The design document, the diagrams, `docs/guide/map.json` and the rules' code paths match the new files, and so do the guides, READMEs, `CONTRIBUTING.md` and the skills where they name the two files. ADRs, plans, posts and investigations keep the paths of their day (ADR 0021, decision 5).
 - It ships as a refactor with no changeset.
 
-**Depends on:** M14 Big-file split (done) and the tasks on `main` below (0a to 0e). The branch, `milestone/m11-pure-kernel-core`, is cut once 0a to 0e are merged.
+**Depends on:** M14 Big-file split (done) and the tasks on `main` below (0a to 0e). Those are merged, and the branch, `milestone/m11-pure-kernel-core`, was cut from 6e880c4f on 2026-12-28.
 
 **Touches:** `packages/host` (restructuring); repo tooling (additive: a test config switch for the engine and longer waits, a Node test project and a type check for the pure modules; figures in `bench/bundle-size/budgets.json` and `scripts/limits/baseline.json`); `docs/diagrams/` (additive: citations, and one test's type import).
 
 This is also the milestone's first call on additive or restructuring, since it was placed in the roadmap before [ADR 0029](../adr/0029-delivery-workflow.md) asked for one.
 
 - **No exports move,** so the packages that import the host aren't listed.
-- **The repo tooling entry covers 0c and 0e.** They land on `main`, and are listed because the milestone's tasks rely on them and add to them.
-- **The API check and the host bench** (0b, 0d) also change repo tooling, on `main` and before the branch is cut. The branch doesn't change them, so they aren't part of this line. Each is checked against the open Touches lines as a chore on `main`.
+- **The repo tooling entry covers 0c and 0e.** They landed on `main`, and are listed because the milestone's tasks rely on them and add to them.
+- **The API check and the host bench** (0b, 0d) also changed repo tooling, on `main` and before the branch was cut. The branch doesn't change them, so they aren't part of this line.
 - **The fixes** (0a) are exempt from the parallel-work rule.
-- **Overlaps:** M17 Sandboxed isolates changes the same package and waits until this milestone has landed. So does any other milestone whose Touches line names `packages/host`. The library tasks of [M9 Large-file editor](m9-large-file-editor.md), which touched it, are merged; the rest of that milestone is in `isoloop/web`. No `milestone/*` branch exists.
+- **Overlaps:** M17 Sandboxed isolates changes the same package and waits until this milestone has landed. So does any other milestone whose Touches line names `packages/host`. The library tasks of [M9 Large-file editor](m9-large-file-editor.md), which touched it, are merged; the rest of that milestone is in `isoloop/web`. No other `milestone/*` branch exists.
 
-**No decision record.** Public API, packages and behaviour stay as they are, and the step functions follow a pattern the supervisor already uses. So no ADR number is reserved, and gate 2 is about this plan alone. On the branch, the milestone changes the rules' code paths and nothing else in them. Three PRs on `main` change decision text, and each is reviewed there: 0b amends ADR 0021 (decision 5, and the public API row of decision 8's table) with rule `tool.moves-keep-names`, adds rule `tool.api-check` and amends `ver.codemod-rule`, with a dated note in ADR 0019 (decision 10). The fix for #814 adds dated notes to ADR 0007 (decision 4) and changes rules `dur.memory-reset` and `dur.resume-committed`. The fix for #812 adds a dated line to ADR 0001 and to rule `iso.wake`.
+**No decision record.** Public API, packages and behaviour stay as they are, and the step functions follow a pattern the supervisor already uses. So no ADR number is reserved, and gate 2 is about this plan alone. On the branch, the milestone changes the rules' code paths and nothing else in them. Three PRs on `main` changed decision text, and each was reviewed there: 0b (#817) amended ADR 0021 (decision 5, and the public API row of decision 8's table) with rule `tool.moves-keep-names`, added rule `tool.api-check` and amended `ver.codemod-rule`, with a dated note in ADR 0019 (decision 10). The fix for #814 (#820) added dated notes to ADR 0007 (decision 4) and changed rules `dur.memory-reset` and `dur.resume-committed`. The fix for #812 (#828) added a dated line to ADR 0001 and to rule `iso.wake`.
 
 ## Design
 
@@ -67,7 +67,7 @@ Paths are under `packages/host/src/`. File names may still change in review.
 - **Each variable has one owner,** and other parts read it through a function. No context object is shared between modules.
 - **Records don't go through a step.** `kernel.subscribe` deliveries and isolates' DOM patches are the busiest paths, and they stay direct calls.
 - **A pure module takes values only from modules that pass the same type check.** From anywhere else it imports types. Setup that needs the browser, if a config check turns out to include any, stays in the shell.
-- **A split isn't a move.** `kernel.ts` and `controller.ts` keep their names, and the code taken out of them goes to new files. So the proof ADR 0021, decision 5 asks of a move, identical `.d.ts` files and JS, isn't asked here: each task shows that the API check reports no change and that every test that ran before still runs. Task 0b's PR amends the decision to say so.
+- **A split isn't a move.** `kernel.ts` and `controller.ts` keep their names, and the code taken out of them goes to new files. So the proof ADR 0021, decision 5 asks of a move, identical `.d.ts` files and JS, isn't asked here: each task shows that the API check reports no change and that every test that ran before still runs. Task 0b's PR amended the decision to say so.
 - **A bug found on the way** isn't fixed on the branch. It goes to the maintainer, and a fix goes to `main` first and arrives with a sync (ADR 0029, decision 8).
 
 ### The size ceiling
@@ -118,11 +118,11 @@ One PR per row, except 0a, where each bug has a PR of its own.
 
 | # | Task | Where | Site impact |
 | --- | --- | --- | --- |
-| 0a | **Fixes in the code to be split.** An isolate started again while it shut down to sleep lost its new worker (#813, fixed by #819). A record that arrives as an isolate falls asleep doesn't wake it (#812). A `latest` subscriber on a memory topic misses records published while the bus restarts, and so can a consumer group there (#814), in one PR with a new subscription that starts at the wrong record after a restart (#829). | `main` | decided in each PR |
-| 0b | **The API check** follows each exported name to its declaration, through TypeScript's own API, and compares that declaration and the package's own ones it uses. It also runs when only a `package.json` changes. Rule `tool.api-check` says what it compares. It builds on the dependency updates in #815, which are merged | `main` | none |
-| 0c | **A switch in the test config** for the browser engine and for longer waits, off by default | `main` | none |
-| 0d | **The host bench,** with its own command, in the gate's image | `main` | none |
-| 0e | **A Node test project** for the pure modules, and a type check without browser types | `main` | none |
+| 0a | **Fixes in the code to be split.** An isolate started again while it shut down to sleep lost its new worker (#813, fixed by #819). A record that arrived as an isolate fell asleep didn't wake it (#812, fixed by #828; the issue stays open for watches of pool members). A `latest` subscriber on a memory topic missed records published while the bus restarted, and so could a consumer group there (#814), and a new subscription started at the wrong record after a restart (#829): both fixed by #820. **Done** | `main` | decided in each PR |
+| 0b | **The API check** follows each exported name to its declaration, through TypeScript's own API, and compares that declaration and the package's own ones it uses. It also runs when only a `package.json` changes. Rule `tool.api-check` says what it compares. It builds on the dependency updates in #815. **Done** (#817, #836) | `main` | none |
+| 0c | **A switch in the test config** for the browser engine and for longer waits, off by default. **Done** (#825) | `main` | none |
+| 0d | **The host bench,** with its own command, in the gate's image. **Done** (#818, #833) | `main` | none |
+| 0e | **A Node test project** for the pure modules, and a type check without browser types. **Done** (#826) | `main` | none |
 | 1a | **Tests of today's behaviour:** the order of events, and calls from inside a listener | branch | none |
 | 1b | **The same for bus recovery,** start-up and `destroy()` | branch | none |
 | 1c | **The same for sleep,** wake, pools and routing | branch | none |
@@ -162,13 +162,13 @@ One PR per row, except 0a, where each bug has a PR of its own.
 | # | Files | Tests |
 | --- | --- | --- |
 | 0a | `packages/host`, `packages/runtime`, `packages/bus`, `packages/protocol`, `docs/adr/`, `.archeion/rules/` | Each fix has a test that fails without it. For #813: restart, resume and a bus restart while the old worker shuts down. For #812: a record published from the `suspended` event. For #814 and the wrong starting record: `earliest`, `latest`, consumer groups and compacted topics, and the first start after a page reload |
-| 0b | `scripts/ci/api-check.ts`, `scripts/ci/api-surface.ts`, `scripts/docs/read-api.ts`, `CONTRIBUTING.md`, `docs/adr/`, `.archeion/rules/` | Nothing reported when nothing changed, when types move out of `kernel.ts`, when a re-export moves, when a private type is renamed, or when an `@internal` member changes. Reported: a parameter of `createKernel` added, retyped or removed; `createKernel` renamed or removed; a type switched to another of the same name, in one file and across files; one real change made together with a move; a field removed from `client.d.ts` in `packages/vite`; a type marked `@internal` that a public export leads to; an entry point or a package that is gone |
-| 0c | `vitest.config.ts` | With the switch off, the same projects, engines and tests run as before |
+| 0b | `scripts/ci/api-check.ts`, `scripts/ci/api-surface.ts`, `scripts/docs/read-api.ts`, `scripts/docs/read-surface.ts`, `CONTRIBUTING.md`, `docs/adr/`, `.archeion/rules/` | Nothing reported when nothing changed, when types move out of `kernel.ts`, when a re-export moves, when a private type is renamed, or when an `@internal` member changes. Reported: a parameter of `createKernel` added, retyped or removed; `createKernel` renamed or removed; a type switched to another of the same name, in one file and across files; one real change made together with a move; a field removed from `client.d.ts` in `packages/vite`; a type marked `@internal` that a public export leads to; an entry point or a package that is gone |
+| 0c | `vitest.config.ts`, `scripts/test/long-waits.ts` | With the switch off, the same projects, engines and tests run as before |
 | 0d | `bench/` | A short run gives every figure. It reports only, and nothing fails on it. It measures `kernel.request`, `kernel.respond` and `kernel.subscribe` under load; spawning, restarting and waking an isolate; the 50 ms check with many isolates; many publishes while no bus runs; and many wakes when no start is free |
-| 0e | `vitest.config.ts`, a `tsconfig` for the pure modules, `package.json` (`test:node`, `typecheck`), `CONTRIBUTING.md` | A planted `setTimeout`, `performance`, `MessageChannel`, `Worker` or `document` fails the type check, and `supervisor/machine.ts` passes it. The Node project takes `*.node.test.ts` and the browser project leaves them out, so no test runs twice. `pnpm typecheck` and `pnpm test:node` run them, so CI does, and the Node project has a test from the start. A value imported from a module outside the checked list fails the check; only type imports may come from elsewhere. Before the branch is cut, the check is also tried on sketches of the rules the trial didn't check: config, "may it start", and "is this message accepted". If one can't pass, the maintainer sees the change to the module table first |
+| 0e | `vitest.config.ts`, `packages/host/tsconfig.pure.json`, `scripts/pure/`, `package.json` (`test:node`, `typecheck`), `CONTRIBUTING.md` | A planted `setTimeout`, `performance`, `MessageChannel`, `Worker` or `document` fails the type check, and `supervisor/machine.ts` passes it. The Node project takes `*.node.test.ts` and the browser project leaves them out, so no test runs twice. `pnpm typecheck` and `pnpm test:node` run them, so CI does, and the Node project has a test from the start. A value imported from a module outside the checked list fails the check; only type imports may come from elsewhere. Before the branch was cut, the check was also tried on sketches of the rules the trial didn't check: config, "may it start", and "is this message accepted". All three passed, so the module table stands. The config rules need one more file on the list of pure modules (2b) |
 | 1a to 1c | test files in `src/kernel/` and `src/bus/` | [Tests before the split](#tests-before-the-split) |
 | 2a | `kernel/kernel-types.ts` | Existing tests |
-| 2b | `kernel/config-rules.ts` | Every config error code, and which one wins when a config has two faults |
+| 2b | `kernel/config-rules.ts`; `packages/host/tsconfig.pure.json` lists it, and also `packages/protocol/src/topics/delivery.ts`, whose check of the delivery settings it uses | Every config error code, and which one wins when a config has two faults |
 | 3 | `bus/controller-respond.test.ts` and the files split from it | The same test names and the same count, all passing, before and after |
 | 4a | `bus/controller-types.ts`, `bus/responders.ts`, `bus/host-subscriptions.ts`, `bus/host-watch.ts` | Existing tests. The tests that call `createBusController` directly keep doing so, with the same options |
 | 4b | `bus/taps.ts`, `bus/hubs.ts`, `bus/calls.ts` | As 4a |
@@ -182,13 +182,18 @@ One PR per row, except 0a, where each bug has a PR of its own.
 
 ### Tests before the split
 
-**The proof for each test is that it fails on its faulty edit.** The 22 edits below passed every test when they were tried at 4f4a9f01. Fixes merged since then brought tests of their own, so each edit is tried again on the branch first. One that already fails a host test needs no new one. If an edit can't be tested sensibly, the PR says why.
+**The proof for each test is that it fails on its faulty edit.** The 22 edits below passed every test when they were tried at 4f4a9f01. Fixes merged since then brought tests of their own, so each edit was tried again at 6e880c4f, where the branch starts: five now fail a host test and need no new one, and 17 still pass everything. If an edit can't be tested sensibly, the PR says why.
 
 | Task | Faulty edits, in words |
 | --- | --- |
 | 1a | Event listeners run before the inspection feed. Isolates are judged before the bus in one tick. An isolate's `spawned` input is handled before its worker is stored. `bus:ready` comes after `bus:recovered` and the other start-up events. `bus:restart` comes after the isolates are connected again. `bus:failed` comes after the isolates are told that the bus is gone. An error in a `kernel.subscribe` callback isn't caught (7) |
 | 1b | `destroy()` ends the bus before the isolates have stopped. A pending bus restart survives `destroy()`. An isolate that is gone keeps its queued connection. A cancelled request stays queued. Requests queued while no bus runs have no limit. Isolates aren't told when the bus fails for good (6) |
 | 1c | Host lag is counted after the isolates are judged. Sleeping headless isolates aren't woken by a new bus. A failed spawn doesn't put idle isolates to sleep. The bus isn't told that a sleeping isolate was stopped. Clocks don't restart on the page's `resume` event. The fallback of a removed isolate can still respawn it. Canvas resize observers, the page's listeners or the 50 ms check stay after they should end (9) |
+
+**The five that now fail a host test:**
+
+- **1b:** `destroy()` ends the bus before the isolates have stopped (`kernel/destroy.test.ts`); a cancelled request stays queued, and queued requests have no limit (`bus/controller-limit.test.ts`); isolates aren't told when the bus fails for good (`bus/reattach-while-loading.test.ts`).
+- **1c:** sleeping headless isolates aren't woken by a new bus (`kernel/start-during-suspend.test.ts`).
 
 Two more edits were caught, but not by a host test about them: events delivered in a microtask instead of at once (1a), and the current route not published again after a bus restart (1c). They get a host test too.
 
