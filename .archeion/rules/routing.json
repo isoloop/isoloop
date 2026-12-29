@@ -34,7 +34,11 @@
     "values": ["default: true"],
     "knob": "`KernelConfig.routing`",
     "errors": ["routing_disabled"],
-    "code": ["packages/host/src/router/router.ts", "packages/host/src/kernel/kernel.ts"],
+    "code": [
+      "packages/host/src/router/router.ts",
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/kernel-types.ts"
+    ],
     "since": "0.1.0",
     "keywords": ["errors", "host-api"],
     "events": [
@@ -359,7 +363,11 @@
     "statement": "The kernel calls the host's `onNavigate(req)` with `{ href, replace, state?, from }`, where `href` is absolute and `from` is the calling isolate. The default calls `history.pushState` or `replaceState`.",
     "status": "active",
     "knob": "`KernelConfig.onNavigate`",
-    "code": ["packages/host/src/router/router.ts", "packages/host/src/kernel/kernel.ts"],
+    "code": [
+      "packages/host/src/router/router.ts",
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/kernel-types.ts"
+    ],
     "since": "0.1.0",
     "related": ["route.navigate-result"],
     "keywords": ["host-api"],
