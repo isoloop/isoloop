@@ -4,7 +4,8 @@ import type { HostToBus } from '@isoloop/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import list from '../__fixtures__/contracts';
 import { DEFAULT_SUPERVISOR_CONFIG } from '../supervisor/machine';
-import { createBusController, type BusController } from './controller';
+import { createBusController } from './controller';
+import type { BusController } from './controller-types';
 
 /** Boots, answers a call whose value is `answered`, and leaves every other call open. */
 const standIn = URL.createObjectURL(

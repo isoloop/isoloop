@@ -5,7 +5,8 @@ import type { CallResult } from '@isoloop/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import list from '../__fixtures__/contracts';
 import { DEFAULT_SUPERVISOR_CONFIG } from '../supervisor/machine';
-import { createBusController, type BusController } from './controller';
+import { createBusController } from './controller';
+import type { BusController } from './controller-types';
 
 const silentBus = URL.createObjectURL(
   new Blob(

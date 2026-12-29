@@ -4,7 +4,8 @@
 import type { BusRecord } from '@isoloop/protocol';
 import { vi } from 'vitest';
 import list from '../src/__fixtures__/respond-contracts';
-import { createBusController, type BusController } from '../src/bus/controller';
+import { createBusController } from '../src/bus/controller';
+import type { BusController } from '../src/bus/controller-types';
 import { DEFAULT_SUPERVISOR_CONFIG } from '../src/supervisor/machine';
 
 export const LOG = 'isoloop-test-respond';

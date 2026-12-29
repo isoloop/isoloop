@@ -35,7 +35,8 @@ import {
   requestOptionsProblem,
   type AgentTool,
 } from '../agents/agents';
-import { createBusController, HOST_CONNECTION_PREFIX, type BusController } from '../bus/controller';
+import { createBusController } from '../bus/controller';
+import { HOST_CONNECTION_PREFIX, type BusController } from '../bus/controller-types';
 import { createCompositor } from '../render/compositor';
 import {
   configProblem,
