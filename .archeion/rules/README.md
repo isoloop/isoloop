@@ -581,7 +581,7 @@ History:
 ### `sup.bus-supervised`
 
 - **Errors and events:** `bus:crash`, `bus:restart`
-- **Code:** `packages/host/src/bus/controller.ts`
+- **Code:** `packages/host/src/bus/controller.ts`, `packages/host/src/bus/recovery.ts`
 - **Related:** `sup.bus-restart-limit`
 - **Why:** The bus worker holds every topic log and offset, so it gets the same supervision as an isolate.
 
@@ -595,7 +595,7 @@ History:
 
 - **Change it:** `KernelConfig.supervisor`
 - **Errors and events:** `bus:failed`, `bus_unavailable`
-- **Code:** `packages/host/src/bus/controller.ts`, `packages/host/src/bus/controller-types.ts`, `packages/host/src/bus/calls.ts`, `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/bus/controller.ts`, `packages/host/src/bus/recovery.ts`, `packages/host/src/bus/controller-types.ts`, `packages/host/src/bus/calls.ts`, `packages/host/src/kernel/kernel.ts`
 - **Related:** `sup.bus-supervised`, `sup.restart-window`, `sup.short-runs`
 - **Why:** Found while writing the supervision guide (#320): an app that sets `supervisor` sets it for the bus worker too.
 
@@ -926,7 +926,7 @@ History:
 
 ### `bus.respond-bound-first`
 
-- **Code:** `packages/host/src/bus/responders.ts`, `packages/host/src/bus/controller.ts`
+- **Code:** `packages/host/src/bus/responders.ts`, `packages/host/src/bus/controller.ts`, `packages/host/src/bus/recovery.ts`
 - **Related:** `bus.respond-from-latest`, `bus.respond-old-replies-dropped`
 - **Why:** A request re-sent by the host or an isolate then reaches a responder that reads from `latest`.
 
@@ -938,7 +938,7 @@ History:
 
 ### `bus.respond-old-replies-dropped`
 
-- **Code:** `packages/host/src/bus/responders.ts`, `packages/host/src/bus/controller.ts`
+- **Code:** `packages/host/src/bus/responders.ts`, `packages/host/src/bus/controller.ts`, `packages/host/src/bus/recovery.ts`
 - **Related:** `bus.respond-signal`, `bus.respond-idempotent`
 - **Why:** The broker matches a reply by topic, offset and recipient only, and a memory topic's offsets start again from 0 on a new bus.
 
@@ -1424,7 +1424,7 @@ History:
 
 ### `dur.reattach`
 
-- **Code:** `packages/host/src/bus/controller.ts`
+- **Code:** `packages/host/src/bus/controller.ts`, `packages/host/src/bus/recovery.ts`
 - **Related:** `dur.resume-committed`, `dur.memory-reset`, `dur.publish-buffer`
 - **Why:** Written down as built in `controller.ts`, so isolates don't wait on the restore.
 
@@ -1516,7 +1516,7 @@ History:
 
 ### `dur.host-resend`
 
-- **Code:** `packages/host/src/bus/calls.ts`, `packages/host/src/bus/controller.ts`
+- **Code:** `packages/host/src/bus/calls.ts`, `packages/host/src/bus/controller.ts`, `packages/host/src/bus/recovery.ts`
 - **Related:** `dur.dedupe`
 - **Why:** Deduplication makes the re-send safe for both calls. The rule named only `kernel.publish`, but `kernel.request` calls have been re-sent the same way since it was built (#242).
 
@@ -1531,7 +1531,7 @@ History:
 ### `dur.safe-mode`
 
 - **Errors and events:** `bus:recovered`
-- **Code:** `packages/bus/src/server/server.ts`, `packages/bus/src/storage/safe-mode.ts`
+- **Code:** `packages/bus/src/server/server.ts`, `packages/bus/src/storage/safe-mode.ts`, `packages/host/src/bus/recovery.ts`
 - **Why:** A crash right after loading most likely comes from a persisted record.
 
 History:
@@ -4113,7 +4113,7 @@ History:
 
 ### `insp.tap`
 
-- **Code:** `packages/bus/src/server/tap.ts`, `packages/host/src/inspect/inspect.ts`, `packages/protocol/src/messages/control.ts`
+- **Code:** `packages/bus/src/server/tap.ts`, `packages/host/src/inspect/inspect.ts`, `packages/host/src/bus/taps.ts`, `packages/protocol/src/messages/control.ts`
 - **Related:** `insp.tap-skipped`
 - **Why:** A host subscription counts as a consumer and takes part in credit, so the devtools would change what they measure.
 

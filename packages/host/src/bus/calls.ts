@@ -1,12 +1,13 @@
 /* The host's own calls on the bus (publishes, requests, drops and reads), until each is answered. */
 import { notEncodable, type CallResult, type HostToBus } from '@isoloop/protocol';
 import { unavailable, type BusController, type BusLink } from './controller-types';
+import type { OpenCall } from './recovery';
 
 type PendingPublish = {
   resolve: (r: CallResult) => void;
-  sentTo: number | undefined;
-  /** A `kernel.publish`, sent again if the bus dies before answering it (ADR 0007, step 6). */
-  resend?: HostToBus;
+  msg: HostToBus;
+  /** A publish or a request, sent again if the bus dies before answering it (ADR 0007, step 6). */
+  resend: boolean;
 };
 
 /** A random epoch for the host's publish ids: one per page load (controller). */
@@ -32,12 +33,10 @@ export type Calls = Pick<BusController, 'publish' | 'request' | 'drop' | 'read'>
   settle(re: string | undefined, r: CallResult): void;
   /** The value of the call with this id can't be copied: it rejects, and is forgotten. */
   refuse(id: string, err: unknown): void;
-  /** The bus died, and none runs: what `send` gets now waits for the next one. */
-  lost(): void;
-  /** Every call that waited has gone to bus `gen`. */
-  sent(gen: number): void;
-  /** The bus is down for good: every call fails with `message`. */
-  fail(message: string): void;
+  /** Every call without an answer, in the order they were made. */
+  open(): OpenCall<{ msg: HostToBus; transfer: Transferable[] }>[];
+  /** Fails the calls with `ids`, or every call. */
+  fail(message: string, ids?: Iterable<string>): void;
 };
 
 export function createCalls(
@@ -62,7 +61,7 @@ export function createCalls(
       return new Promise((resolve) => {
         const p = key === undefined ? { topic, value } : { topic, key, value };
         const msg: HostToBus = { v: 1, t: 'publish', id, p: { ...p, epoch, seq: ++seq } };
-        results.set(id, { resolve, sentTo: link.up() ? link.gen() : undefined, resend: msg });
+        results.set(id, { resolve, msg, resend: true });
         link.send(msg);
       });
     },
@@ -85,7 +84,7 @@ export function createCalls(
       };
       const msg: HostToBus = { v: 1, t: 'request', id, p: { ...p, epoch, seq: ++seq } };
       const result = new Promise<CallResult>((resolve) => {
-        results.set(id, { resolve, sentTo: link.up() ? link.gen() : undefined, resend: msg });
+        results.set(id, { resolve, msg, resend: true });
         if (!waiting.hold(msg)) link.send(msg);
       });
       return {
@@ -103,8 +102,9 @@ export function createCalls(
       if (link.down()) return Promise.resolve(unavailable('The bus is down'));
       const id = `h${nextId()}`;
       return new Promise((resolve) => {
-        results.set(id, { resolve, sentTo: link.up() ? link.gen() : undefined });
-        link.send({ v: 1, t: 'drop', id, p: { topic, force } });
+        const msg: HostToBus = { v: 1, t: 'drop', id, p: { topic, force } };
+        results.set(id, { resolve, msg, resend: false });
+        link.send(msg);
       });
     },
 
@@ -112,8 +112,9 @@ export function createCalls(
       if (link.down()) return Promise.resolve(unavailable('The bus is down'));
       const id = `h${nextId()}`;
       return new Promise((resolve) => {
-        results.set(id, { resolve, sentTo: link.up() ? link.gen() : undefined });
-        link.send({ v: 1, t: 'read', id, p: { topic, last } });
+        const msg: HostToBus = { v: 1, t: 'read', id, p: { topic, last } };
+        results.set(id, { resolve, msg, resend: false });
+        link.send(msg);
       });
     },
 
@@ -131,31 +132,14 @@ export function createCalls(
       call?.resolve(notEncodable(err));
     },
 
-    lost() {
-      // Calls the dead worker never answered. Publishes go to the next bus, in
-      // order: a persistent topic answers one it already wrote by its id, and a
-      // memory topic's log is gone, so nothing duplicates (ADR 0007, step 6).
-      // Anything else (a drop) may or may not have happened, so it rejects.
-      for (const [id, p] of results) {
-        if (p.sentTo === undefined) continue;
-        if (p.resend) {
-          p.sentTo = undefined;
-          link.send(p.resend);
-          continue;
-        }
-        results.delete(id);
-        p.resolve(unavailable('The bus restarted before answering'));
-      }
-    },
+    open: () =>
+      [...results].map(([id, { msg, resend }]) => ({ id, q: { msg, transfer: [] }, resend })),
 
-    sent(gen) {
-      for (const p of results.values()) p.sentTo ??= gen;
-    },
-
-    fail(message) {
-      for (const [id, p] of results) {
+    fail(message, ids = results.keys()) {
+      for (const id of ids) {
+        const p = results.get(id);
         results.delete(id);
-        p.resolve(unavailable(message));
+        p?.resolve(unavailable(message));
       }
     },
   };

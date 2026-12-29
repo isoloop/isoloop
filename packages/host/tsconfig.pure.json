@@ -5,6 +5,7 @@
   // file may import values only from listed files, and says
   // `Pure: listed in packages/host/tsconfig.pure.json` in a comment.
   "files": [
+    "src/bus/recovery.ts",
     "src/kernel/config-rules.ts",
     "src/supervisor/machine.ts",
     "src/supervisor/timers.ts",

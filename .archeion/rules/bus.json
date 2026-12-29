@@ -594,7 +594,11 @@
     "related": ["bus.respond-from-latest", "bus.respond-old-replies-dropped"],
     "target": "0.3.0",
     "keywords": ["bus-restart", "requests"],
-    "code": ["packages/host/src/bus/responders.ts", "packages/host/src/bus/controller.ts"],
+    "code": [
+      "packages/host/src/bus/responders.ts",
+      "packages/host/src/bus/controller.ts",
+      "packages/host/src/bus/recovery.ts"
+    ],
     "events": [
       {
         "type": "decided",
@@ -624,7 +628,11 @@
     "related": ["bus.respond-signal", "bus.respond-idempotent"],
     "target": "0.3.0",
     "keywords": ["bus-restart", "memory-topic", "requests"],
-    "code": ["packages/host/src/bus/responders.ts", "packages/host/src/bus/controller.ts"],
+    "code": [
+      "packages/host/src/bus/responders.ts",
+      "packages/host/src/bus/controller.ts",
+      "packages/host/src/bus/recovery.ts"
+    ],
     "events": [
       {
         "type": "decided",

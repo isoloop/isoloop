@@ -157,6 +157,7 @@
     "code": [
       "packages/bus/src/server/tap.ts",
       "packages/host/src/inspect/inspect.ts",
+      "packages/host/src/bus/taps.ts",
       "packages/protocol/src/messages/control.ts"
     ],
     "since": "0.1.0",
