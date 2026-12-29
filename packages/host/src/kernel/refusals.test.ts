@@ -52,9 +52,9 @@ function refusal(fn: () => unknown): string | undefined {
 }
 
 /** A value the types refuse, as plain JS could pass it. */
-const untyped = <T>(value: unknown): T =>
+const untyped = (value: unknown): never =>
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- malformed on purpose
-  value as T;
+  value as never;
 
 /** Counts the workers the page makes. */
 function countWorkers(): { readonly made: number } {
@@ -147,18 +147,17 @@ describe('KernelConfig.sources', () => {
 });
 
 describe('a manifest with a fault', () => {
-  const suspend = untyped<'never'>('sometimes');
-  const visual = (): HTMLElement => document.createElement('div');
+  const suspend = untyped('sometimes');
   const manifests: [string, () => IsolateManifest, RegExp][] = [
     ['headless', () => ({ id: 'A', src, suspend }), /^invalid_manifest: "A": unknown `suspend`/],
     [
       'visual',
-      () => ({ id: 'A', src, surface: visual(), suspend }),
+      () => ({ id: 'A', src, surface: document.createElement('div'), suspend }),
       /^invalid_manifest: "A": unknown `suspend`/,
     ],
     [
       'pooled',
-      () => ({ id: 'A', src, surface: visual(), pool: 'p', suspend }),
+      () => ({ id: 'A', src, surface: document.createElement('div'), pool: 'p', suspend }),
       /^invalid_manifest: "A": unknown `suspend`/,
     ],
     [
@@ -166,7 +165,7 @@ describe('a manifest with a fault', () => {
       () => ({
         id: 'A',
         src,
-        surface: visual(),
+        surface: document.createElement('div'),
         pool: 'p',
         grants: { publish: [], subscribe: [], inspect: true },
       }),
@@ -181,8 +180,7 @@ describe('a manifest with a fault', () => {
       const kernel = start();
       const claimed = claimPools(kernel, 'balancer');
       const m = manifest();
-      for (const spawn of [kernel.spawn, claimed.spawn, kernel.spawn])
-        expect(refusal(() => spawn(m))).toMatch(want);
+      for (const k of [kernel, claimed, kernel]) expect(refusal(() => k.spawn(m))).toMatch(want);
       expect(made.made).toBe(0);
       expect(kernel.isolates()).toEqual([]);
       expect(kernel.pools()).toEqual([]);

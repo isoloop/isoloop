@@ -413,7 +413,7 @@
     "experimental": true,
     "knob": "manifest `grants.inspect`",
     "errors": ["invalid_config"],
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/config-rules.ts"],
     "since": "0.1.0",
     "keywords": ["grants", "errors", "pools"],
     "events": [

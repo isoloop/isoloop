@@ -8,7 +8,6 @@ import {
   DEFAULT_COMMIT_INTERVAL_MS,
   DEFAULT_DELIVERY_MAX,
   DEFAULT_DELIVERY_WINDOW_MS,
-  deliveryProblem,
   BusError,
   isIsolateToHost,
   isSystemTopic,
@@ -38,6 +37,13 @@ import {
 } from '../agents/agents';
 import { createBusController, HOST_CONNECTION_PREFIX, type BusController } from '../bus/controller';
 import { createCompositor } from '../render/compositor';
+import {
+  configProblem,
+  manifestProblem,
+  RESERVED_POOL_PREFIX,
+  supervisorConfig,
+  type Problem,
+} from './config-rules';
 import { missingFeatures } from './features';
 import { createInspectFeed, serveInspectPort } from '../inspect/inspect';
 import {
@@ -57,14 +63,12 @@ import { createIsoloopDomBridge, ISOLOOP_DOM_FMT } from '../render/isoloop-dom';
 import { createRouter, type Router } from '../router/router';
 import { checkRequires } from './version';
 import { createRegistry, type ComponentRegistry } from '../render/registry';
-import { createHostLag, DEFAULT_BACKOFF } from '../supervisor/timers';
+import { createHostLag } from '../supervisor/timers';
 import { sourceDetail, sourcesProblem, srcKind, type SourceScheme } from './sources';
 import {
-  DEFAULT_SUPERVISOR_CONFIG,
   initialSupervision,
   step,
   type IsolateSupervision,
-  type SupervisorConfig,
   type SupervisorEffect,
   type SupervisorInput,
 } from '../supervisor/machine';
@@ -184,48 +188,11 @@ function scrollOptions(x: unknown): ScrollIntoViewOptions {
   return out;
 }
 
-/** Pool names `@isoloop/balancer` owns (ADR 0017); only a `claimPools` spawn may use them. */
-const RESERVED_POOL_PREFIX = 'balancer-';
-
-function validate(
-  m: IsolateManifest,
-  reservedOk: boolean,
-  sources: Readonly<Record<string, SourceScheme>>,
-): void {
-  if (typeof m.id !== 'string' || m.id === '' || typeof m.src !== 'string' || m.src === '')
-    throw new KernelError('invalid_manifest', 'A manifest needs a non-empty `id` and `src`');
-  const kind = srcKind(m.src, sources);
-  if (kind.kind === 'unknown')
-    throw new KernelError(
-      'invalid_manifest',
-      `"${m.id}": \`src\` names the scheme "${kind.scheme}", which isn't in KernelConfig.sources and isn't a URL scheme`,
-    );
-  if (m.id.startsWith(HOST_CONNECTION_PREFIX))
-    throw new KernelError(
-      'invalid_manifest',
-      `"${m.id}": ids starting with ${HOST_CONNECTION_PREFIX} belong to the kernel`,
-    );
-  if (m.pool !== undefined) {
-    if (typeof m.pool !== 'string' || m.pool === '')
-      throw new KernelError('invalid_manifest', `"${m.id}": \`pool\` must be a non-empty string`);
-    if (!reservedOk && m.pool.startsWith(RESERVED_POOL_PREFIX))
-      throw new KernelError(
-        'reserved_pool',
-        `"${m.id}": pool names starting ${RESERVED_POOL_PREFIX} belong to @isoloop/balancer`,
-      );
-  }
-  if (m.pool !== undefined && m.grants?.inspect === true)
-    throw new KernelError(
-      'invalid_config',
-      `"${m.id}": an isolate holding \`inspect\` can't be pooled: a pool merges its members' grants (ADR 0020, decision 6)`,
-    );
-  const s = m.suspend;
-  if (s !== undefined && s !== 'never' && s !== 'when-idle') {
-    const ms: unknown = typeof s === 'object' && s !== null ? s.whenIdle?.afterMs : undefined;
-    if (typeof ms !== 'number' || !(ms > 0))
-      throw new KernelError('invalid_manifest', `"${m.id}": unknown \`suspend\` value`);
-  }
+/** Throws what a config or manifest rule found, if anything. */
+function refuse(p: Problem | undefined): void {
+  if (p) throw new KernelError(p.code, p.message);
 }
+
 // How often the supervisor judges heartbeats and timeouts (plan m1-kernel, task 2).
 const TICK_MS = 50;
 
@@ -262,23 +229,7 @@ export function createKernel(config: KernelConfig): Kernel {
   } catch (error) {
     throw new KernelError('invalid_config', error instanceof Error ? error.message : String(error));
   }
-  if ((config.contracts === undefined) !== (config.workers.bus === undefined))
-    throw new KernelError(
-      'invalid_config',
-      '`contracts` and `workers.bus` go together: the bus worker needs both',
-    );
-  if (config.bus?.commitIntervalMs !== undefined) {
-    const problem = commitIntervalProblem(config.bus.commitIntervalMs);
-    if (problem) throw new KernelError('invalid_config', problem);
-  }
-  if (config.bus?.delivery !== undefined) {
-    const problem = deliveryProblem(config.bus.delivery);
-    if (problem) throw new KernelError('invalid_config', problem);
-  }
-  if (config.sources !== undefined) {
-    const problem = sourcesProblem(config.sources);
-    if (problem) throw new KernelError('invalid_config', problem);
-  }
+  refuse(configProblem(config, { commitInterval: commitIntervalProblem, sources: sourcesProblem }));
   const sources: Readonly<Record<string, SourceScheme>> = { ...config.sources };
   /** A scheme `src`'s loader and data for `init` (ADR 0027, point 3). */
   const sourceFor = (src: string): Pick<LoadOptions, 'source'> => {
@@ -295,15 +246,6 @@ export function createKernel(config: KernelConfig): Kernel {
       },
     };
   };
-  const healthyAfterMs = config.supervisor?.healthyAfterMs;
-  if (
-    healthyAfterMs !== undefined &&
-    !(typeof healthyAfterMs === 'number' && Number.isInteger(healthyAfterMs) && healthyAfterMs > 0)
-  )
-    throw new KernelError(
-      'invalid_config',
-      `supervisor.healthyAfterMs must be a positive integer, got ${String(healthyAfterMs)}`,
-    );
   let tools: readonly AgentTool[] = [];
   let unmatched: string[] = [];
   if (config.agents !== undefined) {
@@ -318,18 +260,7 @@ export function createKernel(config: KernelConfig): Kernel {
   const topicsByName = new Map((config.contracts?.list.topics ?? []).map((t) => [t.name, t]));
   const commitIntervalMs = config.bus?.commitIntervalMs ?? DEFAULT_COMMIT_INTERVAL_MS;
   const everyMs = config.heartbeat?.everyMs ?? 100;
-  const def = DEFAULT_SUPERVISOR_CONFIG;
-  const cfg: SupervisorConfig = {
-    ...def,
-    strategy: config.supervisor?.strategy ?? def.strategy,
-    maxRestarts: config.supervisor?.maxRestarts ?? def.maxRestarts,
-    withinMs: config.supervisor?.withinMs ?? def.withinMs,
-    healthyAfterMs: healthyAfterMs ?? def.healthyAfterMs,
-    backoff: { ...DEFAULT_BACKOFF, ...config.supervisor?.backoff },
-    blockedAfterMs: config.heartbeat?.blockedAfterMs ?? def.blockedAfterMs,
-    killAfterMs: config.heartbeat?.killAfterMs ?? def.killAfterMs,
-    readyTimeoutMs: config.heartbeat?.readyTimeoutMs ?? def.readyTimeoutMs,
-  };
+  const cfg = supervisorConfig(config);
   /** How late the supervision tick fired, summed: the kill and ready timers leave it out. */
   const hostLag = createHostLag(TICK_MS, performance.now());
   const slots = new Map<string, Slot>();
@@ -1370,7 +1301,13 @@ export function createKernel(config: KernelConfig): Kernel {
   let reservedOk = false;
   const kernel: Kernel = {
     spawn(manifest) {
-      validate(manifest, reservedOk, sources);
+      refuse(
+        manifestProblem(manifest, {
+          reservedOk,
+          reservedIds: HOST_CONNECTION_PREFIX,
+          kindOf: (src) => srcKind(src, sources),
+        }),
+      );
       if (contractsFailed)
         throw new KernelError(
           'bus_failed',

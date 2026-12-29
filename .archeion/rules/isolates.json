@@ -271,7 +271,11 @@
     "status": "active",
     "values": ["default: 'never'", "60 000 ms"],
     "knob": "manifest `suspend`",
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/kernel-types.ts"],
+    "code": [
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/kernel-types.ts",
+      "packages/host/src/kernel/config-rules.ts"
+    ],
     "since": "0.1.0",
     "related": ["iso.suspend-idle", "iso.suspend-steps", "iso.wake"],
     "keywords": ["tabs", "browsers", "suspension", "timeouts"],

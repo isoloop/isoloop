@@ -1,4 +1,4 @@
-/*
+/* Pure: listed in packages/host/tsconfig.pure.json.
  * Adaptive delivery (ADR 0028, decision 2, amended by decision 5). The broker
  * sends a record at once to a subscription that sent nothing in its current
  * window; once it has sent, records arriving within the window wait for its
