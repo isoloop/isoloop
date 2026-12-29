@@ -34,7 +34,7 @@ A PR that crosses a budget runs `--record` and says in its description why the s
 <!-- table:start -->
 Recorded 2026-12-09: Isoloop `0.3.0-next.3`, Vite 8.3.8 (Rolldown 1.2.18), minified, with only the framework left out.
 
-The `@isoloop/runtime/bootstrap` and `@isoloop/runtime/worker` rows were measured again on 2026-12-16, with the pool hub (#629), on the same Vite. The `@isoloop/bus/worker` row was measured again on 2026-12-24, with the size of `Blob`s and `File`s in the inspection feed (#556), on the same Vite.
+The `@isoloop/runtime/bootstrap` and `@isoloop/runtime/worker` rows were measured again on 2026-12-16, with the pool hub (#629), on the same Vite. The `@isoloop/bus/worker` row was measured again on 2026-12-24, with the size of `Blob`s and `File`s in the inspection feed (#556), on the same Vite. The `host page with the balancer` row was measured again on 2026-12-30, with bus recovery in a file of its own, on Vite 8.4.5.
 
 | Item | Minified | Gzipped | Budget |
 | --- | --- | --- | --- |
@@ -61,7 +61,7 @@ The `@isoloop/runtime/bootstrap` and `@isoloop/runtime/worker` rows were measure
 | import-time · @isoloop/webmcp | 22 B | 42 B | 512 B |
 | app · host page | 77.7 KB | 27.1 KB | 82.0 KB |
 | app · host page with devtools | 79.3 KB | 27.8 KB | 83.5 KB |
-| app · host page with the balancer | 92.3 KB | 32.0 KB | 97.0 KB |
+| app · host page with the balancer | 98.7 KB | 34.6 KB | 104.0 KB |
 | app · contracts module | 4.0 KB | 1.7 KB | 4.5 KB |
 | app · React isolate | 3.2 KB | 1.7 KB | 3.5 KB |
 | app · Preact isolate | 3.5 KB | 1.8 KB | 4.0 KB |
@@ -82,3 +82,5 @@ The host's watch code became its own chunk on 2026-12-07, at `0.3.0-next.1`. App
 The host page and watch chunk budgets were set again on 2026-12-07, at `0.3.0-next.1`, after #621 and #622 merged without being measured together. #621 moved the watch code into its own chunk and set that row's budget to 4,608 B; #622 added about 3.3 KB to that code and raised the host page budgets while the code was still in the page. The watch chunk now measures 7,559 B minified (2,995 B gzipped), budget 8,192 B. The host page budgets came back down by the rule: `host page` 83,968 B to 78,336 B, `host page with devtools` 85,504 B to 79,872 B, `host page with the balancer` 99,328 B to 94,208 B. The runtime bootstrap and worker budgets #622 raised still follow the rule and stay. No other budget was set again.
 
 The bus worker's budget was set again on 2026-12-24, at `0.3.0-next.5`, when the inspection feed began giving the size of the `Blob`s and `File`s in a record (#556). Against `main` measured the same day, that adds 506 B minified and 131 B gzipped (77,673 B to 78,179 B minified). `main` was 151 B under the old budget. The budget went from 77,824 B to 82,432 B by the rule; no other budget was set again.
+
+The budget of the host page with the balancer was set again on 2026-12-30, at `0.3.0-next.5`, when the bus controller's recovery became a step function in a file of its own (M11 Pure kernel core). It went from 99,328 B to 106,496 B by the rule; the page was 40 B under the old budget before that change. Against the milestone's branch measured the same day, the change adds 1,761 B minified to that page (99,288 B to 101,049 B), 1,759 B to the host page (82,001 B to 83,760 B) and 1,761 B with devtools (83,596 B to 85,357 B). Gzipped, that is 525 B, 551 B and 565 B. The other two pages stay within their budgets; no other budget was set again.
