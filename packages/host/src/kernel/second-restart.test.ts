@@ -1,7 +1,7 @@
-// Isolates that restart twice: in each of their three lives, everything that
-// goes between them and the host reaches the worker they run in now, and comes
-// from that one. It's all used in every life, so a part of the kernel that kept
-// hold of the first worker it used is found too.
+// Isolates that restart twice, with a bus restart in each of their three lives:
+// host calls, events, records and the inspector's port reach the worker they run
+// in now, and what comes back is from that one. All are used in every life, so a
+// part of the kernel that kept hold of the first worker it used is found too.
 import { afterEach, expect, it, vi } from 'vitest';
 import list, { count, notes } from '../__fixtures__/contracts';
 import { createKernel, type Kernel } from '../index';
@@ -25,7 +25,7 @@ function visual(kernel: Kernel, id: string) {
     id,
     src: url('../__fixtures__/sleep-restarted.ts'),
     surface,
-    grants: { publish: ['*'], subscribe: ['*'], navigate: true },
+    grants: { publish: ['*'], subscribe: ['*'], navigate: true, inspect: true },
   });
   const shadow = () => surface.querySelector('iso-surface')?.shadowRoot;
   const click = (cls: string) => shadow()?.querySelector<HTMLElement>(`.${cls}`)?.click();
@@ -79,7 +79,7 @@ function setup() {
   return { kernel, asked, visuals, said };
 }
 
-/** A DOM event, whose handler makes every host call, and what comes back. */
+/** A DOM event, whose handler makes every host call and asks the inspector, and what comes back. */
 async function callsReach(o: Visual, life: string, record: number, asked: string[]) {
   asked.length = 0;
   o.click('ask');
@@ -94,6 +94,7 @@ async function callsReach(o: Visual, life: string, record: number, asked: string
         scrollIntoView: 'done',
         navigate: true,
         requestCanvas: true,
+        inspect: 3,
         resize: 40,
       }),
     WAIT,
@@ -106,7 +107,7 @@ it.each([
   ['kernel.restart()', (k: Kernel, o: Visual): void => void k.restart(o.id)],
   ['a crash', (_k: Kernel, o: Visual): void => o.click('crash')],
 ] as const)(
-  'through two restarts by %s, every host call and message reaches the live worker',
+  'through two restarts by %s, host calls, events, records and the inspector reach the live worker',
   async (_name, restart) => {
     const { kernel, asked, visuals, said } = setup();
     let record = 0;

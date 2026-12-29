@@ -1,12 +1,14 @@
 // Visual test isolate that tries everything that goes between an isolate and
 // the host, and shows what came of it as JSON in `.out`, with an id of this
-// start (`life`). A click on `.ask` makes every host call; one on `.crash`
-// throws where the runtime can't catch it. On shutdown it says so on notes.v1.
+// start (`life`). A click on `.ask` makes every host call and asks the inspector
+// for a snapshot; one on `.crash` throws where the runtime can't catch it. On
+// shutdown it says so on notes.v1.
 import { count, notes } from './contracts';
 
 type Ctx = {
   root?: Element;
   onShutdown: (fn: () => Promise<void>) => void;
+  inspector?: { snapshot(): Promise<{ isolates: unknown[] }> };
   bus: {
     publish(topic: unknown, value: unknown): Promise<void>;
     subscribe(topic: unknown, fn: (r: { value: unknown }) => void, opts: { from: string }): unknown;
@@ -21,7 +23,7 @@ type Ctx = {
 };
 
 export default {
-  start({ root, bus, host, onShutdown }: Ctx): void {
+  start({ root, bus, host, inspector, onShutdown }: Ctx): void {
     if (!root) throw new Error('no root');
     const add = (tag: string, cls: string): Element => {
       const el = document.createElement(tag);
@@ -64,6 +66,11 @@ export default {
         'scrollIntoView',
         host.scrollIntoView(field).then(() => 'done'),
       );
+      if (inspector)
+        showResult(
+          'inspect',
+          inspector.snapshot().then((s) => s.isolates.length),
+        );
       showResult('navigate', host.navigate(`/${life}`));
       showResult(
         'requestCanvas',

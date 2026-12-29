@@ -88,6 +88,15 @@ describe('a page that stalls', () => {
       check();
       expect([blocked, crashed]).toEqual([[], []]);
     }
+    // Those already blocked when the page froze are spared too.
+    forward(BLOCKED_MS + 100);
+    check();
+    expect(blocked).toEqual(RUNNING);
+    forward(FROZEN_MS);
+    document.dispatchEvent(new Event('resume'));
+    check();
+    check();
+    expect(crashed).toEqual([]);
     // Without the event, the same silence crashes them all.
     forward(FROZEN_MS);
     check();
