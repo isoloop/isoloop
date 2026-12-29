@@ -1,9 +1,10 @@
 // The host's own bus connections (`kernel.subscribe`, `kernel.respond` and the
-// one `kernel.watch` shares) when the bus restarts, fails for good or is
-// destroyed: in which order a new bus gets them, how often each commits, and
-// what still reaches a callback. The bus worker is a stand-in on the page, so a
-// test holds the bus's ends of the ports and nothing arrives between two steps.
-import type { BusToIsolate, HostToBus } from '@isoloop/protocol';
+// one `kernel.watch` shares), pool hubs, inspection taps and the host's calls
+// when the bus restarts, fails for good or is destroyed: in which order a new
+// bus gets them, how often each commits, and what still reaches a callback.
+// The bus worker is a stand-in on the page, so a test holds the bus's ends of
+// the ports and nothing arrives between two steps.
+import type { BusToIsolate, CallResult, HostToBus } from '@isoloop/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import list from '../__fixtures__/contracts';
 import { DEFAULT_SUPERVISOR_CONFIG, type SupervisorConfig } from '../supervisor/machine';
@@ -454,4 +455,405 @@ describe('a bus that fails for good', () => {
     c.crash();
     expect(told).toEqual(['A', 'B']);
   });
+});
+
+/** The next message that arrives on `port`. */
+const nextOn = (port: MessagePort): Promise<unknown> =>
+  new Promise((resolve) => {
+    port.addEventListener('message', (e) => resolve(e.data), { once: true });
+    port.start();
+  });
+/** What a port answers to one message. */
+const ask = (port: MessagePort): Promise<unknown> => {
+  const answer = nextOn(port);
+  port.postMessage({ v: 1, t: 'publish', id: 'q', p: { topic: TOPIC, value: 1 } });
+  return answer;
+};
+const REJECTED = {
+  v: 1,
+  t: 'result',
+  re: 'q',
+  p: { ok: false, error: { code: 'bus_unavailable', message: 'The bus is down' } },
+};
+
+describe("the ports a pool's worker is handed", () => {
+  it.each([
+    ['at its first crash', 0],
+    ['after two restarts', 2],
+  ])(
+    'a bus that fails for good %s: each gets its own that rejects, in the call that ends the bus, after the isolates are told',
+    async (_, restarts) => {
+      const log: string[] = [];
+      const ends: MessagePort[] = [];
+      const c = setup(
+        {},
+        { maxRestarts: restarts },
+        { failed: () => log.push('bus:failed'), reattach: (id) => log.push(`isolate ${id}`) },
+      );
+      const hub = (pool: string, worker: string) =>
+        c.connectHub(pool, (port, again) => {
+          log.push(`${worker}${again ? ' again' : ''}`);
+          ends.push(port);
+        });
+      hub('p', 'worker 1');
+      c.connect('A', GRANTS);
+      const end = hub('q', 'worker 2');
+      hub('q', 'worker 3');
+      hub('r', 'worker 4');
+      c.connect('B', GRANTS);
+      // The first worker of `q` ends, and another one starts.
+      end();
+      hub('q', 'worker 5');
+      for (let i = 0; i < restarts; i++) {
+        c.crash();
+        startNext();
+      }
+      log.length = 0;
+      ends.length = 0;
+      c.crash();
+      expect(log).toEqual([
+        'bus:failed',
+        'isolate A',
+        'isolate B',
+        'worker 1 again',
+        'worker 3 again',
+        'worker 4 again',
+        'worker 5 again',
+      ]);
+      expect(new Set(ends).size).toBe(4);
+      expect(await Promise.all(ends.map(ask))).toEqual([REJECTED, REJECTED, REJECTED, REJECTED]);
+    },
+  );
+
+  it('one started after the bus has failed for good gets a port that rejects, at once', async () => {
+    const c = setup({}, { strategy: 'never' });
+    c.connectHub('before', noop);
+    c.crash();
+    sent.length = 0;
+    const got: [MessagePort, boolean][] = [];
+    const ends = ['p', 'q'].map((pool) => c.connectHub(pool, (...args) => got.push(args)));
+    expect(got.map(([, again]) => again)).toEqual([false, false]);
+    expect(await Promise.all(got.map(([port]) => ask(port)))).toEqual([REJECTED, REJECTED]);
+    sent.length = 0;
+    for (const end of ends) end();
+    expect(sent).toEqual([]);
+  });
+
+  it('one started while no bus runs gets its port at once: the next bus attaches it as new, the one after again', () => {
+    const c = setup();
+    const again: boolean[] = [];
+    c.crash();
+    c.connectHub('p', (_port, reattach) => again.push(reattach));
+    expect(again).toEqual([false]);
+    sent.length = 0;
+    startNext();
+    expect(sent.map(line)).toEqual(['boot', 'attach isoloop:hub:p:1']);
+    c.crash();
+    sent.length = 0;
+    startNext();
+    expect(sent.map(line)).toEqual(['boot', 'attach isoloop:hub:p:1 again']);
+    expect(again).toEqual([false, true]);
+  });
+
+  it('none goes to the worker of a pool that ended, while a bus ran or while none did', () => {
+    const c = setup();
+    const handed: string[] = [];
+    const [endP, endQ] = ['p', 'q', 'r'].map((pool) =>
+      c.connectHub(pool, (_port, again) => {
+        if (again) handed.push(pool);
+      }),
+    );
+    endP?.();
+    c.crash();
+    endQ?.();
+    for (let i = 0; i < 2; i++) {
+      sent.length = 0;
+      startNext();
+      expect(sent.map(line)).toEqual(['boot', 'attach isoloop:hub:r:3 again']);
+      c.crash();
+    }
+    expect(handed).toEqual(['r', 'r']);
+  });
+});
+
+/** What the live bus was asked to open for taps, without the ports. */
+const openedTaps = (): unknown[] =>
+  sentOf('tap').map(({ p }) => {
+    const { port, ...rest } = p;
+    expect(port).toBeInstanceOf(MessagePort);
+    return rest;
+  });
+/** The bus's ends of the taps opened since `sent` was last emptied. */
+const tapPorts = (): MessagePort[] =>
+  sentOf('tap').map(({ p }) => {
+    if (!(p['port'] instanceof MessagePort)) throw new Error('no port');
+    return p['port'];
+  });
+const skipped = (count: number) => ({ v: 1, t: 'skipped', p: { count } }) as const;
+
+describe('inspection taps', () => {
+  it('keep their topics and `maxPerSec` on every new bus', () => {
+    const c = setup();
+    c.tap({ topics: ['one', 'two'], maxPerSec: 5 }, noop);
+    c.tap({ topics: ['*'] }, noop);
+    c.tap({ topics: ['three'], maxPerSec: 7 }, noop);
+    const want = [
+      { topics: ['one', 'two'], maxPerSec: 5 },
+      { topics: ['*'] },
+      { topics: ['three'], maxPerSec: 7 },
+    ];
+    expect(openedTaps()).toStrictEqual(want);
+    for (let i = 0; i < 2; i++) {
+      c.crash();
+      // Opened while no bus runs: the next one opens it once.
+      c.tap({ topics: ['gap'], maxPerSec: i }, noop);
+      sent.length = 0;
+      startNext();
+      const got = openedTaps();
+      expect(got).toHaveLength(want.push({ topics: ['gap'], maxPerSec: i }));
+      expect(got).toEqual(expect.arrayContaining(want));
+    }
+  });
+
+  it('a callback that throws is logged, and still gets the next message', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(noop);
+    const c = setup();
+    const got: unknown[] = [];
+    const oops = new Error('oops');
+    c.tap({ topics: ['*'] }, (m) => {
+      got.push(m);
+      if (got.length === 1) throw oops;
+    });
+    const [port] = tapPorts();
+    port?.postMessage(skipped(1));
+    port?.postMessage(skipped(2));
+    await until(() => got.length === 2);
+    expect(got).toEqual([skipped(1), skipped(2)]);
+    expect(error.mock.calls).toEqual([['[isoloop] tap handler threw', oops]]);
+  });
+
+  it('one that ends tells the bus on its own port, also after a restart, and no later bus opens it', async () => {
+    const c = setup();
+    const ends = ['a', 'b', 'c', 'd'].map((topic) => c.tap({ topics: [topic] }, noop));
+    const told: string[] = [];
+    const listen = (names: string[]): void => {
+      for (const [i, port] of tapPorts().entries()) {
+        port.addEventListener('message', (e: MessageEvent<Sent>) => {
+          told.push(`${e.data.t} ${names[i]}`);
+        });
+        port.start();
+      }
+    };
+    listen(['a', 'b', 'c', 'd']);
+    ends[1]?.();
+    ends[1]?.();
+    await until(() => told.length > 0);
+    await sleep(20);
+    expect(told).toEqual(['close b']);
+    c.crash();
+    ends[3]?.();
+    await sleep(20);
+    sent.length = 0;
+    startNext();
+    expect(sent.map(line)).toEqual(['boot', 'tap a', 'tap c']);
+    told.length = 0;
+    listen(['a', 'c']);
+    ends[0]?.();
+    await until(() => told.length > 0);
+    await sleep(20);
+    expect(told).toEqual(['close a']);
+    c.crash();
+    sent.length = 0;
+    startNext();
+    expect(sent.map(line)).toEqual(['boot', 'tap c']);
+  });
+
+  it('what arrives as the controller is destroyed reaches no callback', async () => {
+    const c = setup();
+    const got: string[] = [];
+    for (const name of ['one', 'two'])
+      c.tap({ topics: ['*'] }, (m) => {
+        if (m.t === 'skipped') got.push(`${name}: ${m.p.count}`);
+      });
+    const both = tapPorts();
+    for (const port of both) port.postMessage(skipped(1));
+    await until(() => got.length === 2);
+    for (const port of both) port.postMessage(skipped(2));
+    c.destroy();
+    for (const port of both) port.postMessage(skipped(3));
+    await sleep(50);
+    expect(new Set(got)).toEqual(new Set(['one: 1', 'two: 1']));
+  });
+});
+
+/** Collects what each call ended with, since one that never settles can't be awaited. */
+function collect(calls: Promise<CallResult>[]): CallResult[] {
+  const got: CallResult[] = [];
+  for (const call of calls) void call.then((r) => got.push(r));
+  return got;
+}
+const publish = (c: BusController, value: string): Promise<CallResult> =>
+  c.publish('t', undefined, value);
+const request = (c: BusController, value: string) =>
+  c.request('t', undefined, value, { timeoutMs: 60_000 });
+
+/** What the live bus was asked to drop and read. */
+const asked = (): unknown[] => sent.filter((m) => m.t === 'drop' || m.t === 'read').map((m) => m.p);
+
+describe('the calls of the host itself', () => {
+  it('`drop` and `read`: unanswered, they reject as the bus dies; made while none runs, the next bus gets them, once', async () => {
+    const LOST = {
+      ok: false,
+      error: { code: 'bus_unavailable', message: 'The bus restarted before answering' },
+    };
+    const c = setup();
+    let open = collect([c.drop('a', false), c.read('b', 1), c.drop('c', true), c.read('d', 2)]);
+    const want = [
+      { topic: 'a', force: false },
+      { topic: 'b', last: 1 },
+      { topic: 'c', force: true },
+      { topic: 'd', last: 2 },
+    ];
+    expect(asked()).toEqual(want);
+    // Each round: the calls the bus has are lost with it, and those made meanwhile wait for the next.
+    for (const n of [1, 2, 3]) {
+      expect(open).toEqual([]);
+      c.crash();
+      const waiting = collect([c.drop('e', n > 1), c.read('f', n)]);
+      // oxlint-disable-next-line no-await-in-loop -- one bus after the other
+      await sleep(20);
+      expect(open).toEqual(Array.from({ length: n === 1 ? 4 : 2 }, () => LOST));
+      expect(waiting).toEqual([]);
+      sent.length = 0;
+      startNext();
+      expect(asked()).toEqual([
+        { topic: 'e', force: n > 1 },
+        { topic: 'f', last: n },
+      ]);
+      open = waiting;
+    }
+  });
+
+  it('a publish and a request carry what they were called with', () => {
+    const c = setup();
+    void c.publish('t', undefined, 'a');
+    void c.publish('t', 'k', 'b');
+    void c.request('t', undefined, 'c', { timeoutMs: 100 }).result;
+    void c.request('t', 'k', 'd', { timeoutMs: 200, via: 'mcp' }).result;
+    const epoch = sentOf('publish')[0]?.p['epoch'];
+    expect([...sentOf('publish'), ...sentOf('request')].map((m) => m.p)).toStrictEqual([
+      { topic: 't', value: 'a', epoch, seq: 1 },
+      { topic: 't', key: 'k', value: 'b', epoch, seq: 2 },
+      { topic: 't', value: 'c', timeoutMs: 100, epoch, seq: 3 },
+      { topic: 't', key: 'k', value: 'd', timeoutMs: 200, via: 'mcp', epoch, seq: 4 },
+    ]);
+  });
+
+  it('publishes and requests carry one `epoch` and a rising `seq`, before and after a restart', () => {
+    const c = setup();
+    const ids = (): unknown[] =>
+      sent
+        .filter((m) => m.t === 'publish' || m.t === 'request')
+        .map((m) => [m.id, m.p['epoch'], m.p['seq']]);
+    void publish(c, 'a');
+    void request(c, 'b').result;
+    const epoch = sentOf('publish')[0]?.p['epoch'];
+    expect(epoch).toEqual(expect.any(Number));
+    const before = [
+      ['h1', epoch, 1],
+      ['h2', epoch, 2],
+    ];
+    expect(ids()).toEqual(before);
+    c.crash();
+    void request(c, 'c').result;
+    sent.length = 0;
+    startNext();
+    void publish(c, 'd');
+    // Those sent again keep theirs: a bus that wrote one already knows it by them.
+    const after = [...before, ['h3', epoch, 3], ['h4', epoch, 4]];
+    expect(ids()).toEqual(after);
+    c.crash();
+    // The same for one made in a later gap.
+    void publish(c, 'e');
+    after.push(['h5', epoch, 5]);
+    for (let i = 0; i < 2; i++) {
+      sent.length = 0;
+      startNext();
+      expect(ids()).toEqual(after);
+      c.crash();
+    }
+    // Another controller is another producer.
+    sent.length = 0;
+    void publish(setup(), 'a');
+    expect(sentOf('publish')[0]?.p['epoch']).not.toBe(epoch);
+  });
+
+  it('a cancelled request goes to no later bus, whether it was sent, waiting or sent again', () => {
+    const c = setup();
+    const sentOnce = request(c, 'sent');
+    const again = request(c, 'again');
+    void request(c, 'kept').result;
+    sentOnce.cancel();
+    c.crash();
+    const waiting = request(c, 'waiting');
+    waiting.cancel();
+    sent.length = 0;
+    startNext();
+    expect(sent.map(line)).toEqual(['boot', 'request again', 'request kept']);
+    again.cancel();
+    c.crash();
+    sent.length = 0;
+    startNext();
+    expect(sent.map(line)).toEqual(['boot', 'request kept']);
+  });
+
+  it('every kind that waits for an answer rejects when the bus fails for good', async () => {
+    const c = setup({}, { strategy: 'never' });
+    const got = collect([
+      publish(c, 'a'),
+      request(c, 'b').result,
+      c.drop('c', false),
+      c.read('d', 1),
+      publish(c, 'e'),
+    ]);
+    c.crash();
+    await sleep(20);
+    expect(got.map((r) => (r.ok ? 'ok' : r.error.code))).toEqual(
+      Array.from({ length: 5 }, () => 'bus_unavailable'),
+    );
+  });
+});
+
+it('what the `abort` listener of a kernel.respond handler connects as the bus dies is new to the next bus, not connected again', async () => {
+  const told: string[] = [];
+  const c = setup({}, {}, { reattach: (id) => told.push(id) });
+  let running = false;
+  c.respond(TOPIC, (_r, signal) => {
+    running = true;
+    signal.addEventListener('abort', () => {
+      c.subscribe({ topic: 'sub', from: 'latest', fn: noop });
+      c.connect('new', GRANTS);
+      c.connectHub('p', noop);
+      c.tap({ topics: ['tap'] }, noop);
+    });
+    return new Promise(noop);
+  });
+  deliver(await portOf(FIRST), 1, 0);
+  await until(() => running);
+  sent.length = 0;
+  c.crash();
+  // The subscribe waits on the new port; everything else waits for the next bus.
+  expect(sent.map(line)).toEqual(['subscribe sub']);
+  sent.length = 0;
+  startNext();
+  expect(sent.map(line)).toEqual([
+    'boot',
+    'attach isoloop:host:1 again',
+    `subscribe ${TOPIC}`,
+    'attach isoloop:host:2',
+    'attach new',
+    'attach isoloop:hub:p:1',
+    'tap tap',
+  ]);
+  expect(told).toEqual([]);
 });
