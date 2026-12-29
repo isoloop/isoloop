@@ -1,5 +1,5 @@
 // What a `kernel.respond` connection says to the bus, against the stand-in bus
-// worker of `__fixtures__/scripted-bus.ts`.
+// worker of `test/scripted-bus.ts`.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   HELD,
@@ -13,7 +13,7 @@ import {
   req,
   setup,
   tick,
-} from '../__fixtures__/scripted-bus';
+} from '../../test/scripted-bus';
 
 afterEach(cleanUp);
 

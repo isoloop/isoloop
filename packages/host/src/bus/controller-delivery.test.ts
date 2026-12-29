@@ -1,7 +1,7 @@
 // Which records of one delivery still run once a handler ends or interrupts
 // something, and what the host commits afterwards.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { TOPIC, cleanUp, req, setup, tick } from '../__fixtures__/scripted-bus';
+import { TOPIC, cleanUp, req, setup, tick } from '../../test/scripted-bus';
 
 afterEach(cleanUp);
 

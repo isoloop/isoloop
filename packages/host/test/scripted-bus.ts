@@ -3,9 +3,9 @@
 // helpers of the `controller-*.test.ts` files that drive it.
 import type { BusRecord } from '@isoloop/protocol';
 import { vi } from 'vitest';
-import list from './respond-contracts';
-import { createBusController, type BusController } from '../bus/controller';
-import { DEFAULT_SUPERVISOR_CONFIG } from '../supervisor/machine';
+import list from '../src/__fixtures__/respond-contracts';
+import { createBusController, type BusController } from '../src/bus/controller';
+import { DEFAULT_SUPERVISOR_CONFIG } from '../src/supervisor/machine';
 
 export const LOG = 'isoloop-test-respond';
 export const CMD = 'isoloop-test-respond:cmd';
