@@ -357,7 +357,7 @@
     "status": "active",
     "values": ["default: 'reset'"],
     "knob": "manifest `bus.onReset`",
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/kernel-types.ts"],
     "since": "0.1.0",
     "related": ["dur.memory-reset"],
     "keywords": ["restart"],

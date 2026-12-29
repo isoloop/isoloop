@@ -110,7 +110,11 @@
     ],
     "target": "0.3.0",
     "keywords": ["requests", "host-api", "compatibility", "grants"],
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/bus/controller.ts"],
+    "code": [
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/kernel-types.ts",
+      "packages/host/src/bus/controller.ts"
+    ],
     "events": [
       {
         "type": "proposed",
@@ -142,7 +146,7 @@
     "related": ["bus.kernel-respond", "bus.respond-signal"],
     "target": "0.3.0",
     "keywords": ["requests", "schemas", "host-api"],
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/kernel-types.ts"],
     "events": [
       {
         "type": "decided",

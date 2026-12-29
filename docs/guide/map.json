@@ -44,6 +44,7 @@
         "packages/cli/src/commands/skill-add.ts",
         "skills/build-with-isoloop/",
         "packages/host/src/kernel/kernel.ts",
+        "packages/host/src/kernel/kernel-types.ts",
         "packages/host/src/render/registry.ts",
         "packages/vite/src/index.ts",
         "packages/vite/src/plugins/build.ts",
