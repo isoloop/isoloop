@@ -35,7 +35,7 @@ async function setup(page: Page, src: string, pooled: boolean): Promise<void> {
           id,
           src: new URL(file, base).href,
           surface,
-          grants: { publish: ['notes.v1'], subscribe: ['notes.v1'], navigate: true },
+          grants: { publish: ['notes.v1'], subscribe: ['notes.v1', 'feed.v1'], navigate: true },
           ...(inPool ? { pool: 'p' } : {}),
         });
       }
@@ -152,6 +152,26 @@ for (const [fw, major] of MAJORS)
         await expect(el(page, 'count')).toHaveText('2');
         await el(page, 'inc').click();
         await expect(el(page, 'count')).toHaveText('3');
+      });
+
+      test('useTopic on its default shows what was published while the bus restarted', async ({
+        page,
+      }) => {
+        const newest = el(page, 'newest');
+        // Published until it shows: the component may still be subscribing.
+        await expect(async () => {
+          await page.evaluate(() => window.kernel.publish({ name: 'feed.v1' }, 1));
+          await expect(newest).toHaveText('1', { timeout: 200 });
+        }).toPass();
+        await page.evaluate(async () => {
+          const ready = new Promise<void>((resolve) =>
+            window.kernel.on('bus:ready', () => resolve()),
+          );
+          window.kernel.debug.crashBus();
+          await window.kernel.publish({ name: 'feed.v1' }, 2);
+          await ready;
+        });
+        await expect(newest).toHaveText('2');
       });
 
       test('a route change reaches the component', async ({ page }) => {

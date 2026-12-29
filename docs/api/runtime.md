@@ -301,7 +301,7 @@ type SubscribeOptions = {
 
 | Field | Description |
 | --- | --- |
-| `from?` | Where to start. Default `latest`. With `group`, it applies only while the group has no committed offset: a group that has committed resumes after it, and a member joining a group that has members takes records from where the group is. |
+| `from?` | Where to start. Default `latest`. With `group`, it applies only while the group has no committed offset: a group that has committed resumes after it, and a member joining a group that has members takes records from where the group is. After a bus restart, a running subscription without a group carries on after its commit on a persistent topic. On a memory topic it gets every record the new bus has, whatever its `from`; with `latest`, it skips those a seed copied. A group there starts where its first member to arrive would. |
 | `group?` | **Experimental.** Share the topic with other subscribers of the same group: each record goes to one of them. Default: none. |
 | `autoCommit?` | **Experimental.** Commit each record once its handler settles. Default true. |
 | `onReset?` | A bus restart lost this memory topic. Clear what was built from it; records from the new bus follow. Default: none. |

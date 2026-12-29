@@ -22,15 +22,15 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 161,
-          "end_line": 184,
+          "line": 163,
+          "end_line": 186,
           "label": "a member leaves, the worker stays",
           "anchor": "/** `shutdown` for a member: `bye` once its handlers settle or the grace runs out. */"
         },
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 139,
-          "end_line": 159,
+          "line": 141,
+          "end_line": 161,
           "label": "one beat per worker",
           "anchor": "function startHeartbeat(everyMs: number): void {"
         }
@@ -44,8 +44,8 @@
       "sources": [
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1318,
-          "end_line": 1339,
+          "line": 1340,
+          "end_line": 1361,
           "label": "pool fate",
           "anchor": "* A pool's members share fate (M2c, ADR 0001). When one crashes for a",
           "anchor_offset": 1
@@ -67,15 +67,15 @@
       "sources": [
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 601,
-          "end_line": 615,
+          "line": 624,
+          "end_line": 638,
           "label": "attach a new port",
           "anchor": "const connect: BusController['connect'] = (isolateId, grants, opts = {}) => {"
         },
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 978,
-          "end_line": 986,
+          "line": 1007,
+          "end_line": 1015,
           "label": "detach keeps offsets",
           "anchor": "detach(isolateId, opts = {}) {"
         }
@@ -89,8 +89,8 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 395,
-          "end_line": 419,
+          "line": 405,
+          "end_line": 429,
           "label": "built-ins frozen before the first member",
           "anchor": "const name = msg.isolate;"
         }

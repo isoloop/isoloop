@@ -6,7 +6,7 @@ A few source files have grown until a change to one of them is hard to read and 
 
 The milestone does two things: it sets limits on size and complexity that CI holds every file to ([ADR 0032](../adr/0032-size-and-complexity-limits.md)), and it splits the files outside `@isoloop/host` that are over them. It's in `0.3`, after the library work of [M9 Large-file editor](m9-large-file-editor.md) and [M8 Watchers](m8-watchers.md) W2 ([ADR 0029](../adr/0029-delivery-workflow.md), decision 11), and changes no version. Agreed on 2026-12-26.
 
-**Status (2026-12-26):** tasks 1 to 13 are done; the release round follows.
+**Status:** Done (2026-12-26). Tasks 1 to 13 and the release round are done, and M14 merged into `main` as one PR, [#791](https://github.com/isoloop/isoloop/pull/791), which lists each package's totals before and after.
 
 ## Goal
 
@@ -80,13 +80,13 @@ Every split commit also keeps these:
 
 ## Release round
 
-On the PR's final commit, with `main` merged in:
+On the PR's final commit, with `main` merged in (the benchmark gate ran before the last merge of `main`, which changed only plan files):
 
-- [ ] full CI is green;
-- [ ] every per-PR check is green, and the steward's only open item is the maintainer's review;
-- [ ] independent verification of the whole PR passes;
-- [ ] **one benchmark gate run** on bench machine 1 against the recorded baseline ([`bench/README.md`](../../bench/README.md#the-gate)), started only on the maintainer's word. Tasks 5 to 7 change calls on the bus's publish and delivery paths, so the run shows any difference, in either direction;
-- [ ] the done-when above is checked line by line, with each package's totals before and after.
+- [x] full CI is green;
+- [x] every per-PR check is green, and the steward's only open item is the maintainer's review;
+- [x] independent verification of the whole PR passes;
+- [x] **one benchmark gate run** on bench machine 1 against the recorded baseline ([`bench/README.md`](../../bench/README.md#the-gate)), started only on the maintainer's word. Tasks 5 to 7 change calls on the bus's publish and delivery paths, so the run shows any difference, in either direction;
+- [x] the done-when above is checked line by line, with each package's totals before and after.
 
 ## Risks
 

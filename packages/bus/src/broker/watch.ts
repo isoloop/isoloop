@@ -78,6 +78,10 @@ type Watch = {
   vseq: number;
   /** The `vseq` whose `seen` the next view waits for (point 17). */
   inFlight: number | undefined;
+  /** The highest offset of a watched key that anyone but the watcher appended during this watch, or -1. */
+  other: number;
+  /** The first offset past what the last settled view had read. */
+  seenTo: number;
   /** Records landed, or retention moved, while a view was in flight. */
   news: boolean;
   scheduled: boolean;
@@ -197,6 +201,9 @@ export class WatchBook {
       checkedTail: -1,
       vseq: 0,
       inFlight: undefined,
+      // What the one it replaces was still to settle isn't forgotten (`missed`).
+      other: old && old.other >= old.seenTo ? old.other : -1,
+      seenTo: 0,
       news: false,
       scheduled: false,
       building: undefined,
@@ -216,6 +223,13 @@ export class WatchBook {
   unwatch(watcher: Watcher, topic: string): void {
     const w = this.#byWatcher.get(watcher)?.get(topic);
     if (w) this.#remove(w, true);
+  }
+
+  /** The first topic with a watched record that anyone but the watcher appended and no settled view has read. */
+  missed(watcher: Watcher): string | undefined {
+    for (const w of this.#byWatcher.get(watcher)?.values() ?? [])
+      if (w.other >= w.seenTo) return w.topic;
+    return undefined;
   }
 
   /**
@@ -290,15 +304,19 @@ export class WatchBook {
       return { ok: true, value: null };
     }
     w.inFlight = undefined;
+    w.seenTo = w.cursor ?? 0;
     if (w.news) this.#schedule(w);
     return { ok: true, value: null };
   }
 
-  /** A record landed on `topic`: idle watches build a view, busy ones note news (point 14). */
-  appended(topic: string): void {
+  /** `producer`'s record landed on `topic`: idle watches build a view, busy ones note news (point 14). */
+  appended(topic: string, producer: string, key: WatchKey, offset: number): void {
     const tw = this.#topics.get(topic);
     if (!tw) return;
-    for (const w of tw.watches) this.#note(w);
+    for (const w of tw.watches) {
+      if (producer !== w.watcher.isolateId && w.keys?.has(key) !== false) w.other = offset;
+      this.#note(w);
+    }
   }
 
   /** The figures of every topic watched now or since the bus worker started. */
@@ -465,7 +483,10 @@ export class WatchBook {
         const entry = b.base[b.i];
         if (!entry) continue;
         const [k, offset] = entry;
-        if (!engine.readable(w.topic, offset)) return this.#pageIn(w, offset);
+        if (!engine.readable(w.topic, offset)) {
+          this.#pageIn(w, offset);
+          return;
+        }
         const rec = engine.read(w.topic, offset, 1)[0];
         tw.reads++;
         // Gone since the map was read, by retention or compaction: a newer
@@ -477,7 +498,10 @@ export class WatchBook {
     // The log from where the last view read to the tail, newest per key (point 15).
     const head = engine.head(w.topic);
     while (b.at < head) {
-      if (!engine.readable(w.topic, b.at)) return this.#pageIn(w, b.at);
+      if (!engine.readable(w.topic, b.at)) {
+        this.#pageIn(w, b.at);
+        return;
+      }
       const records = engine.read(w.topic, b.at, SCAN_BATCH);
       const last = records.at(-1);
       if (!last) {

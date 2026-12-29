@@ -41,6 +41,7 @@ import {
   DEFAULT_COMMIT_INTERVAL_MS,
   deliveryPoints,
   isBusToIsolate,
+  notEncodable,
   type BusRecord,
   type BusToIsolate,
   type CallResult,
@@ -72,7 +73,11 @@ export type SubscribeOptions = {
    * Where to start. Default `latest`. With `group`, it applies only while the
    * group has no committed offset: a group that has committed resumes after
    * it, and a member joining a group that has members takes records from
-   * where the group is.
+   * where the group is. After a bus restart, a running subscription without a
+   * group carries on after its commit on a persistent topic. On a memory topic
+   * it gets every record the new bus has, whatever its `from`; with `latest`,
+   * it skips those a seed copied. A group there starts where its first member
+   * to arrive would.
    */
   from?: StartPosition;
   /** Share the topic with other subscribers of the same group: each record goes to one of them. Default: none. @experimental */
@@ -101,8 +106,9 @@ export interface BusClient {
    * @param opts The record's `key`. Default: none.
    * @returns Resolves once the broker has appended the record.
    * @throws Rejects with a `BusError`, for example `forbidden` without a
-   *   publish grant, `invalid` when the value fails the schema, or
-   *   `bus_unavailable` while 1,000 calls wait for an answer.
+   *   publish grant, `invalid` when the value fails the schema,
+   *   `not_encodable` when it can't be copied to the bus worker (a function,
+   *   for example), or `bus_unavailable` while 1,000 calls wait for an answer.
    */
   publish<In>(
     topic: TopicRef<In, any, any, any>,
@@ -133,7 +139,8 @@ export interface BusClient {
    * @throws Rejects with a `BusError`: `timeout` after `timeoutMs` (default
    *   30 s); `dropped` at once when the topic's retention removed the request
    *   before the bus delivered it to any subscriber; `not_requestable`,
-   *   `forbidden`, `invalid` or `reply_invalid` from the broker.
+   *   `forbidden`, `invalid` or `reply_invalid` from the broker;
+   *   `not_encodable` when the value can't be copied to the bus worker.
    * @experimental
    */
   request<In, ROut>(
@@ -149,7 +156,8 @@ export interface BusClient {
    *   delivered before a bus restart is dropped and resolves with no error:
    *   the request is answered again if the new bus delivers it again.
    * @throws `Error` for a record not delivered to this isolate; rejects with a
-   *   `BusError` (`reply_invalid`, …) from the broker.
+   *   `BusError`: `reply_invalid` and others from the broker, or
+   *   `not_encodable` when the value can't be copied to the bus worker.
    * @experimental
    */
   reply(record: TypedRecord<unknown>, value: unknown): Promise<void>;
@@ -245,6 +253,8 @@ type Sub = {
   stuck: boolean;
   /** The highest offset delivered on this subscription and port, `-1` before any. */
   highest: number;
+  /** Counts as running on the old bus: the next one is told so (`resent`). */
+  taken?: true;
 };
 
 /** What a delivered record settles, and where it came from. */
@@ -263,7 +273,7 @@ export type BusClientHandle = {
   /** Swaps to a new bus port after a bus restart. */
   reattach(port: MessagePort): void;
   /**
-   * Sends pending commits and stops the commit timer: shutdown, for every
+   * Sends pending commits and `seen`s, and stops their timers: shutdown, for every
    * reason. Resolves once the broker has them, so the host's `detach`, which
    * reaches the bus on another channel, can't overtake them.
    */
@@ -288,6 +298,20 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
   /** Counts bus ports: a new one after each bus restart. */
   let ports = 0;
 
+  /**
+   * Sends a call. A value that can't be copied to the bus rejects this call only (#738).
+   * Any throw counts: a deeply nested value is a `RangeError` in Chromium (#762).
+   */
+  const post = (msg: Pending['msg']): void => {
+    try {
+      port.postMessage(msg);
+    } catch (err) {
+      const p = pending.get(msg.id);
+      pending.delete(msg.id);
+      p?.settle(notEncodable(err));
+    }
+  };
+
   /** Publishes held to the end of the microtask, in the order they were made. */
   let held: { msg: Pending['msg']; entry: PublishEntry }[] = [];
   /** Sends the held publishes: one alone as a `publish`, several as a `publishes`. */
@@ -297,14 +321,19 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
     held = [];
     const [only] = out;
     if (out.length === 1 && only) {
-      port.postMessage(only.msg);
+      post(only.msg);
       return;
     }
-    port.postMessage({
-      v: 1,
-      t: 'publishes',
-      p: { records: out.map((h) => h.entry) },
-    } satisfies IsolateToBus);
+    try {
+      port.postMessage({
+        v: 1,
+        t: 'publishes',
+        p: { records: out.map((h) => h.entry) },
+      } satisfies IsolateToBus);
+    } catch {
+      // Nothing was sent. One by one, only those that can't be copied fail.
+      for (const h of out) post(h.msg);
+    }
   };
 
   const send = (msg: IsolateToBus): void => {
@@ -314,7 +343,8 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
   };
 
   const call = (msg: IsolateToBus): Promise<CallResult> => {
-    if (pending.size >= limit) {
+    // The commits of a shutdown go out whatever else is waiting (`close`).
+    if (pending.size >= limit && msg.t !== 'commits') {
       return Promise.resolve({
         ok: false,
         error: { code: 'bus_unavailable', message: tooManyCalls(limit) },
@@ -325,7 +355,8 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
       const withId = { ...msg, id };
       pending.set(id, { msg: withId, settle });
       if (msg.t !== 'publish') {
-        send(withId);
+        flush();
+        post(withId);
         return;
       }
       if (held.length === 0) queueMicrotask(flush);
@@ -336,9 +367,8 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
   /** Sends a `commits` with these offsets and every `seen` still pending. */
   const sendCommits = (offsets: CommitOffsets): void => {
     clearSeenTimer();
-    const seen = watches.takeSeen();
-    if (offsets.length === 0 && seen.length === 0) return;
-    send({ v: 1, t: 'commits', p: seen.length > 0 ? { offsets, seen } : { offsets } });
+    const msg = commitsOf(offsets, watches.takeSeen());
+    if (msg) send(msg);
   };
   const intervalMs = o.commitIntervalMs ?? DEFAULT_COMMIT_INTERVAL_MS;
   let seenTimer: ReturnType<typeof setTimeout> | undefined;
@@ -411,14 +441,12 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
   };
 
   const sendSubscribe = (sub: Sub): void => {
-    const p: Extract<IsolateToBus, { t: 'subscribe' }>['p'] = {
-      topic: sub.topic,
-      from: sub.opts.from ?? 'latest',
-    };
-    if (o.wake && p.from === 'latest') p.from = 'committed';
-    if (sub.opts.group !== undefined) p.group = sub.opts.group;
+    const on = ports;
+    const p = subscribeFields(sub, o.wake);
     void call({ v: 1, t: 'subscribe', p }).then((r) => {
       if (!r.ok) o.onError?.(new BusError(r.error));
+      // `reattach` settles an unanswered one itself, and decides what it was.
+      else if (on === ports) sub.taken = true;
     });
   };
 
@@ -602,6 +630,12 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
         // delivered again.
         pending.delete(p.msg.id);
         p.settle({ ok: true, value: null });
+        // The old bus may have taken it: its answer can still be queued on
+        // the old port, which `reattach` overtakes in Firefox and WebKit.
+        // From `latest` it counts as running and from `earliest` as new: each
+        // is the choice that never starts later (ADR 0007, step 3).
+        const sub = p.msg.t === 'subscribe' ? subs.get(p.msg.p.topic) : undefined;
+        if (sub && sub.opts.from !== 'earliest') sub.taken = true;
       }
       const unanswered = [...pending.values()];
       // Pending commits are dropped, not sent: the new broker accepts a
@@ -622,13 +656,13 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
       }
       // Watches again with `have`: the new bus sends only what differs (ADR 0023, point 23).
       watches.reattach();
-      for (const p of unanswered) send(p.msg);
+      for (const p of unanswered) post(p.msg);
     },
     async close() {
-      const offsets = committer.take();
+      const msg = commitsOf(committer.take() ?? [], watches.takeSeen());
       committer.dispose();
       clearSeenTimer();
-      if (offsets) await call({ v: 1, t: 'commits', p: { offsets } });
+      if (msg) await call(msg);
     },
     delivered() {
       lastDelivery = now();
@@ -637,5 +671,24 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
 }
 
 // Below the client so the line numbers the diagrams cite stay put.
+const commitsOf = (
+  offsets: CommitOffsets,
+  seen: { topic: string; vseq: number }[],
+): Extract<IsolateToBus, { t: 'commits' }> | undefined => {
+  if (offsets.length === 0 && seen.length === 0) return undefined;
+  return { v: 1, t: 'commits', p: seen.length > 0 ? { offsets, seen } : { offsets } };
+};
+
+const subscribeFields = (sub: Sub, wake: boolean | undefined) => {
+  const p: Extract<IsolateToBus, { t: 'subscribe' }>['p'] = {
+    topic: sub.topic,
+    from: sub.opts.from ?? 'latest',
+    resent: sub.taken === true,
+  };
+  if (wake && p.from === 'latest') p.from = 'committed';
+  if (sub.opts.group !== undefined) p.group = sub.opts.group;
+  return p;
+};
+
 const tooManyCalls = (limit: number): string =>
   `Too many bus calls waiting for an answer (limit ${limit.toLocaleString('en-US')}): await publishes or keep fewer in flight`;

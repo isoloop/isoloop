@@ -132,7 +132,7 @@ off();
 declare function showToast(text: string): void;
 ```
 
-`kernel.on(event, fn)` returns the function that stops listening. The events about isolates, which every `KernelEvent` of the form `isolate:*` names:
+`kernel.on(event, fn)` returns the function that stops listening. A listener that throws is logged with `console.error`: the other listeners still run, and the kernel carries on. The page's `error` event doesn't fire for it, so an error monitor that relies on that event doesn't see it. When an `async` listener rejects, the kernel neither catches nor logs it, and the page's `unhandledrejection` event fires. The events about isolates, which every `KernelEvent` of the form `isolate:*` names:
 
 | Event | Payload | When |
 | --- | --- | --- |
@@ -194,7 +194,7 @@ Persistent topics replay the same way after a page reload. A pool restart does t
 The bus worker is supervised like an isolate, with the same `supervisor` and `heartbeat` settings. When it crashes:
 
 1. **The kernel emits `bus:crash` and `bus:restart`,** and starts a new bus worker after the backoff.
-2. **Running isolates keep running.** They get a new bus port, re-send their subscriptions and carry on. Persistent topics resume after the committed offset; memory topics are gone, so each subscription gets a `reset` and starts again from `earliest`. An isolate that can't handle a reset sets `bus: { onReset: 'restart' }` in its manifest and is restarted instead.
+2. **Running isolates keep running.** They get a new bus port, re-send their subscriptions and carry on. A subscription to a persistent topic resumes after its committed offset, or starts at its `from` if it never committed. Memory topics are gone, so each subscription gets a `reset`. One that was running then gets what was published while the bus was down, whatever its `from`. A new subscription starts at its `from`. [When the bus worker crashes](bus.md#when-the-bus-worker-crashes) has the details. An isolate that can't handle a reset sets `bus: { onReset: 'restart' }` in its manifest and is restarted instead.
 3. **Publishes made meanwhile are buffered,** up to 1 000 unanswered calls per isolate, then rejected with `bus_unavailable`.
 4. **Past the restart limit,** the kernel emits `bus:failed`. Isolates keep running and every publish rejects with `bus_unavailable`.
 
@@ -203,6 +203,12 @@ If the bus crashes twice while loading, it starts in safe mode and sets aside th
 ## Suspension and resume
 
 An isolate can opt in to being shut down while idle, with `suspend: 'when-idle'` (60 s) or `{ whenIdle: { afterMs } }` in its manifest. It becomes `suspended`, and wakes into `loading` when a visual isolate's surface is visible again, when a headless isolate's topic gets a record, or when you call `kernel.resume(id)`. A restart wakes every suspended headless isolate, as the new bus has lost what they were waiting for. At most `suspend.maxConcurrentWakes` (4) isolates start at once.
+
+An isolate that is woken or restarted while its `onShutdown` handlers still run for the suspension waits for its old worker to finish, up to the 1 s stop grace. Until then it stays `suspended`, or `restarting` after a restart, and then goes to `loading`.
+
+A headless isolate is also woken right after it falls asleep when it left a record unfinished: one that arrived while it was running or shutting down and that it hadn't committed. If its handler throws on such a record or is still running, or it commits by hand and hasn't, it's started once more and gets that record and those after it again. Then it sleeps, unless that start brought another such record: an isolate that publishes at every start and leaves each answer uncommitted keeps starting. Records published by the isolate itself or by a member of its pool don't count, so an isolate or a pool can publish its state in `onShutdown` to a topic it also reads. Isolates in workers of their own that read each other's state this way wake each other every time one falls asleep, and so does a page, or an isolate in another worker, that answers each such record on a topic the isolate reads, unless the isolate handles and commits the answer before it finishes shutting down. Nothing limits these wakes: such an isolate starts again at most about once per `afterMs`.
+
+Two cases still wait for the next record: a watch in a pool member, and, nearly always, a record one pool member publishes for another while the pool shuts down.
 
 An isolate is **idle** when all of these hold: its surface isn't visible (off-screen, `display: none` or in a hidden tab; a headless isolate never is), nothing has been delivered to it for `afterMs`, it holds no `ctx.keepAwake()`, and no host call or unacknowledged publish of its own is in flight. A `keepAwake()` hold has no time limit; with `KernelConfig.dev` set, the kernel warns once one has been held for 10 minutes.
 

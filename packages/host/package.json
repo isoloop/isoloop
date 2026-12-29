@@ -49,7 +49,7 @@
   },
   "scripts": {
     "build": "tsdown src/index.ts src/dev-mcp.ts --platform browser --dts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && node ../../scripts/pure/pure.ts"
   },
   "dependencies": {
     "@isoloop/dom": "workspace:*",

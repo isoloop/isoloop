@@ -138,9 +138,10 @@ export class Seeding {
   /**
    * `follow` (ADR 0003, decision 18): a record appended to a seed source goes
    * on, through `map` and the topic's schema, to each topic that follows it
-   * and isn't seeding (a seed in progress copies it itself).
+   * and isn't seeding (a seed in progress copies it itself). It keeps its
+   * producer, and with it the `pool` it was published from.
    */
-  follow(source: string, rec: BusRecord): void {
+  follow(source: string, rec: BusRecord, pool: string | undefined): void {
     for (const topic of this.#topics.values()) {
       const seed = topic.def.seed;
       if (!seed?.follow || seed.from.name !== source || topic.seeding) continue;
@@ -156,6 +157,7 @@ export class Seeding {
       const pending: Pending = {
         bytes: 0,
         producer: rec.producer,
+        pool,
         key: rec.key,
         req: undefined,
         ts: rec.ts,
@@ -223,11 +225,12 @@ export class Seeding {
     const held = topic.seeding ?? [];
     topic.seeding = undefined;
     const latest = this.#engine.head(name);
+    topic.seededTo = latest;
     this.#publishing.drain(name, topic);
     this.#watches.opened(name);
     for (const h of held) {
       if (this.#conns.get(h.conn.isolateId) !== h.conn) continue; // detached meanwhile
-      h.reply(this.#delivery.subscribe(h.conn, name, h.from, h.group, latest));
+      h.reply(this.#delivery.subscribe(h.conn, name, h, latest));
     }
     if (this.#engine.durable(name)) void this.#engine.flush();
   }

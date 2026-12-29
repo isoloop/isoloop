@@ -137,7 +137,7 @@ export type IsolateToHost =
 type PublishId = { epoch?: number; seq?: number };              // dedups re-sends on persistent topics (ADR 0007, step 5)
 export type IsolateToBus =
   | Envelope<'publish', { topic: string; key?: string; value: unknown } & PublishId>   // id set → result
-  | Envelope<'subscribe', { topic: string; from: StartPosition; group?: string }>
+  | Envelope<'subscribe', { topic: string; from: StartPosition; group?: string; resent?: boolean }>   // resent: after a bus restart, whether this subscription was running (true) or is new (false); with no answer seen, it's sent as new from `earliest` and as running otherwise (ADR 0007)
   | Envelope<'unsubscribe', { topic: string }>
   | Envelope<'commits', { offsets: { topic: string; offset: number; seq: number; partial?: number }[] }>   // highest settled offset per subscription, the highest deliver seq settled whole with every one before it, and how many records of the next deliver are settled; at most once per commit interval (ADR 0016)
   | Envelope<'request', { topic: string; key?: string; value: unknown; timeoutMs: number } & PublishId>  // id required; answer comes as result {re}
@@ -643,15 +643,15 @@ sequenceDiagram
   K->>B2: new Worker + boot {contractsUrl, topics, restart}
   K->>B2: attach {isolateId, grants, port, reattach: true}
   K->>I: reattach {busPort}
-  I->>B2: subscribe (re-sent for every topic; pending commits dropped)
+  I->>B2: subscribe {resent} (re-sent for every topic; pending commits dropped)
   I->>B2: publish (every one the old bus never answered, in order)
   B2->>S: take the isoloop-bus Web Lock (waits up to 2 s), load segments + offsets
   B2->>I: deliver (persistent topic, from committed+1)
-  B2->>I: reset {topic, reason:'bus_restart'} (memory topic)
+  B2->>I: reset {topic, reason:'bus_restart'} (memory topic), then deliver from the start of the new log
   B2->>K: ready {storage, restored}
 ```
 
-The controller moves every connection to the new bus as soon as it boots it; the new bus buffers what arrives while it loads its contracts and storage. A re-sent publish already on disk is answered with its original offset, not appended twice.
+The controller moves every connection to the new bus as soon as it boots it; the new bus buffers what arrives while it loads its contracts and storage. A re-sent publish already on disk is answered with its original offset, not appended twice. A subscription first sent to the new bus is new (`resent: false`): it starts at its `from`, whatever is committed under its id. One sent before the new port arrived, with no answer seen, may or may not have reached the old bus: from `earliest` it's sent as new, otherwise as running (`resent: true`).
 
 An isolate with `bus: { onReset: 'restart' }` is restarted instead of receiving `reset`. After the new bus is `ready`, the kernel republishes the route topic and wakes every suspended headless isolate (§4.3). A crash while the bus loads, or within 2 s of its `ready`, counts as a crash while loading. After two in a row, the next bus boots in safe mode: it sets each persistent topic's newest segment aside (copied to `<segment>.quarantined`, never deleted) and starts from the one before, and the kernel emits `bus:recovered { quarantined }`. A stored record the restore can't read is such a crash.
 

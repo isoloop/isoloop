@@ -1,158 +1,60 @@
-import { describe, expect, it } from 'vitest';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
 import {
+  bumpOf,
   changedJs,
-  dropInternal,
-  exportedNames,
-  internalNames,
+  documented,
+  isSource,
   normaliseJs,
   removedNames,
-  statements,
-  surfaceOf,
+  requirements,
   unannouncedJs,
 } from './api-check.ts';
 
-describe('dropInternal', () => {
-  it('drops an @internal type alias whose type arguments hold commas', () => {
-    const src = [
-      '/** @internal */',
-      "type A = Envelope<'hello', P> | Envelope<'result', R>;",
-      'export type B = { x: number };',
-      '/** @internal */',
-      'declare const f: (a: Map<string, number>) => Set<string>;',
-      'export { B };',
-    ].join('\n');
-    const out = dropInternal(src);
-    expect(out).not.toContain('Envelope');
-    expect(out).not.toContain('Map<');
-    expect(out).toContain('export type B = { x: number };');
-    expect(out).toContain('export { B };');
-  });
-
-  it('still ends an @internal member at its comma', () => {
-    const out = dropInternal('declare const o: {\n  /** @internal */\n  a: 1,\n  b: 2,\n};');
-    expect(out).not.toContain('a: 1');
-    expect(out).toContain('b: 2');
-  });
-});
-
-const pkg = (src: string): Set<string> => new Set(statements(src));
-
-describe('exportedNames and removedNames (docs:check item 5)', () => {
-  it('reads export lists and export declarations', () => {
-    const names = exportedNames(
-      pkg(
-        [
-          'declare function createKernel(): void;',
-          'interface Kernel { a: number }',
-          'export { createKernel, Kernel as K, type Other };',
-          'export declare const VERSION: string;',
-          'export interface Grants { inspect?: boolean }',
-        ].join('\n'),
-      ),
-    );
-    expect(names).toEqual(new Set(['Grants', 'K', 'Other', 'VERSION', 'createKernel']));
-  });
-
+describe('removedNames (docs:check item 5)', () => {
   it('reports a name gone from every package, not one that moved', () => {
     const before = new Map([
-      ['@x/a', pkg('export { oldName, moved };')],
-      ['@x/b', pkg('export { kept };')],
+      ['@x/a', new Set(['oldName', 'moved'])],
+      ['@x/b', new Set(['kept'])],
     ]);
     const now = new Map([
-      ['@x/a', pkg('export { newName };')],
-      ['@x/b', pkg('export { kept, moved };')],
+      ['@x/a', new Set(['newName'])],
+      ['@x/b', new Set(['kept', 'moved'])],
     ]);
     expect([...removedNames(before, now)]).toEqual(['oldName']);
   });
 });
 
-describe('surfaceOf: names and their declarations (ADR 0021, decision 8)', () => {
-  // How tsdown writes an entry with `export *`, and with an explicit list.
-  const star = [
-    'export type Envelope<T extends string, P> = { v: 1; t: T; p: P };',
-    'export declare const PROTOCOL: { readonly v: 1 };',
-    'export declare function isEnvelope(x: unknown): boolean;',
-  ].join('\n');
-  const listed = [
-    'type Envelope<T extends string, P> = { v: 1; t: T; p: P };',
-    'declare const PROTOCOL: { readonly v: 1 };',
-    'declare function isEnvelope(x: unknown): boolean;',
-    'export { PROTOCOL, isEnvelope };',
-    'export type { Envelope };',
-  ].join('\n');
-
-  it('reads an explicit list the same as exported declarations', () => {
-    expect(surfaceOf([listed])).toEqual(surfaceOf([star]));
+describe('isSource', () => {
+  it("is a package's source, its hand-written types and its package.json, not its tests", () => {
+    expect(isSource('packages/host/src/kernel/kernel.ts')).toBe(true);
+    expect(isSource('packages/vite/client.d.ts')).toBe(true);
+    expect(isSource('packages/vite/package.json')).toBe(true);
+    expect(isSource('packages/vite/src/__fixtures__/app/package.json')).toBe(true);
+    expect(isSource('packages/vite/tsdown.config.ts')).toBe(false);
+    expect(isSource('packages/host/src/kernel/kernel.test.ts')).toBe(false);
+    expect(isSource('packages/host/README.md')).toBe(false);
+    expect(isSource('')).toBe(false);
   });
+});
 
-  it("drops an @internal name from a list with its declaration, and ignores lists' type modifiers", () => {
-    const withInternal = [
-      '/** @internal */',
-      'declare class Broker { private x; }',
-      '/** @internal */',
-      'type BusPort = { send(): void };',
-      'declare function topic(): void;',
-      'export { Broker, topic, type BusPort };',
-    ].join('\n');
-    expect(surfaceOf([withInternal])).toEqual(
-      surfaceOf(['export declare function topic(): void;']),
-    );
-    expect(internalNames(withInternal)).toEqual(new Set(['Broker', 'BusPort']));
-  });
-
-  it('still counts a changed declaration, an added name and a removed one', () => {
-    const a = surfaceOf(['export declare function f(a: string): void;']);
-    expect(surfaceOf(['export declare function f(a: number): void;'])).not.toEqual(a);
-    expect(surfaceOf(['declare function f(a: string): void;\nexport { f as g };'])).not.toEqual(a);
-    const before = new Map([['@x/a', surfaceOf([listed])]]);
-    const now = new Map([
-      [
-        '@x/a',
-        surfaceOf([listed.replace('export { PROTOCOL, isEnvelope };', 'export { PROTOCOL };')]),
-      ],
-    ]);
-    expect([...removedNames(before, now)]).toEqual(['isEnvelope']);
+describe('bumpOf', () => {
+  const bumped = new Map([
+    ['@x/a', 'patch'],
+    ['@x/b', 'minor'],
+  ]);
+  it("is the package's own bump, or for a package that is gone the strongest of any", () => {
+    expect(bumpOf(bumped, { name: '@x/a', gone: false })).toBe('patch');
+    expect(bumpOf(bumped, { name: '@x/c', gone: false })).toBeUndefined();
+    expect(bumpOf(bumped, { name: '@x/c', gone: true })).toBe('minor');
+    expect(bumpOf(new Map(), { name: '@x/c', gone: true })).toBeUndefined();
   });
 });
 
 const js = (files: Record<string, string>): Map<string, string> => new Map(Object.entries(files));
-
-/** An exported function whose options type is private, with `a` typed as `t`. */
-const uses = (t: string): string =>
-  `type Options = { a: ${t} };\ndeclare function f(o: Options): void;\nexport { f };`;
-
-/** A chunk exporting `unchecked` under an alias, as tsdown writes one. */
-const chunk = (alias: string): string =>
-  `declare function unchecked(): void;\nexport { unchecked${alias} };`;
-
-describe('surfaceOf: what isn\u2019t API (ADR 0021, decision 8)', () => {
-  it('leaves imports out', () => {
-    const a =
-      "import { BusRecord, CallError } from '@isoloop/protocol';\nexport declare function f(): void;";
-    const b = "import { BusRecord } from '@isoloop/protocol';\nexport declare function f(): void;";
-    expect(surfaceOf([b])).toEqual(surfaceOf([a]));
-  });
-
-  it('leaves out a private declaration nothing exported reaches', () => {
-    const withHelper = [
-      'type AppendId = { epoch: number; seq: number };',
-      'declare function f(): void;',
-      'export { f };',
-    ].join('\n');
-    expect(surfaceOf([withHelper])).toEqual(
-      surfaceOf(['declare function f(): void;\nexport { f };']),
-    );
-  });
-
-  it('still counts a private declaration an exported one uses', () => {
-    expect(surfaceOf([uses('number')])).not.toEqual(surfaceOf([uses('string')]));
-  });
-
-  it('reads minified aliases the same, `_` included', () => {
-    expect(surfaceOf([chunk(' as _')])).toEqual(surfaceOf([chunk('')]));
-    expect(surfaceOf([chunk(' as t')])).toEqual(surfaceOf([chunk('')]));
-  });
-});
 
 describe('the JS notice', () => {
   it("ignores tsdown's module comments and chunk hashes", () => {
@@ -178,5 +80,149 @@ describe('the JS notice', () => {
     expect(unannouncedJs(before, now, new Map([['@x/b', 'patch']]))).toEqual([
       { name: '@x/a', files: ['extra.js', 'index.js'] },
     ]);
+  });
+});
+
+describe('requirements', () => {
+  type Input = Parameters<typeof requirements>[0];
+  const met: Input = {
+    level: 'minor',
+    documented: true,
+    impact: { ok: true, value: 'update needed' },
+    sync: false,
+  };
+  const ask = (over: Partial<Input>) => requirements({ ...met, ...over });
+  it('asks for a bump of at least minor', () => {
+    expect(ask({})).toEqual({ okBump: true, okDocs: true, okImpact: true });
+    expect(ask({ level: 'major' }).okBump).toBe(true);
+    expect(ask({ level: 'patch' }).okBump).toBe(false);
+    expect(ask({ level: undefined }).okBump).toBe(false);
+  });
+  it('asks for docs and a Site impact, and a sync for nothing', () => {
+    const none: Partial<Input> = {
+      level: undefined,
+      documented: false,
+      impact: { ok: true, value: 'none' },
+    };
+    expect(ask(none)).toEqual({ okBump: false, okDocs: false, okImpact: false });
+    expect(ask({ ...none, sync: true })).toEqual({ okBump: true, okDocs: true, okImpact: true });
+  });
+});
+
+const gitIn =
+  (cwd: string) =>
+  (...args: string[]): string =>
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
+      cwd,
+      encoding: 'utf8',
+    });
+
+describe('documented', () => {
+  const root = mkdtempSync(join(tmpdir(), 'api-check-'));
+  afterAll(() => rmSync(root, { recursive: true }));
+  const git = gitIn(root);
+  const commit = (files: Record<string, string>): void => {
+    for (const [file, text] of Object.entries(files)) {
+      mkdirSync(dirname(join(root, file)), { recursive: true });
+      writeFileSync(join(root, file), text);
+    }
+    git('add', '-A');
+    git('commit', '-q', '--no-gpg-sign', '-m', 'x');
+  };
+  git('init', '-q');
+  commit({ 'packages/a/client.d.ts': '\n', 'packages/a/src/index.ts': '\n', 'docs/x.md': '\n' });
+
+  it.each([
+    ['TSDoc in src', { 'packages/a/src/index.ts': '/** A. */\nexport type A = 1;\n' }, true],
+    ['TSDoc in hand-written types', { 'packages/a/client.d.ts': '/** A. */\ntype A = 1;\n' }, true],
+    ['a guide', { 'docs/x.md': 'A.\n' }, true],
+    ['code alone', { 'packages/a/src/index.ts': 'export type A = 2;\n' }, false],
+    ["another package's TSDoc", { 'packages/b/src/index.ts': '/** B. */\n' }, false],
+  ])('%s', (_, files, is) => {
+    commit(files);
+    expect(documented(root, 'HEAD~1', 'packages/a')).toBe(is);
+  });
+});
+
+/** The script itself, in a repo whose one package has hand-written types, so that its build has nothing to do. */
+describe('the check', () => {
+  const root = mkdtempSync(join(tmpdir(), 'api-check-run-'));
+  afterAll(() => rmSync(root, { recursive: true }));
+  const repo = join(root, 'repo');
+  const git = gitIn(repo);
+  const write = (file: string, text: string): void => {
+    mkdirSync(dirname(join(root, file)), { recursive: true });
+    writeFileSync(join(root, file), text);
+  };
+  write('bin/pnpm', '#!/bin/sh\n');
+  chmodSync(join(root, 'bin/pnpm'), 0o755);
+  mkdirSync(repo);
+  git('init', '-q');
+
+  type Side = { types: string; exports?: object };
+  const commit = ({ types, exports = { '.': { types: './index.d.ts' } } }: Side): void => {
+    write('repo/packages/a/package.json', JSON.stringify({ name: '@x/a', exports }));
+    write('repo/packages/a/index.d.ts', types);
+    git('add', '-A');
+    git('commit', '-q', '--no-gpg-sign', '--allow-empty', '-m', 'x');
+  };
+  const run = (base: Side, pr: Side): { status: number | null; out: string } => {
+    commit(base);
+    commit(pr);
+    const script = join(import.meta.dirname, 'api-check.ts');
+    const { status, stdout, stderr } = spawnSync(process.execPath, [script], {
+      cwd: repo,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PATH: `${join(root, 'bin')}:${process.env['PATH']}`,
+        BASE_SHA: 'HEAD~1',
+        PR_BODY: 'Site impact: none',
+        GITHUB_STEP_SUMMARY: '',
+        SYNC: '',
+      },
+    });
+    return { status, out: stdout + stderr };
+  };
+  const good = { types: 'export type A = 1;\n' };
+  const bad = { types: 'export type A = 1;\nexport declare const m: Missing;\n' };
+  const unread = { ...good, exports: { '.': { types: { import: './index.d.ts' } } } };
+
+  it.each<[string, Side, Side, number, string]>([
+    ['passes a comment', good, { types: `// a\n${good.types}` }, 0, 'public API is unchanged.'],
+    ['fails a change with no changeset', good, { types: 'export type A = 2;\n' }, 1, '`@x/a: A`'],
+    ["fails errors in the PR's declarations", good, bad, 1, "❌ a/index.d.ts: Cannot find name 'M"],
+    [
+      'fails errors both sides have',
+      bad,
+      { types: `// a\n${bad.types}` },
+      1,
+      'built from this PR have errors',
+    ],
+    [
+      'fails types the PR declares in another way',
+      good,
+      unread,
+      1,
+      "❌ @x/a: this check can't read",
+    ],
+    [
+      "warns of errors in the base's",
+      { types: `${good.types}/** @ts-ignore */\n` },
+      good,
+      0,
+      'public API is unchanged, as far as it can be compared.',
+    ],
+    [
+      "warns of a types file the base doesn't have, and compares the rest",
+      { ...good, exports: { '.': { types: './nope.d.ts' } } },
+      good,
+      1,
+      "- @x/a: nope.d.ts isn't there",
+    ],
+  ])('%s', { timeout: 60_000 }, (_, base, pr, status, text) => {
+    const { status: is, out } = run(base, pr);
+    expect(out).toContain(text);
+    expect(is).toBe(status);
   });
 });

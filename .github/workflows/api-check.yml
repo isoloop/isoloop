@@ -1,7 +1,8 @@
-# When a PR changes the public API of a published package (the built
-# dist/**/*.d.ts), it needs a minor changeset, docs or TSDoc, and a Site impact
-# other than none (isoloop/web ADR 0004, decision 4). Skips quickly when no
-# package source changed. Mark an export @internal to keep it out. A sync of
+# When a PR changes the public API of a published package (what its entry points
+# export, scripts/ci/api-surface.ts), it needs a minor changeset, docs or TSDoc,
+# and a Site impact other than none (isoloop/web ADR 0004, decision 4). Skips
+# quickly when no package's source, hand-written types or package.json changed.
+# Mark an export @internal to keep it out. A sync of
 # main into a milestone branch (ADR 0029, decision 8) needs none of the three:
 # its changes passed this check on main. With the maintainer's
 # `sync-resolved` label, in the event that adds it, a sync with a resolved

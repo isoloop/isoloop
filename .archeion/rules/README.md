@@ -23,7 +23,7 @@ What an isolate is, how it starts and stops, and the worker it runs in. Prefix `
 | `iso.suspend-idle` | An isolate is idle when it has no visible surface, nothing was delivered for `afterMs`, it holds no `ctx.keepAwake()`, and no host call or acknowledged-pending publish is in flight. Off-screen, `display: none` and hidden-tab surfaces count as not visible; headless isolates are never visible. |  | active | since `0.1.0` |
 | `iso.keep-awake` | `ctx.keepAwake()` keeps an isolate from being suspended until its release function is called. A hold has no time limit; devtools lists each with its age and where it was taken, and with `KernelConfig.dev` the console warns once a hold passes 10 minutes. | `warn after 10 min (dev)` | active | since `0.1.0` |
 | `iso.suspend-steps` | Suspending an isolate runs its `shutdown` with the usual grace, detaches it from the bus keeping its offsets, then terminates the worker. A suspended member of a consumer group leaves the group, so the group rebalances. |  | active | since `0.1.0` |
-| `iso.wake` | A suspended visual isolate wakes when its surface becomes visible. A suspended headless isolate wakes when a record arrives on a topic it subscribes to, or a request does while it's the last member of its group. Either wakes on `kernel.resume(id)`. |  | active | since `0.1.0` |
+| `iso.wake` | A suspended visual isolate wakes when its surface becomes visible. A suspended headless isolate wakes when a record arrives on a topic it subscribes to, or a request does while it's the last member of its group. It's also woken at once for a record that arrived while it was connected and that it hadn't finished when it was suspended, unless the isolate itself or a member of its pool published it. Either wakes on `kernel.resume(id)`. |  | active | since `0.1.0` |
 | `iso.wake-queue` | Wakes go through a queue that starts at most `maxConcurrentWakes` workers at a time (4 by default), visible surfaces first in on-screen order, then headless isolates. Until an isolate renders, its surface shows the frozen snapshot of its last frame. | `4 at a time` | active | since `0.1.0` |
 | `iso.wake-on-bus-restart` | A bus restart wakes every suspended headless isolate: they resubscribe, replay and suspend again once idle. Suspended visual isolates aren't woken and catch up when shown. |  | active | since `0.1.0` |
 | `iso.wake-replay` | On waking, an isolate resubscribes from its committed offsets and replays what it missed. A subscription that asked for `from: 'latest'` resumes from `committed`, so nothing published while it slept is skipped. Losses arrive as `deliver.gap` or `reset`, never silently. |  | active | since `0.1.0` |
@@ -203,15 +203,16 @@ History:
 
 ### `iso.wake`
 
-- **Code:** `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/bus/src/broker/broker.ts`
 - **Related:** `iso.wake-queue`, `iso.wake-on-bus-restart`, `iso.no-wake-every-record`
-- **Why:** Each kind wakes when it has something to do.
+- **Why:** A record that arrives while the isolate is being suspended would otherwise wait until another one comes.
 
 History:
 
 - 2026-11-03 · decided · [ADR 0001 · Suspension (opt-in)](../../docs/adr/0001-one-worker-per-isolate.md#suspension-opt-in) · Each kind wakes when it has something to do.
 - 2026-11-05 · built · [#49](https://github.com/isoloop/isoloop/issues/49) · Opt-in suspension, built in M2 (task 12b).
 - 2026-11-23 · shipped · [v0.1.0](https://github.com/isoloop/isoloop/releases/tag/v0.1.0) · First released in 0.1.0.
+- 2026-12-28 · amended · [ADR 0001 · Suspension (opt-in)](../../docs/adr/0001-one-worker-per-isolate.md#suspension-opt-in) · A record that arrives while the isolate is being suspended would otherwise wait until another one comes. Before: A suspended visual isolate wakes when its surface becomes visible. A suspended headless isolate wakes when a record arrives on a topic it subscribes to, or a request does while it's the last member of its group. Either wakes on `kernel.resume(id)`.
 
 ### `iso.wake-queue`
 
@@ -1310,8 +1311,8 @@ What survives a bus crash or a reload, and where it's stored. Prefix `dur`.
 | `dur.codec-types` | A persistent topic accepts objects, arrays, strings, numbers, booleans, `null`, `undefined`, `bigint`, `Date`, `Map`, `Set`, typed arrays and `ArrayBuffer`. A `publish` of a function, a symbol, a class instance or a cycle rejects with `not_encodable`. Memory topics don't check. |  | active | since `0.1.0` |
 | `dur.no-codec-library` | The codec isn't a MessagePack or CBOR library. |  | rejected |  |
 | `dur.reattach` | After a bus crash, isolates keep running. The kernel gives each a new bus port with `reattach` as soon as the new bus worker is booted, before it reports `ready`, and the new bus buffers each port's publishes and subscriptions while it loads. |  | active | since `0.1.0` |
-| `dur.resume-committed` | After a bus restart, a subscription to a persistent topic resumes after its committed offset, with no gap, whatever `from` it asked for. One that never committed starts at its `from`. |  | active | since `0.1.0` |
-| `dur.memory-reset` | After a bus restart, a memory topic answers each subscription with `reset { topic, reason: 'bus_restart' }`. Adapters clear their topic state and replay from `earliest`; a plain `subscribe` gets its `onReset` callback. |  | active | since `0.1.0` |
+| `dur.resume-committed` | After a bus restart, a subscription to a persistent topic that was running resumes after the offset committed under its id, with no gap, whatever `from` it asked for. With none committed, it starts at its `from`. A new one starts at its `from`, whatever an earlier instance with its id committed. |  | active | since `0.1.0` |
+| `dur.memory-reset` | After a bus restart, a memory topic answers each subscription with `reset { topic, reason: 'bus_restart' }`. Adapters clear their topic state; a plain `subscribe` gets its `onReset` callback. A subscription that was running then gets every record on the new log, whatever its `from`; with `latest` it skips the records a seed copied. A new one starts at its `from`, and so does a `kernel.respond` connection. A consumer group starts where its first member to arrive would. |  | active | since `0.1.0` |
 | `dur.on-reset-restart` | An isolate whose manifest sets `bus: { onReset: 'restart' }` is restarted by the supervisor on a reset, instead of handling it. | `default: 'reset'` | active | since `0.1.0` |
 | `dur.publish-buffer` | While the bus restarts, an isolate's `BusClient` buffers its publishes, up to 1,000 unanswered calls, then sends them after its subscriptions. Past the limit a publish rejects with `bus_unavailable`. | `1 000 calls` | active | since `0.1.0` |
 | `dur.dedupe` | On a persistent topic, every publish and request carries `(producer, epoch, seq)`. A re-send whose `seq` the bus already has, among the producer's last 1,000 on that topic, isn't appended again. A re-sent publish is answered with the original offset. A re-sent request is answered by the reply to the original record, which the bus delivers again to a responder that hadn't committed it. Memory topics skip the check. | `last 1 000 seqs` | active | since `0.1.0` |
@@ -1438,7 +1439,7 @@ History:
 
 - **Code:** `packages/runtime/src/bus/bus-client.ts`, `packages/bus/src/broker/delivery.ts`
 - **Related:** `dur.reattach`
-- **Why:** A reattached `from: 'earliest'` subscription first replayed the whole log; the committed offset wins.
+- **Why:** The commit under a new subscription's id is an earlier instance's. Resuming after it skipped records `earliest` asked for, with no error (#829).
 
 History:
 
@@ -1446,18 +1447,22 @@ History:
 - 2026-11-07 · clarified · [ADR 0007 · 4. Reattach, not restart, after a bus crash](../../docs/adr/0007-bus-worker-supervision.md#4-reattach-not-restart-after-a-bus-crash) · A reattached `from: 'earliest'` subscription first replayed the whole log; the committed offset wins. Before: Persistent topics resume after the committed offset.
 - 2026-11-07 · built · [#118](https://github.com/isoloop/isoloop/issues/118) · A reattached subscription to a persistent topic resumes after its committed offset.
 - 2026-11-23 · shipped · [v0.1.0](https://github.com/isoloop/isoloop/releases/tag/v0.1.0) · First released in 0.1.0.
+- 2026-12-27 · clarified · [ADR 0007 · 4. Reattach, not restart, after a bus crash](../../docs/adr/0007-bus-worker-supervision.md#4-reattach-not-restart-after-a-bus-crash) · The commit under a new subscription's id is an earlier instance's. Resuming after it skipped records `earliest` asked for, with no error (#829). Before: After a bus restart, a subscription to a persistent topic resumes after its committed offset, with no gap, whatever `from` it asked for. One that never committed starts at its `from`.
+- 2026-12-28 · built · [#820](https://github.com/isoloop/isoloop/issues/820) · The `subscribe` message says whether a subscription was running or is new, so the bus can start a new one at its `from`.
 
 ### `dur.memory-reset`
 
 - **Code:** `packages/bus/src/broker/delivery.ts`
 - **Related:** `dur.reattach`, `dur.on-reset-restart`
-- **Why:** The old log is gone, and a reset is cheaper than restarting every isolate.
+- **Why:** A running subscription from `latest` started at its `from` again and missed the publishes sent during the restart (#814).
 
 History:
 
 - 2026-11-03 · decided · [ADR 0007 · 4. Reattach, not restart, after a bus crash](../../docs/adr/0007-bus-worker-supervision.md#4-reattach-not-restart-after-a-bus-crash) · The old log is gone, and a reset is cheaper than restarting every isolate.
 - 2026-11-05 · built · [#44](https://github.com/isoloop/isoloop/issues/44) · The host's bus controller and its supervision, built in M2.
 - 2026-11-23 · shipped · [v0.1.0](https://github.com/isoloop/isoloop/releases/tag/v0.1.0) · First released in 0.1.0.
+- 2026-12-27 · amended · [ADR 0007 · 4. Reattach, not restart, after a bus crash](../../docs/adr/0007-bus-worker-supervision.md#4-reattach-not-restart-after-a-bus-crash) · A running subscription from `latest` started at its `from` again and missed the publishes sent during the restart (#814). Before: After a bus restart, a memory topic answers each subscription with `reset { topic, reason: 'bus_restart' }`. Adapters clear their topic state and replay from `earliest`; a plain `subscribe` gets its `onReset` callback.
+- 2026-12-28 · built · [#820](https://github.com/isoloop/isoloop/issues/820) · A running subscription from `latest` gets the records published during the restart.
 
 ### `dur.on-reset-restart`
 
@@ -5087,7 +5092,7 @@ Version numbers, what a release may change, and how a version ships. Prefix `ver
 | `ver.deprecate-known-bug` | A version range is deprecated on npm, with the message "Upgrade to latest", only for a known security or data-loss bug. |  | active | since `0.1.0` |
 | `ver.no-support-window` | The previous minor gets no support window on 0.x. |  | rejected |  |
 | `ver.breaking-listed` | Each minor's changesets name its breaking changes and how to migrate. The steward checks it. |  | active, repo | in force since [#396](https://github.com/isoloop/isoloop/issues/396) |
-| `ver.codemod-rule` | A breaking change to a stable API ships with a codemod that migrates it, in the same release, or it doesn't ship. A removal that ends a deprecation needs no new codemod when one from an earlier release already covers it and is still in the CLI (`ver.codemod-gate`). Stable means every export the API check compares, except `@internal` ones. |  | active, repo | in force since [#462](https://github.com/isoloop/isoloop/issues/462) |
+| `ver.codemod-rule` | A breaking change to a stable API ships with a codemod that migrates it, in the same release, or it doesn't ship. A removal that ends a deprecation needs no new codemod when one from an earlier release already covers it and is still in the CLI (`ver.codemod-gate`). Stable means every export the API check compares (`tool.api-check`), with the types it leads to, except `@internal` exports. A type of `@isoloop/protocol` that only travels between the host, the workers and the bus needs no codemod; one that an app can reach through another package's public export does. |  | active, repo | in force since [#462](https://github.com/isoloop/isoloop/issues/462) |
 | `ver.codemod-gate` | A changeset whose summary starts with `breaking:` fails the changeset check unless the PR adds codemod fixtures under `packages/cli/src/migrate/<version>/fixtures/`. A removal that ends a deprecation passes without fixtures when a codemod from an earlier release, still in the CLI, already covers it. It has to be in a PR of its own, with no other breaking change: its changeset gives that release's `isoloop migrate <version>` command, and the maintainer labels the PR `codemod-shipped` after checking the coverage. A commit after the label goes back to the maintainer. |  | active, repo | in force since [#462](https://github.com/isoloop/isoloop/issues/462) |
 | `ver.migrate-command` | `npx isoloop migrate` reads the installed `@isoloop/*` version and applies each codemod up to the latest; `npx isoloop migrate 0.2` names the target. It's a dry run that prints the diff unless given `--write`. |  | active | since `0.2.0` |
 | `ver.migrate-comments` | A behaviour change with no syntax to rewrite gets an `// isoloop-migrate:` comment where the code uses it, and a migration section in the guide. |  | active | since `0.2.0` |
@@ -5571,14 +5576,15 @@ History:
 
 ### `ver.codemod-rule`
 
-- **Related:** `ver.codemod-gate`, `ver.migrate-command`, `ver.experimental-codemods`
-- **Why:** A codemod from an earlier release that is still in the CLI counts for a removal that ends a deprecation; the wording read as if every release needed a new one.
+- **Related:** `ver.codemod-gate`, `ver.migrate-command`, `ver.experimental-codemods`, `ver.protocol-unversioned`
+- **Why:** The API check skipped `createKernel` and `@isoloop/vite/client` by mistake, and compares them now. It also compares a type tagged `@internal` where a public export leads to it, which brings in the DOM subset that ADR 0019, decision 10 names as stable: `WElement`, `WNode`, `WDocument`, `WText`, `WComment`, `WDocumentFragment`, `WStyle` and `WCharacterData`. The types of `@isoloop/protocol` are compared too. Both ends of a message ship in one build, so one that no app can reach through another package needs no codemod.
 
 History:
 
 - 2026-11-24 · decided · [ADR 0019 · 10. A breaking change ships with a codemod (amended 2026-11-24)](../../docs/adr/0019-versioning-and-releases.md#10-a-breaking-change-ships-with-a-codemod-amended-2026-11-24) · Moving the web apps to 0.1.0 meant migrating each API change by hand.
 - 2026-11-26 · built · [#462](https://github.com/isoloop/isoloop/issues/462) · `isoloop migrate`, the codemod gate and the parser interface.
 - 2026-12-24 · clarified · [ADR 0019 · 10. A breaking change ships with a codemod (amended 2026-11-24)](../../docs/adr/0019-versioning-and-releases.md#10-a-breaking-change-ships-with-a-codemod-amended-2026-11-24) · A codemod from an earlier release that is still in the CLI counts for a removal that ends a deprecation; the wording read as if every release needed a new one. Before: A breaking change to a stable API ships with a codemod that migrates it, in the same release, or it doesn't ship. Stable means every export the API check compares, except `@internal` ones.
+- 2026-12-28 · amended · [ADR 0021 · 8. Enforcement](../../docs/adr/0021-source-layout-and-entry-points.md#8-enforcement) · The API check skipped `createKernel` and `@isoloop/vite/client` by mistake, and compares them now. It also compares a type tagged `@internal` where a public export leads to it, which brings in the DOM subset that ADR 0019, decision 10 names as stable: `WElement`, `WNode`, `WDocument`, `WText`, `WComment`, `WDocumentFragment`, `WStyle` and `WCharacterData`. The types of `@isoloop/protocol` are compared too. Both ends of a message ship in one build, so one that no app can reach through another package needs no codemod. Before: A breaking change to a stable API ships with a codemod that migrates it, in the same release, or it doesn't ship. A removal that ends a deprecation needs no new codemod when one from an earlier release already covers it and is still in the CLI (`ver.codemod-gate`). Stable means every export the API check compares, except `@internal` ones.
 
 ### `ver.codemod-gate`
 
@@ -5678,7 +5684,7 @@ Tools, source layout, checks and the repo's own process. Prefix `tool`.
 | `tool.no-ci-paths-ignore` | We don't use `paths-ignore` or a path-filter action to skip CI for docs. |  | rejected, repo |  |
 | `tool.pnpm-workspaces` | The repo is a pnpm 12 workspace, run with plain `pnpm -r` in dependency order and no task runner on top. | `pnpm@12.16.1` | active, repo | in force since [#1](https://github.com/isoloop/isoloop/issues/1) |
 | `tool.node-version` | Development and CI run on Node 26 LTS, pinned in `.nvmrc`. | `Node 26` | active, repo | in force since [#1](https://github.com/isoloop/isoloop/issues/1) |
-| `tool.typescript` | Type checking runs `tsc --noEmit` from TypeScript 7 in every package, and editors, the checker and tsgolint use the same version. | `typescript@7.0.2` | active, repo | in force since [#1](https://github.com/isoloop/isoloop/issues/1) |
+| `tool.typescript` | Type checking runs `tsc --noEmit` from TypeScript 7 in every package, and editors, the checker and tsgolint use the same version. | `typescript@7.1.2` | active, repo | in force since [#1](https://github.com/isoloop/isoloop/issues/1) |
 | `tool.oxc-lint-format` | Lint is oxlint with `oxlint-tsgolint`, type-aware on every run, and formatting is oxfmt. |  | active, repo | in force since [#3](https://github.com/isoloop/isoloop/issues/3) |
 | `tool.no-eslint` | The repo doesn't use ESLint, typescript-eslint or Prettier. |  | rejected |  |
 | `tool.tsdown-builds` | Packages are built with tsdown, which writes the `.d.ts` files through `isolatedDeclarations` with no type checker in the build. Apps and the dev server use Vite 8. |  | active, repo | in force since [#1](https://github.com/isoloop/isoloop/issues/1) |
@@ -5704,7 +5710,8 @@ Tools, source layout, checks and the repo's own process. Prefix `tool`.
 | `tool.no-barrels` | `index.ts` is only ever an entry, a module imports the file that defines what it needs, and entries list what they export instead of `export *`. |  | active, repo | in force since [#352](https://github.com/isoloop/isoloop/issues/352) |
 | `tool.tests-next-to-code` | A test sits next to the code it tests. Files tests load by URL live in `src/__fixtures__/`, and helpers tests import live in `test/` at the package root, which holds no test files. |  | active, repo | in force since [#360](https://github.com/isoloop/isoloop/issues/360) |
 | `tool.no-relative-escape` | Shipped code never uses a relative path to leave its package; it imports other packages by name. Tests and fixtures may, for example to start another package's worker or to import its source. |  | active, repo | in force since [#349](https://github.com/isoloop/isoloop/issues/349) |
-| `tool.moves-keep-names` | A file that moves keeps its name, and a move changes nothing in `dist` except tsdown's source-path comments. |  | active, repo | in force since [#347](https://github.com/isoloop/isoloop/issues/347) |
+| `tool.moves-keep-names` | A file that moves keeps its name, and a move changes nothing in `dist` except tsdown's source-path comments. A split, which takes declarations from one file to another, isn't a move: its PR shows that the API check reports no change and that every test that ran before still runs and passes. |  | active, repo | in force since [#347](https://github.com/isoloop/isoloop/issues/347) |
+| `tool.api-check` | The API check compares what each published entry point exports: every name is followed to the declaration it means, and on to the declarations of the same package that one uses. Files, chunks, the names of private declarations, comments, and `@internal` exports and members don't count. A declaration marked `@internal` still counts, without its `@internal` members, where the type of a public export of its package leads to it. Which packages and entry points there are, and each entry point's import conditions, count too, with or without types, and so does a class, function, const or enum that is exported as a type only. It runs when a package's source, hand-written types or package.json change. |  | active, repo | in force since [#817](https://github.com/isoloop/isoloop/issues/817) |
 | `tool.docs-paths` | History docs (ADRs, plans, posts, investigations) keep the paths of their day, living docs follow the code, and no living doc carries a folder map. |  | active, repo | in force since [#347](https://github.com/isoloop/isoloop/issues/347) |
 | `tool.esm-only` | Packages ship ESM only, one bundled file per entry plus tsdown's shared chunks. |  | active | since `0.1.0` |
 | `tool.side-effects` | Every package declares `sideEffects: false` except for its scripts (bus's worker, runtime's bootstrap and worker, the devtools panel), which are listed by both their `./src/` and `./dist/` paths. |  | active | since `0.1.0` |
@@ -5998,12 +6005,13 @@ History:
 
 - **Code:** `package.json`, `pnpm-workspace.yaml`
 - **Related:** `tool.isolated-declarations`
-- **Why:** One TypeScript version, so the checker, the editor and lint never disagree.
+- **Why:** One TypeScript version, so the checker, the editor and lint never disagree. All three moved from 7.0.2 to 7.1.2 together (#815).
 
 History:
 
 - 2026-11-04 · decided · [ADR 0009 · Tools](../../docs/adr/0009-toolchain.md#tools) · One TypeScript version, so the checker, the editor and lint never disagree.
 - 2026-11-04 · built · [#1](https://github.com/isoloop/isoloop/issues/1) · The workspace skeleton.
+- 2026-12-28 · amended · [ADR 0009 · Tools](../../docs/adr/0009-toolchain.md#tools) · One TypeScript version, so the checker, the editor and lint never disagree. All three moved from 7.0.2 to 7.1.2 together (#815). Before: `typescript@7.0.2`
 
 ### `tool.oxc-lint-format`
 
@@ -6272,12 +6280,24 @@ History:
 
 ### `tool.moves-keep-names`
 
-- **Why:** tsdown names shared declaration chunks after their first module, and the API check reads those names.
+- **Why:** A file that keeps its name leaves `dist` as it was, which is how a move is shown to change nothing. A split can't be shown that way, since tsdown may arrange the files differently. The API check no longer reads the chunks' file names.
 
 History:
 
 - 2026-11-21 · decided · [ADR 0021 · 5. Moving files](../../docs/adr/0021-source-layout-and-entry-points.md#5-moving-files) · tsdown names shared declaration chunks after their first module, and the API check reads those names.
 - 2026-11-21 · built · [#347](https://github.com/isoloop/isoloop/issues/347) · In force from the ADR's PR.
+- 2026-12-28 · amended · [ADR 0021 · 5. Moving files](../../docs/adr/0021-source-layout-and-entry-points.md#5-moving-files) · A file that keeps its name leaves `dist` as it was, which is how a move is shown to change nothing. A split can't be shown that way, since tsdown may arrange the files differently. The API check no longer reads the chunks' file names. Before: A file that moves keeps its name, and a move changes nothing in `dist` except tsdown's source-path comments.
+
+### `tool.api-check`
+
+- **Code:** `scripts/ci/api-check.ts`, `scripts/ci/api-surface.ts`, `scripts/docs/read-api.ts`, `scripts/docs/read-surface.ts`
+- **Related:** `tool.moves-keep-names`, `ver.codemod-rule`
+- **Why:** Comparing the text of the declaration files missed changes to `createKernel`, and reported types that only moved to another file.
+
+History:
+
+- 2026-12-28 · decided · [ADR 0021 · 8. Enforcement](../../docs/adr/0021-source-layout-and-entry-points.md#8-enforcement) · Comparing the text of the declaration files missed changes to `createKernel`, and reported types that only moved to another file.
+- 2026-12-28 · built · [#817](https://github.com/isoloop/isoloop/issues/817) · `readSurface` reads the exports with TypeScript's API, and `api-surface.ts` compares them.
 
 ### `tool.docs-paths`
 

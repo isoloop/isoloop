@@ -4,7 +4,9 @@ type Schema<T> = {
   '~standard': {
     version: 1;
     vendor: string;
-    validate: (v: unknown) => { value: T } | { issues: { message: string; path: [] }[] };
+    validate: (
+      v: unknown,
+    ) => { value: T } | { issues: { message: string; path: [] }[] } | Promise<{ value: T }>;
     types?: { input: T; output: T };
   };
 };
@@ -44,6 +46,14 @@ export const saved: Topic<number> = {
   durability: 'persistent',
 };
 
+/** The current value per key, kept in OPFS. */
+export const kept: Topic<string> = {
+  name: 'kept.v1',
+  schema: schema((v): v is string => typeof v === 'string'),
+  retention: { kind: 'compacted' },
+  durability: 'persistent',
+};
+
 /** What the test bootstrap reports about itself. */
 export type Report = {
   id: string;
@@ -77,7 +87,20 @@ export const items: Topic<{ n: number; m?: Map<string, { y: number }> }> = {
   retention: { kind: 'compacted' },
 };
 
-const topics = [count, notes, report, small, saved, items];
+/** A schema that takes 100 ms: a record can land after its producer is gone. */
+export const slow: Topic<string> = {
+  name: 'slow.v1',
+  schema: {
+    '~standard': {
+      version: 1,
+      vendor: 'test',
+      validate: (v) => new Promise((r) => setTimeout(() => r({ value: String(v) }), 100)),
+    },
+  },
+  retention: { kind: 'last-n', n: 100 },
+};
+
+const topics = [count, notes, report, small, saved, kept, items, slow];
 
 const list: {
   '~isoloop': 'contracts';

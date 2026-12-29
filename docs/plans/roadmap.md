@@ -2,7 +2,7 @@
 
 What comes after `0.1.0`, in order. Each milestone's status is in the [plans index](README.md#milestones); what was decided and when is in the [history](history.md).
 
-Last changed 2026-12-26, in [history](history.md#2026-12-26).
+Last changed 2026-12-27, in [history](history.md#2026-12-27).
 
 ## Releases
 
@@ -11,8 +11,8 @@ The order from `0.1` to `2.0`, decided in a grilling on 2026-11-24. The order af
 | Version | Milestones |
 | --- | --- |
 | `0.2.0` (released 2026-12-04) | [M8 Watchers](m8-watchers.md) W1, after its ADR; the issues labelled `0.2` (#409 to #414, #389, #346), with #411's break shipping with a codemod |
-| No version change, after `0.2.0` | [M13 Benchmark gate](m13-benchmark-gate.md) (done 2026-12-05); [M14 Big-file split](m14-big-file-split.md), then [M11 Pure kernel core](m11-pure-kernel-core.md), done before M12 |
-| `0.3.0` | [M5b Delivery batching](m5b-delivery-batching.md) (spike, done 2026-12-05), then [M10 Bus pacing](m10-bus-pacing.md) (done 2026-12-06); [M8 Watchers](m8-watchers.md) W2 (delivered 2026-12-17); source schemes and `@isoloop/federation` ([ADR 0027](../adr/0027-source-schemes.md)); `kernel.respond` ([ADR 0030](../adr/0030-kernel-respond.md)). [M9 Large-file editor](m9-large-file-editor.md) ships as an app tag on `0.3.0` and doesn't hold it |
+| No version change, after `0.2.0` | [M13 Benchmark gate](m13-benchmark-gate.md) (done 2026-12-05); [M14 Big-file split](m14-big-file-split.md) (done 2026-12-26), then [M11 Pure kernel core](m11-pure-kernel-core.md), done before M12 |
+| `0.3.0` | [M5b Delivery batching](m5b-delivery-batching.md) (spike, done 2026-12-05), then [M10 Bus pacing](m10-bus-pacing.md) (done 2026-12-06); [M8 Watchers](m8-watchers.md) W2 (delivered 2026-12-17); source schemes and `@isoloop/federation` ([ADR 0027](../adr/0027-source-schemes.md)); `kernel.respond` ([ADR 0030](../adr/0030-kernel-respond.md)). [M9 Large-file editor](m9-large-file-editor.md) ships with `0.3.0`, its site pages on `main` first and its app tag after, and doesn't hold it |
 | `0.4.0` | [M5 Shared-memory engine](m5-shared-memory-engine.md); [M8 Watchers](m8-watchers.md) W3, whichever engine wins; [M15 Derived topics](m15-derived-topics.md), its Rust engine on M5's toolchain (its TypeScript engine can be built before); [M17 Sandboxed isolates](m17-sandboxed-isolates.md). If M17 is not ready, it moves to `0.5.0` ahead of M12, and M12 stays in `0.5.0`, after it |
 | `0.5.0` | [M12 Tauri](m12-tauri.md), with M5's verdict known: it reuses M5's Rust segment code or writes its own |
 | `0.6.0` | [M6a Vue](m6-adapters.md), plus M6b DOM group 2 if Vue's spike needs it |
@@ -45,6 +45,7 @@ flowchart LR
   V03 --> M17
   M9 -. "kernel.respond (L6)" .-> M17
   M17 -- "release order" --> M12
+  M11 --> M17
   M11 --> M12
   M5 -. "segment code reused" .-> M12
   M17 --> M6a
