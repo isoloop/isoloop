@@ -19,7 +19,7 @@
   "packages/dom/src/host/applier.ts": {"max-lines-per-function":[206],"complexity":[24,21],"reason":"`createApplier` is short functions over the same three maps of nodes, six lines over the limit. `applyRecord` has a case per record, `eventFor` a branch per kind of event."},
   "packages/dom/src/shared/records.ts": {"complexity":[25],"reason":"`isRecord` checks the shape of a record from an isolate, a case per kind. It runs for every record."},
   "packages/dom/src/worker/dom.ts": {"complexity":[21],"reason":"`insertBefore` checks a move and records it, in the order the DOM standard and pools need. One over the limit."},
-  "packages/host/src/bus/controller.ts": {"max-lines-per-function":[446],"complexity":[22],"reason":"M11 Pure kernel core splits it."},
+  "packages/host/src/bus/controller.ts": {"max-lines-per-function":[330],"reason":"M11 Pure kernel core splits it."},
   "packages/host/src/bus/responders.ts": {"complexity":[21],"reason":"`bindRespond`'s message handler has a case per message, and checks before each record that the delivery still counts. One over the limit."},
   "packages/host/src/inspect/inspect.ts": {"complexity":[21],"reason":"One `switch` with a case per message on the inspection port."},
   "packages/host/src/kernel/kernel.ts": {"max-lines":[1399],"max-lines-per-function":[1223],"complexity":[37,35,24],"reason":"M11 Pure kernel core splits it."},

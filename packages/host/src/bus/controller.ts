@@ -6,20 +6,17 @@
  * supervises the bus with the same state machine as isolates: on a crash it
  * starts a new bus worker and asks the kernel to `reattach` every connected
  * isolate instead of restarting it. The host's own connections are in
- * `host-subscriptions.ts`, `responders.ts` and `host-watch.ts`.
+ * `host-subscriptions.ts`, `responders.ts` and `host-watch.ts`, its calls in
+ * `calls.ts`, pool hubs in `hubs.ts` and the inspection taps in `taps.ts`.
  *
  * Contract errors (ADR 0003, decision 7) are fatal and never retried.
  */
 import {
   topicConfigOf,
   type BusToHost,
-  type BusToTap,
-  type CallResult,
   type Grants,
   type HostToBus,
   isBusToHost,
-  isBusToTap,
-  notEncodable,
 } from '@isoloop/protocol';
 import {
   initialSupervision,
@@ -35,18 +32,13 @@ import {
   type BusControllerOptions,
   type BusFailure,
   type BusLink,
-  type TapSpec,
 } from './controller-types';
+import { createCalls } from './calls';
 import { createHostSubscriptions } from './host-subscriptions';
 import { createHostWatch, WATCH_CONNECTION_ID } from './host-watch';
+import { createHubs } from './hubs';
 import { createResponders } from './responders';
-
-/** A pool hub's connection id; one per pool worker, so a pool started again gets a new one. */
-const hubConnectionId = (pool: string, n: number): string =>
-  `${HOST_CONNECTION_PREFIX}hub:${pool}:${n}`;
-
-/** A hub's grants are ignored: each member's are checked at its `join` (ADR 0023, point 37). */
-const NO_GRANTS: Grants = { publish: [], subscribe: [] };
+import { createTaps } from './taps';
 
 type Conn = { grants: Grants; gen: number };
 
@@ -55,18 +47,7 @@ export const SAFE_MODE_WINDOW_MS = 2000;
 /** Crashes while loading, in a row, before the next bus boots in safe mode. */
 const SAFE_MODE_AFTER = 2;
 
-type PendingPublish = {
-  resolve: (r: CallResult) => void;
-  sentTo: number | undefined;
-  /** A `kernel.publish`, sent again if the bus dies before answering it (ADR 0007, step 6). */
-  resend?: HostToBus;
-};
-
-/** A random epoch for the host's publish ids: one per page load (controller). */
-const randomEpoch = (): number => crypto.getRandomValues(new Uint32Array(1))[0] ?? 0;
-
 export function createBusController(o: BusControllerOptions): BusController {
-  const limit = o.inboxLimit ?? 1000;
   const topics = o.contracts.list.topics.map(topicConfigOf);
   let sup = initialSupervision(performance.now());
   let worker: Worker | null = null;
@@ -85,24 +66,9 @@ export function createBusController(o: BusControllerOptions): BusController {
   /** Control messages waiting for a worker. */
   const queue: { msg: HostToBus; transfer: Transferable[] }[] = [];
   const conns = new Map<string, Conn>();
-  const results = new Map<string, PendingPublish>();
   let nextId = 0;
-  /** The host's publish ids (ADR 0007, step 6): its instance, and a counter. */
-  const epoch = randomEpoch();
-  let seq = 0;
   /** Bus workers started after a crash, for the inspection feed. */
   let restarts = 0;
-  /** Open taps, each on its own port to the bus worker of generation `gen`. */
-  const taps = new Map<
-    number,
-    { spec: TapSpec; fn: (m: BusToTap) => void; port: MessagePort | null; gen: number }
-  >();
-  /** Pool hubs by connection id, each with where its worker's end goes. */
-  const hubs = new Map<
-    string,
-    { pool: string; deliver: (port: MessagePort, reattach: boolean) => void }
-  >();
-  let hubSerial = 0;
 
   /**
    * Sends to the bus worker, or queues while none runs. A call whose value
@@ -118,18 +84,11 @@ export function createBusController(o: BusControllerOptions): BusController {
       worker.postMessage(msg, transfer);
     } catch (err) {
       if (msg.id === undefined) throw err;
-      // No entry: a getter ended the bus, which queued the call again after it rejected.
-      const call = results.get(msg.id);
-      results.delete(msg.id);
-      call?.resolve(notEncodable(err));
+      calls.refuse(msg.id, err);
     }
   };
 
   const down = (): boolean => fatal || sup.state === 'failed';
-
-  /** No bus runs, and as many publishes and requests as may wait for one do. */
-  const full = (): boolean =>
-    !worker && queue.filter((q) => q.msg.t === 'publish' || q.msg.t === 'request').length >= limit;
 
   const kill = (): void => {
     if (!worker) return;
@@ -139,30 +98,14 @@ export function createBusController(o: BusControllerOptions): BusController {
     // Respond handlers can no longer reply to the dead bus: abort and forget
     // them. A responder already stopped is done (ADR 0030, decisions 7 to 9).
     responders.lost();
-    // Calls the dead worker never answered. Publishes go to the next bus, in
-    // order: a persistent topic answers one it already wrote by its id, and a
-    // memory topic's log is gone, so nothing duplicates (ADR 0007, step 6).
-    // Anything else (a drop) may or may not have happened, so it rejects.
-    for (const [id, p] of results) {
-      if (p.sentTo === undefined) continue;
-      if (p.resend) {
-        p.sentTo = undefined;
-        queue.push({ msg: p.resend, transfer: [] });
-        continue;
-      }
-      results.delete(id);
-      p.resolve(unavailable('The bus restarted before answering'));
-    }
+    calls.lost();
   };
 
   const failForGood = (f: BusFailure): void => {
     kill();
     clearTimeout(spawnTimer);
     queue.length = 0;
-    for (const [id, p] of results) {
-      results.delete(id);
-      p.resolve(unavailable(f.message));
-    }
+    calls.fail(f.message);
     o.events.failed(f);
     if ('code' in f) return;
     // Crash loop: isolates keep running, each on a port that rejects everything.
@@ -170,8 +113,7 @@ export function createBusController(o: BusControllerOptions): BusController {
       if (!hostSubs.has(id) && !responders.has(id) && id !== WATCH_CONNECTION_ID && !hubs.has(id))
         o.events.reattach(id);
     }
-    // A hub's worker gets a port that rejects everything too.
-    for (const h of hubs.values()) h.deliver(deadPort(), true);
+    hubs.fail();
     hostWatch.fail(unavailable(f.message));
   };
 
@@ -194,13 +136,9 @@ export function createBusController(o: BusControllerOptions): BusController {
       case 'metrics':
         o.events.metrics(msg.p);
         return;
-      case 'result': {
-        const p = msg.re === undefined ? undefined : results.get(msg.re);
-        if (!p || msg.re === undefined) return;
-        results.delete(msg.re);
-        p.resolve(msg.p);
+      case 'result':
+        calls.settle(msg.re, msg.p);
         return;
-      }
       case 'wake':
         o.events.wake(msg.p.isolateId, msg.p.topic);
         return;
@@ -273,20 +211,20 @@ export function createBusController(o: BusControllerOptions): BusController {
     responders.rebind(mine);
     // A host request for one of them waits for its subscribe (decision 10).
     for (const q of queue.splice(0)) if (!responders.hold(q.msg)) send(q.msg, q.transfer);
-    for (const p of results.values()) p.sentTo ??= mine;
+    calls.sent(mine);
     feed({ k: 'spawned', at: performance.now() });
     if (mine > 0) {
       restarts++;
       o.events.restart(sup.restarts);
     }
-    for (const [id, t] of taps) if (t.gen < mine) bindTap(id);
+    taps.rebind(mine);
     // Connections made to an older bus move to this one. The bus buffers
     // their publishes while it loads its contracts (ADR 0003, decision 8).
     for (const [id, c] of conns) {
       if (c.gen >= mine || responders.has(id)) continue;
       if (hostSubs.has(id)) hostSubs.rebind(id);
       else if (id === WATCH_CONNECTION_ID) hostWatch.rebind();
-      else if (hubs.has(id)) bindHub(id, true);
+      else if (hubs.has(id)) hubs.rebind(id);
       else o.events.reattach(id);
     }
   };
@@ -364,39 +302,6 @@ export function createBusController(o: BusControllerOptions): BusController {
     return port1;
   };
 
-  /** (Re)connects one pool hub and hands its worker the new end. */
-  const bindHub = (id: string, reattach: boolean): void => {
-    const h = hubs.get(id);
-    if (!h) return;
-    const port = down() ? deadPort() : attach(id, NO_GRANTS, { reattach, pool: h.pool, hub: true });
-    h.deliver(port, reattach);
-  };
-
-  /** (Re)opens one tap on the current (or next) bus worker. */
-  const bindTap = (id: number): void => {
-    const t = taps.get(id);
-    if (!t) return;
-    t.port?.close();
-    const { port1, port2 } = new MessageChannel();
-    t.port = port1;
-    t.gen = gen;
-    port1.addEventListener('message', (e: MessageEvent<unknown>) => {
-      if (taps.get(id)?.port !== port1 || !isBusToTap(e.data)) return;
-      try {
-        t.fn(e.data);
-      } catch (err) {
-        console.error('[isoloop] tap handler threw', err);
-      }
-    });
-    port1.start();
-    const p = {
-      topics: [...t.spec.topics],
-      port: port2,
-      ...(t.spec.maxPerSec === undefined ? {} : { maxPerSec: t.spec.maxPerSec }),
-    };
-    send({ v: 1, t: 'tap', p }, [port2]);
-  };
-
   const link: BusLink = {
     send,
     gen: () => gen,
@@ -412,6 +317,23 @@ export function createBusController(o: BusControllerOptions): BusController {
   const hostSubs = createHostSubscriptions(link, o.commitIntervalMs);
   const responders = createResponders(link, o.commitIntervalMs);
   const hostWatch = createHostWatch(link, o);
+  const taps = createTaps(link);
+  const calls = createCalls(
+    link,
+    {
+      queued: () => queue.filter((q) => q.msg.t === 'publish' || q.msg.t === 'request').length,
+      unqueue(msg) {
+        const i = queue.findIndex((q) => q.msg === msg);
+        if (i >= 0) queue.splice(i, 1);
+      },
+      hold: (msg) => responders.hold(msg),
+      unhold: (msg) => {
+        responders.unhold(msg);
+      },
+    },
+    o.inboxLimit ?? 1000,
+    () => ++nextId,
+  );
 
   /** Ends a connection; `detach` on the controller, and a hub's end. */
   const detachConn: BusController['detach'] = (isolateId, opts = {}) => {
@@ -429,20 +351,14 @@ export function createBusController(o: BusControllerOptions): BusController {
     } else if (worker) send({ v: 1, t: 'detach', p });
   };
 
+  const hubs = createHubs(link, attach, detachConn);
+
   spawn();
 
   return {
     connect,
 
-    connectHub(pool, deliver) {
-      const id = hubConnectionId(pool, ++hubSerial);
-      hubs.set(id, { pool, deliver });
-      bindHub(id, false);
-      return () => {
-        // A hub's detach is plain: its members' detaches carry their sleep (point 42).
-        if (hubs.delete(id)) detachConn(id);
-      };
-    },
+    connectHub: hubs.add,
 
     detach(isolateId, opts = {}) {
       detachConn(isolateId, opts);
@@ -453,80 +369,12 @@ export function createBusController(o: BusControllerOptions): BusController {
         send({ v: 1, t: 'detach', p: { isolateId, keepOffsets: true } });
     },
 
-    publish(topic, key, value) {
-      if (down()) return Promise.resolve(unavailable('The bus is down'));
-      if (full()) return Promise.resolve(unavailable(tooManyCalls(limit)));
-      const id = `h${++nextId}`;
-      return new Promise((resolve) => {
-        const p = key === undefined ? { topic, value } : { topic, key, value };
-        const msg: HostToBus = { v: 1, t: 'publish', id, p: { ...p, epoch, seq: ++seq } };
-        results.set(id, { resolve, sentTo: worker ? gen : undefined, resend: msg });
-        send(msg);
-      });
-    },
+    publish: calls.publish,
+    request: calls.request,
+    drop: calls.drop,
+    read: calls.read,
 
-    request(topic, key, value, { timeoutMs, via }) {
-      if (down()) return { result: Promise.resolve(unavailable('The bus is down')), cancel() {} };
-      if (full())
-        return {
-          result: Promise.resolve(unavailable(tooManyCalls(limit))),
-          cancel() {},
-        };
-      const id = `h${++nextId}`;
-      const p = {
-        topic,
-        value,
-        timeoutMs,
-        ...(key === undefined ? {} : { key }),
-        ...(via === undefined ? {} : { via }),
-      };
-      const msg: HostToBus = { v: 1, t: 'request', id, p: { ...p, epoch, seq: ++seq } };
-      const result = new Promise<CallResult>((resolve) => {
-        results.set(id, { resolve, sentTo: worker ? gen : undefined, resend: msg });
-        if (!responders.hold(msg)) send(msg);
-      });
-      return {
-        result,
-        cancel() {
-          results.delete(id);
-          const i = queue.findIndex((q) => q.msg === msg);
-          if (i >= 0) queue.splice(i, 1);
-          // Queued or re-sent, it may be held by a responder it met on a later bus.
-          responders.unhold(msg);
-        },
-      };
-    },
-
-    drop(topic, force) {
-      if (down()) return Promise.resolve(unavailable('The bus is down'));
-      const id = `h${++nextId}`;
-      return new Promise((resolve) => {
-        results.set(id, { resolve, sentTo: worker ? gen : undefined });
-        send({ v: 1, t: 'drop', id, p: { topic, force } });
-      });
-    },
-
-    tap(spec, fn) {
-      const id = ++nextId;
-      taps.set(id, { spec, fn, port: null, gen });
-      if (!down()) bindTap(id);
-      return () => {
-        const t = taps.get(id);
-        if (!t) return;
-        taps.delete(id);
-        t.port?.postMessage({ v: 1, t: 'close', p: {} });
-        t.port?.close();
-      };
-    },
-
-    read(topic, last) {
-      if (down()) return Promise.resolve(unavailable('The bus is down'));
-      const id = `h${++nextId}`;
-      return new Promise((resolve) => {
-        results.set(id, { resolve, sentTo: worker ? gen : undefined });
-        send({ v: 1, t: 'read', id, p: { topic, last } });
-      });
-    },
+    tap: (spec, fn) => taps.add(++nextId, spec, fn),
 
     get restarts() {
       return restarts;
@@ -576,14 +424,9 @@ export function createBusController(o: BusControllerOptions): BusController {
       hostSubs.destroy();
       responders.destroy();
       hostWatch.destroy();
-      for (const t of taps.values()) t.port?.close();
-      taps.clear();
+      taps.destroy();
       worker?.terminate();
       worker = null;
     },
   };
 }
-
-// Below the controller so the line numbers the diagrams cite stay put.
-const tooManyCalls = (limit: number): string =>
-  `Too many bus calls waiting for an answer (limit ${limit.toLocaleString('en-US')}): await publishes or keep fewer in flight`;
