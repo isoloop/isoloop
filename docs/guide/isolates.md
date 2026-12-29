@@ -124,7 +124,7 @@ The worker has no layout, so sizes, focus and scrolling go through the host, whi
 
 ### Shutdown
 
-`onShutdown` handlers run when the isolate is stopped, restarted, moved or suspended, with the reason (`'stop'`, `'restart'` or `'suspend'`). They get the host's stop grace, 1 s: a worker that outlives it is terminated. After the handlers, the bus client sends the commits it still holds. A commit sent moments before the stop can, rarely, be lost, and its records then arrive again. A crash runs no handlers, which is why handlers that matter should be idempotent rather than rely on cleanup.
+`onShutdown` handlers run when the isolate is stopped, restarted, moved or suspended, with the reason (`'stop'`, `'restart'` or `'suspend'`). They get the host's stop grace, 1 s: a worker that outlives it is terminated. After the handlers, the bus client sends the commits it still holds. A commit sent moments before the stop can, rarely, be lost, and its records then arrive again. Await a publish whose record you need: one that a handler doesn't wait for can be lost when the worker goes. A crash runs no handlers, which is why handlers that matter should be idempotent rather than rely on cleanup.
 
 ## The worker DOM
 
