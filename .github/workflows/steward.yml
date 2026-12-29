@@ -208,7 +208,7 @@ jobs:
           claude_args: >-
             --permission-mode default
             --max-turns 60
-            --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*)"
+            --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git --attr-source=HEAD^1 show:*),Bash(gh pr view:*),Bash(gh pr diff:*)"
             --json-schema '{"type":"object","properties":{"verdict":{"type":"string","enum":["pass","must-fix"]},"must_fix":{"type":"integer","minimum":0},"review":{"type":"string"}},"required":["verdict","must_fix","review"]}'
 
   verdict:
