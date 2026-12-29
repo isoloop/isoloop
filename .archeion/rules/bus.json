@@ -789,7 +789,7 @@
     "statement": "Isolate ids that start with `isoloop:` belong to the kernel, and `spawn` rejects them.",
     "status": "active",
     "errors": ["invalid_manifest"],
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/config-rules.ts"],
     "since": "0.1.0",
     "related": ["bus.host-subscriptions"],
     "keywords": ["reserved-names"],
@@ -892,7 +892,12 @@
     "values": ["100 ms", "0–1,000 ms", "0 = every task"],
     "knob": "`KernelConfig.bus.commitIntervalMs`",
     "errors": ["invalid_config"],
-    "code": ["packages/protocol/src/topics/commits.ts", "packages/host/src/kernel/kernel.ts"],
+    "code": [
+      "packages/protocol/src/topics/commits.ts",
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/kernel-types.ts",
+      "packages/host/src/kernel/config-rules.ts"
+    ],
     "since": "0.1.0",
     "related": ["bus.combined-commits"],
     "keywords": ["lifecycle", "timeouts", "commits", "host-api"],

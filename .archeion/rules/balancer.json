@@ -67,7 +67,7 @@
     "statement": "The host reserves every pool name that starts with `balancer-`: a plain `kernel.spawn` into one throws, and a kernel takes only one balancer.",
     "status": "active",
     "errors": ["reserved_pool", "balancer_exists"],
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/config-rules.ts"],
     "since": "0.1.0",
     "related": ["bal.own-pools"],
     "keywords": ["reserved-names", "errors", "host-api", "pools"],

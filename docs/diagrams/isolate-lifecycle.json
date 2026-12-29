@@ -174,8 +174,8 @@
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 557,
-          "end_line": 571,
+          "line": 488,
+          "end_line": 502,
           "label": "a pool wakes as a whole",
           "anchor": "case 'wake':"
         }

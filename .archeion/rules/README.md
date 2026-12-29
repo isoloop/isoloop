@@ -154,7 +154,7 @@ History:
 ### `iso.suspend-opt-in`
 
 - **Change it:** manifest `suspend`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`, `packages/host/src/kernel/config-rules.ts`
 - **Related:** `iso.suspend-idle`, `iso.suspend-steps`, `iso.wake`
 - **Why:** A worker per isolate costs memory, so an app can let idle isolates go; isolates that keep state in memory must opt in knowingly.
 
@@ -398,7 +398,7 @@ History:
 ### `sup.healthy-after`
 
 - **Change it:** `KernelConfig.supervisor.healthyAfterMs`
-- **Code:** `packages/host/src/supervisor/machine.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/host/src/supervisor/machine.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`, `packages/host/src/kernel/config-rules.ts`
 - **Related:** `sup.short-runs`, `sup.healthy-after-valid`
 - **Why:** One number was both the window and the healthy run, so an app couldn't widen one without the other. The 0.2 codemod sets it beside an existing `withinMs`.
 
@@ -412,7 +412,7 @@ History:
 
 - **Change it:** `KernelConfig.supervisor.healthyAfterMs`
 - **Errors and events:** `invalid_config`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`, `packages/host/src/kernel/config-rules.ts`
 - **Related:** `sup.healthy-after`
 - **Why:** A malformed option fails at start, as other options do.
 
@@ -513,7 +513,7 @@ History:
 
 - **Change it:** `KernelConfig.workers.budget`
 - **Errors and events:** `workers:budget`
-- **Code:** `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Related:** `sup.no-device-budget`, `sup.no-hard-worker-limit`, `sup.no-budget-suspend`
 - **Why:** The real ceiling depends on the device, so the budget is a hint, not a guarantee.
 
@@ -1008,7 +1008,7 @@ History:
 ### `bus.reserved-ids`
 
 - **Errors and events:** `invalid_manifest`
-- **Code:** `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/config-rules.ts`
 - **Related:** `bus.host-subscriptions`
 - **Why:** The host's own bus connections use that prefix, so an isolate can't take one of their names.
 
@@ -1056,7 +1056,7 @@ History:
 
 - **Change it:** `KernelConfig.bus.commitIntervalMs`
 - **Errors and events:** `invalid_config`
-- **Code:** `packages/protocol/src/topics/commits.ts`, `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/protocol/src/topics/commits.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`, `packages/host/src/kernel/config-rules.ts`
 - **Related:** `bus.combined-commits`
 - **Why:** 250 ms saved about 5 ms/s more for a redelivery window 2.5 times longer, and the cap keeps the window after a crash under a second.
 
@@ -2187,7 +2187,7 @@ History:
 ### `route.sync-route`
 
 - **Change it:** `kernel.syncRoute()`
-- **Code:** `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Related:** `route.no-history-patching`
 - **Why:** `history.pushState` fires no event, so the kernel can't see a router's navigations on its own.
 
@@ -3105,7 +3105,7 @@ History:
 ### `bal.reserved-prefix`
 
 - **Errors and events:** `reserved_pool`, `balancer_exists`
-- **Code:** `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/config-rules.ts`
 - **Related:** `bal.own-pools`
 - **Why:** No app code can place an isolate into a balancer pool by hand, and one balancer can't be confused by another.
 
@@ -3720,7 +3720,7 @@ History:
 
 ### `agent.kernel-tools`
 
-- **Code:** `packages/host/src/agents/agents.ts`, `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/agents/agents.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Why:** A transport can't read the kernel's config or look topics up by name, so each entry carries both.
 
 History:
@@ -4209,7 +4209,7 @@ History:
 
 - **Change it:** manifest `grants.inspect`
 - **Errors and events:** `invalid_config`
-- **Code:** `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/config-rules.ts`
 - **Why:** A pool merges its members' grants, so the capability would reach every member.
 
 History:

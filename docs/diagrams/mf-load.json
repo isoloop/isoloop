@@ -36,18 +36,25 @@
       "sublabel": "sources, spawn, loader",
       "sources": [
         {
-          "path": "packages/host/src/kernel/kernel.ts",
-          "line": 278,
-          "end_line": 297,
-          "label": "sources checked; a scheme src's source",
-          "anchor": "if (config.sources !== undefined) {"
+          "path": "packages/host/src/kernel/config-rules.ts",
+          "line": 40,
+          "end_line": 41,
+          "label": "sources checked",
+          "anchor": "(sources === undefined ? undefined : checks.sources(sources));"
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 197,
-          "end_line": 202,
+          "line": 235,
+          "end_line": 248,
+          "label": "a scheme src's source",
+          "anchor": "const sourceFor = (src: string): Pick<LoadOptions, 'source'> => {"
+        },
+        {
+          "path": "packages/host/src/kernel/config-rules.ts",
+          "line": 87,
+          "end_line": 92,
           "label": "unknown scheme: invalid_manifest",
-          "anchor": "const kind = srcKind(m.src, sources);"
+          "anchor": "const kind = o.kindOf(m.src);"
         },
         {
           "path": "packages/host/src/kernel/loader.ts",

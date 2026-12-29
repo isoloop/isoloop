@@ -5,9 +5,12 @@
   // file may import values only from listed files, and says
   // `Pure: listed in packages/host/tsconfig.pure.json` in a comment.
   "files": [
+    "src/kernel/config-rules.ts",
     "src/supervisor/machine.ts",
     "src/supervisor/timers.ts",
     // `assertNever`
-    "../protocol/src/messages/envelope.ts"
+    "../protocol/src/messages/envelope.ts",
+    // `deliveryProblem`
+    "../protocol/src/topics/delivery.ts"
   ]
 }

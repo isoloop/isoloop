@@ -198,7 +198,8 @@
     "code": [
       "packages/host/src/supervisor/machine.ts",
       "packages/host/src/kernel/kernel.ts",
-      "packages/host/src/kernel/kernel-types.ts"
+      "packages/host/src/kernel/kernel-types.ts",
+      "packages/host/src/kernel/config-rules.ts"
     ],
     "keywords": ["crash-loop", "timeouts", "host-api"],
     "since": "0.2.0",
@@ -230,7 +231,11 @@
     "status": "active",
     "knob": "`KernelConfig.supervisor.healthyAfterMs`",
     "errors": ["invalid_config"],
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/kernel-types.ts"],
+    "code": [
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/kernel-types.ts",
+      "packages/host/src/kernel/config-rules.ts"
+    ],
     "keywords": ["crash-loop", "lifecycle", "timeouts", "errors"],
     "since": "0.2.0",
     "related": ["sup.healthy-after"],
@@ -483,7 +488,7 @@
     "values": ["32 workers", "warning only"],
     "knob": "`KernelConfig.workers.budget`",
     "errors": ["workers:budget"],
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/kernel-types.ts"],
     "since": "0.1.0",
     "related": ["sup.no-device-budget", "sup.no-hard-worker-limit", "sup.no-budget-suspend"],
     "keywords": ["dev-only", "budgets", "suspension", "host-api"],

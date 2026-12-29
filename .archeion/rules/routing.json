@@ -243,7 +243,7 @@
     "statement": "Navigations the host's router makes itself reach the route topic only through `kernel.syncRoute()`, which reads `location` and `history.state` and publishes if something changed.",
     "status": "active",
     "knob": "`kernel.syncRoute()`",
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/kernel-types.ts"],
     "since": "0.1.0",
     "related": ["route.no-history-patching"],
     "keywords": ["host-api"],

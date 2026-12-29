@@ -217,7 +217,11 @@
     "statement": "`kernel.tools()` lists the exposed tools: name, title, description, flags, both JSON Schemas, the `timeoutMs` to pass on and the `TopicRef` to call. Every transport reads it.",
     "status": "active",
     "experimental": true,
-    "code": ["packages/host/src/agents/agents.ts", "packages/host/src/kernel/kernel.ts"],
+    "code": [
+      "packages/host/src/agents/agents.ts",
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/kernel-types.ts"
+    ],
     "since": "0.1.0",
     "keywords": ["schemas", "timeouts", "host-api"],
     "events": [
