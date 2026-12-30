@@ -204,6 +204,8 @@ describe('who waits', () => {
       p.set('B', state);
       expect(p.round()).toBe('AC');
       expect(p.waiting()).toBe('');
+      // Until it starts, waking it again doesn't queue it.
+      expect(p.left()).toEqual(['B']);
     },
   );
 
@@ -344,12 +346,13 @@ it.each<[string, string, string]>([
 });
 
 it('no step changes the state it was given', () => {
-  const [a, b]: One[] = [
+  const [a, b, gone]: One[] = [
     { id: 'A', state: 'loading' },
     { id: 'B', state: 'suspended' },
+    { id: 'C', state: 'stopped' },
   ];
-  if (!a || !b) throw new Error('two isolates');
-  const s: Wakes<One> = { queue: [b], asked: new Set([b]), waking: [a] };
+  if (!a || !b || !gone) throw new Error('three isolates');
+  const s: Wakes<One> = { queue: [b, gone], asked: new Set([b, gone]), waking: [a] };
   const before = structuredClone(s);
   const inputs: WakeInput<One>[] = [
     { k: 'wake', who: [a, b] },
