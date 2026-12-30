@@ -17,7 +17,6 @@ import {
   type BusRecord,
   type CallResult,
   type IdleReport,
-  type Retention,
   type OnView,
   type TypedRecord,
   type ErrorCode,
@@ -62,6 +61,7 @@ import { createLoader, ENTRY_MARK, type LoadedWorker, type LoadOptions } from '.
 import { memoryMeasure, type MemoryWorker } from '../inspect/memory';
 import { createIsoloopDomBridge, ISOLOOP_DOM_FMT } from '../render/isoloop-dom';
 import { createRouter, type Router } from '../router/router';
+import { createSleep, type Sleep } from './sleep';
 import { checkRequires } from './version';
 import { createRegistry, type ComponentRegistry } from '../render/registry';
 import { createHostLag } from '../supervisor/timers';
@@ -95,14 +95,6 @@ type Slot = {
   fmt: string | undefined;
   /** From the last beat: what suspension needs to know. */
   idle: IdleReport | undefined;
-  /** The surface is on screen (IntersectionObserver), ignoring the tab's visibility. */
-  intersecting: boolean;
-  /** `performance.now()` when the surface last stopped being visible. */
-  hiddenSince: number;
-  /** Started by the wake queue and not yet out of `loading`. */
-  waking: boolean;
-  /** Waits in the wake queue, or is about to be started from it. */
-  queuedWake: boolean;
   /** Starts once the last worker with its id is gone (`startAfter`). */
   waiting: boolean;
   warnedHold: boolean;
@@ -114,33 +106,12 @@ type Slot = {
   observers: ResizeObserver[];
   /** Ends the `inspect` port of this worker (ADR 0020, decision 6), for an isolate holding `inspect`. */
   inspectEnd: (() => void) | undefined;
-  warnedTopics: Set<string>;
   /**
    * A pool member's instance token (ADR 0023, point 36): new at each start,
    * kept across a bus restart's reattach, since that's the same instance.
    */
   token: string | undefined;
 };
-
-/** `afterMs` for a suspendable manifest, or `undefined` for `'never'`. */
-function suspendAfter(m: IsolateManifest): number | undefined {
-  const s = m.suspend;
-  if (s === undefined || s === 'never') return undefined;
-  if (s === 'when-idle') return 60_000;
-  return s.whenIdle.afterMs;
-}
-
-/** On-screen order: top to bottom, then left to right; headless last. */
-export function wakeOrder(
-  items: readonly { id: string; rect: { top: number; left: number } | undefined }[],
-): string[] {
-  const ranked = items.map((x, i) => ({ ...x, i }));
-  ranked.sort((a, b) => {
-    if (!a.rect || !b.rect) return a.rect ? -1 : b.rect ? 1 : a.i - b.i;
-    return a.rect.top - b.rect.top || a.rect.left - b.rect.left || a.i - b.i;
-  });
-  return ranked.map((x) => x.id);
-}
 
 /** Render formats a host accepts in `ready` for an isolate with a surface (ADR 0011: exact match). */
 const SURFACE_FMTS: readonly string[] = [ISOLOOP_DOM_FMT];
@@ -487,19 +458,7 @@ export function createKernel(config: KernelConfig): Kernel {
           shutdown(slot, fx.graceMs, 'suspend');
           break;
         case 'wake':
-          // Any member's wake condition wakes the whole pool (M2c, ADR 0001).
-          for (const s of slot.manifest.pool === undefined
-            ? [slot]
-            : [...slots.values()].filter(
-                (o) =>
-                  o.manifest.pool === slot.manifest.pool &&
-                  (o === slot || o.sup.state === 'suspended'),
-              ))
-            if (!s.queuedWake) {
-              s.queuedWake = true;
-              wakeQueue.push(s);
-            }
-          pumpWakes();
+          sleep.wake(slot);
           break;
         case 'spawn':
           clearTimeout(slot.timer);
@@ -865,9 +824,7 @@ export function createKernel(config: KernelConfig): Kernel {
   const start = (slot: Slot, o: { wake?: boolean } = {}): void => {
     const { manifest } = slot;
     // However it starts, it no longer waits to wake: a restart takes it out of the queue.
-    slot.queuedWake = false;
-    const queued = wakeQueue.indexOf(slot);
-    if (queued >= 0) wakeQueue.splice(queued, 1);
+    sleep.started(slot);
     // The last worker with this id, stopped or suspended, hasn't said `bye`:
     // start after it, so that its end can't be this one's, nor end this one's
     // bus connection or pool member. Waits at most the stop grace (`stopGraceMs`).
@@ -915,7 +872,7 @@ export function createKernel(config: KernelConfig): Kernel {
       // Free memory before the retry: suspend every idle suspendable isolate (ADR 0001).
       const at = performance.now();
       for (const other of slots.values())
-        if (other !== slot && isIdle(other, at)) feed(other, { k: 'suspend' });
+        if (other !== slot && sleep.idle(other, at)) feed(other, { k: 'suspend' });
       const message = err instanceof Error ? err.message : String(err);
       feed(slot, { k: 'spawnFailed', at: performance.now(), message });
       return;
@@ -1009,7 +966,7 @@ export function createKernel(config: KernelConfig): Kernel {
             },
             restart: (restarts) => emit('bus:restart', { restarts }),
             metrics: (m) => {
-              warnLossyTopics(m.subscriptions);
+              sleep.warnLossy(m.subscriptions);
               if (m.storage && m.storage.quota > 0) {
                 const high = m.storage.usage >= m.storage.quota * QUOTA_WARN;
                 if (high && !quotaWarned) emit('bus:quota', m.storage);
@@ -1096,123 +1053,16 @@ export function createKernel(config: KernelConfig): Kernel {
   }
 
   // Suspension (ADR 0001): idleness, visibility and the wake queue.
-  const maxWakes = config.suspend?.maxConcurrentWakes ?? 4;
-  const wakeQueue: Slot[] = [];
-  const retentionOf = new Map<string, Retention>(
-    (config.contracts?.list.topics ?? []).map((t) => [t.name, t.retention]),
-  );
-
-  const visible = (slot: Slot): boolean =>
-    Boolean(slot.manifest.surface) && slot.intersecting && !document.hidden;
-
-  /**
-   * Suspendable now (ADR 0001). A pool member only when its whole pool is:
-   * every other member not stopped or failed is idle or already suspended,
-   * so the pool suspends as a whole (M2c).
-   */
-  function isIdle(slot: Slot, at: number): boolean {
-    if (!memberIdle(slot, at)) return false;
-    const pool = slot.manifest.pool;
-    if (pool === undefined) return true;
-    for (const other of slots.values()) {
-      if (other === slot || other.manifest.pool !== pool) continue;
-      const st = other.sup.state;
-      if (st === 'stopped' || st === 'failed' || st === 'suspended') continue;
-      if (!memberIdle(other, at)) return false;
-    }
-    return true;
-  }
-
-  function memberIdle(slot: Slot, at: number): boolean {
-    const afterMs = suspendAfter(slot.manifest);
-    const idle = slot.idle;
-    if (afterMs === undefined || slot.sup.state !== 'running' || !idle) return false;
-    if (idle.holds.length > 0 || idle.inFlight > 0 || idle.sinceDeliveryMs < afterMs) return false;
-    if (slot.manifest.surface && (visible(slot) || at - slot.hiddenSince < afterMs)) return false;
-    return true;
-  }
-
-  /** Pools already warned that a member's `suspend` has no effect. */
-  const warnedPools = new Set<string>();
-  /**
-   * Registration warning (M2c): a pool suspends only as a whole, so a member
-   * that asks for `suspend` in a pool with a member that never suspends
-   * never will. Warns once per pool.
-   */
-  function warnPoolSuspend(pool: string): void {
-    if (warnedPools.has(pool)) return;
-    const members = [...slots.values()].filter((s) => s.manifest.pool === pool);
-    const asks = members.filter((s) => suspendAfter(s.manifest) !== undefined);
-    const never = members.filter((s) => suspendAfter(s.manifest) === undefined);
-    if (asks.length === 0 || never.length === 0) return;
-    warnedPools.add(pool);
-    console.warn(
-      `[isoloop] pool "${pool}" suspends only as a whole, and ${never.map((s) => `"${s.manifest.id}"`).join(', ')} never suspends, so \`suspend\` on ${asks.map((s) => `"${s.manifest.id}"`).join(', ')} has no effect (ADR 0001).`,
-    );
-  }
-
-  /** Starts queued wakes, visible surfaces first in on-screen order, at most `maxWakes` at once. */
-  function pumpWakes(): void {
-    let running = 0;
-    for (const slot of slots.values()) {
-      if (slot.waking && slot.sup.state !== 'loading') slot.waking = false;
-      if (slot.waking) running++;
-    }
-    if (running >= maxWakes || wakeQueue.length === 0) return;
-    const pending = wakeQueue.filter(
-      (s) => s.sup.state === 'suspended' && slots.get(s.manifest.id) === s,
-    );
-    const order = wakeOrder(
-      pending.map((s) => {
-        const host = s.manifest.surface ? compositor.host(s.manifest.id) : undefined;
-        const r = host && visible(s) ? host.getBoundingClientRect() : undefined;
-        return { id: s.manifest.id, rect: r ? { top: r.top, left: r.left } : undefined };
-      }),
-    );
-    wakeQueue.length = 0;
-    for (const id of order) {
-      const slot = slots.get(id);
-      if (!slot) continue;
-      if (running >= maxWakes) {
-        wakeQueue.push(slot);
-        continue;
-      }
-      slot.waking = true;
-      running++;
+  const sleep: Sleep<Slot> = createSleep({
+    slots,
+    maxWakes: config.suspend?.maxConcurrentWakes ?? 4,
+    topics: config.contracts?.list.topics ?? [],
+    placeOf: (id) => compositor.host(id)?.getBoundingClientRect(),
+    feed,
+    start: (slot) => {
       start(slot, { wake: true });
-    }
-  }
-
-  /** Registration warning: a suspendable isolate reading a topic that can drop records while it sleeps. */
-  function warnLossyTopics(subs: readonly { consumer: string; topic: string }[]): void {
-    for (const { consumer, topic } of subs) {
-      const slot = slots.get(consumer);
-      if (!slot || suspendAfter(slot.manifest) === undefined || slot.warnedTopics.has(topic))
-        continue;
-      const r = retentionOf.get(topic);
-      if (r?.kind !== 'last-n' && r?.kind !== 'time') continue;
-      slot.warnedTopics.add(topic);
-      console.warn(
-        `[isoloop] "${consumer}" can be suspended and reads ${topic} (${r.kind} retention): records it misses while suspended may be dropped, which arrives as a gap (ADR 0001).`,
-      );
-    }
-  }
-
-  const observer =
-    typeof IntersectionObserver === 'undefined'
-      ? undefined
-      : new IntersectionObserver((entries) => {
-          const at = performance.now();
-          for (const e of entries) {
-            const id = e.target instanceof HTMLElement ? e.target.dataset['isolateId'] : undefined;
-            const slot = id === undefined ? undefined : slots.get(id);
-            if (!slot) continue;
-            const was = visible(slot);
-            slot.intersecting = e.isIntersecting;
-            if (was && !visible(slot)) slot.hiddenSince = at;
-            if (visible(slot)) feed(slot, { k: 'wake' });
-          }
-        });
+    },
+  });
 
   const tick = setInterval(() => {
     const at = performance.now();
@@ -1220,9 +1070,9 @@ export function createKernel(config: KernelConfig): Kernel {
     controller?.feed({ k: 'tick', at });
     for (const slot of slots.values()) {
       feed(slot, { k: 'tick', at, pool: slot.loaded?.pool });
-      if (isIdle(slot, at)) feed(slot, { k: 'suspend' });
+      if (sleep.idle(slot, at)) feed(slot, { k: 'suspend' });
     }
-    if (wakeQueue.length > 0) pumpWakes();
+    sleep.tick();
   }, TICK_MS);
 
   // Hidden and frozen tabs (ADR 0001): a hidden page's timers are throttled
@@ -1231,11 +1081,7 @@ export function createKernel(config: KernelConfig): Kernel {
   const visibility = (): void => {
     const at = performance.now();
     controller?.feed(document.hidden ? { k: 'hidden' } : { k: 'visible', at });
-    for (const slot of slots.values()) {
-      if (document.hidden && slot.intersecting) slot.hiddenSince = at;
-      feed(slot, document.hidden ? { k: 'hidden' } : { k: 'visible', at });
-      if (visible(slot)) feed(slot, { k: 'wake' });
-    }
+    for (const slot of slots.values()) sleep.visibility(slot, at);
   };
   const resumed = (): void => {
     const at = performance.now();
@@ -1326,28 +1172,22 @@ export function createKernel(config: KernelConfig): Kernel {
         dropped: 0,
         fmt: undefined,
         idle: undefined,
-        intersecting: true,
-        hiddenSince: performance.now(),
-        waking: false,
-        queuedWake: false,
         waiting: false,
         warnedHold: false,
         warnedHead: false,
         canvases: new WeakSet(),
         observers: [],
         inspectEnd: undefined,
-        warnedTopics: new Set(),
         token: undefined,
       };
       slots.set(manifest.id, slot);
-      if (manifest.pool !== undefined) warnPoolSuspend(manifest.pool);
+      sleep.add(slot);
       if (document.hidden) feed(slot, { k: 'hidden' });
       if (manifest.surface) {
         compositor.attach(manifest.id, manifest.surface, bridgeFor(manifest.id), (event) => {
           post(slot, { v: 1, t: 'event', p: event });
         });
-        const host = compositor.host(manifest.id);
-        if (host && suspendAfter(manifest) !== undefined) observer?.observe(host);
+        sleep.observe(slot, compositor.host(manifest.id));
       }
       start(slot);
       const id = manifest.id;
@@ -1362,8 +1202,7 @@ export function createKernel(config: KernelConfig): Kernel {
     stop(id) {
       const slot = get(id);
       clearTimeout(slot.timer);
-      const host = compositor.host(id);
-      if (host) observer?.unobserve(host);
+      sleep.unobserve(compositor.host(id));
       if (slot.sup.state === 'suspended') controller?.forget(id);
       feed(slot, { k: 'stop' });
       // A failed isolate has no worker; nothing else to wait for.
@@ -1580,7 +1419,7 @@ export function createKernel(config: KernelConfig): Kernel {
       controller?.interrupt();
       clearInterval(tick);
       inspectFeed.destroy();
-      observer?.disconnect();
+      sleep.destroy();
       document.removeEventListener('visibilitychange', visibility);
       document.removeEventListener('resume', resumed);
       document.removeEventListener('freeze', flush);
