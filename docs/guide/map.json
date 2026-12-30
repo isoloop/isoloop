@@ -197,7 +197,10 @@
         "packages/host/src/bus/calls.ts",
         "packages/host/src/bus/controller.ts",
         "packages/host/src/bus/hubs.ts",
-        "packages/host/src/bus/recovery.ts"
+        "packages/host/src/bus/recovery.ts",
+        "packages/host/src/kernel/idle.ts",
+        "packages/host/src/kernel/sleep.ts",
+        "packages/host/src/kernel/wake-queue.ts"
       ],
       "exports": {
         "@isoloop/host": [

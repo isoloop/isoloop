@@ -22,7 +22,7 @@
   "packages/host/src/bus/controller.ts": {"max-lines-per-function":[313],"reason":"M11 Pure kernel core splits it."},
   "packages/host/src/bus/responders.ts": {"complexity":[21],"reason":"`bindRespond`'s message handler has a case per message, and checks before each record that the delivery still counts. One over the limit."},
   "packages/host/src/inspect/inspect.ts": {"complexity":[21],"reason":"One `switch` with a case per message on the inspection port."},
-  "packages/host/src/kernel/kernel.ts": {"max-lines":[1399],"max-lines-per-function":[1223],"complexity":[37,35,24],"reason":"M11 Pure kernel core splits it."},
+  "packages/host/src/kernel/kernel.ts": {"max-lines":[1268],"max-lines-per-function":[1112],"complexity":[36,35,24],"reason":"M11 Pure kernel core splits it."},
   "packages/host/src/supervisor/host-lag.test.ts": {"complexity":[23],"reason":"`simulate` plays workers, a stalled host and the supervisor's clock in one loop, so the order of events is visible in one place."},
   "packages/host/src/supervisor/machine.ts": {"complexity":[40],"reason":"`step` is the supervisor's transition table: a pure function with a case per input."},
   "packages/protocol/src/topics/freeze.ts": {"max-depth":[6,6,5,5],"reason":"`deepFreeze` is one loop with its own stack; the depth is the `Map` and `Set` case. It runs for every value watched in a dev build."},

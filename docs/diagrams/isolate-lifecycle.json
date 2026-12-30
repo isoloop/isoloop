@@ -173,11 +173,11 @@
           "anchor": "case 'suspend':"
         },
         {
-          "path": "packages/host/src/kernel/kernel.ts",
-          "line": 489,
-          "end_line": 503,
+          "path": "packages/host/src/kernel/sleep.ts",
+          "line": 160,
+          "end_line": 173,
           "label": "a pool wakes as a whole",
-          "anchor": "case 'wake':"
+          "anchor": "wake(slot) {"
         }
       ]
     }
