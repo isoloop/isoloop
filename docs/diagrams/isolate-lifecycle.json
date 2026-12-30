@@ -174,8 +174,8 @@
         },
         {
           "path": "packages/host/src/kernel/sleep.ts",
-          "line": 157,
-          "end_line": 167,
+          "line": 160,
+          "end_line": 173,
           "label": "a pool wakes as a whole",
           "anchor": "wake(slot) {"
         }

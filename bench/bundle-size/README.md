@@ -59,9 +59,9 @@ The `@isoloop/runtime/bootstrap` and `@isoloop/runtime/worker` rows were measure
 | import-time · @isoloop/runtime/testing | 26 B | 46 B | 512 B |
 | import-time · @isoloop/vite | 18 B | 38 B | 512 B |
 | import-time · @isoloop/webmcp | 22 B | 42 B | 512 B |
-| app · host page | 83.2 KB | 29.0 KB | 87.5 KB |
-| app · host page with devtools | 84.8 KB | 29.6 KB | 89.0 KB |
-| app · host page with the balancer | 100.1 KB | 35.1 KB | 104.0 KB |
+| app · host page | 83.3 KB | 29.0 KB | 87.5 KB |
+| app · host page with devtools | 84.9 KB | 29.6 KB | 89.5 KB |
+| app · host page with the balancer | 100.2 KB | 35.2 KB | 104.0 KB |
 | app · contracts module | 4.0 KB | 1.7 KB | 4.5 KB |
 | app · React isolate | 3.2 KB | 1.7 KB | 3.5 KB |
 | app · Preact isolate | 3.5 KB | 1.8 KB | 4.0 KB |
@@ -85,4 +85,4 @@ The bus worker's budget was set again on 2026-12-24, at `0.3.0-next.5`, when the
 
 The budget of the host page with the balancer was set again on 2026-12-30, at `0.3.0-next.5`, when the bus controller's recovery became a step function in a file of its own (M11 Pure kernel core). It went from 99,328 B to 106,496 B by the rule; the page was 40 B under the old budget before that change. Against the milestone's branch measured the same day, the change adds 1,813 B minified to that page (99,288 B to 101,101 B), 1,811 B to the host page (82,001 B to 83,812 B) and 1,813 B with devtools (83,596 B to 85,409 B). Gzipped, that is 544 B, 566 B and 580 B. The other two pages stay within their budgets; no other budget was set again.
 
-The budgets of the host page and the host page with devtools were set again on 2026-12-30, at `0.3.0-next.5`, when the code that puts isolates to sleep and wakes them moved out of the kernel to files of its own, with the wake queue as a step function (M11 Pure kernel core). They went from 83,968 B to 89,600 B and from 85,504 B to 91,136 B by the rule; the pages were 156 B and 95 B under the old budgets before that change. Against the milestone's branch measured the same day, the change adds 1,376 B minified to each of the three host pages: 83,812 B to 85,188 B for the host page, 85,409 B to 86,785 B with devtools and 101,101 B to 102,477 B with the balancer. Gzipped, that is 533 B, 533 B and 538 B. The page with the balancer stays within its budget; no other budget was set again.
+The budgets of the host page and the host page with devtools were set again on 2026-12-30, at `0.3.0-next.5`, when the code that puts isolates to sleep and wakes them moved out of the kernel to files of its own, with the wake queue as a step function (M11 Pure kernel core). They went from 83,968 B to 89,600 B and from 85,504 B to 91,648 B by the rule; the pages were 156 B and 95 B under the old budgets before that change. Against the milestone's branch measured the same day, the change adds 1,516 B minified to each of the three host pages: 83,812 B to 85,328 B for the host page, 85,409 B to 86,925 B with devtools and 101,101 B to 102,617 B with the balancer. Gzipped, that is 568 B, 565 B and 570 B. The page with the balancer stays within its budget; no other budget was set again.

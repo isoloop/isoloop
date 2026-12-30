@@ -21,7 +21,7 @@
   "import-time:@isoloop/vite": 512,
   "import-time:@isoloop/webmcp": 512,
   "app:host page": 89600,
-  "app:host page with devtools": 91136,
+  "app:host page with devtools": 91648,
   "app:host page with the balancer": 106496,
   "app:contracts module": 4608,
   "app:React isolate": 3584,
