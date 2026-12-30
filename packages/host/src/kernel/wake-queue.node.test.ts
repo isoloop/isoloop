@@ -1,0 +1,294 @@
+// The wake queue as tables (ADR 0001): no worker, page or clock.
+import { describe, expect, it } from 'vitest';
+import type { IsolateState } from '../supervisor/machine';
+import { wakeOrder, wakeStep, type WakeInput, type Wakes } from './wake-queue';
+
+/** An isolate. Two with the same id are two isolates. */
+type One = { id: string; state: IsolateState };
+type Place = { top: number; left: number };
+
+const empty: Wakes<One> = { queue: [], asked: [], waking: [] };
+
+/** The step with isolates that load as soon as they are started. */
+function page(max: number, ids: string, o: { onStart?: (id: string) => void } = {}) {
+  const there = new Map<string, One>();
+  const places = new Map<string, Place>();
+  const started: string[] = [];
+  /** Every place read, by round. */
+  const asked: string[][] = [];
+  let s = empty;
+  const feed = (input: WakeInput<One>): void => {
+    const out = wakeStep(s, input);
+    ({ s } = out);
+    for (const fx of out.effects) {
+      switch (fx.k) {
+        case 'order':
+          asked.push(fx.who.map((x) => x.id));
+          feed({
+            k: 'ordered',
+            ids: wakeOrder(fx.who.map(({ id }) => ({ id, rect: places.get(id) }))),
+            room: fx.room,
+          });
+          break;
+        case 'start':
+          start(fx.who);
+          break;
+        case 'next':
+          feed({ ...fx, here: fx.ids.map((id) => there.get(id)) });
+          break;
+      }
+    }
+  };
+  const start = (x: One, state: IsolateState = 'loading'): void => {
+    feed({ k: 'started', who: x });
+    x.state = state;
+    started.push(x.id);
+    o.onStart?.(x.id);
+  };
+  const get = (id: string): One => {
+    const x = there.get(id);
+    if (!x) throw new Error(`no "${id}"`);
+    return x;
+  };
+  const spawn = (id: string, state: IsolateState = 'suspended'): void => {
+    there.set(id, { id, state });
+  };
+  for (const id of ids) spawn(id);
+  return {
+    places,
+    asked,
+    get,
+    spawn,
+    start,
+    stop(id: string): void {
+      get(id).state = 'stopped';
+      there.delete(id);
+    },
+    set(id: string, state: IsolateState): void {
+      get(id).state = state;
+    },
+    /** Queues them without a round. */
+    queue(names: string): void {
+      for (const id of names) feed({ k: 'wake', who: get(id) });
+    },
+    /** One round: the ids it started. */
+    round(): string {
+      started.length = 0;
+      feed({ k: 'pump', members: new Map([...there.values()].map((x) => [x, x.state])), max });
+      return started.join('');
+    },
+    waiting: (): string => s.queue.map((x) => x.id).join(''),
+    waking: (): string => s.waking.map((x) => x.id).join(''),
+    /** Asked to wake, and neither started nor waiting. */
+    left: (): string[] => s.asked.filter((x) => !s.queue.includes(x)).map((x) => x.id),
+  };
+}
+
+describe('the order', () => {
+  it('those in view first, top to bottom and left to right; then the others as they were queued', () => {
+    const p = page(9, 'ABCDE');
+    p.places
+      .set('B', { top: 5, left: 9 })
+      .set('D', { top: 5, left: 1 })
+      .set('E', { top: 1, left: 9 });
+    p.queue('CABDE');
+    expect(p.round()).toBe('EDBCA');
+  });
+
+  it('places are asked for once a round, only with room and with something waiting', () => {
+    const p = page(1, 'ABC');
+    expect(p.round()).toBe('');
+    p.queue('ABC');
+    expect(p.round()).toBe('A');
+    expect(p.round()).toBe('');
+    expect(p.asked).toEqual([['A', 'B', 'C']]);
+    p.set('A', 'running');
+    p.round();
+    expect(p.asked).toEqual([
+      ['A', 'B', 'C'],
+      ['B', 'C'],
+    ]);
+  });
+});
+
+describe('the limit', () => {
+  it('holds over several rounds, and the rest keeps its order', () => {
+    const p = page(2, 'ABCDE');
+    p.queue('ABCDE');
+    expect(p.round()).toBe('AB');
+    expect(p.waiting()).toBe('CDE');
+    expect(p.waking()).toBe('AB');
+    expect(p.round()).toBe('');
+    p.set('A', 'running');
+    expect(p.round()).toBe('C');
+    expect(p.waking()).toBe('BC');
+    p.set('B', 'running');
+    p.set('C', 'running');
+    expect(p.round()).toBe('DE');
+    expect(p.waiting()).toBe('');
+    expect(p.left()).toEqual([]);
+  });
+
+  it.each<[IsolateState, string]>([
+    ['loading', ''],
+    ['running', 'B'],
+    ['blocked', 'B'],
+    ['crashed', 'B'],
+    ['restarting', 'B'],
+    ['failed', 'B'],
+    ['suspended', 'B'],
+  ])('one started and now %s leaves room for %o', (state, next) => {
+    const p = page(1, 'AB');
+    p.queue('AB');
+    p.round();
+    p.set('A', state);
+    expect(p.round()).toBe(next);
+  });
+
+  it('one that starts another way takes no room', () => {
+    const p = page(1, 'AB');
+    p.start(p.get('A'));
+    p.queue('B');
+    expect(p.round()).toBe('B');
+  });
+
+  it('one that waits for its old worker counts in its own round, and not in the next', () => {
+    const p = page(1, 'ABC', {
+      onStart: (id) => {
+        if (id === 'A') p.set('A', 'suspended');
+      },
+    });
+    p.queue('ABC');
+    expect(p.round()).toBe('A');
+    expect(p.round()).toBe('B');
+    expect(p.waiting()).toBe('C');
+  });
+
+  it('one stopped while it starts makes room, also when its id is used again', () => {
+    const p = page(1, 'AB');
+    p.queue('AB');
+    p.round();
+    p.stop('A');
+    p.spawn('A', 'loading');
+    expect(p.round()).toBe('B');
+  });
+});
+
+describe('who waits', () => {
+  it('one woken twice starts once, and can be woken again after that', () => {
+    const p = page(9, 'AB');
+    p.queue('ABA');
+    expect(p.round()).toBe('AB');
+    p.set('A', 'suspended');
+    expect(p.round()).toBe('');
+    p.queue('A');
+    expect(p.round()).toBe('A');
+  });
+
+  it('one that starts another way no longer waits, and sleeps on when it sleeps again', () => {
+    const p = page(9, 'ABC');
+    p.queue('ABC');
+    p.start(p.get('B'));
+    expect(p.waiting()).toBe('AC');
+    p.set('B', 'suspended');
+    expect(p.round()).toBe('AC');
+    p.queue('B');
+    expect(p.round()).toBe('B');
+  });
+
+  it.each<IsolateState>(['running', 'loading', 'restarting', 'failed'])(
+    'one that is %s when its turn comes is not started',
+    (state) => {
+      const p = page(9, 'ABC');
+      p.queue('ABC');
+      p.set('B', state);
+      expect(p.round()).toBe('AC');
+      expect(p.waiting()).toBe('');
+    },
+  );
+
+  it('one stopped while it waits leaves nothing, also for the next isolate with its id', () => {
+    const p = page(9, 'ABC');
+    p.queue('ABC');
+    p.stop('B');
+    p.spawn('B');
+    expect(p.round()).toBe('AC');
+    expect(p.left()).toEqual([]);
+    p.queue('B');
+    expect(p.round()).toBe('B');
+  });
+});
+
+/** Runs `act` as `A` starts. */
+const during = (max: number, ids: string, act: (p: ReturnType<typeof page>) => void) => {
+  const p = page(max, ids, {
+    onStart: (id) => {
+      if (id === 'A') act(p);
+    },
+  });
+  return p;
+};
+
+describe('in the middle of a round', () => {
+  it('one that stops takes no room from the next', () => {
+    const p = during(2, 'ABCD', () => p.stop('B'));
+    p.queue('ABCD');
+    expect(p.round()).toBe('AC');
+    expect(p.waiting()).toBe('D');
+  });
+
+  it('one that stops when there is no more room is not put back', () => {
+    const p = during(1, 'ABCD', () => p.stop('C'));
+    p.queue('ABCD');
+    expect(p.round()).toBe('A');
+    expect(p.waiting()).toBe('BD');
+    p.set('A', 'running');
+    expect(p.round()).toBe('B');
+  });
+
+  it('all the others stop', () => {
+    const p = during(3, 'ABC', () => {
+      p.stop('B');
+      p.stop('C');
+    });
+    p.queue('ABC');
+    expect(p.round()).toBe('A');
+    expect(p.waiting()).toBe('');
+  });
+
+  it('one already picked is not queued again', () => {
+    const p = during(2, 'ABC', () => p.queue('BC'));
+    p.queue('ABC');
+    expect(p.round()).toBe('AB');
+    expect(p.waiting()).toBe('C');
+  });
+
+  it('one woken meanwhile waits, ahead of those put back', () => {
+    const p = during(1, 'ABCD', () => p.queue('D'));
+    p.queue('ABC');
+    expect(p.round()).toBe('A');
+    expect(p.waiting()).toBe('DBC');
+    p.set('A', 'running');
+    expect(p.round()).toBe('D');
+  });
+});
+
+it('no step changes the state it was given', () => {
+  const [a, b]: One[] = [
+    { id: 'A', state: 'loading' },
+    { id: 'B', state: 'suspended' },
+  ];
+  if (!a || !b) throw new Error('two isolates');
+  const s: Wakes<One> = { queue: [b], asked: [b], waking: [a] };
+  const before = structuredClone(s);
+  const inputs: WakeInput<One>[] = [
+    { k: 'wake', who: a },
+    { k: 'started', who: b },
+    { k: 'pump', members: new Map([[b, 'suspended']]), max: 1 },
+    { k: 'ordered', ids: ['B'], room: 1 },
+    { k: 'next', ids: ['B'], here: [b], room: 1 },
+    { k: 'next', ids: ['B'], here: [b], room: 0 },
+  ];
+  for (const input of inputs) wakeStep(s, input);
+  expect(s).toEqual(before);
+});
