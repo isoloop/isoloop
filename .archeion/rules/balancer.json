@@ -168,6 +168,7 @@
     "code": [
       "packages/runtime/src/pools/busy.ts",
       "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/messages.ts",
       "packages/host/src/kernel/kernel-types.ts"
     ],
     "since": "0.1.0",
@@ -341,7 +342,11 @@
     "id": "bal.beat-event",
     "statement": "The kernel emits `isolate:beat { id, pool?, lagMs, busyMs, at }` for each member on every heartbeat, only while something listens.",
     "status": "active",
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/kernel-types.ts"],
+    "code": [
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/messages.ts",
+      "packages/host/src/kernel/kernel-types.ts"
+    ],
     "since": "0.1.0",
     "related": ["bal.decision-cadence", "bal.busy-ms"],
     "keywords": ["heartbeat", "measurement", "observability", "pools"],

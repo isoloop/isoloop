@@ -102,6 +102,8 @@
       "paths": [
         "packages/runtime/src/isolate/host-calls.ts",
         "packages/host/src/render/events.ts",
+        "packages/host/src/kernel/host-calls.ts",
+        "packages/host/src/kernel/message-rules.ts",
         "packages/host/src/kernel/features.ts",
         "packages/host/src/render/registry.ts",
         "packages/dom/src/worker/"
@@ -199,6 +201,8 @@
         "packages/host/src/bus/hubs.ts",
         "packages/host/src/bus/recovery.ts",
         "packages/host/src/kernel/idle.ts",
+        "packages/host/src/kernel/message-rules.ts",
+        "packages/host/src/kernel/messages.ts",
         "packages/host/src/kernel/sleep.ts",
         "packages/host/src/kernel/wake-queue.ts"
       ],

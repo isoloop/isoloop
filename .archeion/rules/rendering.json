@@ -206,7 +206,11 @@
     "statement": "A visual isolate whose `ready.renderFmt` isn't exactly the host's fmt, or a headless one that doesn't report `'none'`, fails with `render_format_mismatch` and isn't restarted.",
     "status": "active",
     "errors": ["render_format_mismatch"],
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/supervisor/machine.ts"],
+    "code": [
+      "packages/host/src/kernel/message-rules.ts",
+      "packages/host/src/kernel/messages.ts",
+      "packages/host/src/supervisor/machine.ts"
+    ],
     "since": "0.1.0",
     "related": ["dom.fmt-in-host-build"],
     "keywords": ["compatibility", "lifecycle", "errors", "restart"],

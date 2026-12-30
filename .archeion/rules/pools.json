@@ -421,7 +421,11 @@
     "id": "pool.events-per-member",
     "statement": "Events and host calls such as `measure` and `focus` carry the member. An event is delivered to the node it names, and capture and bubble run through the member's root to the shared document.",
     "status": "active",
-    "code": ["packages/dom/src/worker/recorder.ts", "packages/host/src/kernel/kernel.ts"],
+    "code": [
+      "packages/dom/src/worker/recorder.ts",
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/host-calls.ts"
+    ],
     "since": "0.1.0",
     "keywords": ["measurement"],
     "events": [

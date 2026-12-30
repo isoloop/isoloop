@@ -104,7 +104,7 @@ History:
 
 ### `iso.headless-no-dom`
 
-- **Code:** `packages/runtime/src/isolate/vanilla.ts`, `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/runtime/src/isolate/vanilla.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/messages.ts`, `packages/host/src/kernel/message-rules.ts`
 - **Related:** `iso.surface-optional`
 - **Why:** A smaller, faster start for code that draws nothing.
 
@@ -116,7 +116,7 @@ History:
 ### `iso.headless-no-surface-calls`
 
 - **Errors and events:** `no_surface`
-- **Code:** `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/kernel/message-rules.ts`, `packages/host/src/kernel/host-calls.ts`
 - **Related:** `iso.surface-optional`
 - **Why:** `requestCanvas` shipped in M3a, so only headless isolates reject it.
 
@@ -179,7 +179,7 @@ History:
 ### `iso.keep-awake`
 
 - **Change it:** `ctx.keepAwake()`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/idle.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/messages.ts`, `packages/host/src/kernel/idle.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Related:** `iso.suspend-idle`
 - **Why:** An isolate in the middle of work it can't see from the bus needs a way to say so.
 
@@ -2103,7 +2103,7 @@ History:
 
 - **Change it:** `KernelConfig.routing`
 - **Errors and events:** `routing_disabled`
-- **Code:** `packages/host/src/router/router.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/host/src/router/router.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/message-rules.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Why:** Static pages, widgets embedded in another app and headless setups must keep Isoloop away from the URL.
 
 History:
@@ -2213,7 +2213,7 @@ History:
 
 - **Change it:** manifest `grants.navigate`
 - **Errors and events:** `forbidden`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/runtime/src/isolate/host-calls.ts`
+- **Code:** `packages/host/src/kernel/message-rules.ts`, `packages/runtime/src/isolate/host-calls.ts`
 - **Why:** Programmatic navigation is a capability like publishing: off unless the manifest grants it.
 
 History:
@@ -2238,7 +2238,7 @@ History:
 ### `route.on-navigate`
 
 - **Change it:** `KernelConfig.onNavigate`
-- **Code:** `packages/host/src/router/router.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/host/src/router/router.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/host-calls.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Related:** `route.navigate-result`
 - **Why:** The host keeps its veto and its router's guards.
 
@@ -2251,7 +2251,7 @@ History:
 ### `route.navigate-result`
 
 - **Errors and events:** `navigate_failed`, `route:navigate_error`, `timeout`
-- **Code:** `packages/host/src/router/router.ts`, `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/router/router.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/host-calls.ts`
 - **Why:** A refusal and a host bug have to be told apart.
 
 History:
@@ -2446,7 +2446,7 @@ History:
 ### `dom.fmt-exact`
 
 - **Errors and events:** `render_format_mismatch`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/supervisor/machine.ts`
+- **Code:** `packages/host/src/kernel/message-rules.ts`, `packages/host/src/kernel/messages.ts`, `packages/host/src/supervisor/machine.ts`
 - **Related:** `dom.fmt-in-host-build`
 - **Why:** A restart can't change which format the isolate speaks.
 
@@ -2919,7 +2919,7 @@ History:
 
 ### `pool.events-per-member`
 
-- **Code:** `packages/dom/src/worker/recorder.ts`, `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/dom/src/worker/recorder.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/host-calls.ts`
 - **Why:** Events behave as on a page with several widgets.
 
 History:
@@ -3142,7 +3142,7 @@ History:
 
 ### `bal.busy-ms`
 
-- **Code:** `packages/runtime/src/pools/busy.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/runtime/src/pools/busy.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/messages.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Related:** `bal.attribution`, `bal.beat-event`
 - **Why:** Pool members all share one `lagMs`, so only time spent per member can name the heavy one; it costs no new messages.
 
@@ -3211,7 +3211,7 @@ History:
 
 ### `bal.beat-event`
 
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/messages.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Related:** `bal.decision-cadence`, `bal.busy-ms`
 - **Why:** Polling `kernel.isolates()` missed the beat that carried a spike; the event counts every beat once, and apps without a listener pay nothing.
 
