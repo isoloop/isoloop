@@ -169,8 +169,8 @@
       "sources": [
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 272,
-          "end_line": 286,
+          "line": 240,
+          "end_line": 254,
           "label": "a MessageChannel per isolate",
           "anchor": "const connect: BusController['connect'] = (isolateId, grants, opts = {}) => {"
         }

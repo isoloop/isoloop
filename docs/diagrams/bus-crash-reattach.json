@@ -43,11 +43,18 @@
       "sublabel": "bus controller",
       "sources": [
         {
+          "path": "packages/host/src/bus/recovery.ts",
+          "line": 136,
+          "end_line": 159,
+          "label": "new bus, safe mode",
+          "anchor": "if (input.k === 'started') {"
+        },
+        {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 181,
-          "end_line": 223,
-          "label": "new bus, safe mode, reattach",
-          "anchor": "worker = w;"
+          "line": 222,
+          "end_line": 230,
+          "label": "reattach",
+          "anchor": "case 'reconnect':"
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",

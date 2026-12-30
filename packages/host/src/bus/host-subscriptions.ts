@@ -60,8 +60,8 @@ export function createHostSubscriptions(
       const at = link.interrupts();
       /**
        * This delivery still hands out records: the subscription not ended,
-       * rebound or destroyed, its bus not dead (`kill` bumps `gen`), and the
-       * kernel's destroy not begun since the delivery started.
+       * rebound or destroyed, its bus not dead (a dead bus raises `gen`), and
+       * the kernel's destroy not begun since the delivery started.
        */
       const open = (): boolean =>
         subs.get(id) === entry &&

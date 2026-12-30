@@ -194,7 +194,10 @@
       "paths": [
         "packages/host/src/supervisor/",
         "packages/host/src/render/compositor.ts",
-        "packages/host/src/bus/controller.ts"
+        "packages/host/src/bus/calls.ts",
+        "packages/host/src/bus/controller.ts",
+        "packages/host/src/bus/hubs.ts",
+        "packages/host/src/bus/recovery.ts"
       ],
       "exports": {
         "@isoloop/host": [

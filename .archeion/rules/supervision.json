@@ -647,7 +647,7 @@
     "statement": "The bus worker sends `beat` on its control port, and the supervisor judges it with the same blocked and kill timeouts as an isolate. The kernel emits `bus:ready { first }`, `bus:crash`, `bus:restart` and `bus:failed`.",
     "status": "active",
     "errors": ["bus:crash", "bus:restart"],
-    "code": ["packages/host/src/bus/controller.ts"],
+    "code": ["packages/host/src/bus/controller.ts", "packages/host/src/bus/recovery.ts"],
     "since": "0.1.0",
     "related": ["sup.bus-restart-limit"],
     "keywords": ["blocked-worker", "bus-restart", "lifecycle", "heartbeat"],
@@ -681,6 +681,7 @@
     "errors": ["bus:failed", "bus_unavailable"],
     "code": [
       "packages/host/src/bus/controller.ts",
+      "packages/host/src/bus/recovery.ts",
       "packages/host/src/bus/controller-types.ts",
       "packages/host/src/bus/calls.ts",
       "packages/host/src/kernel/kernel.ts"
