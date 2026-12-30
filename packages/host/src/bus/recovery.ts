@@ -7,12 +7,12 @@
  * `controller.ts`, which feeds inputs in and carries each effect out at once.
  *
  * The page's code runs during some effects and may call the controller back:
- * `terminate` aborts respond handlers, `send` reads getters, and `crash`,
- * `failed`, `deadEnds`, `restart` and `reconnect` call the kernel's
+ * `terminate` aborts respond handlers, `boot` and `send` read getters, and
+ * `crash`, `failed`, `deadEnds`, `restart` and `reconnect` call the kernel's
  * listeners. So a step never plans past such a point from what it saw before
- * it: `lost` and `spawned` are inputs of their own, which the controller
- * feeds from inside `terminate` and `send`, and it reads the connections as
- * it goes through them.
+ * it: `lost`, `booted` and `spawned` are inputs of their own, which the
+ * controller feeds from inside `terminate`, `boot` and `send`, and it reads
+ * the connections as it goes through them.
  */
 import {
   initialSupervision,
@@ -67,6 +67,8 @@ export type RecoveryInput<Q> =
   | SupervisorInput
   /** A bus worker was created. `spawned` follows from inside `send`, once the queue is out. */
   | { k: 'started' }
+  /** It was sent `boot`, which can read getters: what waits is taken only now. */
+  | { k: 'booted' }
   | { k: 'fatal'; failure: BusFailure }
   /** The dead bus's respond handlers are aborted; `calls` have no answer, oldest first. */
   | { k: 'lost'; calls: readonly OpenCall<Q>[] }
@@ -88,7 +90,7 @@ export type RecoveryEffect<Q> =
   | { k: 'failed'; failure: BusFailure }
   /** Isolates, hubs and the watch connection each get a port that rejects everything. */
   | { k: 'deadEnds'; message: string }
-  /** The new worker's first message. */
+  /** Send the new worker its first message, then feed `booted`. */
   | { k: 'boot'; safeMode: boolean; restart: boolean }
   /** Bind the respond connections to bus `gen`. */
   | { k: 'responders'; gen: number }
@@ -140,17 +142,20 @@ export function recoveryStep<Q>(
         live: true,
         readyAt: undefined,
         loadCrashes: safeMode ? 0 : s.loadCrashes,
-        queue: [],
       },
+      effects: [{ k: 'boot', safeMode, restart: gen > 0 }],
+    };
+  }
+  if (input.k === 'booted')
+    return {
+      s: { ...s, queue: [] },
       effects: [
-        { k: 'boot', safeMode, restart: gen > 0 },
         // Respond connections first, so their subscribes are on the way before the
         // queue goes out and isolates reconnect (ADR 0030, decision 8).
         { k: 'responders', gen },
         { k: 'send', items: queue },
       ],
     };
-  }
   return supervised(s, input, step(s.sup, input, cfg, hostLagMs));
 }
 

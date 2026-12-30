@@ -70,22 +70,24 @@ describe('bus recovery: state, input, new state, effects', () => {
       'the first bus starts: it follows none',
       at('restarting', { queue: [q('a'), q('b')] }),
       { k: 'started' },
-      { live: true, gen: 0, queue: [], restarts: 0 },
-      [
-        { k: 'boot', safeMode: false, restart: false },
-        { k: 'responders', gen: 0 },
-        { k: 'send', items: [q('a'), q('b')] },
-      ],
+      { live: true, gen: 0, queue: [q('a'), q('b')], restarts: 0 },
+      [{ k: 'boot', safeMode: false, restart: false }],
     ],
     [
-      'the third bus starts: responders come before what waited, and nothing after it is assumed',
+      'the third bus starts: what waits is still there, and nothing after `boot` is assumed',
       at('restarting', { gen: 2, restarts: 1, readyAt: 4, queue: [q('a')] }),
       { k: 'started' },
-      { live: true, gen: 2, queue: [], restarts: 1, readyAt: undefined },
+      { live: true, gen: 2, queue: [q('a')], restarts: 1, readyAt: undefined },
+      [{ k: 'boot', safeMode: false, restart: true }],
+    ],
+    [
+      '`boot` is sent: responders come before what waits, and nothing after it is assumed',
+      at('restarting', { live: true, gen: 2, restarts: 1, queue: [q('a'), q('b')] }),
+      { k: 'booted' },
+      { live: true, gen: 2, queue: [], restarts: 1 },
       [
-        { k: 'boot', safeMode: false, restart: true },
         { k: 'responders', gen: 2 },
-        { k: 'send', items: [q('a')] },
+        { k: 'send', items: [q('a'), q('b')] },
       ],
     ],
     [
@@ -305,7 +307,11 @@ describe('the calls open when a bus dies', () => {
 });
 
 /** A worker that starts, and has sent what waited. */
-const start = (ms: number): Input[] => [{ k: 'started' }, { k: 'spawned', at: ms }];
+const start = (ms: number): Input[] => [
+  { k: 'started' },
+  { k: 'booted' },
+  { k: 'spawned', at: ms },
+];
 
 describe('several steps', () => {
   it('a second crash before the first restart, by a worker that cannot be created: one end, one generation, then one bus', () => {
@@ -329,7 +335,7 @@ describe('several steps', () => {
       'taps',
       'reconnect',
     ]);
-    expect(effects[3]?.at(-1)).toEqual({
+    expect(effects[4]?.at(-1)).toEqual({
       k: 'send',
       items: [q('sent publish'), q('sent request')],
     });

@@ -3,7 +3,13 @@
 // 0007, decision 5), which calls and connections it gets, that a contracts
 // error is final, and who is told first when the bus fails for good. The bus
 // worker is a stand-in on the page, and the test moves the clock.
-import type { BusToHost, BusToIsolate, CallResult, HostToBus } from '@isoloop/protocol';
+import type {
+  BusToHost,
+  BusToIsolate,
+  CallResult,
+  DeliveryConfig,
+  HostToBus,
+} from '@isoloop/protocol';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import list from '../__fixtures__/contracts';
 import { DEFAULT_SUPERVISOR_CONFIG } from '../supervisor/machine';
@@ -26,8 +32,12 @@ class PageBus extends EventTarget {
     bus = this;
   }
   postMessage(msg: HostToBus): void {
-    if (msg.t === 'boot') boots.push(msg.p);
-    if (msg.t === 'boot') got.length = 0;
+    if (msg.t === 'boot') {
+      // As a worker's `postMessage` does, this reads the getters of the page's config.
+      structuredClone(msg.p.delivery);
+      boots.push(msg.p);
+      got.length = 0;
+    }
     got.push(msg.t === 'attach' ? `attach ${msg.p.isolateId}` : msg.t);
   }
   terminate(): void {}
@@ -52,7 +62,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function setup(events: Partial<BusControllerEvents> = {}, maxRestarts = 20) {
+function setup(
+  events: Partial<BusControllerEvents> = {},
+  maxRestarts = 20,
+  delivery?: DeliveryConfig,
+) {
   const failed: unknown[] = [];
   const c = createBusController({
     workerUrl: 'about:blank',
@@ -65,6 +79,7 @@ function setup(events: Partial<BusControllerEvents> = {}, maxRestarts = 20) {
     },
     dev: false,
     inboxLimit: 3,
+    ...(delivery ? { delivery } : {}),
     events: {
       ready: noop,
       recovered: noop,
@@ -184,6 +199,38 @@ it('a request cancelled in an `abort` listener as the bus dies is not sent to th
   crash();
   expect(boots).toHaveLength(2);
   expect(got).not.toContain('request');
+});
+
+it('a publish and a request made in an `abort` listener as the bus dies reach the next bus once each', async () => {
+  const { c, crash } = setup();
+  await asTheBusDies(c, () => {
+    void c.publish('saved.v1', undefined, 1);
+    c.request('saved.v1', undefined, 1, { timeoutMs: 1000 });
+  });
+  crash();
+  expect(got.filter((m) => m === 'publish')).toHaveLength(1);
+  expect(got.filter((m) => m === 'request')).toHaveLength(1);
+});
+
+it('what a getter of the `delivery` config takes back as the next bus is told to start is not sent to it', () => {
+  let act = noop;
+  const { c } = setup({}, 20, {
+    get windowMs() {
+      act();
+      return 10;
+    },
+  });
+  c.crash();
+  const call = c.request('saved.v1', undefined, 1, { timeoutMs: 1000 });
+  for (const id of ['A', 'B']) c.connect(id, { publish: [], subscribe: [] });
+  void c.publish('saved.v1', undefined, 1);
+  act = () => {
+    act = noop;
+    call.cancel();
+    c.detach('A');
+  };
+  vi.advanceTimersByTime(20);
+  expect(got).toEqual(['boot', 'attach B', 'publish']);
 });
 
 it('an isolate that a listener ends or connects during the reconnection is not connected again', () => {

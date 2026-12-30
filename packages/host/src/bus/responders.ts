@@ -214,7 +214,7 @@ export function createResponders(link: BusLink, commitIntervalMs: number | undef
   /**
    * Ends a stopped responder once no handler runs and the bus has answered
    * every reply it sent (decision 7). The wait for those answers ends when
-   * they come, or when the bus dies (`kill`) or the kernel is destroyed.
+   * they come, or when the bus dies (`lost`) or the kernel is destroyed.
    */
   const endIfDone = (r: Responder): void => {
     if (r.stopped && r.runs.size === 0 && r.replies.size === 0) endResponder(r.id, true);

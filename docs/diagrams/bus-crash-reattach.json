@@ -44,15 +44,15 @@
       "sources": [
         {
           "path": "packages/host/src/bus/recovery.ts",
-          "line": 134,
-          "end_line": 153,
+          "line": 136,
+          "end_line": 159,
           "label": "new bus, safe mode",
           "anchor": "if (input.k === 'started') {"
         },
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 221,
-          "end_line": 229,
+          "line": 222,
+          "end_line": 230,
           "label": "reattach",
           "anchor": "case 'reconnect':"
         },

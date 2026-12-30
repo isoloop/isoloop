@@ -203,6 +203,7 @@ export function createBusController(o: BusControllerOptions): BusController {
             ...(o.delivery ? { delivery: o.delivery } : {}),
           },
         } satisfies HostToBus);
+        feed({ k: 'booted' });
         return;
       case 'responders':
         responders.rebind(fx.gen);
