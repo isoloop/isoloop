@@ -166,7 +166,7 @@
     "id": "pool.suspend-whole",
     "statement": "A pool suspends only as a whole, when every member is suspendable and idle. Otherwise it never suspends, and registration warns that the setting has no effect. Any member's wake condition wakes the pool.",
     "status": "active",
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/idle.ts", "packages/host/src/kernel/sleep.ts"],
     "since": "0.1.0",
     "keywords": ["dev-only", "suspension"],
     "events": [

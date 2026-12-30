@@ -154,7 +154,7 @@ History:
 ### `iso.suspend-opt-in`
 
 - **Change it:** manifest `suspend`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`, `packages/host/src/kernel/config-rules.ts`
+- **Code:** `packages/host/src/kernel/idle.ts`, `packages/host/src/kernel/kernel-types.ts`, `packages/host/src/kernel/config-rules.ts`
 - **Related:** `iso.suspend-idle`, `iso.suspend-steps`, `iso.wake`
 - **Why:** A worker per isolate costs memory, so an app can let idle isolates go; isolates that keep state in memory must opt in knowingly.
 
@@ -166,7 +166,7 @@ History:
 
 ### `iso.suspend-idle`
 
-- **Code:** `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/kernel/idle.ts`, `packages/host/src/kernel/sleep.ts`, `packages/host/src/kernel/kernel.ts`
 - **Related:** `iso.suspend-opt-in`, `iso.keep-awake`
 - **Why:** Suspending must never cut off work that's still going on.
 
@@ -179,7 +179,7 @@ History:
 ### `iso.keep-awake`
 
 - **Change it:** `ctx.keepAwake()`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/idle.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Related:** `iso.suspend-idle`
 - **Why:** An isolate in the middle of work it can't see from the bus needs a way to say so.
 
@@ -203,7 +203,7 @@ History:
 
 ### `iso.wake`
 
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/sleep.ts`, `packages/bus/src/broker/broker.ts`
 - **Related:** `iso.wake-queue`, `iso.wake-on-bus-restart`, `iso.no-wake-every-record`
 - **Why:** A record that arrives while the isolate is being suspended would otherwise wait until another one comes.
 
@@ -217,7 +217,7 @@ History:
 ### `iso.wake-queue`
 
 - **Change it:** `KernelConfig.suspend.maxConcurrentWakes`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/host/src/kernel/wake-queue.ts`, `packages/host/src/kernel/sleep.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Related:** `iso.wake`
 - **Why:** Waking many isolates at once would stall the page they're waking for.
 
@@ -253,7 +253,7 @@ History:
 
 ### `iso.suspend-retention-warning`
 
-- **Code:** `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/kernel/sleep.ts`
 - **Related:** `iso.wake-replay`
 - **Why:** Retention may drop records before a sleeping isolate reads them; the warning comes from the bus metrics.
 
@@ -556,7 +556,7 @@ History:
 
 ### `sup.hidden-tab`
 
-- **Code:** `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/sleep.ts`
 - **Related:** `sup.clocks-reset-on-show`
 - **Why:** Background tabs throttle main-thread timers, so beats look late when they aren't.
 
@@ -568,7 +568,7 @@ History:
 
 ### `sup.clocks-reset-on-show`
 
-- **Code:** `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/sleep.ts`
 - **Related:** `sup.hidden-tab`
 - **Why:** Returning to a tab must never kill an isolate for beats missed while it was hidden or frozen.
 
@@ -2818,7 +2818,7 @@ History:
 
 ### `pool.suspend-whole`
 
-- **Code:** `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/kernel/idle.ts`, `packages/host/src/kernel/sleep.ts`
 - **Why:** Members share one worker, so it can only be terminated as one.
 
 History:

@@ -272,7 +272,7 @@
     "values": ["default: 'never'", "60 000 ms"],
     "knob": "manifest `suspend`",
     "code": [
-      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/idle.ts",
       "packages/host/src/kernel/kernel-types.ts",
       "packages/host/src/kernel/config-rules.ts"
     ],
@@ -304,7 +304,11 @@
     "id": "iso.suspend-idle",
     "statement": "An isolate is idle when it has no visible surface, nothing was delivered for `afterMs`, it holds no `ctx.keepAwake()`, and no host call or acknowledged-pending publish is in flight. Off-screen, `display: none` and hidden-tab surfaces count as not visible; headless isolates are never visible.",
     "status": "active",
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": [
+      "packages/host/src/kernel/idle.ts",
+      "packages/host/src/kernel/sleep.ts",
+      "packages/host/src/kernel/kernel.ts"
+    ],
     "since": "0.1.0",
     "related": ["iso.suspend-opt-in", "iso.keep-awake"],
     "keywords": ["tabs", "suspension", "timeouts", "rendering"],
@@ -335,7 +339,11 @@
     "status": "active",
     "values": ["warn after 10 min (dev)"],
     "knob": "`ctx.keepAwake()`",
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/kernel-types.ts"],
+    "code": [
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/idle.ts",
+      "packages/host/src/kernel/kernel-types.ts"
+    ],
     "since": "0.1.0",
     "related": ["iso.suspend-idle"],
     "keywords": ["dev-only", "suspension", "observability", "host-api"],
@@ -393,7 +401,11 @@
     "id": "iso.wake",
     "statement": "A suspended visual isolate wakes when its surface becomes visible. A suspended headless isolate wakes when a record arrives on a topic it subscribes to, or a request does while it's the last member of its group. It's also woken at once for a record that arrived while it was connected and that it hadn't finished when it was suspended, unless the isolate itself or a member of its pool published it. Either wakes on `kernel.resume(id)`.",
     "status": "active",
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/bus/src/broker/broker.ts"],
+    "code": [
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/sleep.ts",
+      "packages/bus/src/broker/broker.ts"
+    ],
     "since": "0.1.0",
     "related": ["iso.wake-queue", "iso.wake-on-bus-restart", "iso.no-wake-every-record"],
     "keywords": ["replay", "suspension", "requests", "rendering"],
@@ -431,7 +443,12 @@
     "status": "active",
     "values": ["4 at a time"],
     "knob": "`KernelConfig.suspend.maxConcurrentWakes`",
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/kernel-types.ts"],
+    "code": [
+      "packages/host/src/kernel/wake-queue.ts",
+      "packages/host/src/kernel/sleep.ts",
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/kernel-types.ts"
+    ],
     "since": "0.1.0",
     "related": ["iso.wake"],
     "keywords": ["trust-boundary", "suspension", "rendering", "host-api"],
@@ -518,7 +535,7 @@
     "id": "iso.suspend-retention-warning",
     "statement": "The kernel warns when a suspendable isolate subscribes to a `last-n` or `time` topic, within about a second of the subscribe.",
     "status": "active",
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/sleep.ts"],
     "since": "0.1.0",
     "related": ["iso.wake-replay"],
     "keywords": ["retention", "dev-only", "suspension"],
