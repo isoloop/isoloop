@@ -10,7 +10,7 @@ Later milestones build on the result. [M17 Sandboxed isolates](m17-sandboxed-iso
 
 It comes after M14 Big-file split and before M17 Sandboxed isolates and M12 Tauri. App developers get no new feature from it, and each host page grows by a few KB ([The size ceiling](#the-size-ceiling)).
 
-**Status:** In progress. Tasks 0a to 0e are merged, and the milestone branch was cut on 2026-12-28. On the branch, tasks 1a to 6 are merged (2026-12-30): the tests before the split, and the split of `bus/controller.ts`. `kernel.ts` still has its calls, messages, starts, stops and pools to give up. Left are 7a, 6b, 7b, 8a, 8b and 9, in that order, then the release round.
+**Status:** In progress. Tasks 0a to 0e are merged, and the milestone branch was cut on 2026-12-28. On the branch, tasks 1a to 6 are merged (2026-12-30): the tests before the split, the split of `bus/controller.ts`, and from `kernel.ts` its types, its config rules, and sleeping and waking. `kernel.ts` still has its calls, messages, starts, stops and pools to give up. Left are 7a, 6b, 7b, 8a, 8b and 9, in that order, then the release round.
 
 ## Goal
 
@@ -69,7 +69,7 @@ Paths are under `packages/host/src/`. File names may still change in review.
 ### Rules for the split
 
 - **Effects run at once and in order,** as the supervisor's do today. Nothing is moved to a microtask, because a page can see the order and a listener can call the kernel in the middle of it.
-- **Each variable has one owner,** and only its owner writes it. Another part may be given it to read, or an object of functions from the file that puts the parts together, and gets only what it uses.
+- **Each variable has one owner,** and only its owner writes it. Another part may be given it to read. No context object is shared between modules: the file that puts the parts together may give a part an object of functions, and that part gets only the ones it uses.
 - **Records don't go through a step.** `kernel.subscribe` deliveries and isolates' DOM patches are the busiest paths, and they stay direct calls.
 - **A pure module takes values only from modules that pass the same type check.** From anywhere else it imports types. Setup that needs the browser, if a config check turns out to include any, stays in the shell.
 - **A split isn't a move.** `kernel.ts` and `controller.ts` keep their names, and the code taken out of them goes to new files. So the proof ADR 0021, decision 5 asks of a move, identical `.d.ts` files and JS, isn't asked here: each task shows that the API check reports no change and that every test that ran before still runs. Task 0b's PR amended the decision to say so.
@@ -99,7 +99,7 @@ Each of the three host pages in the bundle report (plain, with devtools, with th
 | 8a | 741 B | 5,327 B | |
 | 8b | 373 B | 5,700 B | |
 
-**Where it stands:** after task 6 the growth is 400 B over the running total, within the 500 B. The trial of that step was made before #819 changed how a start that waits for the old worker is counted, and it left the view state on the kernel's record of an isolate. With the trial's figures for the tasks left, the plain host page ends about 6,100 B larger, 556 B under the ceiling.
+**Where it stands:** after task 6 the growth is 400 B over the running total, within the 500 B. The trial of that step was made before #819 changed how a start that waits for the old worker is counted, and it left the view state on the kernel's record of an isolate. With the trial's figures for the tasks left, the plain host page ends about 6,100 B larger, 556 B under the ceiling. Task 7a's PR (#874) measures 382 B for its step; with that the page ends about 6,176 B larger, 480 B under the ceiling.
 
 The trial did these steps in another order, so a single figure can come out differently. In 7b, bus calls and inspection add 413 B, and sharing their error messages takes 548 B off.
 
@@ -116,9 +116,9 @@ Two of the merged tasks made something slower. What to do about each was decided
 | A pool of 3,000 woken at once, `maxConcurrentWakes: Infinity` | 182 ms | 468 ms | 2.6 |
 | A pool of 3,000 woken by a bus restart, 4 at once | 294 ms | 475 ms | 1.6 |
 
-At 100 isolates every case stays within 0.6 ms of the time before. With 3,000 isolates and no pool, a bus restart shows no clear difference.
+At 100 isolates every case stays within 0.6 ms of the time before. At 1,000 the times are 1.3 to 2.4 times the ones before (#867). With 3,000 isolates and no pool, a bus restart shows no clear difference.
 
-**Task 6b takes back part of this,** with nothing a page can observe changing: it leaves out copies that change nothing, and looks up one isolate at a time. By a trial on another machine, spawns come back to about their old time, and the check and the pool woken at once stay slower than before the split, by less than now. A pool woken a few at a time stays about where it is. A shortcut for that last case was tried and isn't taken. The figures for 6b's PR and the release round come from bench machine 1.
+**Task 6b takes back part of this,** with nothing a page can observe changing: it leaves out copies that change nothing, and looks up one isolate at a time. A trial of an earlier form of the change, on another machine, had spawns back at about their old time, the check and the pool woken at once still slower than before the split but by less than now, and a pool woken a few at a time about where it is. None of this is claimed until bench machine 1 has measured the change itself. A shortcut for a pool woken a few at a time was tried and isn't taken. The figures for 6b's PR and the release round come from bench machine 1.
 
 **Queueing while no bus runs (task 5) stays as it is.** Each message that waits for a bus copies the queue, so the time grows with the square of the count. Publishes and requests stop at the limit of 1,000, where the difference is about a millisecond. Drops, reads and connections have no limit, and tens of thousands of waiting drops take seconds where they took milliseconds. #862 has the figures. A page meets this only with thousands of them waiting for one restart.
 
@@ -139,7 +139,7 @@ At 100 isolates every case stays within 0.6 ms of the time before. With 3,000 is
 
 `kernel.ts` is expected to end at about 390 lines and `controller.ts` at about 330. `step` in `supervisor/machine.ts` (40), one function in `inspect/inspect.ts` (21) and `simulate` in `supervisor/host-lag.test.ts` (23) are also listed, and this milestone doesn't touch them.
 
-After task 6, `kernel.ts` has 1,268 lines and `controller.ts` is within the length limit. `readConfig` and `validate` are off the list already: task 2b made their checks into functions within the limit.
+After task 6, `kernel.ts` has 1,268 lines and `controller.ts` is within the file length limit (`createBusController` is still listed, at 313 lines). `readConfig` and `validate` are off the list already: task 2b made their checks into functions within the limit.
 
 ## Tasks
 
@@ -252,6 +252,7 @@ Two more edits were caught, but not by a host test about them: events delivered 
 - `kernel.restart()` from an `isolate:state` listener on `failed`, which leaves the fallback over the running isolate
 - a `kernel.request` made from a responder's `abort` listener as the bus dies, which can miss the next bus (#864)
 - a manifest getter that restarts its isolate while the bus restarts (#872)
+- a `kernel.watch` made while the contracts load, which isn't told when they fail
 
 One known bug is pinned on purpose: `stop()` from `isolate:crash` reports `isolate:state` events out of order (#809). The split has to keep today's order, and the later fix changes that test.
 
