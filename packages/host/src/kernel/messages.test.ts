@@ -1,7 +1,7 @@
 // What the kernel does with an isolate's messages and host calls, with stand-in
 // workers that say what no real isolate would, or say it late.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { standInWorkers, type StandInWorker } from '../__fixtures__/sleep-workers';
+import { holdClock, standInWorkers, type StandInWorker } from '../__fixtures__/sleep-workers';
 import {
   createKernel,
   type IsolateManifest,
@@ -27,6 +27,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   document.body.replaceChildren();
+  document.body.style.padding = '';
 });
 
 function setup(config: Partial<KernelConfig> = {}) {
@@ -206,6 +207,13 @@ describe('a new worker for the same isolate', () => {
     // Its own `ready` hasn't come.
     second.say('patch', patch(el(1, 'p')));
     expect(of('A')?.dropped).toBe(2);
+    // The first one's last words, which were on their way.
+    const now = of('A');
+    first.ready();
+    send(first, null);
+    send(first, { v: 1, t: 'ready', p: { renderFmt: FMT } });
+    send(first, { v: 1, t: 'error', p: { fatal: true, message: 'late' } });
+    expect(of('A')).toEqual(now);
   });
 });
 
@@ -276,7 +284,69 @@ describe('refused host calls', () => {
   });
 });
 
+describe('a beat', () => {
+  it('is known before the listeners it wakes run, and told after them', () => {
+    const clock = holdClock();
+    const { kernel, headless, of } = setup();
+    const w = headless('A');
+    w.ready();
+    clock.forward(1000);
+    clock.check();
+    expect(of('A')?.state).toBe('blocked');
+    const log: unknown[] = [];
+    kernel.on('isolate:state', (e) => log.push([e.state, of('A')?.busyMs]));
+    kernel.on('isolate:beat', (e) => log.push(['beat', e.busyMs]));
+    w.say('beat', { lagMs: 0, idle: { sinceDeliveryMs: 0, inFlight: 0, holds: [], busyMs: 3 } });
+    expect(log).toEqual([
+      ['running', 3],
+      ['beat', 3],
+    ]);
+  });
+});
+
 describe('answered host calls', () => {
+  it('measure: the box from the corner of the surface', () => {
+    const w = setup().visual('A');
+    document.body.style.padding = '30px 0 0 20px';
+    w.ready();
+    const style = 'position: absolute; left: 7px; top: 5px; width: 40px; height: 20px';
+    const box = { ...el(1, 'div'), attrs: [['style', style]] };
+    w.say('patch', { fmt: FMT, batch: [['insert', 0, box, null]] });
+    const got = call(w, 'measure', '1');
+    frame();
+    expect(got()).toEqual(answer({ ok: true, value: { x: 7, y: 5, width: 40, height: 20 } }));
+  });
+
+  it("requestCanvas: an isolate's end stops the size events of its own canvases, all of them", () => {
+    const watching = new Set<Element>();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        #el: Element | undefined;
+        observe(target: Element): void {
+          this.#el = target;
+          watching.add(target);
+        }
+        disconnect(): void {
+          if (this.#el) watching.delete(this.#el);
+        }
+      },
+    );
+    const { kernel, visual } = setup();
+    for (const id of ['A', 'B']) {
+      const w = visual(id);
+      w.ready();
+      w.say('patch', patch(el(1, 'canvas'), el(2, 'canvas')));
+      call(w, 'requestCanvas', '1');
+      call(w, 'requestCanvas', '2');
+    }
+    frame();
+    expect(watching.size).toBe(4);
+    const ofB = [...(shadow('B')?.querySelectorAll('canvas') ?? [])];
+    void kernel.restart('A');
+    expect([...watching]).toEqual(ofB);
+  });
+
   it('requestCanvas: each canvas goes once, in the size asked for where that is one', () => {
     const w = setup().visual('A');
     w.ready();
@@ -352,7 +422,7 @@ describe('answered host calls', () => {
       const got = call(w, 'navigate', ...args);
       // oxlint-disable-next-line no-await-in-loop -- one call after the other
       await vi.waitFor(() => expect(got()).toEqual(answer({ ok: true, value })));
-      expect(asked).toEqual([request]);
+      expect(asked).toStrictEqual([request]);
     }
     const away = call(w, 'navigate', 'https://other.test/');
     await vi.waitFor(() =>
@@ -393,6 +463,8 @@ describe('`ready`', () => {
     const { headless } = setup({ workers: { isolateBootstrap: 'unused.js#isoloop-entry' } });
     const [a, b] = [headless('A'), headless('B')];
     a.say('ready', { renderFmt: 'none', entry: true });
+    // Refused, so nothing is made of its bootstrap.
+    headless('X').say('ready', { renderFmt: FMT });
     expect(warn).not.toHaveBeenCalled();
     b.ready();
     headless('C').say('ready', { renderFmt: 'none' });
