@@ -37,6 +37,7 @@
     "code": [
       "packages/host/src/router/router.ts",
       "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/message-rules.ts",
       "packages/host/src/kernel/kernel-types.ts"
     ],
     "since": "0.1.0",
@@ -304,7 +305,10 @@
     "values": ["default: false"],
     "knob": "manifest `grants.navigate`",
     "errors": ["forbidden"],
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/runtime/src/isolate/host-calls.ts"],
+    "code": [
+      "packages/host/src/kernel/message-rules.ts",
+      "packages/runtime/src/isolate/host-calls.ts"
+    ],
     "since": "0.1.0",
     "keywords": ["grants", "errors"],
     "events": [
@@ -366,6 +370,7 @@
     "code": [
       "packages/host/src/router/router.ts",
       "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/host-calls.ts",
       "packages/host/src/kernel/kernel-types.ts"
     ],
     "since": "0.1.0",
@@ -398,7 +403,11 @@
     "status": "active",
     "values": ["5 s timeout"],
     "errors": ["navigate_failed", "route:navigate_error", "timeout"],
-    "code": ["packages/host/src/router/router.ts", "packages/host/src/kernel/kernel.ts"],
+    "code": [
+      "packages/host/src/router/router.ts",
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/host-calls.ts"
+    ],
     "since": "0.1.0",
     "keywords": ["observability", "timeouts", "errors"],
     "events": [

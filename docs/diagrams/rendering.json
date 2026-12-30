@@ -120,11 +120,11 @@
           "anchor": "if (appliedAny && now() - frameStart >= frameBudgetMs) {"
         },
         {
-          "path": "packages/host/src/kernel/kernel.ts",
-          "line": 773,
-          "end_line": 776,
+          "path": "packages/host/src/kernel/messages.ts",
+          "line": 115,
+          "end_line": 118,
           "label": "a patch joins its surface's queue",
-          "anchor": "case 'patch':"
+          "anchor": "case 'patch': {"
         }
       ]
     },
@@ -220,19 +220,18 @@
       "size": [155, 66],
       "sources": [
         {
-          "path": "packages/host/src/kernel/kernel.ts",
-          "line": 564,
-          "end_line": 611,
+          "path": "packages/host/src/kernel/host-calls.ts",
+          "line": 75,
+          "end_line": 137,
           "label": "measure, focus, scrollIntoView",
-          "anchor": "* Host calls (design §4.7). DOM calls run after every patch the isolate",
-          "anchor_offset": 1
+          "anchor": "compositor.after(slot.manifest.id, ({ host, bridge }) => {"
         },
         {
-          "path": "packages/host/src/kernel/kernel.ts",
-          "line": 642,
-          "end_line": 666,
+          "path": "packages/host/src/kernel/host-calls.ts",
+          "line": 77,
+          "end_line": 114,
           "label": "requestCanvas",
-          "anchor": "case 'requestCanvas': {"
+          "anchor": "if (method === 'requestCanvas') {"
         }
       ]
     },
@@ -310,8 +309,8 @@
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1044,
-          "end_line": 1053,
+          "line": 779,
+          "end_line": 788,
           "label": "links go through the router",
           "anchor": "/** A render bridge for one isolate: links go through the router when routing is on. */"
         }

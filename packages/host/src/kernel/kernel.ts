@@ -9,7 +9,6 @@ import {
   DEFAULT_DELIVERY_MAX,
   DEFAULT_DELIVERY_WINDOW_MS,
   BusError,
-  isIsolateToHost,
   isSystemTopic,
   matchAny,
   ROUTE_KEY,
@@ -19,10 +18,7 @@ import {
   type IdleReport,
   type OnView,
   type TypedRecord,
-  type ErrorCode,
   type Grants,
-  type HostMethod,
-  type Rect,
   type HostToIsolate,
   type InspectControl,
   type InspectIsolate,
@@ -45,6 +41,7 @@ import {
   type Problem,
 } from './config-rules';
 import { missingFeatures } from './features';
+import { createHostCalls, type HostCalls } from './host-calls';
 import { createInspectFeed, serveInspectPort } from '../inspect/inspect';
 import {
   KernelError,
@@ -57,12 +54,12 @@ import {
   type IsolateHandle,
   type Kernel,
 } from './kernel-types';
-import { createLoader, ENTRY_MARK, type LoadedWorker, type LoadOptions } from './loader';
+import { createLoader, type LoadedWorker, type LoadOptions } from './loader';
+import { createMessages, type Messages } from './messages';
 import { memoryMeasure, type MemoryWorker } from '../inspect/memory';
 import { createIsoloopDomBridge, ISOLOOP_DOM_FMT } from '../render/isoloop-dom';
 import { createRouter, type Router } from '../router/router';
 import { createSleep, type Sleep } from './sleep';
-import { checkRequires } from './version';
 import { createRegistry, type ComponentRegistry } from '../render/registry';
 import { createHostLag } from '../supervisor/timers';
 import { sourceDetail, sourcesProblem, srcKind, type SourceScheme } from './sources';
@@ -90,20 +87,22 @@ type Slot = {
   /** Settled once the worker is gone. */
   closed: Promise<void>;
   onClosed: () => void;
-  dropped: number;
-  /** The render format the isolate reported in `ready`; patches in any other are dropped. */
-  fmt: string | undefined;
-  /** From the last beat: what suspension needs to know. */
-  idle: IdleReport | undefined;
+  /** The render format of its `ready`. Only `messages.ts` writes it. */
+  readonly fmt: string | undefined;
+  /** From the last beat. Only `messages.ts` writes it. */
+  readonly idle: IdleReport | undefined;
+  /** Messages dropped so far. Only `messages.ts` writes it. */
+  readonly dropped: number;
+  /** Warned of a long keepAwake(). Only `messages.ts` writes it. */
+  readonly warnedHold: boolean;
+  /** Warned of tags in `document.head`. Only `messages.ts` writes it. */
+  readonly warnedHead: boolean;
+  /** Canvases handed over. Only `host-calls.ts` writes it. */
+  readonly canvases: WeakSet<HTMLCanvasElement>;
+  /** Resize observers on those canvases. Only `host-calls.ts` writes it. */
+  readonly observers: ResizeObserver[];
   /** Starts once the last worker with its id is gone (`startAfter`). */
   waiting: boolean;
-  warnedHold: boolean;
-  /** `dev`: already warned that this isolate renders into `document.head`. */
-  warnedHead: boolean;
-  /** Canvases handed over with `requestCanvas`; each goes once. */
-  canvases: WeakSet<HTMLCanvasElement>;
-  /** Resize observers on those canvases, disconnected when the worker goes. */
-  observers: ResizeObserver[];
   /** Ends the `inspect` port of this worker (ADR 0020, decision 6), for an isolate holding `inspect`. */
   inspectEnd: (() => void) | undefined;
   /**
@@ -113,52 +112,9 @@ type Slot = {
   token: string | undefined;
 };
 
-/** Render formats a host accepts in `ready` for an isolate with a surface (ADR 0011: exact match). */
-const SURFACE_FMTS: readonly string[] = [ISOLOOP_DOM_FMT];
-
 const DEFAULT_GRANTS: Grants = { publish: [], subscribe: [] };
 /** `kernel.request`'s default timeout: the bus's (system design §6.3). */
 const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
-
-/** Stylesheet texts from a patch; anything else is ignored. Capped so one patch can't flood the root. */
-function stylesOf(x: unknown): string[] | undefined {
-  if (!Array.isArray(x)) return undefined;
-  const texts = x.filter((t): t is string => typeof t === 'string').slice(0, 64);
-  return texts.length > 0 ? texts : undefined;
-}
-
-/** Head tags from a patch: short tag names only, at most 8. */
-function headOf(x: unknown): string[] | undefined {
-  if (!Array.isArray(x)) return undefined;
-  const tags = x
-    .filter((t): t is string => typeof t === 'string' && /^[a-z][a-z0-9-]{0,31}$/.test(t))
-    .slice(0, 8);
-  return tags.length > 0 ? tags : undefined;
-}
-
-/** A canvas side from `requestCanvas`'s size: a positive integer up to 16,384, or nothing. */
-function canvasSide(size: unknown, k: 'width' | 'height'): number | undefined {
-  const v: unknown = typeof size === 'object' && size !== null ? Reflect.get(size, k) : undefined;
-  return typeof v === 'number' && Number.isInteger(v) && v > 0 && v <= 16_384 ? v : undefined;
-}
-
-/** `scrollIntoView` options from an isolate, keeping only what the DOM accepts. */
-function scrollOptions(x: unknown): ScrollIntoViewOptions {
-  const out: ScrollIntoViewOptions = {};
-  if (typeof x !== 'object' || x === null) return out;
-  const pick = <T extends string>(k: string, ok: readonly T[]): T | undefined => {
-    const v: unknown = Reflect.get(x, k);
-    return ok.find((o) => o === v);
-  };
-  const positions = ['start', 'center', 'end', 'nearest'] as const;
-  const behavior = pick('behavior', ['auto', 'instant', 'smooth'] as const);
-  const block = pick('block', positions);
-  const inline = pick('inline', positions);
-  if (behavior) out.behavior = behavior;
-  if (block) out.block = block;
-  if (inline) out.inline = inline;
-  return out;
-}
 
 /** Throws what a config or manifest rule found, if anything. */
 function refuse(p: Problem | undefined): void {
@@ -397,7 +353,7 @@ export function createKernel(config: KernelConfig): Kernel {
   const terminate = (slot: Slot): void => {
     clearTimeout(slot.graceTimer);
     slot.graceTimer = undefined;
-    for (const o of slot.observers.splice(0)) o.disconnect();
+    calls.ended(slot);
     slot.inspectEnd?.();
     slot.inspectEnd = undefined;
     if (!slot.loaded) return;
@@ -438,8 +394,6 @@ export function createKernel(config: KernelConfig): Kernel {
   });
   /** Pool members' instance tokens: unique on this page, which is all the bus needs. */
   let tokens = 0;
-  /** Set once the marked bootstrap URL turned out not to be the tiny entry. */
-  let entryWarned = false;
   /** Live workers: a pool counts once (ADR 0001). */
   const live = (): number => loader.workers();
 
@@ -561,249 +515,31 @@ export function createKernel(config: KernelConfig): Kernel {
     }
   };
 
-  /**
-   * Host calls (design §4.7). DOM calls run after every patch the isolate
-   * sent before them, in the compositor's frame, so `measure` sees the
-   * layout those patches produce.
-   */
-  const hostCall = (slot: Slot, re: string, method: HostMethod, args: unknown[]): void => {
-    const reply = (p: CallResult): void => {
-      if (slot.loaded) post(slot, { v: 1, t: 'result', re, p });
-    };
-    const fail = (code: ErrorCode, message: string): void => {
-      reply({ ok: false, error: { code, message } });
-    };
-    switch (method) {
-      case 'measure':
-      case 'focus':
-      case 'scrollIntoView': {
-        if (!slot.manifest.surface) {
-          fail('no_surface', `${method}: a headless isolate has no surface (ADR 0008)`);
-          return;
-        }
-        const [nodeId, opts] = args;
-        compositor.after(slot.manifest.id, ({ host, bridge }) => {
-          const el = typeof nodeId === 'string' ? bridge.nodeFor?.(nodeId) : undefined;
-          if (!el) {
-            fail('not_found', `${method}: no rendered node ${JSON.stringify(nodeId)}`);
-            return;
-          }
-          if (method === 'measure') {
-            const r = el.getBoundingClientRect();
-            const base = host.getBoundingClientRect();
-            const rect: Rect = {
-              x: r.x - base.x,
-              y: r.y - base.y,
-              width: r.width,
-              height: r.height,
-            };
-            reply({ ok: true, value: rect });
-            return;
-          }
-          if (method === 'focus') {
-            if (el instanceof HTMLElement || el instanceof SVGElement) el.focus();
-          } else {
-            el.scrollIntoView(scrollOptions(opts));
-          }
-          reply({ ok: true, value: null });
-        });
-        return;
-      }
-      case 'navigate': {
-        // Checked in the runtime too; the kernel is the one that counts (ADR 0002).
-        if (slot.manifest.grants?.navigate !== true) {
-          fail('forbidden', 'navigate: this isolate has no navigate grant (ADR 0002)');
-          return;
-        }
-        if (!router) {
-          fail('routing_disabled', 'navigate: routing is off (KernelConfig.routing)');
-          return;
-        }
-        const [href, opts] = args;
-        if (typeof href !== 'string') {
-          fail('invalid', 'navigate: href must be a string');
-          return;
-        }
-        const o = typeof opts === 'object' && opts !== null ? opts : {};
-        const replace: unknown = Reflect.get(o, 'replace');
-        const state: unknown = Reflect.get(o, 'state');
-        void router
-          .navigate(href, {
-            replace: replace === true,
-            from: slot.manifest.id,
-            ...(state === undefined ? {} : { state }),
-          })
-          .then((r) => {
-            if (r.ok) reply({ ok: true, value: r.value });
-            else fail(r.code, r.message);
-          });
-        return;
-      }
-      case 'requestCanvas': {
-        if (!slot.manifest.surface) {
-          fail('no_surface', 'requestCanvas: a headless isolate has no surface (ADR 0008)');
-          return;
-        }
-        const [nodeId, size] = args;
-        if (typeof nodeId !== 'string') {
-          fail('not_found', 'requestCanvas: not a rendered node');
-          return;
-        }
-        compositor.after(slot.manifest.id, ({ bridge }) => {
-          const el = bridge.nodeFor?.(nodeId);
-          if (!(el instanceof HTMLCanvasElement)) {
-            fail('not_found', `requestCanvas: no rendered <canvas> ${JSON.stringify(nodeId)}`);
-            return;
-          }
-          if (slot.canvases.has(el)) {
-            fail('invalid', 'requestCanvas: this canvas was already handed over');
-            return;
-          }
-          const w = canvasSide(size, 'width');
-          const h = canvasSide(size, 'height');
-          if (w !== undefined) el.width = w;
-          if (h !== undefined) el.height = h;
-          const off = el.transferControlToOffscreen();
-          slot.canvases.add(el);
-          // Its CSS size, as `resize` events (the first one comes at once).
-          const watch = new ResizeObserver(([entry]) => {
-            if (!entry || !slot.loaded) return;
-            const { width, height } = entry.contentRect;
-            post(slot, {
-              v: 1,
-              t: 'event',
-              p: {
-                type: 'resize',
-                target: nodeId,
-                currentTargets: [nodeId],
-                mods: { alt: false, ctrl: false, meta: false, shift: false },
-                width,
-                height,
-              },
-            });
-          });
-          watch.observe(el);
-          slot.observers.push(watch);
-          if (slot.loaded)
-            post(slot, { v: 1, t: 'result', re, p: { ok: true, value: off } }, [off]);
-        });
-        return;
-      }
-      default:
-        fail('unsupported', `Unknown host method ${JSON.stringify(method)}`);
-    }
-  };
-
-  const onMessage = (slot: Slot, msg: unknown): void => {
-    const id = slot.manifest.id;
-    // A stopped isolate whose id was spawned again only finishes shutting
-    // down: what else it sends would reach the new isolate's surface.
-    const current = slots.get(id);
-    if (current !== undefined && current !== slot) {
-      if (isIsolateToHost(msg) && msg.t === 'bye') terminate(slot);
-      return;
-    }
-    if (isIsolateToHost(msg)) {
-      switch (msg.t) {
-        case 'ready': {
-          const fmt = msg.p.renderFmt;
-          const surface = Boolean(slot.manifest.surface);
-          if (surface ? !SURFACE_FMTS.includes(fmt) : fmt !== 'none') {
-            const speaks = surface ? SURFACE_FMTS.join(' or ') : "'none' (headless)";
-            feed(slot, {
-              k: 'renderFmtMismatch',
-              at: performance.now(),
-              message: `The isolate renders ${JSON.stringify(fmt)}; this host speaks ${speaks}`,
-            });
-            return;
-          }
-          const verdict = checkRequires(msg.p.requires);
-          if (!verdict.ok) {
-            feed(slot, {
-              k: 'versionMismatch',
-              at: performance.now(),
-              reason: verdict.reason,
-              message: `"${id}" was ${verdict.message} (ADR 0012)`,
-            });
-            return;
-          }
-          slot.fmt = fmt;
-          const boot = config.workers.isolateBootstrap;
-          if (msg.p.entry !== true && boot.endsWith(ENTRY_MARK) && !entryWarned) {
-            // Marked as the tiny entry, but it isn't: stop giving workers fragments.
-            entryWarned = true;
-            loader.entryDenied(boot);
-            console.warn(
-              `Isoloop: workers.isolateBootstrap ends in ${ENTRY_MARK} but doesn't start @isoloop/runtime/worker; memory per isolate is off (ADR 0020)`,
-            );
-          }
-          feed(slot, { k: 'ready', at: performance.now() });
-          return;
-        }
-        case 'beat':
-          slot.idle = slot.loaded?.pool === undefined ? msg.p.idle : msg.p.members?.[id];
-          if (
-            config.dev &&
-            !slot.warnedHold &&
-            msg.p.idle?.holds.some((h) => h.ageMs > 10 * 60_000)
-          ) {
-            slot.warnedHold = true;
-            console.warn(
-              `[isoloop] "${id}" has held keepAwake() for over 10 minutes; it can't be suspended (ADR 0001).`,
-            );
-          }
-          {
-            const at = performance.now();
-            feed(slot, { k: 'beat', at, lagMs: msg.p.lagMs });
-            if (listeners['isolate:beat'].size > 0 || inspectFeed.live) {
-              const pool = slot.manifest.pool;
-              const busyMs = slot.idle?.busyMs;
-              const beat = {
-                id,
-                ...(pool === undefined ? {} : { pool }),
-                lagMs: msg.p.lagMs,
-                ...(busyMs === undefined ? {} : { busyMs }),
-                at,
-              };
-              emit('isolate:beat', beat);
-              if (inspectFeed.live) inspectFeed.beat(beat);
-            }
-          }
-          return;
-        case 'patch':
-          if (slot.fmt !== undefined && slot.fmt !== 'none' && msg.p.fmt === slot.fmt)
-            compositor.enqueue(id, msg.p.batch, stylesOf(msg.p.styles));
-          else slot.dropped++;
-          if (config.dev && !slot.warnedHead) {
-            const tags = headOf(msg.p.head);
-            if (tags) {
-              slot.warnedHead = true;
-              console.warn(
-                `[isoloop] "${id}" put ${tags.map((t) => `<${t}>`).join(', ')} into document.head; Isoloop doesn't render an isolate's head, so it stays in the worker (M3a).`,
-              );
-            }
-          }
-          return;
-        case 'error':
-          feed(slot, {
-            k: 'error',
-            at: performance.now(),
-            fatal: msg.p.fatal,
-            message: msg.p.message,
-          });
-          return;
-        case 'call':
-          if (msg.id === undefined) slot.dropped++;
-          else hostCall(slot, msg.id, msg.p.method, msg.p.args);
-          return;
-        case 'bye':
-          // Only a worker asked to shut down, whatever its isolate does by now.
-          if (closing.get(id) === slot) terminate(slot);
-          return;
-      }
-    }
-    slot.dropped++;
-  };
+  const calls: HostCalls = createHostCalls(compositor, () => router);
+  const messages: Messages<Slot> = createMessages({
+    config,
+    slots,
+    closing,
+    compositor,
+    loader,
+    calls,
+    feed,
+    terminate,
+    beat: (slot, id, lagMs, at) => {
+      if (listeners['isolate:beat'].size === 0 && !inspectFeed.live) return;
+      const pool = slot.manifest.pool;
+      const busyMs = slot.idle?.busyMs;
+      const beat = {
+        id,
+        ...(pool === undefined ? {} : { pool }),
+        lagMs,
+        ...(busyMs === undefined ? {} : { busyMs }),
+        at,
+      };
+      emit('isolate:beat', beat);
+      if (inspectFeed.live) inspectFeed.beat(beat);
+    },
+  });
 
   /**
    * Starts `slot` when `prev`'s worker is gone, once however often it's asked
@@ -834,8 +570,7 @@ export function createKernel(config: KernelConfig): Kernel {
       return;
     }
     slot.waiting = false;
-    slot.fmt = undefined;
-    slot.idle = undefined;
+    messages.started(slot);
     if (manifest.surface) {
       compositor.reset(manifest.id, bridgeFor(manifest.id));
     }
@@ -882,7 +617,7 @@ export function createKernel(config: KernelConfig): Kernel {
         counted.add(e);
         count(e.data);
       }
-      if (slot.loaded === loaded && loaded.mine(e.data)) onMessage(slot, e.data);
+      if (slot.loaded === loaded && loaded.mine(e.data)) messages.take(slot, e.data);
     });
     loaded.worker.addEventListener('error', (e) => {
       e.preventDefault();
@@ -1135,7 +870,7 @@ export function createKernel(config: KernelConfig): Kernel {
       lastBeatAt,
       lagMs,
       restarts,
-      dropped: slot.dropped,
+      dropped: messages.dropped(slot),
       ...(reason === undefined ? {} : { reason }),
       ...(error === undefined ? {} : { error }),
       ...(surface === undefined ? {} : { surface }),
@@ -1169,14 +904,14 @@ export function createKernel(config: KernelConfig): Kernel {
         graceTimer: undefined,
         closed: Promise.resolve(),
         onClosed: () => {},
-        dropped: 0,
         fmt: undefined,
         idle: undefined,
-        waiting: false,
+        dropped: 0,
         warnedHold: false,
         warnedHead: false,
         canvases: new WeakSet(),
         observers: [],
+        waiting: false,
         inspectEnd: undefined,
         token: undefined,
       };

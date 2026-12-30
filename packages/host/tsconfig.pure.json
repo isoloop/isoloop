@@ -8,6 +8,7 @@
     "src/bus/recovery.ts",
     "src/kernel/config-rules.ts",
     "src/kernel/idle.ts",
+    "src/kernel/message-rules.ts",
     "src/kernel/wake-queue.ts",
     "src/supervisor/machine.ts",
     "src/supervisor/timers.ts",

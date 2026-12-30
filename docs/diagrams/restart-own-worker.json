@@ -44,17 +44,17 @@
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 824,
-          "end_line": 871,
+          "line": 560,
+          "end_line": 607,
           "label": "attach before init",
           "anchor": "const start = (slot: Slot, o: { wake?: boolean } = {}): void => {"
         },
         {
-          "path": "packages/host/src/kernel/kernel.ts",
-          "line": 708,
-          "end_line": 725,
+          "path": "packages/host/src/kernel/messages.ts",
+          "line": 65,
+          "end_line": 85,
           "label": "ready: format and version check",
-          "anchor": "case 'ready': {"
+          "anchor": "const ready = (slot: S, id: string, p: Said<'ready'>): void => {"
         }
       ]
     },

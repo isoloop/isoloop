@@ -154,7 +154,12 @@
     "id": "iso.headless-no-dom",
     "statement": "A headless isolate starts with `renderFmt: 'none'`: no DOM subset is installed and `ctx.root` is `undefined`. It never reaches the compositor, and a `patch` it posts is dropped and counted.",
     "status": "active",
-    "code": ["packages/runtime/src/isolate/vanilla.ts", "packages/host/src/kernel/kernel.ts"],
+    "code": [
+      "packages/runtime/src/isolate/vanilla.ts",
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/messages.ts",
+      "packages/host/src/kernel/message-rules.ts"
+    ],
     "since": "0.1.0",
     "related": ["iso.surface-optional"],
     "keywords": ["compatibility", "rendering", "releases"],
@@ -178,7 +183,7 @@
     "statement": "In a headless isolate, the host calls `measure`, `focus`, `scrollIntoView` and `requestCanvas` reject with `no_surface`. `navigate` still works.",
     "status": "active",
     "errors": ["no_surface"],
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/message-rules.ts", "packages/host/src/kernel/host-calls.ts"],
     "since": "0.1.0",
     "related": ["iso.surface-optional"],
     "keywords": ["measurement", "errors", "rendering"],
@@ -341,6 +346,7 @@
     "knob": "`ctx.keepAwake()`",
     "code": [
       "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/messages.ts",
       "packages/host/src/kernel/idle.ts",
       "packages/host/src/kernel/kernel-types.ts"
     ],
