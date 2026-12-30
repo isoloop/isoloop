@@ -44,6 +44,7 @@ export function createSleep<S extends SleepSlot>(o: {
   const seen = new WeakMap<
     S,
     {
+      id: string;
       /** The surface is on screen (IntersectionObserver), ignoring the tab's visibility. */
       intersecting: boolean;
       /** `performance.now()` when the surface last stopped being visible. */
@@ -51,7 +52,7 @@ export function createSleep<S extends SleepSlot>(o: {
       warnedTopics: Set<string>;
     }
   >();
-  let wakes: Wakes<S> = { queue: [], asked: [], waking: [] };
+  let wakes: Wakes<S> = { queue: [], asked: new Set(), waking: [] };
 
   const visible = (slot: S): boolean =>
     Boolean(slot.manifest.surface) && seen.get(slot)?.intersecting === true && !document.hidden;
@@ -112,7 +113,8 @@ export function createSleep<S extends SleepSlot>(o: {
   const pump = (): void => {
     feedWakes({
       k: 'pump',
-      members: new Map([...slots.values()].map((slot) => [slot, slot.sup.state])),
+      // By the id it was added with: reading the manifest can run a getter of the page.
+      state: (slot) => (slots.get(seen.get(slot)?.id ?? '') === slot ? slot.sup.state : undefined),
       max: maxWakes,
     });
   };
@@ -137,6 +139,7 @@ export function createSleep<S extends SleepSlot>(o: {
   return {
     add(slot) {
       seen.set(slot, {
+        id: slot.manifest.id,
         intersecting: true,
         hiddenSince: performance.now(),
         warnedTopics: new Set(),
@@ -157,12 +160,15 @@ export function createSleep<S extends SleepSlot>(o: {
     wake(slot) {
       const { pool } = slot.manifest;
       // Any member's wake condition wakes the whole pool (M2c, ADR 0001).
-      for (const s of pool === undefined
-        ? [slot]
-        : [...slots.values()].filter(
-            (x) => x.manifest.pool === pool && (x === slot || x.sup.state === 'suspended'),
-          ))
-        feedWakes({ k: 'wake', who: s });
+      feedWakes({
+        k: 'wake',
+        who:
+          pool === undefined
+            ? [slot]
+            : [...slots.values()].filter(
+                (x) => x.manifest.pool === pool && (x === slot || x.sup.state === 'suspended'),
+              ),
+      });
       pump();
     },
 

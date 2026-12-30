@@ -7,7 +7,7 @@ import { wakeOrder, wakeStep, type WakeInput, type Wakes } from './wake-queue';
 type One = { id: string; state: IsolateState };
 type Place = { top: number; left: number };
 
-const empty: Wakes<One> = { queue: [], asked: [], waking: [] };
+const empty: Wakes<One> = { queue: [], asked: new Set(), waking: [] };
 
 /** The step with isolates that load as soon as they are started. */
 function page(max: number, ids: string, o: { onStart?: (id: string) => void } = {}) {
@@ -69,18 +69,18 @@ function page(max: number, ids: string, o: { onStart?: (id: string) => void } = 
     },
     /** Queues them without a round. */
     queue(names: string): void {
-      for (const id of names) feed({ k: 'wake', who: get(id) });
+      for (const id of names) feed({ k: 'wake', who: [get(id)] });
     },
     /** One round: the ids it started. */
     round(): string {
       started.length = 0;
-      feed({ k: 'pump', members: new Map([...there.values()].map((x) => [x, x.state])), max });
+      feed({ k: 'pump', state: (x) => (there.get(x.id) === x ? x.state : undefined), max });
       return started.join('');
     },
     waiting: (): string => s.queue.map((x) => x.id).join(''),
     waking: (): string => s.waking.map((x) => x.id).join(''),
     /** Asked to wake, and neither started nor waiting. */
-    left: (): string[] => s.asked.filter((x) => !s.queue.includes(x)).map((x) => x.id),
+    left: (): string[] => [...s.asked].filter((x) => !s.queue.includes(x)).map((x) => x.id),
   };
 }
 
@@ -273,18 +273,41 @@ describe('in the middle of a round', () => {
   });
 });
 
+describe('many at once', () => {
+  const many = Array.from({ length: 1000 }, (_, i): One => ({ id: `${i}`, state: 'suspended' }));
+  const starting: One = { id: 'A', state: 'loading' };
+  const s: Wakes<One> = { queue: many, asked: new Set(many), waking: [starting] };
+
+  it('a round without room asks only about those that are starting', () => {
+    const asked: One[] = [];
+    const state = (x: One): IsolateState => {
+      asked.push(x);
+      return x.state;
+    };
+    expect(wakeStep(s, { k: 'pump', state, max: 1 }).effects).toEqual([]);
+    expect(asked).toEqual([starting]);
+  });
+
+  it('members that all wait already change nothing, and a new one is added after them', () => {
+    expect(wakeStep(s, { k: 'wake', who: many }).s).toBe(s);
+    const out = wakeStep(s, { k: 'wake', who: [...many.slice(0, 5), starting] }).s;
+    expect(out.queue).toEqual([...many, starting]);
+    expect(out.asked).toEqual(new Set([...many, starting]));
+  });
+});
+
 it('no step changes the state it was given', () => {
   const [a, b]: One[] = [
     { id: 'A', state: 'loading' },
     { id: 'B', state: 'suspended' },
   ];
   if (!a || !b) throw new Error('two isolates');
-  const s: Wakes<One> = { queue: [b], asked: [b], waking: [a] };
+  const s: Wakes<One> = { queue: [b], asked: new Set([b]), waking: [a] };
   const before = structuredClone(s);
   const inputs: WakeInput<One>[] = [
-    { k: 'wake', who: a },
+    { k: 'wake', who: [a, b] },
     { k: 'started', who: b },
-    { k: 'pump', members: new Map([[b, 'suspended']]), max: 1 },
+    { k: 'pump', state: (x) => (x === b ? 'suspended' : undefined), max: 1 },
     { k: 'ordered', ids: ['B'], room: 1 },
     { k: 'next', ids: ['B'], here: [b], room: 1 },
     { k: 'next', ids: ['B'], here: [b], room: 0 },

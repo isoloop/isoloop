@@ -9,6 +9,10 @@
  *
  * `K` is an isolate, not its id: one stopped and another spawned with its id
  * are two. The step only compares them.
+ *
+ * Many can wake at once, each with a round of its own that mostly finds no
+ * room. So a round reads states one by one, and looks through all that wait
+ * only when it can start some.
  */
 import { assertNever } from '@isoloop/protocol';
 import type { IsolateState } from '../supervisor/machine';
@@ -17,17 +21,18 @@ export type Wakes<K> = {
   /** Waiting, oldest first. */
   queue: readonly K[];
   /** Asked to wake and not started since: another wake doesn't queue them again. */
-  asked: readonly K[];
+  asked: ReadonlySet<K>;
   /** Started from the queue and not yet seen out of `loading`. */
   waking: readonly K[];
 };
 
 export type WakeInput<K> =
-  | { k: 'wake'; who: K }
+  /** These wake together: one isolate, or the sleeping members of its pool. */
+  | { k: 'wake'; who: readonly K[] }
   /** It starts, from the queue or not: it no longer waits. */
   | { k: 'started'; who: K }
-  /** Begins a round, with every isolate there is and at most `max` starting at once. */
-  | { k: 'pump'; members: ReadonlyMap<K, IsolateState>; max: number }
+  /** Begins a round, with at most `max` starting at once. `state`: `undefined` for one that's gone. */
+  | { k: 'pump'; state: (who: K) => IsolateState | undefined; max: number }
   /** The round's order. */
   | { k: 'ordered'; ids: readonly string[]; room: number }
   /** `here`: the isolate that has each of `ids` now, if any. */
@@ -63,35 +68,29 @@ const without = <K>(list: readonly K[], who: K): K[] => {
 export function wakeStep<K>(s: Wakes<K>, input: WakeInput<K>): WakeStep<K> {
   switch (input.k) {
     case 'wake': {
-      const { who } = input;
-      return {
-        s: s.asked.includes(who) ? s : { ...s, queue: [...s.queue, who], asked: [...s.asked, who] },
-        effects: [],
-      };
+      const who = input.who.filter((x) => !s.asked.has(x));
+      if (who.length === 0) return { s, effects: [] };
+      const asked = new Set(s.asked);
+      for (const x of who) asked.add(x);
+      return { s: { ...s, queue: [...s.queue, ...who], asked }, effects: [] };
     }
 
     case 'started': {
       const { who } = input;
-      return {
-        s: { ...s, queue: without(s.queue, who), asked: without(s.asked, who) },
-        effects: [],
-      };
+      const asked = new Set(s.asked);
+      asked.delete(who);
+      return { s: { ...s, queue: without(s.queue, who), asked }, effects: [] };
     }
 
     case 'pump': {
-      const { members } = input;
-      const asked = s.asked.filter((x) => members.has(x));
-      const waking = s.waking.filter((x) => members.get(x) === 'loading');
+      const { state } = input;
+      const waking = s.waking.filter((x) => state(x) === 'loading');
       const room = input.max - waking.length;
+      if (room <= 0 || s.queue.length === 0) return { s: { ...s, waking }, effects: [] };
       return {
-        s: { ...s, asked, waking },
-        effects:
-          room <= 0 || s.queue.length === 0
-            ? []
-            : [
-                // One that has stopped or failed leaves the queue here.
-                { k: 'order', who: s.queue.filter((x) => members.get(x) === 'suspended'), room },
-              ],
+        s: { ...s, asked: new Set([...s.asked].filter((x) => state(x) !== undefined)), waking },
+        // One that has stopped or failed leaves the queue here.
+        effects: [{ k: 'order', who: s.queue.filter((x) => state(x) === 'suspended'), room }],
       };
     }
 
