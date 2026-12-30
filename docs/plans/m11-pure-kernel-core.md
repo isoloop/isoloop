@@ -10,7 +10,7 @@ Later milestones build on the result. [M17 Sandboxed isolates](m17-sandboxed-iso
 
 It comes after M14 Big-file split and before M17 Sandboxed isolates and M12 Tauri. App developers get no new feature from it, and each host page grows by a few KB ([The size ceiling](#the-size-ceiling)).
 
-**Status:** In progress. Tasks 0a to 0e are merged, and the milestone branch was cut on 2026-12-28. On the branch, tasks 1a to 6 are merged (2026-12-30): the tests before the split, the split of `bus/controller.ts`, and from `kernel.ts` its types, its config rules, and sleeping and waking. `kernel.ts` still has its calls, messages, starts, stops and pools to give up. Left are 7a, 6b, 7b, 8a, 8b and 9, in that order, then the release round.
+**Status:** In progress. Tasks 0a to 0e are merged, and the milestone branch was cut on 2026-12-28. On the branch, tasks 1a to 6 are merged (2026-12-30): the tests before the split, the split of `bus/controller.ts`, and from `kernel.ts` its types, its config rules, and sleeping and waking. `kernel.ts` still has its calls, messages, starts, stops and pools to give up. Left are 7a, 7b, 8a, 6b, 8b and 9, in that order, then the release round.
 
 ## Goal
 
@@ -94,9 +94,9 @@ Each of the three host pages in the bundle report (plain, with devtools, with th
 | 5 | 1,749 B | 3,134 B | 3,156 B |
 | 6 | 1,138 B | 4,272 B | 4,672 B |
 | 7a | 306 B | 4,578 B | |
-| 6b | 143 B | 4,721 B | |
-| 7b | −135 B | 4,586 B | |
-| 8a | 741 B | 5,327 B | |
+| 7b | −135 B | 4,443 B | |
+| 8a | 741 B | 5,184 B | |
+| 6b | 143 B | 5,327 B | |
 | 8b | 373 B | 5,700 B | |
 
 **Where it stands:** after task 6 the growth is 400 B over the running total, within the 500 B. The trial of that step was made before #819 changed how a start that waits for the old worker is counted, and it left the view state on the kernel's record of an isolate. With the trial's figures for the tasks left, the plain host page ends about 6,100 B larger, 556 B under the ceiling. Task 7a's PR (#874) measures 382 B for its step; with that the page ends about 6,176 B larger, 480 B under the ceiling.
@@ -163,13 +163,13 @@ One PR per row, except 0a, where each bug has a PR of its own.
 | 5 | Controller: bus recovery as a step. **Done** (#862, changeset in #865) | branch | none |
 | 6 | Kernel: the idle check as functions, the wake queue as a step, and the code that puts isolates to sleep and wakes them to its own file. **Done** (#867) | branch | none |
 | 7a | Kernel: host calls and isolate messages to their own files, their rules as functions | branch | none |
-| 6b | Kernel: waking many isolates takes less time, with the wake queue still a step and no visible difference ([What got slower](#what-got-slower)). It comes after 7a | branch | none |
 | 7b | Kernel: bus calls and inspection to their own files | branch | none |
 | 8a | Kernel: start, stop and restart to their own files, their rules as functions, with the code that runs the supervisor's effects | branch | none |
+| 6b | Kernel: waking many isolates takes less time, with the wake queue still a step and no visible difference ([What got slower](#what-got-slower)). It comes before 8b | branch | none |
 | 8b | Kernel: pool rules as functions, bus events to their own file, and the final wiring | branch | none |
 | 9 | Close: the reasons in the limits list, the design document, this plan's status, the plans index and the history | branch | none |
 
-- **Order:** the controller comes before tasks 6 to 8b, because the kernel's wiring depends on it. 1a to 1c come before any code moves. Task 3 can run beside 4a and 4b. 6b has its own PR after 7a, and 7b starts once it has merged.
+- **Order:** the controller comes before tasks 6 to 8b, because the kernel's wiring depends on it. 1a to 1c come before any code moves. Task 3 can run beside 4a and 4b. 6b has its own PR after 7a and before 8b, which changes the same files.
 - **Task 5 stays whole,** since half a step would leave the same state with two owners. If it grows too large, there is one safe seam: first `bus/recovery.ts` with its tables, not used yet, then the wiring.
 - **`main` is merged into the branch every day** (ADR 0029, decision 8).
 - **Task 2a's Site impact:** two feature pages in `isoloop/web`, placement and restart, cite `kernel.ts` for types that move. The follow-up PR there is isoloop/web#555. It stays unmerged until the milestone has landed and a `next` version from `main` is published.
@@ -205,9 +205,9 @@ One PR per row, except 0a, where each bug has a PR of its own.
 | 5 | `bus/recovery.ts` | Tables of state, input and effects: a crash while loading, with calls waiting and with subscriptions; a second crash before the first restart; giving up for good; `destroy()` during a restart; the order in which responders, subscriptions and publishes go out. `createBusController` keeps its options here too |
 | 6 | `kernel/idle.ts`, `kernel/wake-queue.ts`, `kernel/sleep.ts` | Tables with synthetic clocks: start order, the limit of concurrent wakes, an isolate stopped or restarted while it waits, and one that waits for its old worker, counted as the fix for #813 counts it |
 | 7a | `kernel/message-rules.ts`, which includes whether the host accepts an isolate's `ready`, `kernel/host-calls.ts`, `kernel/messages.ts` | Every refusal code of a host call, late messages from an old worker, and a call from an isolate that is stopping |
-| 6b | `kernel/wake-queue.ts`, `kernel/sleep.ts` and `kernel/wake-queue.node.test.ts` | The browser tests pass untouched. In the tables only the form of one input changes: who has an id now is looked up one at a time. New rows: a start that wasn't queued or asked for returns the state it was given, and while there is room, a round looks up no isolate past the one it starts. Seeded random scripts against the kernel from before the change: the same messages, events, warnings, places read and states. The faulty edits of task 6 are made again. The time of each case in [What got slower](#what-got-slower), and of the ones #867 lists besides, before task 6, before this change and after it, with one pool and without |
 | 7b | `kernel/bus-calls.ts`, `kernel/inspection.ts` | Existing tests, which cover the order of `kernel.request`'s checks. Every message text of an error stays the same |
 | 8a | `kernel/lifecycle.ts`, `kernel/workers.ts`, `kernel/feed.ts` | Tables: start while the old worker is closing, after a stop and after a suspend; restart in each state |
+| 6b | `kernel/wake-queue.ts`, `kernel/sleep.ts` and `kernel/wake-queue.node.test.ts` | The browser tests pass untouched. In the tables only the form of one input changes: who has an id now is looked up one at a time. New rows: a start that wasn't queued or asked for returns the state it was given, and while there is room, a round looks up no isolate past the one it starts. Seeded random scripts against the kernel from before the change: the same messages, events, warnings, places read and states. The faulty edits of task 6 are made again. The time of each case in [What got slower](#what-got-slower), and of the ones #867 lists besides, before task 6, before this change and after it, with one pool and without |
 | 8b | `kernel/pool-rules.ts`, `kernel/bus-events.ts`, `kernel/kernel.ts`, and `kernel/sleep.ts` and `kernel/feed.ts`, which start using the pool rules | Tables: which members a pool crash takes along; which wake together; when a pool may sleep. The initialisation order in `createKernel`, with a bus worker that fails to start |
 | 9 | `scripts/limits/baseline.json`, `sleep-workers.ts` from `packages/host/src/__fixtures__/` to `packages/host/test/`, `docs/design/system-design.md`, this plan, `docs/plans/README.md`, `docs/plans/history.md` | `pnpm limits` and `pnpm docs:check` |
 
