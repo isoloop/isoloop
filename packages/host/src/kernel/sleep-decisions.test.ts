@@ -221,6 +221,32 @@ describe('which sleeping isolates start next', () => {
     expect(next('headless')).toEqual(['unseen']);
   });
 
+  it('a pool member that ran while the rest slept wakes with them the next time', async () => {
+    const { kernel, workers, state, loading, gone, forward, check } = setup();
+    kernel.spawn({ id: 'A', src: 'unused.js', pool: 'p', suspend: { whenIdle: { afterMs: 1 } } });
+    kernel.spawn({ id: 'B', src: 'unused.js', pool: 'p', suspend: { whenIdle: { afterMs: 1 } } });
+    const pool = () => workers.last('pool:p');
+    const sleep = async () => {
+      pool().ready();
+      const idle = { sinceDeliveryMs: 3_600_000, inFlight: 0, holds: [] };
+      pool().say('beat', { lagMs: 0, members: { A: idle, B: idle } });
+      forward(1);
+      check();
+      expect([state('A'), state('B')]).toEqual(['suspended', 'suspended']);
+      await gone();
+    };
+    await sleep();
+    void kernel.restart('B');
+    await vi.waitFor(() => expect(state('B')).toBe('loading'));
+    pool().ready();
+    expect([state('A'), state('B')]).toEqual(['suspended', 'running']);
+    void kernel.resume('A');
+    await sleep();
+    loading.length = 0;
+    void kernel.resume('A');
+    expect(loading).toEqual(['A', 'B']);
+  });
+
   it('one asked for twice starts once', async () => {
     const { kernel, workers, spawn, later, loading, gone, check } = setup({
       suspend: { maxConcurrentWakes: 2 },

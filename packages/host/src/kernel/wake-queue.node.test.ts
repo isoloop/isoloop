@@ -231,10 +231,10 @@ const during = (max: number, ids: string, act: (p: ReturnType<typeof page>) => v
 
 describe('in the middle of a round', () => {
   it('one that stops takes no room from the next', () => {
-    const p = during(2, 'ABCD', () => p.stop('B'));
-    p.queue('ABCD');
-    expect(p.round()).toBe('AC');
-    expect(p.waiting()).toBe('D');
+    const p = during(3, 'ABCDE', () => p.stop('B'));
+    p.queue('ABCDE');
+    expect(p.round()).toBe('ACD');
+    expect(p.waiting()).toBe('E');
   });
 
   it('one that stops when there is no more room is not put back', () => {
