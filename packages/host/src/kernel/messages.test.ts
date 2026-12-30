@@ -285,6 +285,14 @@ describe('refused host calls', () => {
 });
 
 describe('a beat', () => {
+  it('brings its lag to the snapshot', () => {
+    const { headless, of } = setup();
+    const w = headless('A');
+    w.ready();
+    w.say('beat', { lagMs: 7 });
+    expect(of('A')?.lagMs).toBe(7);
+  });
+
   it('is known before the listeners it wakes run, and told after them', () => {
     const clock = holdClock();
     const { kernel, headless, of } = setup();
@@ -301,6 +309,25 @@ describe('a beat', () => {
       ['running', 3],
       ['beat', 3],
     ]);
+  });
+});
+
+const report = (busyMs: number) => ({ sinceDeliveryMs: 0, inFlight: 0, holds: [], busyMs });
+
+describe("a pool's beat", () => {
+  it('leaves a member it does not name without a report, and does not lend it the worker’s', () => {
+    const { headless, of } = setup();
+    const w = headless('A', { pool: 'p' });
+    headless('B', { pool: 'p' });
+    for (const isolate of ['A', 'B'])
+      send(w, { v: 1, t: 'ready', isolate, p: { renderFmt: 'none' } });
+    const beat = (members: object) => ({ lagMs: 0, idle: report(9), members });
+    w.say('beat', beat({ A: report(1), B: report(2) }));
+    expect([of('A')?.busyMs, of('B')?.busyMs]).toEqual([1, 2]);
+    w.say('beat', beat({ A: report(3) }));
+    expect(of('A')?.busyMs).toBe(3);
+    expect(of('B')).toMatchObject({ state: 'running' });
+    expect(of('B')).not.toHaveProperty('busyMs');
   });
 });
 

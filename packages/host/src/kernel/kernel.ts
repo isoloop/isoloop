@@ -55,7 +55,7 @@ import {
   type Kernel,
 } from './kernel-types';
 import { createLoader, type LoadedWorker, type LoadOptions } from './loader';
-import { createMessages, type Inbox } from './messages';
+import { createMessages, type Messages } from './messages';
 import { memoryMeasure, type MemoryWorker } from '../inspect/memory';
 import { createIsoloopDomBridge, ISOLOOP_DOM_FMT } from '../render/isoloop-dom';
 import { createRouter, type Router } from '../router/router';
@@ -87,10 +87,20 @@ type Slot = {
   /** Settled once the worker is gone. */
   closed: Promise<void>;
   onClosed: () => void;
-  readonly inbox: Inbox<Slot>;
-  readonly calls: HostCalls;
-  /** From the last beat. Only `inbox` writes it. */
+  /** The render format of its `ready`. Only `messages.ts` writes it. */
+  readonly fmt: string | undefined;
+  /** From the last beat. Only `messages.ts` writes it. */
   readonly idle: IdleReport | undefined;
+  /** Messages dropped so far. Only `messages.ts` writes it. */
+  readonly dropped: number;
+  /** Warned of a long keepAwake(). Only `messages.ts` writes it. */
+  readonly warnedHold: boolean;
+  /** Warned of tags in `document.head`. Only `messages.ts` writes it. */
+  readonly warnedHead: boolean;
+  /** Canvases handed over. Only `host-calls.ts` writes it. */
+  readonly canvases: WeakSet<HTMLCanvasElement>;
+  /** Resize observers on those canvases. Only `host-calls.ts` writes it. */
+  readonly observers: ResizeObserver[];
   /** Starts once the last worker with its id is gone (`startAfter`). */
   waiting: boolean;
   /** Ends the `inspect` port of this worker (ADR 0020, decision 6), for an isolate holding `inspect`. */
@@ -343,7 +353,7 @@ export function createKernel(config: KernelConfig): Kernel {
   const terminate = (slot: Slot): void => {
     clearTimeout(slot.graceTimer);
     slot.graceTimer = undefined;
-    slot.calls.ended();
+    calls.ended(slot);
     slot.inspectEnd?.();
     slot.inspectEnd = undefined;
     if (!slot.loaded) return;
@@ -505,13 +515,14 @@ export function createKernel(config: KernelConfig): Kernel {
     }
   };
 
-  const newCalls = createHostCalls(compositor, () => router);
-  const newInbox = createMessages<Slot>({
+  const calls: HostCalls = createHostCalls(compositor, () => router);
+  const messages: Messages<Slot> = createMessages({
     config,
     slots,
     closing,
     compositor,
     loader,
+    calls,
     feed,
     terminate,
     beat: (slot, id, lagMs, at) => {
@@ -559,7 +570,7 @@ export function createKernel(config: KernelConfig): Kernel {
       return;
     }
     slot.waiting = false;
-    slot.inbox.started(slot);
+    messages.started(slot);
     if (manifest.surface) {
       compositor.reset(manifest.id, bridgeFor(manifest.id));
     }
@@ -606,7 +617,7 @@ export function createKernel(config: KernelConfig): Kernel {
         counted.add(e);
         count(e.data);
       }
-      if (slot.loaded === loaded && loaded.mine(e.data)) slot.inbox.take(slot, e.data);
+      if (slot.loaded === loaded && loaded.mine(e.data)) messages.take(slot, e.data);
     });
     loaded.worker.addEventListener('error', (e) => {
       e.preventDefault();
@@ -859,7 +870,7 @@ export function createKernel(config: KernelConfig): Kernel {
       lastBeatAt,
       lagMs,
       restarts,
-      dropped: slot.inbox.dropped(),
+      dropped: messages.dropped(slot),
       ...(reason === undefined ? {} : { reason }),
       ...(error === undefined ? {} : { error }),
       ...(surface === undefined ? {} : { surface }),
@@ -893,9 +904,13 @@ export function createKernel(config: KernelConfig): Kernel {
         graceTimer: undefined,
         closed: Promise.resolve(),
         onClosed: () => {},
-        inbox: newInbox(),
-        calls: newCalls(),
+        fmt: undefined,
         idle: undefined,
+        dropped: 0,
+        warnedHold: false,
+        warnedHead: false,
+        canvases: new WeakSet(),
+        observers: [],
         waiting: false,
         inspectEnd: undefined,
         token: undefined,
