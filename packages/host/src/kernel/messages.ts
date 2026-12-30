@@ -50,7 +50,7 @@ export function createMessages<S extends MessageSlot>(o: {
   feed: (slot: S, input: SupervisorInput) => void;
   terminate: (slot: S) => void;
   /** Tells whoever listens of a beat the supervisor has had. */
-  beat: (slot: S, id: string, lagMs: number, busyMs: number | undefined, at: number) => void;
+  beat: (slot: S, id: string, lagMs: number, at: number) => void;
 }): () => Inbox<S> {
   const { config, slots, closing, compositor, loader, feed, terminate } = o;
   /** Set once the marked bootstrap URL turned out not to be the tiny entry. */
@@ -96,7 +96,7 @@ export function createMessages<S extends MessageSlot>(o: {
       }
       const at = now();
       feed(slot, { k: 'beat', at, lagMs: p.lagMs });
-      o.beat(slot, id, p.lagMs, slot.idle?.busyMs, at);
+      o.beat(slot, id, p.lagMs, at);
     };
 
     return {

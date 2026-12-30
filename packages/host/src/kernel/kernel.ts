@@ -514,9 +514,10 @@ export function createKernel(config: KernelConfig): Kernel {
     loader,
     feed,
     terminate,
-    beat: (slot, id, lagMs, busyMs, at) => {
+    beat: (slot, id, lagMs, at) => {
       if (listeners['isolate:beat'].size === 0 && !inspectFeed.live) return;
       const pool = slot.manifest.pool;
+      const busyMs = slot.idle?.busyMs;
       const beat = {
         id,
         ...(pool === undefined ? {} : { pool }),
