@@ -4,7 +4,7 @@
  * `createKernel` and `spawn` throw it. A check that needs the browser, or
  * whose file isn't pure, is handed in.
  */
-import { deliveryProblem } from '@isoloop/protocol';
+import { deliveryProblem, type Grants } from '@isoloop/protocol';
 import { DEFAULT_SUPERVISOR_CONFIG, type SupervisorConfig } from '../supervisor/machine';
 import { DEFAULT_BACKOFF } from '../supervisor/timers';
 import type { IsolateManifest, KernelConfig, KernelErrorCode } from './kernel-types';
@@ -15,6 +15,9 @@ export type Problem = { code: KernelErrorCode; message: string };
 
 /** Pool names `@isoloop/balancer` owns (ADR 0017); only a `claimPools` spawn may use them. */
 export const RESERVED_POOL_PREFIX = 'balancer-';
+
+/** What an isolate may do whose manifest has no `grants`. */
+export const DEFAULT_GRANTS: Grants = { publish: [], subscribe: [] };
 
 const problem = (code: KernelErrorCode, message: string): Problem => ({ code, message });
 

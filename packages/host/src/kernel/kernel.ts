@@ -6,49 +6,32 @@
 import {
   commitIntervalProblem,
   DEFAULT_COMMIT_INTERVAL_MS,
-  DEFAULT_DELIVERY_MAX,
-  DEFAULT_DELIVERY_WINDOW_MS,
-  BusError,
-  isSystemTopic,
-  matchAny,
   ROUTE_KEY,
   routeTopic,
-  type BusRecord,
-  type CallResult,
   type IdleReport,
-  type OnView,
-  type TypedRecord,
-  type Grants,
   type HostToIsolate,
-  type InspectControl,
-  type InspectIsolate,
-  MAX_BLOCK_MS,
 } from '@isoloop/protocol';
-import {
-  agentsConfigProblem,
-  buildTools,
-  requestOptionsProblem,
-  type AgentTool,
-} from '../agents/agents';
+import { agentsConfigProblem, buildTools, type AgentTool } from '../agents/agents';
 import { createBusController } from '../bus/controller';
-import { HOST_CONNECTION_PREFIX, type BusController } from '../bus/controller-types';
+import { HOST_CONNECTION_PREFIX, unavailable, type BusController } from '../bus/controller-types';
 import { createCompositor } from '../render/compositor';
 import {
   configProblem,
+  DEFAULT_GRANTS,
   manifestProblem,
   RESERVED_POOL_PREFIX,
   supervisorConfig,
   type Problem,
 } from './config-rules';
+import { createBusCalls } from './bus-calls';
 import { missingFeatures } from './features';
 import { createHostCalls, type HostCalls } from './host-calls';
-import { createInspectFeed, serveInspectPort } from '../inspect/inspect';
+import { createInspection } from './inspection';
+import { serveInspectPort } from '../inspect/inspect';
 import {
   KernelError,
   type KernelConfig,
   type IsolateManifest,
-  type IsolateSnapshot,
-  type PoolSnapshot,
   type KernelEvents,
   type KernelEvent,
   type IsolateHandle,
@@ -56,13 +39,12 @@ import {
 } from './kernel-types';
 import { createLoader, type LoadedWorker, type LoadOptions } from './loader';
 import { createMessages, type Messages } from './messages';
-import { memoryMeasure, type MemoryWorker } from '../inspect/memory';
 import { createIsoloopDomBridge, ISOLOOP_DOM_FMT } from '../render/isoloop-dom';
 import { createRouter, type Router } from '../router/router';
 import { createSleep, type Sleep } from './sleep';
 import { createRegistry, type ComponentRegistry } from '../render/registry';
 import { createHostLag } from '../supervisor/timers';
-import { sourceDetail, sourcesProblem, srcKind, type SourceScheme } from './sources';
+import { sourcesProblem, srcKind, type SourceScheme } from './sources';
 import {
   initialSupervision,
   step,
@@ -70,9 +52,6 @@ import {
   type SupervisorEffect,
   type SupervisorInput,
 } from '../supervisor/machine';
-
-/** ADR 0015, decision 6, in the words the guide and devtools use. */
-const SHARED_DOCUMENT_WARNING = "Members of this pool can read each other's DOM and input.";
 
 /** `bus:quota` fires once storage use reaches this share of the quota. */
 const QUOTA_WARN = 0.8;
@@ -111,10 +90,6 @@ type Slot = {
    */
   token: string | undefined;
 };
-
-const DEFAULT_GRANTS: Grants = { publish: [], subscribe: [] };
-/** `kernel.request`'s default timeout: the bus's (system design §6.3). */
-const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
 
 /** Throws what a config or manifest rule found, if anything. */
 function refuse(p: Problem | undefined): void {
@@ -232,70 +207,19 @@ export function createKernel(config: KernelConfig): Kernel {
     ...(config.compositor ? { frameBudgetMs: config.compositor.frameBudgetMs } : {}),
   });
 
-  // Chromium on a cross-origin isolated page; otherwise no memory figures (ADR 0020, decision 4).
-  const measureMemory = memoryMeasure();
-  // Read lazily: the getters it calls are defined below.
-  const inspectFeed = createInspectFeed({
-    isolates: (): InspectIsolate[] =>
-      [...slots.values()].map((slot) => {
-        const kind = srcKind(slot.manifest.src, sources);
-        const isolate: InspectIsolate = snapshot(slot);
-        if (kind.kind === 'scheme')
-          isolate.source = {
-            scheme: kind.scheme,
-            detail: sourceDetail(sources[kind.scheme], kind.rest),
-          };
-        return isolate;
-      }),
-    pools: () => kernel.pools(),
-    busState: () => controller?.state ?? 'none',
-    delivery: () => {
-      const d = config.bus?.delivery;
-      return d === undefined
-        ? undefined
-        : {
-            windowMs: d.windowMs ?? DEFAULT_DELIVERY_WINDOW_MS,
-            max: d.max ?? DEFAULT_DELIVERY_MAX,
-          };
-    },
-    tap: (spec, fn) => {
-      if (!controller) {
-        throw new BusError({
-          code: 'bus_unavailable',
-          message: 'No bus worker: KernelConfig.contracts is not set',
-        });
-      }
-      return controller.tap(spec, fn);
-    },
-    read: (topic, last) =>
-      controller
-        ? controller.read(topic, last)
-        : Promise.resolve({
-            ok: false,
-            error: {
-              code: 'bus_unavailable',
-              message: 'No bus worker: KernelConfig.contracts is not set',
-            },
-          }),
-    control: (action, id, ms) => inspectControl(action, id, ms),
-    workers: (): MemoryWorker[] => {
-      // One entry per live worker; a URL that several live workers share
-      // (a bootstrap URL without the tiny entry's mark) can't be told apart,
-      // so those workers get no figure.
-      const byWorker = new Map<Worker, MemoryWorker & { ids: string[] }>();
-      for (const [id, slot] of slots) {
-        const l = slot.loaded;
-        if (!l) continue;
-        const w = byWorker.get(l.worker) ?? { url: l.url, ids: [], pool: l.pool !== undefined };
-        w.ids.push(id);
-        byWorker.set(l.worker, w);
-      }
-      const all = [...byWorker.values()];
-      const count = new Map<string, number>();
-      for (const w of all) count.set(w.url, (count.get(w.url) ?? 0) + 1);
-      return all.filter((w) => count.get(w.url) === 1);
-    },
-    ...(measureMemory ? { measure: measureMemory } : {}),
+  const {
+    feed: inspectFeed,
+    snapshot,
+    pools,
+  } = createInspection({
+    config,
+    sources,
+    slots,
+    compositor,
+    controller: () => controller,
+    running: () => loader.pools(),
+    kernel: () => kernel,
+    feed: (slot, input) => feed(slot, input),
   });
 
   const emit = <E extends KernelEvent>(event: E, data: KernelEvents[E]): void => {
@@ -317,24 +241,6 @@ export function createKernel(config: KernelConfig): Kernel {
     );
     queueMicrotask(() => emit('agents:unmatched', { patterns: [...patterns] }));
   }
-
-  /** Topics the host answers with `kernel.respond`, from the call until `off()` (ADR 0030). */
-  const hostResponders = new Set<string>();
-
-  /**
-   * The host or an isolate could answer a request on `topic` (ADR 0018,
-   * decision 6; ADR 0030, decision 5): the host responds to it, or an
-   * isolate's grants let it subscribe and it isn't stopped or failed.
-   * Stopped isolates leave `slots`, so only `failed` is left to rule out.
-   */
-  const hasResponder = (topic: string): boolean => {
-    if (hostResponders.has(topic)) return true;
-    for (const slot of slots.values()) {
-      if (slot.sup.state === 'failed' || slot.sup.state === 'stopped') continue;
-      if (matchAny((slot.manifest.grants ?? DEFAULT_GRANTS).subscribe, topic)) return true;
-    }
-    return false;
-  };
 
   const post = (slot: Slot, msg: HostToIsolate, transfer: Transferable[] = []): void => {
     slot.loaded?.post(msg, transfer);
@@ -761,10 +667,7 @@ export function createKernel(config: KernelConfig): Kernel {
           publish: (value) =>
             controller
               ? controller.publish(routeTopic.name, ROUTE_KEY, value)
-              : Promise.resolve({
-                  ok: false,
-                  error: { code: 'bus_unavailable', message: 'No bus worker' },
-                }),
+              : Promise.resolve(unavailable('No bus worker')),
           busDown: () =>
             !controller ||
             controller.state === 'restarting' ||
@@ -837,48 +740,12 @@ export function createKernel(config: KernelConfig): Kernel {
     return slot;
   };
 
-  /** The inspection feed's controls (ADR 0020, decision 6). */
-  const inspectControl = (action: InspectControl, id: string, ms?: number): void => {
-    const slot = get(id);
-    switch (action) {
-      case 'restart':
-        void kernel.restart(id);
-        return;
-      case 'kill':
-        // As if its worker had died: the supervisor restarts it, and a pool's
-        // other members restart with it (M2c).
-        if (slot.loaded)
-          feed(slot, {
-            k: 'workerError',
-            at: performance.now(),
-            message: 'killed through the inspection feed',
-          });
-        return;
-      case 'block':
-        post(slot, { v: 1, t: 'block', p: { ms: Math.min(Math.max(0, ms ?? 0), MAX_BLOCK_MS) } });
-        return;
-    }
-  };
-
-  const snapshot = (slot: Slot): IsolateSnapshot => {
-    const { state, lastBeatAt, lagMs, restarts, reason, error } = slot.sup;
-    const surface = compositor.stats(slot.manifest.id);
-    return {
-      id: slot.manifest.id,
-      state,
-      ...(slot.manifest.pool === undefined ? {} : { pool: slot.manifest.pool }),
-      lastBeatAt,
-      lagMs,
-      restarts,
-      dropped: messages.dropped(slot),
-      ...(reason === undefined ? {} : { reason }),
-      ...(error === undefined ? {} : { error }),
-      ...(surface === undefined ? {} : { surface }),
-      ...(slot.idle && slot.idle.holds.length > 0 ? { holds: slot.idle.holds } : {}),
-      ...(slot.idle?.busyMs === undefined ? {} : { busyMs: slot.idle.busyMs }),
-    };
-  };
-
+  const { calls: busCalls, end: endResponders } = createBusCalls(
+    controller,
+    topicsByName,
+    tools,
+    slots,
+  );
   // Set only for the length of a `claimPools` spawn, which may use reserved pools.
   let reservedOk = false;
   const kernel: Kernel = {
@@ -957,135 +824,7 @@ export function createKernel(config: KernelConfig): Kernel {
       return Promise.resolve();
     },
 
-    async publish(topic, value, opts = {}) {
-      if (isSystemTopic(topic.name))
-        throw new BusError({ code: 'forbidden', message: `${topic.name} belongs to the kernel` });
-      if (!controller)
-        throw new BusError({
-          code: 'bus_unavailable',
-          message: 'No bus worker: KernelConfig.contracts is not set',
-        });
-      const r = await controller.publish(topic.name, opts.key, value);
-      if (!r.ok) throw new BusError(r.error);
-    },
-
-    async request(topic, value, opts = {}) {
-      const name = topic.name;
-      const problem = requestOptionsProblem(opts);
-      if (problem) throw new BusError({ code: 'invalid', message: problem });
-      if (isSystemTopic(name))
-        throw new BusError({ code: 'forbidden', message: `${name} belongs to the kernel` });
-      if (!controller)
-        throw new BusError({
-          code: 'bus_unavailable',
-          message: 'No bus worker: KernelConfig.contracts is not set',
-        });
-      const shape = topicsByName.get(name);
-      if (!shape) throw new BusError({ code: 'unknown_topic', message: `unknown topic ${name}` });
-      if (shape.reply === undefined)
-        throw new BusError({ code: 'not_requestable', message: `${name} has no reply schema` });
-      const { signal } = opts;
-      const aborted = (): BusError =>
-        new BusError({ code: 'aborted', message: `The request on ${name} was aborted` });
-      if (signal?.aborted) throw aborted();
-      if (!hasResponder(name))
-        throw new BusError({
-          code: 'no_responder',
-          message: `Nothing can answer ${name}: no host responder, and no isolate with a subscribe grant for it is running or restarting`,
-        });
-      const timeoutMs = opts.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS;
-      const call = controller.request(name, opts.key, value, {
-        timeoutMs,
-        ...(opts.via === undefined ? {} : { via: opts.via }),
-      });
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      let onAbort: (() => void) | undefined;
-      const stop = new Promise<CallResult>((resolve) => {
-        timer = setTimeout(() => {
-          resolve({
-            ok: false,
-            error: { code: 'timeout', message: `No reply on ${name} within ${timeoutMs} ms` },
-          });
-        }, timeoutMs);
-        onAbort = () =>
-          resolve({ ok: false, error: { code: 'aborted', message: aborted().message } });
-        signal?.addEventListener('abort', onAbort, { once: true });
-      });
-      const r = await Promise.race([call.result, stop]);
-      clearTimeout(timer);
-      if (onAbort) signal?.removeEventListener('abort', onAbort);
-      if (!r.ok) {
-        call.cancel();
-        throw new BusError(r.error);
-      }
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the broker validated the reply against the topic's reply schema
-      return r.value as never;
-    },
-
-    tools: () => tools,
-
-    respond(topic, handler) {
-      const name = topic.name;
-      if (isSystemTopic(name))
-        throw new BusError({ code: 'forbidden', message: `${name} belongs to the kernel` });
-      if (!controller)
-        throw new BusError({
-          code: 'bus_unavailable',
-          message: 'No bus worker: KernelConfig.contracts is not set',
-        });
-      const shape = topicsByName.get(name);
-      if (!shape) throw new BusError({ code: 'unknown_topic', message: `unknown topic ${name}` });
-      if (shape.reply === undefined)
-        throw new BusError({ code: 'not_requestable', message: `${name} has no reply schema` });
-      if (hostResponders.has(name))
-        throw new BusError({ code: 'invalid', message: `${name} already has a host responder` });
-      if (tools.some((t) => t.name === name))
-        throw new BusError({
-          code: 'invalid',
-          message: `${name} is exposed to agents; answer it from an isolate`,
-        });
-      hostResponders.add(name);
-      const stop = controller.respond(name, (r, signal) => {
-        const req = r.req;
-        if (!req) return undefined;
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the broker validated the value against the topic's schema
-        const value = r.value as never;
-        return handler(value, { id: req.id, from: req.from, via: req.via, key: r.key, signal });
-      });
-      let on = true;
-      return () => {
-        if (!on) return;
-        on = false;
-        hostResponders.delete(name);
-        stop();
-      };
-    },
-
-    async dropTopic(name, opts) {
-      if (!controller)
-        throw new BusError({
-          code: 'bus_unavailable',
-          message: 'No bus worker: KernelConfig.contracts is not set',
-        });
-      const r = await controller.drop(name, opts?.force ?? false);
-      if (!r.ok) throw new BusError(r.error);
-    },
-
-    subscribe(topic, fn, opts) {
-      if (!controller) throw new Error('No bus worker: KernelConfig.contracts is not set');
-      return controller.subscribe({
-        topic: topic.name,
-        from: opts?.from ?? 'latest',
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the broker validated the value against the topic's schema
-        fn: (r: BusRecord) => fn(r as TypedRecord<never>),
-      });
-    },
-
-    watch(topic, onView, opts) {
-      if (!controller) throw new Error('No bus worker: KernelConfig.contracts is not set');
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the broker validated every value against the topic's schema
-      return controller.watch(topic.name, onView as OnView<unknown>, opts);
-    },
+    ...busCalls,
 
     debug: {
       crashBus: () => controller?.crash(),
@@ -1108,41 +847,15 @@ export function createKernel(config: KernelConfig): Kernel {
     },
 
     isolates() {
-      return [...slots.values()].map(snapshot);
+      // Called through a function here: passed to `map` itself, it ran up to 4 times slower in V8.
+      return [...slots.values()].map((slot) => snapshot(slot));
     },
 
     inspect() {
       return inspectFeed.open();
     },
 
-    pools() {
-      const running = loader.pools();
-      const out = new Map<string, PoolSnapshot>();
-      for (const slot of slots.values()) {
-        const name = slot.manifest.pool;
-        if (name === undefined || slot.sup.state === 'stopped') continue;
-        const g = slot.manifest.grants ?? DEFAULT_GRANTS;
-        const pool: PoolSnapshot = out.get(name) ?? {
-          name,
-          members: [],
-          running: name in running,
-          grants: { publish: [], subscribe: [] },
-          sharesDocument: false,
-        };
-        pool.members.push(slot.manifest.id);
-        if (slot.manifest.surface && !pool.sharesDocument) {
-          pool.sharesDocument = true;
-          pool.warning = SHARED_DOCUMENT_WARNING;
-        }
-        for (const t of g.publish)
-          if (!pool.grants.publish.includes(t)) pool.grants.publish.push(t);
-        for (const t of g.subscribe)
-          if (!pool.grants.subscribe.includes(t)) pool.grants.subscribe.push(t);
-        if (g.navigate) pool.grants.navigate = true;
-        out.set(name, pool);
-      }
-      return [...out.values()];
-    },
+    pools,
 
     syncRoute() {
       void router?.sync();
@@ -1166,7 +879,7 @@ export function createKernel(config: KernelConfig): Kernel {
       ]);
       router?.destroy();
       controller?.destroy();
-      hostResponders.clear();
+      endResponders();
     },
   };
   reservedSpawns.set(kernel, (manifest) => {
