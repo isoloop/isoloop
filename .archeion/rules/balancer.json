@@ -167,6 +167,7 @@
     "status": "active",
     "code": [
       "packages/runtime/src/pools/busy.ts",
+      "packages/host/src/kernel/kernel.ts",
       "packages/host/src/kernel/inspection.ts",
       "packages/host/src/kernel/messages.ts",
       "packages/host/src/kernel/kernel-types.ts"

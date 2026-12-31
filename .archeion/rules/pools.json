@@ -5,7 +5,7 @@
     "status": "active",
     "knob": "manifest `pool`",
     "code": [
-      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/workers.ts",
       "packages/host/src/kernel/kernel-types.ts",
       "packages/runtime/src/bootstrap.ts"
     ],
@@ -512,7 +512,8 @@
     "code": [
       "packages/dom/src/worker/dom.ts",
       "packages/dom/src/worker/recorder.ts",
-      "packages/host/src/kernel/kernel.ts"
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/workers.ts"
     ],
     "since": "0.1.0",
     "related": ["pool.stopped-callbacks"],

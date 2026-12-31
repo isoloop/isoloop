@@ -5,7 +5,11 @@
     "status": "active",
     "values": ["100 ms"],
     "knob": "`KernelConfig.heartbeat.everyMs`",
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/kernel-types.ts"],
+    "code": [
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/workers.ts",
+      "packages/host/src/kernel/kernel-types.ts"
+    ],
     "since": "0.1.0",
     "related": ["sup.blocked-after", "sup.kill-after"],
     "keywords": ["heartbeat", "timeouts", "host-api"],
@@ -335,6 +339,7 @@
     "code": [
       "packages/host/src/supervisor/machine.ts",
       "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/feed.ts",
       "packages/host/src/bus/controller.ts"
     ],
     "keywords": ["blocked-worker", "lifecycle", "heartbeat", "measurement"],
@@ -488,7 +493,11 @@
     "values": ["32 workers", "warning only"],
     "knob": "`KernelConfig.workers.budget`",
     "errors": ["workers:budget"],
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/kernel-types.ts"],
+    "code": [
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/workers.ts",
+      "packages/host/src/kernel/kernel-types.ts"
+    ],
     "since": "0.1.0",
     "related": ["sup.no-device-budget", "sup.no-hard-worker-limit", "sup.no-budget-suspend"],
     "keywords": ["dev-only", "budgets", "suspension", "host-api"],
@@ -518,7 +527,7 @@
     "statement": "If the browser fails to create a worker, the isolate crashes with reason `spawn_failed` and gets the usual backoff and restart limit. Before each retry the supervisor suspends every idle suspendable isolate, to free memory.",
     "status": "active",
     "errors": ["spawn_failed"],
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/supervisor/machine.ts"],
+    "code": ["packages/host/src/kernel/workers.ts", "packages/host/src/supervisor/machine.ts"],
     "since": "0.1.0",
     "related": ["sup.worker-budget", "sup.restart-window"],
     "keywords": ["memory-use", "crash-loop", "suspension", "errors"],
