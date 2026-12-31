@@ -5,6 +5,7 @@
       "paths": [
         "packages/host/src/agents/agents.ts",
         "packages/host/src/dev-mcp.ts",
+        "packages/host/src/kernel/bus-calls.ts",
         "packages/cli/src/mcp/",
         "packages/cli/src/commands/mcp.ts",
         "packages/webmcp/src/"
@@ -79,6 +80,7 @@
       "paths": [
         "packages/host/src/inspect/inspect.ts",
         "packages/host/src/inspect/memory.ts",
+        "packages/host/src/kernel/inspection.ts",
         "packages/runtime/src/isolate/inspector.ts",
         "packages/bus/src/server/tap.ts",
         "packages/bus/src/server/preview.ts"
@@ -113,7 +115,7 @@
       }
     },
     "pools": {
-      "paths": ["packages/runtime/src/pools/freeze.ts"],
+      "paths": ["packages/runtime/src/pools/freeze.ts", "packages/host/src/kernel/inspection.ts"],
       "exports": {
         "@isoloop/host": ["PoolSnapshot"],
         "@isoloop/react": ["usePortalRoot"],
@@ -201,6 +203,7 @@
         "packages/host/src/bus/hubs.ts",
         "packages/host/src/bus/recovery.ts",
         "packages/host/src/kernel/idle.ts",
+        "packages/host/src/kernel/inspection.ts",
         "packages/host/src/kernel/message-rules.ts",
         "packages/host/src/kernel/messages.ts",
         "packages/host/src/kernel/sleep.ts",
@@ -242,6 +245,7 @@
         "packages/bus/src/engine/",
         "packages/bus/src/storage/",
         "packages/runtime/src/bus/bus-client.ts",
+        "packages/host/src/kernel/bus-calls.ts",
         "packages/host/src/bus/"
       ],
       "exports": {

@@ -220,6 +220,7 @@
     "code": [
       "packages/host/src/agents/agents.ts",
       "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/bus-calls.ts",
       "packages/host/src/kernel/kernel-types.ts"
     ],
     "since": "0.1.0",
@@ -318,7 +319,7 @@
     "status": "active",
     "experimental": true,
     "knob": "`kernel.request`",
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/kernel-types.ts"],
+    "code": ["packages/host/src/kernel/bus-calls.ts", "packages/host/src/kernel/kernel-types.ts"],
     "since": "0.1.0",
     "related": ["agent.request-errors"],
     "keywords": ["keys", "requests", "timeouts", "host-api"],
@@ -349,7 +350,7 @@
     "status": "active",
     "experimental": true,
     "errors": ["aborted", "no_responder", "dropped", "timeout", "bus_unavailable"],
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/protocol/src/errors/errors.ts"],
+    "code": ["packages/host/src/kernel/bus-calls.ts", "packages/protocol/src/errors/errors.ts"],
     "since": "0.1.0",
     "keywords": ["bus-restart", "requests", "timeouts", "errors"],
     "events": [
@@ -544,7 +545,7 @@
     "status": "active",
     "experimental": true,
     "errors": ["no_responder"],
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/bus-calls.ts"],
     "since": "0.1.0",
     "related": ["bus.host-responder-counts"],
     "keywords": ["grants", "requests", "errors", "host-api"],
