@@ -3,7 +3,7 @@
 import { MAX_BLOCK_MS } from '@isoloop/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import list from '../__fixtures__/respond-contracts';
-import { holdClock, standInWorkers } from '../__fixtures__/sleep-workers';
+import { holdClock, standInWorkers } from '../../test/sleep-workers';
 import { createKernel, type Kernel, type KernelConfig } from '../index';
 
 const isolateBootstrap = 'unused.js';

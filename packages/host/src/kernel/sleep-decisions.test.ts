@@ -2,7 +2,7 @@
 // decided one supervision check at a time with stand-in workers (ADR 0001).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import list from '../__fixtures__/contracts';
-import { holdClock, standInWorkers } from '../__fixtures__/sleep-workers';
+import { holdClock, standInWorkers } from '../../test/sleep-workers';
 import { createKernel, type IsolateManifest, type Kernel, type KernelConfig } from '../index';
 
 const kernels: Kernel[] = [];

@@ -2,7 +2,7 @@
 // isolate's fallback, its canvases' resize observers, and the kernel's own
 // listeners and timer.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { standInWorkers } from '../__fixtures__/sleep-workers';
+import { standInWorkers } from '../../test/sleep-workers';
 import { createKernel, type Kernel, type KernelConfig } from '../index';
 
 const url = (path: string): string => new URL(path, import.meta.url).href;

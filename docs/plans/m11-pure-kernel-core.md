@@ -2,15 +2,15 @@
 
 ## Why and where
 
-`packages/host/src/kernel/kernel.ts` has about 1,610 lines, leaving out blank lines and comments, 1,230 of them in one function, `createKernel`. `packages/host/src/bus/controller.ts` has about 900, with 730 in `createBusController`. Almost everything the host decides happens inside these two functions, next to the workers, ports and timers it acts on. So a rule such as "which sleeping isolate starts next" can only be tested in a browser, with real workers, and a change to it is hard to review. When 38 small faulty edits were made to these files, 22 that change behaviour passed every test that was run.
+When this milestone was planned, `packages/host/src/kernel/kernel.ts` had about 1,610 lines, leaving out blank lines and comments, 1,230 of them in one function, `createKernel`. `packages/host/src/bus/controller.ts` had about 900, with 730 in `createBusController`. Almost everything the host decides happened inside these two functions, next to the workers, ports and timers it acts on. So a rule such as "which sleeping isolate starts next" could only be tested in a browser, with real workers, and a change to it was hard to review. When 38 small faulty edits were made to these files, 22 that change behaviour passed every test that was run.
 
-[ADR 0032](../adr/0032-size-and-complexity-limits.md) sets limits that both files are over. [M14 Big-file split](m14-big-file-split.md) split the large files outside `@isoloop/host` and left these two, and the controller's long test file, to this milestone.
+[ADR 0032](../adr/0032-size-and-complexity-limits.md) sets limits that both files were over. [M14 Big-file split](m14-big-file-split.md) split the large files outside `@isoloop/host` and left these two, and the controller's long test file, to this milestone.
 
 Later milestones build on the result. [M17 Sandboxed isolates](m17-sandboxed-isolates.md) changes worker start-up and pools, [M12 Tauri](m12-tauri.md) puts a second shell around the kernel, and [M16 Native runtimes](m16-native-runtimes.md) needs restarts and replay that match the kernel's.
 
 It comes after M14 Big-file split and before M17 Sandboxed isolates and M12 Tauri. App developers get no new feature from it, and each host page grows by a few KB ([The size ceiling](#the-size-ceiling)).
 
-**Status:** In progress. Tasks 0a to 0e are merged, and the milestone branch was cut on 2026-12-28. On the branch, tasks 1a to 6 are merged (2026-12-30): the tests before the split, the split of `bus/controller.ts`, and from `kernel.ts` its types, its config rules, and sleeping and waking. `kernel.ts` still has its calls, messages, starts, stops and pools to give up. Left are 7a, 7b, 8a, 6b, 8b and 9, in that order, then the release round.
+**Status:** In progress. All tasks are done (2026-12-31): 0a to 0e on `main`, and 1a to 9 on the milestone branch, which was cut on 2026-12-28. Everything in [the table of decisions](#the-decisions-and-their-modules) is in its module, and `kernel.ts` and `bus/controller.ts` are within the file length limit. The release round is left, then the landing on `main`.
 
 ## Goal
 
@@ -54,7 +54,7 @@ This is also the milestone's first call on additive or restructuring, since it w
 
 ### The decisions and their modules
 
-Paths are under `packages/host/src/`. File names may still change in review.
+Paths are under `packages/host/src/`.
 
 | Decision | Shape | Module | Task |
 | --- | --- | --- | --- |
@@ -64,7 +64,7 @@ Paths are under `packages/host/src/`. File names may still change in review.
 | Which sleeping isolates start next | step | `kernel/wake-queue.ts` | 6 |
 | Whether a host call or a message from an isolate is accepted | functions | `kernel/message-rules.ts` | 7a |
 | Whether an isolate may start, waits for its old worker, or restarts | functions | `kernel/lifecycle.ts` | 8a |
-| Which pool members crash or sleep together | functions | `kernel/pool-rules.ts` | 8b |
+| Which pool members crash, sleep or wake together | functions | `kernel/pool-rules.ts` | 8b |
 
 ### Rules for the split
 
@@ -93,53 +93,69 @@ Each of the three host pages in the bundle report (plain, with devtools, with th
 | 4b | 609 B | 1,385 B | 1,345 B |
 | 5 | 1,749 B | 3,134 B | 3,156 B |
 | 6 | 1,138 B | 4,272 B | 4,672 B |
-| 7a | 306 B | 4,578 B | |
-| 7b | −135 B | 4,443 B | |
-| 8a | 741 B | 5,184 B | |
-| 6b | 143 B | 5,327 B | |
-| 8b | 373 B | 5,700 B | |
+| 7a | 306 B | 4,578 B | 5,165 B |
+| 7b | −135 B | 4,443 B | 4,600 B |
+| 8a | 741 B | 5,184 B | 5,424 B |
+| 6b | 143 B | 5,327 B | 5,567 B |
+| 8b | 373 B | 5,700 B | 6,071 B |
 
-**Where it stands:** after task 6 the growth is 400 B over the running total, within the 500 B. The trial of that step was made before #819 changed how a start that waits for the old worker is counted, and it left the view state on the kernel's record of an isolate. With the trial's figures for the tasks left, the plain host page ends about 6,100 B larger, 556 B under the ceiling. Task 7a's PR (#874) measures 382 B for its step; with that the page ends about 6,176 B larger, 480 B under the ceiling.
+**Where it ends:** the plain host page is 6,071 B larger, the one with devtools 6,072 B and the one with the balancer 6,063 B, so 584 to 593 B are left under the ceiling. Task 9 changes no shipped code. The growth is 371 B over the trial's total. It was more than 500 B over it once, by 587 B after 7a (#874): #867 and #874 say why tasks 6 and 7a took more than their trial. Task 7b brought it back to 157 B over.
 
 The trial did these steps in another order, so a single figure can come out differently. In 7b, bus calls and inspection add 413 B, and sharing their error messages takes 548 B off.
 
 ### What got slower
 
-Two of the merged tasks made something slower. What to do about each was decided on 2026-12-30.
+The figures below that name bench machine 1 are from the base device class, 4 pinned cores at a fixed 2.0 GHz, in headless Chromium 159 with stand-in workers. Ratios are times, so above 1 is slower. The PRs have the full tables. What the whole split costs is measured in the release round.
 
-**Waking many isolates (task 6).** Each wake now copies the queue and the set of isolates already asked, where the old code changed one list in place. Measured for #867 on 2026-12-30, on bench machine 1 (the base device class, 4 pinned cores at a fixed 2.0 GHz), in headless Chromium 159 with stand-in workers, from the sources with no production build. Medians of 30 samples:
+**Queueing while no bus runs (task 5).** Each message that waits for a bus copies the queue, so the time grows with the square of the count. Publishes and requests stop at the limit of 1,000, where the difference is about a millisecond. Drops, reads and connections have no limit: in Node, 10,000 waiting drops took 3 ms before and 54 to 59 ms after, and 40,000 took 17 ms and 2.8 to 4.0 s (#862). A page meets this only with thousands of them waiting for one restart. It was decided on 2026-12-30 to leave it as it is.
 
-| | Before task 6 | After | After / before |
-| --- | --: | --: | --: |
-| 100 spawns while 3,000 isolates wait | 1.65 ms | 6.6 ms | 4.0 |
-| A 50 ms check that starts four, 3,000 waiting | 0.71 ms | 2.25 ms | 3.2 |
-| A pool of 3,000 woken at once, `maxConcurrentWakes: Infinity` | 182 ms | 468 ms | 2.6 |
-| A pool of 3,000 woken by a bus restart, 4 at once | 294 ms | 475 ms | 1.6 |
+**Waking many isolates (task 6).** The wake queue is a value that each wake copies, where the old code changed one list in place. Task 6b left out the copies that change nothing, and this remains. Measured for #876 on bench machine 1, from the sources with no production build. Medians, with 4 starting at once where no limit is named:
 
-At 100 isolates every case stays within 0.6 ms of the time before. At 1,000 the times are 1.3 to 2.4 times the ones before (#867). With 3,000 isolates and no pool, a bus restart shows no clear difference.
+| | Isolates | Before task 6 | After 6b | After / before |
+| --- | --: | --: | --: | --: |
+| 100 spawns while the others wait | 1,000 | 1.7 ms | 1.8 ms | 1.1 |
+| 100 spawns while the others wait | 3,000 | 1.7 ms | 2.0 ms | 1.2 |
+| A 50 ms check that starts four | 1,000 | 0.36 ms | 0.55 ms | 1.5 |
+| A 50 ms check that starts four | 3,000 | 0.75 ms | 1.52 ms | 2.0 |
+| One pool woken at once, `maxConcurrentWakes: Infinity` | 1,000 | 30 ms | 41 ms | 1.4 |
+| One pool woken at once, `maxConcurrentWakes: Infinity` | 3,000 | 183 ms | 246 ms | 1.3 |
+| One pool woken by a bus restart | 1,000 | 39 ms | 55 ms | 1.4 |
+| One pool woken by a bus restart | 3,000 | 297 ms | 474 ms | 1.6 |
+| No pool, woken by a bus restart | 1,000 | 4.6 ms | 6.6 ms | 1.4 |
 
-**Task 6b takes back part of this,** with nothing a page can observe changing: it leaves out copies that change nothing, and looks up one isolate at a time. A trial of an earlier form of the change, on another machine, had spawns back at about their old time, the check and the pool woken at once still slower than before the split but by less than now, and a pool woken a few at a time about where it is. None of this is claimed until bench machine 1 has measured the change itself. A shortcut for a pool woken a few at a time was tried and isn't taken. The figures for 6b's PR and the release round come from bench machine 1.
+- **6b made the first three cases faster.** For isolates that wake a few at a time, the last two, it shows no clear difference.
+- **With 3,000 isolates and no pool,** a bus restart shows no clear difference from before task 6.
+- **At 100 isolates** every median of the first three cases is within 0.5 ms of the one before.
 
-**Queueing while no bus runs (task 5) stays as it is.** Each message that waits for a bus copies the queue, so the time grows with the square of the count. Publishes and requests stop at the limit of 1,000, where the difference is about a millisecond. Drops, reads and connections have no limit, and tens of thousands of waiting drops take seconds where they took milliseconds. #862 has the figures. A page meets this only with thousands of them waiting for one restart.
+**Waking a pool of 1,000 at once (task 8b)** takes 1.05 times as long as before that task, in all 8 rounds on bench machine 1 (#879). A garbage collection that now falls at another moment may be the reason, but that isn't shown. With 3,000 members, two copies of the same code differ as much as the two versions.
+
+**A message from an isolate (task 7a)** costs 1 to 3% more at the median in most cases, measured in pools of 100, 1,000 and 3,000 on bench machine 1 (#874). The ranges of the two versions overlap in every case. Records and requests don't go through this code, and the host bench shows no clear difference for them.
+
+**Smaller differences,** all on bench machine 1:
+
+- **A `kernel.request` that nobody can answer** takes about 3% more with 100 isolates, and no clear difference with 1,000 or 3,000 (#877).
+- **A pool's crash and restart** takes 2 to 3% more per member without surfaces. In one pool of 100 with surfaces, a patch and a message for no member take 5% more (#878). These weren't measured against the code before #878 again.
+- **Spawning into one pool of 3,000,** timed alone, takes 1% more since #879, in all 12 rounds.
+
+**No longer slower: `spawn` and `kernel.restart`.** Task 8a made them 3 to 4% slower for isolates in their own workers (minified, #878). Task 8b removed the cause, and both are back within 2% of the time before 8a (#879).
+
+**Faster:** a `kernel.request` to the host that is aborted at once takes about 21% less time (#877). Spawning into a pool of 1,000 or 3,000 takes 38% and 12% less with a bus running (#879).
 
 ### What stays listed
 
-"Today" is the figure recorded in `scripts/limits/baseline.json`. "Expected" is from the same trial.
+"Before" is the figure when the branch was cut, "expected" is from the same trial, and "now" is what `scripts/limits/baseline.json` records after the last task.
 
-| Function | Limit | Today | Expected | Reason |
-| --- | --- | --: | --: | --- |
-| `createKernel` | 200 lines | 1,231 | 333 | It builds the shell and returns the public object. One more cut brings it to 234, still over, and adds 365 B to each page |
-| `createBusController` | 200 lines | 731 | 300 | The same, for the bus worker's shell |
-| `readConfig` | complexity 20 | in `createKernel` | 40 | One check per config field |
-| The isolate message handler | complexity 20 | 35 | 32 | A case per message type |
-| `start` | complexity 20 | 24 | 24 | Not broken up |
-| `createKernel` | complexity 20 | 65 | 23 | What is left is optional parts being set up or left out |
-| `validate` | complexity 20 | 23 | 23 | One check per manifest field |
-| One function in `bus/responders.ts` | complexity 20 | 21 | 21 | Moves as it is from `controller.ts` |
+| Function | Limit | Before | Expected | Now | Reason |
+| --- | --- | --: | --: | --: | --- |
+| `createKernel` | 200 lines | 1,231 | 333 | 388 | It makes the kernel's parts, joins them and returns the public object. In the trial, one more cut left it over the limit, at 234, and added 365 B to each page |
+| `createBusController` | 200 lines | 731 | 300 | 313 | Its functions share the bus worker, the list of connections and the state of the recovery |
+| `createKernel` | complexity 20 | 65 | 23 | 35 | What is left is the config's defaults, and optional parts being set up or left out |
+| `start` in `kernel/workers.ts` | complexity 20 | 24 | 24 | 22 | One list of what a worker gets, with a branch per optional part |
+| `bindRespond` in `bus/responders.ts` | complexity 20 | 21 | 21 | 21 | Moved as it was from `controller.ts` |
 
-`kernel.ts` is expected to end at about 390 lines and `controller.ts` at about 330. `step` in `supervisor/machine.ts` (40), one function in `inspect/inspect.ts` (21) and `simulate` in `supervisor/host-lag.test.ts` (23) are also listed, and this milestone doesn't touch them.
+`readConfig`, `validate` and the isolate message handler were expected to stay listed, with a complexity of 40, 23 and 32. They are off the list: tasks 2b and 7a made their checks into functions within the limit. `kernel.ts` has 480 lines and `controller.ts` 342, where the trial had about 390 and 330, and `bus/controller-respond.test.ts` has 524, all within the file length limits.
 
-After task 6, `kernel.ts` has 1,268 lines and `controller.ts` is within the file length limit (`createBusController` is still listed, at 313 lines). `readConfig` and `validate` are off the list already: task 2b made their checks into functions within the limit.
+`step` in `supervisor/machine.ts` (40), one function in `inspect/inspect.ts` (21) and `simulate` in `supervisor/host-lag.test.ts` (23) are also listed, and this milestone didn't touch them.
 
 ## Tasks
 
@@ -162,12 +178,12 @@ One PR per row, except 0a, where each bug has a PR of its own.
 | 4b | Controller: taps, pool hubs and queued calls to their own files. **Done** (#856) | branch | none |
 | 5 | Controller: bus recovery as a step. **Done** (#862, changeset in #865) | branch | none |
 | 6 | Kernel: the idle check as functions, the wake queue as a step, and the code that puts isolates to sleep and wakes them to its own file. **Done** (#867) | branch | none |
-| 7a | Kernel: host calls and isolate messages to their own files, their rules as functions | branch | none |
-| 7b | Kernel: bus calls and inspection to their own files | branch | none |
-| 8a | Kernel: start, stop and restart to their own files, their rules as functions, with the code that runs the supervisor's effects | branch | none |
-| 6b | Kernel: waking many isolates takes less time, with the wake queue still a step and no visible difference ([What got slower](#what-got-slower)). It comes before 8b | branch | none |
-| 8b | Kernel: pool rules as functions, bus events to their own file, and the final wiring | branch | none |
-| 9 | Close: the reasons in the limits list, the design document, this plan's status, the plans index and the history | branch | none |
+| 7a | Kernel: host calls and isolate messages to their own files, their rules as functions. **Done** (#874) | branch | none |
+| 7b | Kernel: bus calls and inspection to their own files. **Done** (#877) | branch | none |
+| 8a | Kernel: start, stop and restart to their own files, their rules as functions, with the code that runs the supervisor's effects. **Done** (#878) | branch | none |
+| 6b | Kernel: waking many isolates takes less time, with the wake queue still a step and no visible difference ([What got slower](#what-got-slower)). It came before 8b. **Done** (#876) | branch | none |
+| 8b | Kernel: pool rules as functions, bus events to their own file, and the final wiring. **Done** (#879) | branch | none |
+| 9 | Close: the reasons in the limits list, the design document, this plan's status, the plans index and the history. **Done** (#880) | branch | none |
 
 - **Order:** the controller comes before tasks 6 to 8b, because the kernel's wiring depends on it. 1a to 1c come before any code moves. Task 3 can run beside 4a and 4b. 6b has its own PR after 7a and before 8b, which changes the same files.
 - **Task 5 stays whole,** since half a step would leave the same state with two owners. If it grows too large, there is one safe seam: first `bus/recovery.ts` with its tables, not used yet, then the wiring.
@@ -209,7 +225,7 @@ One PR per row, except 0a, where each bug has a PR of its own.
 | 8a | `kernel/lifecycle.ts`, `kernel/workers.ts`, `kernel/feed.ts` | Tables: start while the old worker is closing, after a stop and after a suspend; restart in each state |
 | 6b | `kernel/wake-queue.ts`, `kernel/sleep.ts` and `kernel/wake-queue.node.test.ts` | The browser tests pass untouched. In the tables only the form of one input changes: who has an id now is looked up one at a time. New rows: a start that wasn't queued or asked for returns the state it was given, and while there is room, a round looks up no isolate past the one it starts. Seeded random scripts against the kernel from before the change: the same messages, events, warnings, places read and states. The faulty edits of task 6 are made again. The time of each case in [What got slower](#what-got-slower), and of the ones #867 lists besides, before task 6, before this change and after it, with one pool and without |
 | 8b | `kernel/pool-rules.ts`, `kernel/bus-events.ts`, `kernel/kernel.ts`, and `kernel/sleep.ts` and `kernel/feed.ts`, which start using the pool rules | Tables: which members a pool crash takes along; which wake together; when a pool may sleep. The initialisation order in `createKernel`, with a bus worker that fails to start |
-| 9 | `scripts/limits/baseline.json`, `sleep-workers.ts` from `packages/host/src/__fixtures__/` to `packages/host/test/`, `docs/design/system-design.md`, this plan, `docs/plans/README.md`, `docs/plans/history.md` | `pnpm limits` and `pnpm docs:check` |
+| 9 | `scripts/limits/baseline.json`, `sleep-workers.ts` from `packages/host/src/__fixtures__/` to `packages/host/test/`, `kernel/bus-calls.test.ts`, `kernel/config-rules.node.test.ts`, `docs/design/system-design.md`, this plan, `docs/plans/README.md`, `docs/plans/history.md` | `pnpm limits` and `pnpm docs:check`. New: how often and in what order `publish` and `request` read a topic's name, and that only `inspect: true` keeps an isolate out of a pool |
 
 ### Tests before the split
 
@@ -277,7 +293,7 @@ On one head commit, with `main` merged in (ADR 0029, decision 9):
 
 - **Order.** A page can see the order of events, and engines differ in how they interleave ports and timers. Tasks 1a to 1c and the Firefox runs are there for this.
 - **Initialisation order.** `createBusController` starts its worker while `createKernel` is still setting up. Moving code into factories can break the case where the worker fails to start.
-- **Size.** The split adds code to every host page. Work that can't stay under the ceiling stops.
+- **Size.** The split adds code to every host page. It ends 584 to 593 B under the ceiling.
 - **Speed.** Waking many isolates and queueing many messages while no bus runs got slower ([What got slower](#what-got-slower)). What the whole split costs isn't known until the release round.
 - **Fixes on `main` meanwhile.** A fix to code that has moved conflicts with the branch and is carried over by hand. A fix that changes behaviour the new tests pin turns a sync red without any conflict.
 - **The rules' README is generated,** and each task that moves code rewrites it. So a rule change on `main` conflicts with the branch.
