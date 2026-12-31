@@ -15,6 +15,7 @@ import type { HostLag } from '../supervisor/timers';
 import type { IsolateManifest, KernelEvent, KernelEvents } from './kernel-types';
 import { mayRestart } from './lifecycle';
 import type { LoadedWorker } from './loader';
+import { crashesWith, sharedCrash, sharedMessage } from './pool-rules';
 import type { Workers } from './workers';
 
 /** An isolate as this module sees it. The kernel owns it. */
@@ -135,25 +136,16 @@ export function createFeed<S extends FedSlot>(o: {
     input: SupervisorInput,
     effects: SupervisorEffect[],
   ): void => {
-    for (const fx of effects) {
-      if (fx.k !== 'emit' || fx.event !== 'isolate:crash') continue;
-      const { reason, message } = fx.data;
-      if (reason !== 'unresponsive' && reason !== 'worker_error') return;
-      const at = performance.now();
-      // The worker's failure already says so, and names no member: the kernel
-      // can't know which caused it. Only a kill names the one it was aimed at.
-      const killed = input.k === 'workerError' && input.pool === undefined;
-      const why = killed
-        ? `pool "${loaded.pool}" restarted: "${slot.manifest.id}" took the worker down (${message})`
-        : message;
-      for (const other of slots.values())
-        if (other !== slot && other.loaded?.worker === loaded.worker) {
-          feed(other, { k: 'poolCrash', at, reason, message: why });
-          // One still shutting down for suspension didn't crash, but its worker is gone.
-          terminate(other);
-        }
-      return;
-    }
+    const crash = sharedCrash(effects);
+    if (!crash) return;
+    const at = performance.now();
+    const message = sharedMessage(slot, loaded.pool, input, crash.message);
+    for (const other of slots.values())
+      if (crashesWith(other, slot, loaded.worker)) {
+        feed(other, { k: 'poolCrash', at, reason: crash.reason, message });
+        // One still shutting down for suspension didn't crash, but its worker is gone.
+        terminate(other);
+      }
   };
 
   return feed;

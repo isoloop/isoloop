@@ -1,6 +1,6 @@
 /* Pure: listed in packages/host/tsconfig.pure.json.
- * Whether an isolate may sleep now (ADR 0001): idleness and visibility, as
- * functions over plain data. `kernel/sleep.ts` keeps what they read.
+ * Whether an isolate is idle and out of view (ADR 0001), as functions over
+ * plain data. `kernel/sleep.ts` keeps what they read.
  */
 import type { IdleReport } from '@isoloop/protocol';
 import type { IsolateState } from '../supervisor/machine';
@@ -30,7 +30,12 @@ export function suspendAfter({ suspend: s }: Sleeper['manifest']): number | unde
   return s.whenIdle.afterMs;
 }
 
-function memberIdle<M extends Sleeper>(m: M, at: number, hiddenSince: HiddenSince<M>): boolean {
+/** Idle and out of view, by itself: `isIdle` in `pool-rules.ts` looks at the rest of its pool. */
+export function memberIdle<M extends Sleeper>(
+  m: M,
+  at: number,
+  hiddenSince: HiddenSince<M>,
+): boolean {
   const afterMs = suspendAfter(m.manifest);
   const idle = m.idle;
   if (afterMs === undefined || m.sup.state !== 'running' || !idle) return false;
@@ -38,27 +43,4 @@ function memberIdle<M extends Sleeper>(m: M, at: number, hiddenSince: HiddenSinc
   if (!m.manifest.surface) return true;
   const since = hiddenSince(m);
   return since !== undefined && at - since >= afterMs;
-}
-
-/**
- * Suspendable now (ADR 0001). A pool member only when its whole pool is:
- * every other member not stopped or failed is idle or already suspended,
- * so the pool suspends as a whole (M2c).
- */
-export function isIdle<M extends Sleeper>(
-  m: M,
-  all: Iterable<M>,
-  at: number,
-  hiddenSince: HiddenSince<M>,
-): boolean {
-  if (!memberIdle(m, at, hiddenSince)) return false;
-  const pool = m.manifest.pool;
-  if (pool === undefined) return true;
-  for (const other of all) {
-    if (other === m || other.manifest.pool !== pool) continue;
-    const st = other.sup.state;
-    if (st === 'stopped' || st === 'failed' || st === 'suspended') continue;
-    if (!memberIdle(other, at, hiddenSince)) return false;
-  }
-  return true;
 }

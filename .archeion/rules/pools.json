@@ -79,7 +79,11 @@
     "id": "pool.shared-fate",
     "statement": "When a pool's worker stops responding or errors, every member crashes and restarts together, in a new worker. A member's own fatal error stays its own, and it restarts alone.",
     "status": "active",
-    "code": ["packages/host/src/supervisor/machine.ts"],
+    "code": [
+      "packages/host/src/supervisor/machine.ts",
+      "packages/host/src/kernel/feed.ts",
+      "packages/host/src/kernel/pool-rules.ts"
+    ],
     "since": "0.1.0",
     "related": ["pool.attributed-errors", "pool.crash-counts"],
     "keywords": ["blocked-worker", "own-stack", "restart"],
@@ -166,7 +170,11 @@
     "id": "pool.suspend-whole",
     "statement": "A pool suspends only as a whole, when every member is suspendable and idle. Otherwise it never suspends, and registration warns that the setting has no effect. Any member's wake condition wakes the pool.",
     "status": "active",
-    "code": ["packages/host/src/kernel/idle.ts", "packages/host/src/kernel/sleep.ts"],
+    "code": [
+      "packages/host/src/kernel/idle.ts",
+      "packages/host/src/kernel/sleep.ts",
+      "packages/host/src/kernel/pool-rules.ts"
+    ],
     "since": "0.1.0",
     "keywords": ["dev-only", "suspension"],
     "events": [

@@ -1,7 +1,7 @@
 // How the kernel starts, ends and restarts an isolate's worker, with stand-in
 // workers and a stand-in bus: what each is sent, when, and what is left.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import list from '../__fixtures__/respond-contracts';
+import list, { told as topic } from '../__fixtures__/respond-contracts';
 import {
   holdClock,
   holdView,
@@ -60,6 +60,30 @@ function setup({ workers: more, ...config }: Partial<KernelConfig> = {}) {
     expect(of(id)?.state).toBe('suspended');
   };
   return { kernel, workers, bus, events, spawn, of, told, sleep, clock, view };
+}
+
+/** An isolate and a config that note each field the kernel reads. */
+function reads() {
+  const log: string[] = [];
+  const noted = <T extends object>(name: string, o: T): T =>
+    new Proxy(o, {
+      get(target, key, self): unknown {
+        log.push(`${name}.${String(key)}`);
+        return Reflect.get(target, key, self);
+      },
+    });
+  standInWorkers();
+  const kernel = createKernel(
+    noted('config', {
+      workers: noted('workers', { isolateBootstrap }),
+      routing: false,
+      dev: true,
+      heartbeat: { everyMs: 70 },
+    }),
+  );
+  kernels.push(kernel);
+  kernel.spawn(noted('manifest', { id: 'A', src: 'unused.js', pool: 'p', config: { n: 1 } }));
+  return { kernel, log };
 }
 
 /** The isolate's end of its inspector's port. */
@@ -147,6 +171,77 @@ describe('what a worker is started with', () => {
     const again = workers.last('A');
     expect(again).not.toBe(woken);
     expect(inits(again)[0]).not.toHaveProperty('wake');
+  });
+});
+
+describe('in which order things are read, told and kept', () => {
+  it('the bus worker beats, and the host commits what it read, as often as the config says', async () => {
+    const { kernel, bus } = setup({ heartbeat: { everyMs: 70 }, bus: { commitIntervalMs: 30 } });
+    expect(bus.got[0]).toMatchObject({ t: 'boot', p: { heartbeatMs: 70 } });
+    const waits = vi.spyOn(globalThis, 'setTimeout');
+    await new Promise<void>((heard) => {
+      kernel.subscribe(topic, () => heard());
+      const port = bus.got.at(-1)?.p['port'];
+      if (!(port instanceof MessagePort)) throw new Error('no connection');
+      const record = { topic: topic.name, offset: 0, ts: 1, epoch: 1, value: 1, producer: 'x' };
+      const p = { topic: topic.name, records: [record], seq: 1 };
+      port.postMessage({ v: 1, t: 'deliver', p });
+    });
+    await settle();
+    expect(waits.mock.calls.map(([, ms]) => ms)).toEqual([30]);
+  });
+
+  it('a restart reads the manifest and the config as it always did', () => {
+    const { kernel, log } = reads();
+    void kernel.restart('A');
+    log.splice(0);
+    vi.advanceTimersByTime(0);
+    const [id, surface, pool] = ['manifest.id', 'manifest.surface', 'manifest.pool'];
+    // For the last worker with its id, then the surface, the token and the bus.
+    const before = [id, surface, 'manifest.grants', pool, pool, pool];
+    const worker = ['config.workers', 'workers.isolateBootstrap', id, 'manifest.src'];
+    const more = ['manifest.config', surface, pool, pool, 'config.dev', 'manifest.src'];
+    // And the id for the event.
+    expect(log).toEqual([...before, ...worker, ...more, id]);
+  });
+
+  it('one that shuts down is listed before its worker is told: a start from there waits', async () => {
+    const { kernel, workers, spawn, sleep } = setup();
+    const first = spawn('A', asks);
+    const real = first.postMessage.bind(first);
+    let made = 0;
+    vi.spyOn(first, 'postMessage').mockImplementation((m) => {
+      real(m);
+      if (first.got.at(-1)?.t !== 'shutdown') return;
+      void kernel.resume('A');
+      made = workers.made.length;
+    });
+    const before = workers.made.length;
+    sleep('A', first);
+    expect(made).toBe(before);
+    expect(workers.last('A')).toBe(first);
+    await settle();
+    expect(first.ended).toBe(true);
+    expect(workers.last('A')).not.toBe(first);
+  });
+
+  it('one that cannot start leaves the bus before the idle ones go to sleep', () => {
+    const { workers, bus, spawn, of } = setup();
+    const idle = spawn('I', { suspend: { whenIdle: { afterMs: 100 } } });
+    idle.ready();
+    idle.beat(1000);
+    const order: string[] = [];
+    for (const w of [idle, bus]) {
+      const real = w.postMessage.bind(w);
+      vi.spyOn(w, 'postMessage').mockImplementation((m) => {
+        real(m);
+        order.push(`${w.name} ${w.got.at(-1)?.t}`);
+      });
+    }
+    workers.refused.add('A');
+    expect(() => spawn('A')).toThrow('no worker "A"');
+    expect(of('I')?.state).toBe('suspended');
+    expect(order).toEqual(['isoloop-bus attach', 'isoloop-bus detach', 'I shutdown']);
   });
 });
 
@@ -415,6 +510,23 @@ describe('what the supervisor decides', () => {
     expect(of('A')?.state).toBe('restarting');
     vi.advanceTimersByTime(1);
     expect(of('A')?.state).toBe('loading');
+  });
+
+  it('a pool’s crash leaves alone a member that a listener has stopped by then', () => {
+    const { kernel, spawn, of } = setup();
+    const pool = spawn('A', { pool: 'p' });
+    for (const id of ['B', 'C']) spawn(id, { pool: 'p' });
+    kernel.on('isolate:crash', (e) => {
+      if (e.id === 'B') void kernel.stop('C');
+    });
+    pool.dispatchEvent(new ErrorEvent('error', { message: 'x', cancelable: true }));
+    expect([of('A')?.state, of('B')?.state, of('C')]).toEqual([
+      'restarting',
+      'restarting',
+      undefined,
+    ]);
+    // It still has its time to shut down, so the worker they shared isn't ended yet.
+    expect(pool.ended).toBe(false);
   });
 
   it('a pool member that stops responding takes along one that has just started', () => {

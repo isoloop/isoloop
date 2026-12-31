@@ -44,8 +44,8 @@
         },
         {
           "path": "packages/host/src/kernel/workers.ts",
-          "line": 167,
-          "end_line": 202,
+          "line": 179,
+          "end_line": 214,
           "label": "attach before init",
           "anchor": "const start = (slot: S, { wake }: { wake?: boolean } = {}): void => {"
         },

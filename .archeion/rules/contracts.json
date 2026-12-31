@@ -177,7 +177,8 @@
     "code": [
       "packages/bus/src/server/server.ts",
       "packages/host/src/kernel/kernel.ts",
-      "packages/host/src/kernel/kernel-types.ts"
+      "packages/host/src/kernel/kernel-types.ts",
+      "packages/host/src/kernel/bus-events.ts"
     ],
     "since": "0.1.0",
     "related": ["con.boot-check", "con.no-retry-contract-load"],
@@ -661,7 +662,7 @@
     "status": "active",
     "code": [
       "packages/bus/src/broker/seed.ts",
-      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/bus-events.ts",
       "packages/host/src/kernel/kernel-types.ts"
     ],
     "since": "0.1.0",
@@ -722,7 +723,7 @@
     "id": "con.orphaned-topics",
     "statement": "Persistent topics on disk that the contracts no longer list are kept but not opened, and reported with `bus:orphaned_topics { names, bytes }`. Nothing is deleted on its own.",
     "status": "active",
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/kernel-types.ts"],
+    "code": ["packages/host/src/kernel/bus-events.ts", "packages/host/src/kernel/kernel-types.ts"],
     "since": "0.1.0",
     "related": ["con.drop-topic", "con.no-auto-delete-orphans"],
     "keywords": ["durability", "own-stack"],

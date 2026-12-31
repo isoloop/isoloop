@@ -2,7 +2,8 @@
 import type { IdleReport } from '@isoloop/protocol';
 import { describe, expect, it } from 'vitest';
 import type { IsolateState } from '../supervisor/machine';
-import { isIdle, suspendAfter, type Sleeper } from './idle';
+import { suspendAfter, type Sleeper } from './idle';
+import { isIdle } from './pool-rules';
 
 const AT = 10_000;
 const AFTER = 1000;

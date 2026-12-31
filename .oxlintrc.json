@@ -489,10 +489,7 @@
         "max-depth": "off"
       }
     },
-    {
-      "files": ["packages/cli/src/migrate/0.2/publish.ts", "packages/host/src/kernel/kernel.ts"],
-      "rules": { "max-lines": "off" }
-    },
+    { "files": ["packages/cli/src/migrate/0.2/publish.ts"], "rules": { "max-lines": "off" } },
     {
       "files": [
         "packages/cli/src/migrate/0.2/publish.ts",

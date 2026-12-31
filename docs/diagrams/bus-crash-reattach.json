@@ -57,16 +57,16 @@
           "anchor": "case 'reconnect':"
         },
         {
-          "path": "packages/host/src/kernel/kernel.ts",
-          "line": 306,
-          "end_line": 314,
+          "path": "packages/host/src/kernel/bus-events.ts",
+          "line": 61,
+          "end_line": 68,
           "label": "ready again: wake headless",
           "anchor": "ready: (first) => {"
         },
         {
-          "path": "packages/host/src/kernel/kernel.ts",
-          "line": 356,
-          "end_line": 367,
+          "path": "packages/host/src/kernel/bus-events.ts",
+          "line": 108,
+          "end_line": 121,
           "label": "a new port per isolate",
           "anchor": "reattach: (id) => {"
         }

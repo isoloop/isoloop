@@ -1423,7 +1423,8 @@
     "code": [
       "packages/bus/src/broker/pools.ts",
       "packages/bus/src/broker/hub-joins.ts",
-      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/bus-events.ts",
+      "packages/host/src/kernel/pool-rules.ts",
       "packages/host/src/kernel/workers.ts",
       "packages/host/src/bus/hubs.ts",
       "packages/host/src/bus/controller.ts",

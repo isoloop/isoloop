@@ -10,6 +10,7 @@
     "src/kernel/idle.ts",
     "src/kernel/lifecycle.ts",
     "src/kernel/message-rules.ts",
+    "src/kernel/pool-rules.ts",
     "src/kernel/wake-queue.ts",
     "src/supervisor/machine.ts",
     "src/supervisor/timers.ts",

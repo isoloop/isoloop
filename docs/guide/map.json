@@ -120,6 +120,7 @@
         "packages/runtime/src/pools/freeze.ts",
         "packages/host/src/kernel/feed.ts",
         "packages/host/src/kernel/inspection.ts",
+        "packages/host/src/kernel/pool-rules.ts",
         "packages/host/src/kernel/workers.ts"
       ],
       "exports": {
@@ -134,6 +135,7 @@
         "packages/bus/src/contracts/standard-schema.ts",
         "packages/bus/src/contracts/json-schema.ts",
         "packages/bus/src/broker/seed.ts",
+        "packages/host/src/kernel/bus-events.ts",
         "packages/protocol/src/topics/grants.ts",
         "packages/cli/src/commands/contracts-export.ts"
       ],
@@ -208,12 +210,14 @@
         "packages/host/src/bus/controller.ts",
         "packages/host/src/bus/hubs.ts",
         "packages/host/src/bus/recovery.ts",
+        "packages/host/src/kernel/bus-events.ts",
         "packages/host/src/kernel/feed.ts",
         "packages/host/src/kernel/idle.ts",
         "packages/host/src/kernel/inspection.ts",
         "packages/host/src/kernel/lifecycle.ts",
         "packages/host/src/kernel/message-rules.ts",
         "packages/host/src/kernel/messages.ts",
+        "packages/host/src/kernel/pool-rules.ts",
         "packages/host/src/kernel/sleep.ts",
         "packages/host/src/kernel/wake-queue.ts",
         "packages/host/src/kernel/workers.ts"
@@ -255,6 +259,7 @@
         "packages/bus/src/storage/",
         "packages/runtime/src/bus/bus-client.ts",
         "packages/host/src/kernel/bus-calls.ts",
+        "packages/host/src/kernel/bus-events.ts",
         "packages/host/src/bus/"
       ],
       "exports": {

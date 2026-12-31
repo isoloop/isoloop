@@ -17,13 +17,13 @@ import { createCompositor } from '../render/compositor';
 import { createFeed } from './feed';
 import {
   configProblem,
-  DEFAULT_GRANTS,
   manifestProblem,
   RESERVED_POOL_PREFIX,
   supervisorConfig,
   type Problem,
 } from './config-rules';
 import { createBusCalls } from './bus-calls';
+import { createBusEvents } from './bus-events';
 import { missingFeatures } from './features';
 import { createHostCalls, type HostCalls } from './host-calls';
 import { createInspection } from './inspection';
@@ -46,9 +46,6 @@ import { createHostLag } from '../supervisor/timers';
 import { sourcesProblem, srcKind, type SourceScheme } from './sources';
 import { initialSupervision, type IsolateSupervision } from '../supervisor/machine';
 import { createWorkers, type Workers } from './workers';
-
-/** `bus:quota` fires once storage use reaches this share of the quota. */
-const QUOTA_WARN = 0.8;
 
 /** An isolate. The kernel makes it, and writes none of its fields after that. */
 type Slot = {
@@ -285,12 +282,21 @@ export function createKernel(config: KernelConfig): Kernel {
     },
   });
 
+  const busEvents = createBusEvents<Slot>({
+    slots,
+    controller: () => controller,
+    router: () => router,
+    sleep: () => sleep,
+    inspect: inspectFeed,
+    feed,
+    emit,
+  });
+
   /**
    * The bus worker (ADR 0005, ADR 0007), started before any isolate. After a
    * bus restart each running isolate gets a new port (`reattach`) and keeps
    * running, unless its manifest asks to be restarted.
    */
-  let contractsFailed = false;
   const controller: BusController | undefined =
     config.contracts && config.workers.bus
       ? createBusController({
@@ -302,81 +308,10 @@ export function createKernel(config: KernelConfig): Kernel {
           hostLagMs: () => hostLag.total(),
           dev: config.dev ?? false,
           onControlMessage: (m) => count(m),
-          events: {
-            ready: (first) => {
-              emit('bus:ready', { first });
-              // The new bus starts with an empty route topic (ADR 0002, ADR 0007).
-              if (!first) void router?.sync(true);
-              // It also forgot what suspended isolates were waiting for: wake the headless ones.
-              if (!first)
-                for (const slot of slots.values())
-                  if (!slot.manifest.surface) feed(slot, { k: 'wake' });
-            },
-            crash: (reason, message) => emit('bus:crash', { reason, message }),
-            recovered: (quarantined) => emit('bus:recovered', { quarantined }),
-            degraded: (reason) => emit('bus:durability_degraded', { reason }),
-            orphaned: (names, bytes) => emit('bus:orphaned_topics', { names, bytes }),
-            seed: (e) => {
-              if (e.kind === 'seeded') {
-                emit('bus:seeded', { topic: e.topic, copied: e.copied, rejected: e.rejected });
-              } else {
-                const { topic, from, offset, code, issues } = e;
-                emit('bus:seed_rejected', { topic, from, offset, code, issues });
-              }
-            },
-            restart: (restarts) => emit('bus:restart', { restarts }),
-            metrics: (m) => {
-              sleep.warnLossy(m.subscriptions);
-              if (m.storage && m.storage.quota > 0) {
-                const high = m.storage.usage >= m.storage.quota * QUOTA_WARN;
-                if (high && !quotaWarned) emit('bus:quota', m.storage);
-                quotaWarned = high;
-              }
-              routeWatched = m.subscriptions.some(
-                (x) =>
-                  x.topic === routeTopic.name && !x.consumer.startsWith(HOST_CONNECTION_PREFIX),
-              );
-              inspectFeed.metrics(m);
-              emit('bus:metrics', m);
-            },
-            failed: (f) => {
-              emit('bus:failed', f);
-              if (!('code' in f)) return;
-              // Nothing can run without contracts: fail every isolate, accept no new ones.
-              contractsFailed = true;
-              const at = performance.now();
-              for (const slot of slots.values())
-                feed(slot, { k: 'busFailed', at, message: `bus: ${f.code}: ${f.message}` });
-            },
-            wake: (id) => {
-              const slot = slots.get(id);
-              // Visual isolates wake only when seen (ADR 0001).
-              if (slot && !slot.manifest.surface) feed(slot, { k: 'wake' });
-            },
-            reattach: (id) => {
-              const slot = slots.get(id);
-              if (!slot?.loaded || !controller) return;
-              if (slot.manifest.bus?.onReset === 'restart' && controller.state !== 'failed') {
-                feed(slot, { k: 'respawn' });
-                return;
-              }
-              const port = controller.connect(id, slot.manifest.grants ?? DEFAULT_GRANTS, {
-                reattach: true,
-                // The same instance, so the same token (ADR 0023, point 36).
-                ...(slot.manifest.pool === undefined || slot.token === undefined
-                  ? {}
-                  : { pool: slot.manifest.pool, token: slot.token }),
-              });
-              slot.loaded.post({ v: 1, t: 'reattach', p: { busPort: port } }, [port]);
-            },
-          },
+          events: busEvents.events,
         })
       : undefined;
 
-  /** From the last metrics: an isolate subscribes to the route topic (for the basePath warning). */
-  let routeWatched = false;
-  /** `bus:quota` was emitted and storage use hasn't dropped below the mark since. */
-  let quotaWarned = false;
   const router: Router | undefined =
     config.routing === false
       ? undefined
@@ -394,7 +329,7 @@ export function createKernel(config: KernelConfig): Kernel {
             controller.state === 'failed',
           stateDropped: (bytes) => emit('route:state_dropped', { bytes }),
           navigateError: (e) => emit('route:navigate_error', e),
-          ...(config.dev ? { dev: { subscribed: () => routeWatched } } : {}),
+          ...(config.dev ? { dev: { subscribed: busEvents.routeWatched } } : {}),
         });
   if (router && controller) void router.sync();
 
@@ -476,7 +411,7 @@ export function createKernel(config: KernelConfig): Kernel {
           kindOf: (src) => srcKind(src, sources),
         }),
       );
-      if (contractsFailed)
+      if (busEvents.contractsFailed())
         throw new KernelError(
           'bus_failed',
           `"${manifest.id}": the bus failed to load its contracts`,
