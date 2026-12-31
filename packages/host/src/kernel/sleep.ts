@@ -103,7 +103,7 @@ export function createSleep<S extends SleepSlot>(o: {
           start(fx.who);
           break;
         case 'next':
-          effects.push(...stepWakes({ ...fx, here: fx.ids.map((id) => slots.get(id)) }));
+          effects.push(...stepWakes({ ...fx, here: (id) => slots.get(id) }));
           break;
       }
     }

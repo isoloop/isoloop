@@ -5,14 +5,14 @@
  *
  * Starting an isolate runs the page's listeners, which may wake, stop or spawn
  * another before the round is over. So a step never plans past a start: after
- * each one, `next` says who has the remaining ids now.
+ * each one, `next` looks up who has the remaining ids now.
  *
  * `K` is an isolate, not its id: one stopped and another spawned with its id
  * are two. The step only compares them.
  *
  * Many can wake at once, each with a round of its own that mostly finds no
  * room. So a round reads states one by one, and looks through all that wait
- * only when it can start some.
+ * only when it can start some. One that starts without having waited copies nothing.
  */
 import { assertNever } from '@isoloop/protocol';
 import type { IsolateState } from '../supervisor/machine';
@@ -35,8 +35,8 @@ export type WakeInput<K> =
   | { k: 'pump'; state: (who: K) => IsolateState | undefined; max: number }
   /** The round's order. */
   | { k: 'ordered'; ids: readonly string[]; room: number }
-  /** `here`: the isolate that has each of `ids` now, if any. */
-  | { k: 'next'; ids: readonly string[]; here: readonly (K | undefined)[]; room: number };
+  /** `here`: the isolate that has an id now, if any. With room, not asked past the one that starts. */
+  | { k: 'next'; ids: readonly string[]; here: (id: string) => K | undefined; room: number };
 
 export type WakeEffect<K> =
   /** Put these in `wakeOrder`, then feed `ordered`. */
@@ -59,10 +59,10 @@ export function wakeOrder(
   return ranked.map((x) => x.id);
 }
 
-/** `list` without the first `who`. */
-const without = <K>(list: readonly K[], who: K): K[] => {
+/** `list` without the first `who`, or `list` itself when `who` isn't in it. */
+const without = <K>(list: readonly K[], who: K): readonly K[] => {
   const at = list.indexOf(who);
-  return list.filter((_, i) => i !== at);
+  return at < 0 ? list : list.filter((_, i) => i !== at);
 };
 
 export function wakeStep<K>(s: Wakes<K>, input: WakeInput<K>): WakeStep<K> {
@@ -77,9 +77,11 @@ export function wakeStep<K>(s: Wakes<K>, input: WakeInput<K>): WakeStep<K> {
 
     case 'started': {
       const { who } = input;
+      const queue = without(s.queue, who);
+      if (queue === s.queue && !s.asked.has(who)) return { s, effects: [] };
       const asked = new Set(s.asked);
       asked.delete(who);
-      return { s: { ...s, queue: without(s.queue, who), asked }, effects: [] };
+      return { s: { ...s, queue, asked }, effects: [] };
     }
 
     case 'pump': {
@@ -87,8 +89,10 @@ export function wakeStep<K>(s: Wakes<K>, input: WakeInput<K>): WakeStep<K> {
       const waking = s.waking.filter((x) => state(x) === 'loading');
       const room = input.max - waking.length;
       if (room <= 0 || s.queue.length === 0) return { s: { ...s, waking }, effects: [] };
+      const asked = new Set(s.asked);
+      for (const x of s.asked) if (state(x) === undefined) asked.delete(x);
       return {
-        s: { ...s, asked: new Set([...s.asked].filter((x) => state(x) !== undefined)), waking },
+        s: { ...s, asked, waking },
         // One that has stopped or failed leaves the queue here.
         effects: [{ k: 'order', who: s.queue.filter((x) => state(x) === 'suspended'), room }],
       };
@@ -99,17 +103,22 @@ export function wakeStep<K>(s: Wakes<K>, input: WakeInput<K>): WakeStep<K> {
 
     case 'next': {
       const { ids, here, room } = input;
-      const there = here.filter((x) => x !== undefined);
-      const [who] = there;
-      if (who === undefined) return { s, effects: [] };
-      if (room <= 0) return { s: { ...s, queue: [...s.queue, ...there] }, effects: [] };
-      return {
-        s: { ...s, waking: [...without(s.waking, who), who] },
-        effects: [
-          { k: 'start', who },
-          { k: 'next', ids: ids.slice(here.indexOf(who) + 1), room: room - 1 },
-        ],
-      };
+      if (room <= 0) {
+        const rest = ids.map(here).filter((x) => x !== undefined);
+        return { s: { ...s, queue: [...s.queue, ...rest] }, effects: [] };
+      }
+      for (const [i, id] of ids.entries()) {
+        const who = here(id);
+        if (who === undefined) continue;
+        return {
+          s: { ...s, waking: [...without(s.waking, who), who] },
+          effects: [
+            { k: 'start', who },
+            { k: 'next', ids: ids.slice(i + 1), room: room - 1 },
+          ],
+        };
+      }
+      return { s, effects: [] };
     }
 
     default:

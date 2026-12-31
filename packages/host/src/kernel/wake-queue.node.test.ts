@@ -34,7 +34,7 @@ function page(max: number, ids: string, o: { onStart?: (id: string) => void } = 
           start(fx.who);
           break;
         case 'next':
-          feed({ ...fx, here: fx.ids.map((id) => there.get(id)) });
+          feed({ ...fx, here: (id) => there.get(id) });
           break;
       }
     }
@@ -204,6 +204,8 @@ describe('who waits', () => {
       p.set('B', state);
       expect(p.round()).toBe('AC');
       expect(p.waiting()).toBe('');
+      // Until it starts, waking it again doesn't queue it.
+      expect(p.left()).toEqual(['B']);
     },
   );
 
@@ -294,23 +296,71 @@ describe('many at once', () => {
     expect(out.queue).toEqual([...many, starting]);
     expect(out.asked).toEqual(new Set([...many, starting]));
   });
+
+  it('a start of one that neither waits nor was asked changes nothing', () => {
+    expect(wakeStep(s, { k: 'started', who: starting })).toEqual({ s, effects: [] });
+    expect(wakeStep(s, { k: 'started', who: starting }).s).toBe(s);
+  });
+
+  it('while there is room, nobody is looked up past the one that starts', () => {
+    const looked: string[] = [];
+    const here = (id: string): One | undefined => {
+      looked.push(id);
+      return id === 'gone' ? undefined : many[Number(id)];
+    };
+    const ids = ['gone', '1', 'gone', '2', '3'];
+    expect(wakeStep(s, { k: 'next', ids, here, room: 2 }).effects).toEqual([
+      { k: 'start', who: many[1] },
+      { k: 'next', ids: ['gone', '2', '3'], room: 1 },
+    ]);
+    expect(looked).toEqual(['gone', '1']);
+  });
+
+  it('without room, each one left is looked up once and goes behind those that wait', () => {
+    const looked: string[] = [];
+    const [a, b, c]: One[] = ['A', 'B', 'C'].map((id) => ({ id, state: 'suspended' }));
+    const there = new Map([a, b, c].map((x) => [x?.id, x]));
+    const here = (id: string): One | undefined => {
+      looked.push(id);
+      return there.get(id);
+    };
+    const out = wakeStep(s, { k: 'next', ids: ['A', 'gone', 'B', 'C'], here, room: 0 });
+    expect(out.effects).toEqual([]);
+    expect(out.s.queue).toEqual([...many, a, b, c]);
+    expect(looked).toEqual(['A', 'gone', 'B', 'C']);
+  });
+});
+
+it.each<[string, string, string]>([
+  ['asked, and no longer in the queue', 'B', 'AB'],
+  ['in the queue, and no longer asked', 'AB', 'B'],
+  ['in both', 'AB', 'AB'],
+])('one that starts leaves both lists when it is %s', (_, queued, asked) => {
+  const all = ['A', 'B'].map((id): One => ({ id, state: 'suspended' }));
+  const of = (ids: string): One[] => all.filter((x) => ids.includes(x.id));
+  const [a] = all;
+  if (!a) throw new Error('one isolate');
+  const s: Wakes<One> = { queue: of(queued), asked: new Set(of(asked)), waking: [] };
+  const out = wakeStep(s, { k: 'started', who: a });
+  expect(out).toEqual({ s: { queue: of('B'), asked: new Set(of('B')), waking: [] }, effects: [] });
 });
 
 it('no step changes the state it was given', () => {
-  const [a, b]: One[] = [
+  const [a, b, gone]: One[] = [
     { id: 'A', state: 'loading' },
     { id: 'B', state: 'suspended' },
+    { id: 'C', state: 'stopped' },
   ];
-  if (!a || !b) throw new Error('two isolates');
-  const s: Wakes<One> = { queue: [b], asked: new Set([b]), waking: [a] };
+  if (!a || !b || !gone) throw new Error('three isolates');
+  const s: Wakes<One> = { queue: [b, gone], asked: new Set([b, gone]), waking: [a] };
   const before = structuredClone(s);
   const inputs: WakeInput<One>[] = [
     { k: 'wake', who: [a, b] },
     { k: 'started', who: b },
     { k: 'pump', state: (x) => (x === b ? 'suspended' : undefined), max: 1 },
     { k: 'ordered', ids: ['B'], room: 1 },
-    { k: 'next', ids: ['B'], here: [b], room: 1 },
-    { k: 'next', ids: ['B'], here: [b], room: 0 },
+    { k: 'next', ids: ['B'], here: () => b, room: 1 },
+    { k: 'next', ids: ['B'], here: () => b, room: 0 },
   ];
   for (const input of inputs) wakeStep(s, input);
   expect(s).toEqual(before);
