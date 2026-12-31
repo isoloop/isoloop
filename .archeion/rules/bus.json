@@ -111,7 +111,7 @@
     "target": "0.3.0",
     "keywords": ["requests", "host-api", "compatibility", "grants"],
     "code": [
-      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/bus-calls.ts",
       "packages/host/src/kernel/kernel-types.ts",
       "packages/host/src/bus/responders.ts"
     ],
@@ -146,7 +146,7 @@
     "related": ["bus.kernel-respond", "bus.respond-signal"],
     "target": "0.3.0",
     "keywords": ["requests", "schemas", "host-api"],
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/kernel-types.ts"],
+    "code": ["packages/host/src/kernel/bus-calls.ts", "packages/host/src/kernel/kernel-types.ts"],
     "events": [
       {
         "type": "decided",
@@ -175,7 +175,7 @@
     ],
     "target": "0.3.0",
     "keywords": ["errors", "requests", "reserved-names"],
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/bus-calls.ts"],
     "events": [
       {
         "type": "decided",
@@ -200,7 +200,7 @@
     "related": ["bus.respond-off-frees-topic"],
     "target": "0.3.0",
     "keywords": ["requests", "host-api", "errors"],
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/bus-calls.ts"],
     "events": [
       {
         "type": "decided",
@@ -225,7 +225,7 @@
     "related": ["agent.no-register-tool-api", "agent.kernel-tools"],
     "target": "0.3.0",
     "keywords": ["main-thread", "host-api", "errors"],
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/bus-calls.ts"],
     "events": [
       {
         "type": "decided",
@@ -390,7 +390,7 @@
     "related": ["agent.no-responder", "bus.respond-bound-first"],
     "target": "0.3.0",
     "keywords": ["requests", "bus-restart", "errors"],
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/bus-calls.ts"],
     "events": [
       {
         "type": "decided",
@@ -522,7 +522,7 @@
     "related": ["bus.respond-one-per-topic"],
     "target": "0.3.0",
     "keywords": ["lifecycle"],
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/bus-calls.ts"],
     "events": [
       {
         "type": "decided",

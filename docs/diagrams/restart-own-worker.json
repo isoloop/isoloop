@@ -43,16 +43,16 @@
           "anchor": "function crash("
         },
         {
-          "path": "packages/host/src/kernel/kernel.ts",
-          "line": 560,
-          "end_line": 607,
+          "path": "packages/host/src/kernel/workers.ts",
+          "line": 167,
+          "end_line": 202,
           "label": "attach before init",
-          "anchor": "const start = (slot: Slot, o: { wake?: boolean } = {}): void => {"
+          "anchor": "const start = (slot: S, { wake }: { wake?: boolean } = {}): void => {"
         },
         {
           "path": "packages/host/src/kernel/messages.ts",
-          "line": 65,
-          "end_line": 85,
+          "line": 63,
+          "end_line": 83,
           "label": "ready: format and version check",
           "anchor": "const ready = (slot: S, id: string, p: Said<'ready'>): void => {"
         }

@@ -34,7 +34,7 @@ What an isolate is, how it starts and stops, and the worker it runs in. Prefix `
 
 ### `iso.unit`
 
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/workers.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Related:** `iso.surface-optional`, `iso.own-worker`
 - **Why:** Much of what's worth isolating draws nothing: state managers, sync engines, calculators. RFC 0001's "pane" made them fake an empty pane.
 
@@ -57,7 +57,7 @@ History:
 ### `iso.own-worker`
 
 - **Change it:** manifest `pool`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/host/src/kernel/workers.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Related:** `iso.placement-host`, `iso.no-worker-identity`
 - **Why:** Thread isolation is the main promise: a blocked or crashed isolate affects only itself.
 
@@ -70,7 +70,7 @@ History:
 ### `iso.placement-host`
 
 - **Change it:** manifest `pool`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/host/src/kernel/workers.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Related:** `iso.own-worker`
 - **Why:** Moving an isolate between placements is a config change, and the host decides what shares a worker.
 
@@ -81,7 +81,7 @@ History:
 
 ### `iso.no-worker-identity`
 
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/workers.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Related:** `iso.own-worker`
 - **Why:** So pools could come later without breaking the API.
 
@@ -93,7 +93,7 @@ History:
 ### `iso.surface-optional`
 
 - **Change it:** manifest `surface`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/workers.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Related:** `iso.unit`, `iso.headless-no-dom`, `iso.headless-no-surface-calls`
 - **Why:** Headless isolates are first-class, not visual ones with an empty pane.
 
@@ -104,7 +104,7 @@ History:
 
 ### `iso.headless-no-dom`
 
-- **Code:** `packages/runtime/src/isolate/vanilla.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/messages.ts`, `packages/host/src/kernel/message-rules.ts`
+- **Code:** `packages/runtime/src/isolate/vanilla.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/workers.ts`, `packages/host/src/kernel/messages.ts`, `packages/host/src/kernel/message-rules.ts`
 - **Related:** `iso.surface-optional`
 - **Why:** A smaller, faster start for code that draws nothing.
 
@@ -131,7 +131,7 @@ History:
 ### `iso.headless-same-supervision`
 
 - **Errors and events:** `isolate:crash`, `isolate:failed`
-- **Code:** `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/feed.ts`, `packages/host/src/kernel/workers.ts`
 - **Why:** Headless code gets every guarantee visual code does.
 
 History:
@@ -179,7 +179,7 @@ History:
 ### `iso.keep-awake`
 
 - **Change it:** `ctx.keepAwake()`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/messages.ts`, `packages/host/src/kernel/idle.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/host/src/kernel/inspection.ts`, `packages/host/src/kernel/messages.ts`, `packages/host/src/kernel/idle.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Related:** `iso.suspend-idle`
 - **Why:** An isolate in the middle of work it can't see from the bus needs a way to say so.
 
@@ -191,7 +191,7 @@ History:
 
 ### `iso.suspend-steps`
 
-- **Code:** `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/kernel/feed.ts`, `packages/host/src/kernel/workers.ts`
 - **Related:** `iso.no-snapshot-api`, `iso.wake-replay`
 - **Why:** Suspension rebuilds from the log, so the isolate gets a chance to commit and to publish what it wants kept.
 
@@ -203,7 +203,7 @@ History:
 
 ### `iso.wake`
 
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/sleep.ts`, `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/lifecycle.ts`, `packages/host/src/kernel/sleep.ts`, `packages/bus/src/broker/broker.ts`
 - **Related:** `iso.wake-queue`, `iso.wake-on-bus-restart`, `iso.no-wake-every-record`
 - **Why:** A record that arrives while the isolate is being suspended would otherwise wait until another one comes.
 
@@ -241,7 +241,7 @@ History:
 
 ### `iso.wake-replay`
 
-- **Code:** `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/workers.ts`
 - **Related:** `iso.suspend-steps`, `iso.suspend-retention-warning`
 - **Why:** Suspension rebuilds from the log, for memory and persistent topics alike.
 
@@ -316,7 +316,7 @@ Beats, timeouts, restarts and failure, for isolates and the bus worker. Prefix `
 ### `sup.heartbeat-interval`
 
 - **Change it:** `KernelConfig.heartbeat.everyMs`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/workers.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Related:** `sup.blocked-after`, `sup.kill-after`
 - **Why:** The default comes from RFC 0001's kernel config; ADR 0001 kept it when it set where isolates run.
 
@@ -451,7 +451,7 @@ History:
 
 ### `sup.lag-clock`
 
-- **Code:** `packages/host/src/supervisor/machine.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/bus/controller.ts`
+- **Code:** `packages/host/src/supervisor/machine.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/feed.ts`, `packages/host/src/bus/controller.ts`
 - **Related:** `sup.lag-clock-cap`, `sup.lag-clock-scope`, `sup.kill-after`, `sup.ready-timeout`
 - **Why:** On a CPU-starved page the host itself is late, so a worker waiting for a CPU looked hung and was killed. The lag clock removed every false kill at the defaults in the spike.
 
@@ -513,7 +513,7 @@ History:
 
 - **Change it:** `KernelConfig.workers.budget`
 - **Errors and events:** `workers:budget`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/workers.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Related:** `sup.no-device-budget`, `sup.no-hard-worker-limit`, `sup.no-budget-suspend`
 - **Why:** The real ceiling depends on the device, so the budget is a hint, not a guarantee.
 
@@ -526,7 +526,7 @@ History:
 ### `sup.spawn-failed`
 
 - **Errors and events:** `spawn_failed`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/supervisor/machine.ts`
+- **Code:** `packages/host/src/kernel/workers.ts`, `packages/host/src/supervisor/machine.ts`
 - **Related:** `sup.worker-budget`, `sup.restart-window`
 - **Why:** Memory runs out on the device, not at a count Isoloop can know, so a failed spawn is handled like any crash.
 
@@ -716,7 +716,7 @@ History:
 ### `bus.kernel-respond`
 
 - **Change it:** `kernel.respond`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`, `packages/host/src/bus/responders.ts`
+- **Code:** `packages/host/src/kernel/bus-calls.ts`, `packages/host/src/kernel/kernel-types.ts`, `packages/host/src/bus/responders.ts`
 - **Related:** `bus.respond-handler`, `bus.respond-crosses-main-thread`, `agent.kernel-request`, `tauri.expose-commands`
 - **Old ids:** `tauri.kernel-respond`
 - **Why:** M9 Large-file editor's main-thread engine has to answer `results.page` in `0.3.0`, ahead of M12 Tauri, and the API is generic.
@@ -730,7 +730,7 @@ History:
 ### `bus.respond-handler`
 
 - **Change it:** `kernel.respond`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/host/src/kernel/bus-calls.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Related:** `bus.kernel-respond`, `bus.respond-signal`
 - **Why:** The handler needs `id` to stay idempotent and `via` to refuse or log agent calls, and the usual handler stays one line.
 
@@ -742,7 +742,7 @@ History:
 ### `bus.respond-topic-checks`
 
 - **Errors and events:** `forbidden`, `bus_unavailable`, `unknown_topic`, `not_requestable`
-- **Code:** `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/kernel/bus-calls.ts`
 - **Related:** `bus.respond-one-per-topic`, `bus.respond-refuses-agent-tools`, `agent.request-errors`
 - **Why:** Respond is the other half of `request`, so both sides get the same codes, and a mistake shows at the call instead of as callers timing out.
 
@@ -754,7 +754,7 @@ History:
 ### `bus.respond-one-per-topic`
 
 - **Errors and events:** `invalid`
-- **Code:** `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/kernel/bus-calls.ts`
 - **Related:** `bus.respond-off-frees-topic`
 - **Why:** Two host handlers would both run on every request, and a silent replace would let a library and the app take each other's topic.
 
@@ -766,7 +766,7 @@ History:
 ### `bus.respond-refuses-agent-tools`
 
 - **Errors and events:** `invalid`
-- **Code:** `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/kernel/bus-calls.ts`
 - **Related:** `agent.no-register-tool-api`, `agent.kernel-tools`
 - **Why:** ADR 0018 rejected a host-side tool handler, because it would run agent calls on the main thread.
 
@@ -837,7 +837,7 @@ History:
 ### `bus.host-responder-counts`
 
 - **Errors and events:** `no_responder`
-- **Code:** `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/kernel/bus-calls.ts`
 - **Related:** `agent.no-responder`, `bus.respond-bound-first`
 - **Why:** While the bus restarts, the host's requests are queued and the responder is bound again first, so a request made then is answered.
 
@@ -893,7 +893,7 @@ History:
 
 ### `bus.respond-off-frees-topic`
 
-- **Code:** `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/kernel/bus-calls.ts`
 - **Related:** `bus.respond-one-per-topic`
 - **Why:** Replacing a responder is `off()` then `respond`, with no wait.
 
@@ -2200,7 +2200,7 @@ History:
 ### `route.reserved-namespace`
 
 - **Errors and events:** `forbidden`
-- **Code:** `packages/bus/src/server/control.ts`, `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/bus/src/server/control.ts`, `packages/host/src/kernel/bus-calls.ts`
 - **Why:** The route topic must come from the kernel alone, or an isolate could fake a navigation.
 
 History:
@@ -2756,7 +2756,7 @@ Several isolates in one worker, by choice. Prefix `pool`.
 ### `pool.opt-in`
 
 - **Change it:** manifest `pool`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`, `packages/runtime/src/bootstrap.ts`
+- **Code:** `packages/host/src/kernel/workers.ts`, `packages/host/src/kernel/kernel-types.ts`, `packages/runtime/src/bootstrap.ts`
 - **Related:** `pool.shared-globals`, `pool.shared-fate`, `pool.no-heuristic-pooling`
 - **Why:** Each member gets its own render root in the worker's one document, so visual isolates can join too.
 
@@ -2859,7 +2859,7 @@ History:
 
 ### `pool.grants-union`
 
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/host/src/kernel/inspection.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Why:** Members can reach each other's bus ports, so the pool can do what any member can.
 
 History:
@@ -2930,7 +2930,7 @@ History:
 
 ### `pool.shared-dom`
 
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/host/src/kernel/inspection.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Related:** `pool.one-document`, `pool.shared-globals`
 - **Why:** Option D gives up DOM isolation between members; pools stay for trusted members, and widgets that handle secrets stay on their own worker.
 
@@ -2952,7 +2952,7 @@ History:
 
 ### `pool.stop-member`
 
-- **Code:** `packages/dom/src/worker/dom.ts`, `packages/dom/src/worker/recorder.ts`, `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/dom/src/worker/dom.ts`, `packages/dom/src/worker/recorder.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/workers.ts`
 - **Related:** `pool.stopped-callbacks`
 - **Why:** A member can stop without restarting its neighbours.
 
@@ -3142,7 +3142,7 @@ History:
 
 ### `bal.busy-ms`
 
-- **Code:** `packages/runtime/src/pools/busy.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/messages.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/runtime/src/pools/busy.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/inspection.ts`, `packages/host/src/kernel/messages.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Related:** `bal.attribution`, `bal.beat-event`
 - **Why:** Pool members all share one `lagMs`, so only time spent per member can name the heavy one; it costs no new messages.
 
@@ -3720,7 +3720,7 @@ History:
 
 ### `agent.kernel-tools`
 
-- **Code:** `packages/host/src/agents/agents.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/host/src/agents/agents.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/bus-calls.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Why:** A transport can't read the kernel's config or look topics up by name, so each entry carries both.
 
 History:
@@ -3757,7 +3757,7 @@ History:
 ### `agent.kernel-request`
 
 - **Change it:** `kernel.request`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/host/src/kernel/bus-calls.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Related:** `agent.request-errors`
 - **Why:** Transports would otherwise be special clients, and apps want the call for their own use.
 
@@ -3770,7 +3770,7 @@ History:
 ### `agent.request-errors`
 
 - **Errors and events:** `aborted`, `no_responder`, `dropped`, `timeout`, `bus_unavailable`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/protocol/src/errors/errors.ts`
+- **Code:** `packages/host/src/kernel/bus-calls.ts`, `packages/protocol/src/errors/errors.ts`
 - **Why:** A request retention removes before any subscriber gets it now fails at once.
 
 History:
@@ -3844,7 +3844,7 @@ History:
 ### `agent.no-responder`
 
 - **Errors and events:** `no_responder`
-- **Code:** `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/kernel/bus-calls.ts`
 - **Related:** `bus.host-responder-counts`
 - **Why:** The host can answer requests itself with `kernel.respond`, so a request it would answer isn't refused.
 
@@ -4209,7 +4209,7 @@ History:
 
 - **Change it:** manifest `grants.inspect`
 - **Errors and events:** `invalid_config`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/config-rules.ts`
+- **Code:** `packages/host/src/kernel/workers.ts`, `packages/host/src/kernel/config-rules.ts`
 - **Why:** A pool merges its members' grants, so the capability would reach every member.
 
 History:
@@ -4220,7 +4220,7 @@ History:
 
 ### `insp.inspect-port`
 
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/runtime/src/isolate/inspector.ts`
+- **Code:** `packages/host/src/kernel/workers.ts`, `packages/runtime/src/isolate/inspector.ts`
 - **Related:** `insp.no-feed-on-bus`
 - **Why:** The panel must keep working while the bus restarts.
 
@@ -4820,7 +4820,7 @@ History:
 
 ### `watch.pool-join-token`
 
-- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/hub-joins.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/bus/hubs.ts`, `packages/host/src/bus/controller.ts`, `packages/runtime/src/bus/hub.ts`
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/hub-joins.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/workers.ts`, `packages/host/src/bus/hubs.ts`, `packages/host/src/bus/controller.ts`, `packages/runtime/src/bus/hub.ts`
 - **Related:** `watch.pool-hub`, `watch.pool-member-grant`
 - **Why:** A pool hub adds `join` and `leave` to the bus port, and a member's `attach` gains its pool and a token.
 

@@ -121,8 +121,8 @@
         },
         {
           "path": "packages/host/src/kernel/messages.ts",
-          "line": 115,
-          "end_line": 118,
+          "line": 113,
+          "end_line": 116,
           "label": "a patch joins its surface's queue",
           "anchor": "case 'patch': {"
         }
@@ -309,8 +309,8 @@
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 779,
-          "end_line": 788,
+          "line": 401,
+          "end_line": 410,
           "label": "links go through the router",
           "anchor": "/** A render bridge for one isolate: links go through the router when routing is on. */"
         }

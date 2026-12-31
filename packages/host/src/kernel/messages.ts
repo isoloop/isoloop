@@ -38,8 +38,6 @@ export type Messages<S extends MessageSlot> = {
   take(slot: S, msg: unknown): void;
   /** It gets a new worker: what the last one said no longer holds. */
   started(slot: S): void;
-  /** Messages dropped so far. */
-  dropped(slot: S): number;
 };
 
 /** The payload of one kind of message. */
@@ -145,7 +143,5 @@ export function createMessages<S extends MessageSlot>(o: {
       slot.fmt = undefined;
       slot.idle = undefined;
     },
-
-    dropped: (slot) => slot.dropped,
   };
 }

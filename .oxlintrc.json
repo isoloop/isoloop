@@ -528,6 +528,7 @@
         "packages/host/src/bus/responders.ts",
         "packages/host/src/inspect/inspect.ts",
         "packages/host/src/kernel/kernel.ts",
+        "packages/host/src/kernel/workers.ts",
         "packages/host/src/supervisor/host-lag.test.ts",
         "packages/host/src/supervisor/machine.ts",
         "packages/protocol/src/topics/watches.ts",

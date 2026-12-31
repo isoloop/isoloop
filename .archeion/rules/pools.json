@@ -5,7 +5,7 @@
     "status": "active",
     "knob": "manifest `pool`",
     "code": [
-      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/workers.ts",
       "packages/host/src/kernel/kernel-types.ts",
       "packages/runtime/src/bootstrap.ts"
     ],
@@ -266,7 +266,7 @@
     "id": "pool.grants-union",
     "statement": "A pool holds, in effect, the union of its members' grants, and `kernel.pools()` reports that union with each pool's members.",
     "status": "active",
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/kernel-types.ts"],
+    "code": ["packages/host/src/kernel/inspection.ts", "packages/host/src/kernel/kernel-types.ts"],
     "since": "0.1.0",
     "keywords": ["grants", "host-api"],
     "events": [
@@ -453,7 +453,7 @@
     "id": "pool.shared-dom",
     "statement": "Members of a pool can read each other's DOM and input. They share the document, `document` and `window` listeners, the focus, the head, framework instances when built together, and one animation-frame loop. The kernel reports this on each pool as \"Members of this pool can read each other's DOM and input.\"",
     "status": "active",
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/kernel-types.ts"],
+    "code": ["packages/host/src/kernel/inspection.ts", "packages/host/src/kernel/kernel-types.ts"],
     "since": "0.1.0",
     "related": ["pool.one-document", "pool.shared-globals"],
     "keywords": ["trust-boundary", "rendering"],
@@ -512,7 +512,8 @@
     "code": [
       "packages/dom/src/worker/dom.ts",
       "packages/dom/src/worker/recorder.ts",
-      "packages/host/src/kernel/kernel.ts"
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/workers.ts"
     ],
     "since": "0.1.0",
     "related": ["pool.stopped-callbacks"],

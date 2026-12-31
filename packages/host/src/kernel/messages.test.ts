@@ -458,6 +458,30 @@ describe('answered host calls', () => {
   });
 });
 
+describe('an answer that comes after a restart', () => {
+  it('goes to the worker the isolate has by then', async () => {
+    const say: ((ok: boolean) => void)[] = [];
+    const { kernel, headless, workers } = setup({
+      onNavigate: () => new Promise<boolean>((r) => void say.push(r)),
+    });
+    const first = headless('A', { grants: { publish: [], subscribe: [], navigate: true } });
+    first.ready();
+    const toFirst = call(first, 'navigate', '/a');
+    void kernel.restart('A');
+    const second = await vi.waitFor(() => {
+      const w = workers.last('A');
+      if (w === first) throw new Error('not yet');
+      return w;
+    });
+    const from = second.got.length;
+    for (const fn of say) fn(true);
+    await vi.waitFor(() =>
+      expect(second.got.slice(from)).toEqual(answer({ ok: true, value: true })),
+    );
+    expect(toFirst()).toEqual([]);
+  });
+});
+
 describe('`ready`', () => {
   it('in a format this host does not read, and of a version it does not run: fails for the format', () => {
     const { kernel, visual, headless } = setup();
@@ -511,6 +535,11 @@ const held = (ageMs: number) => ({
 
 describe('with `dev`, the console warns once per isolate', () => {
   const overTen = 10 * 60_000 + 1;
+  const both = (w: StandInWorker): void => {
+    w.ready();
+    w.say('beat', held(overTen));
+    w.say('patch', { ...patch(), head: ['title'] });
+  };
 
   it('of keepAwake() held for over 10 minutes', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -545,6 +574,23 @@ describe('with `dev`, the console warns once per isolate', () => {
         ],
       ]);
     }
+  });
+
+  it('and not again after a restart', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { kernel, visual, workers } = setup({ dev: true });
+    const first = visual('A');
+    both(first);
+    expect(warn).toHaveBeenCalledTimes(2);
+    void kernel.restart('A');
+    both(
+      await vi.waitFor(() => {
+        const w = workers.last('A');
+        if (w === first) throw new Error('not yet');
+        return w;
+      }),
+    );
+    expect(warn).toHaveBeenCalledTimes(2);
   });
 
   it('and not without `dev`', () => {
