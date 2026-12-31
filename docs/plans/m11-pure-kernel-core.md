@@ -127,13 +127,14 @@ The figures below that name bench machine 1 are from the base device class, 4 pi
 - **With 3,000 isolates and no pool,** a bus restart shows no clear difference from before task 6.
 - **At 100 isolates** every median of the first three cases is within 0.5 ms of the one before.
 
-**Waking a pool of 1,000 at once (task 8b)** takes 1.05 times as long as before that task, in all 8 rounds on bench machine 1 (#879). A garbage collection that now falls at another moment may be the reason, but that isn't shown. With 3,000 members, two copies of the same code differ as much as the two versions.
+**Waking a pool of 1,000 at once (task 8b)** takes 1.05 times as long as before that task: the median of 8 rounds on bench machine 1, from 1.02 to 1.09, so above 1 in all of them (#879). A garbage collection that now falls at another moment may be the reason, but that isn't shown. With 3,000 members, two copies of the same code differ as much as the two versions.
 
 **A message from an isolate (task 7a)** costs 1 to 3% more at the median in most cases, measured in pools of 100, 1,000 and 3,000 on bench machine 1 (#874). The ranges of the two versions overlap in every case. Records and requests don't go through this code, and the host bench shows no clear difference for them.
 
 **Smaller differences,** all on bench machine 1:
 
 - **A `kernel.request` that nobody can answer** takes about 3% more with 100 isolates, and no clear difference with 1,000 or 3,000 (#877).
+- **`isolates()`** takes 13% more with 100 isolates in their own workers, and **`pools()`** 5% more with one pool of 1,000, each in all 15 pairs of runs. When it's the only call timed on the page, neither difference is there, so they depend on what ran before (#877).
 - **A pool's crash and restart** takes 2 to 3% more per member without surfaces. In one pool of 100 with surfaces, a patch and a message for no member take 5% more (#878). These weren't measured against the code before #878 again.
 - **Spawning into one pool of 3,000,** timed alone, takes 1% more since #879, in all 12 rounds.
 
@@ -143,14 +144,14 @@ The figures below that name bench machine 1 are from the base device class, 4 pi
 
 ### What stays listed
 
-"Before" is the figure when the branch was cut, "expected" is from the same trial, and "now" is what `scripts/limits/baseline.json` records after the last task.
+"Before" is measured at 6e880c4f, where the branch was cut, "expected" is from the same trial, and "now" is measured after the last task. `scripts/limits/baseline.json` had slightly lower figures for three of them at that commit (1,231 and 731 lines, and 24 for `start`), since it allows a listed figure a little room.
 
 | Function | Limit | Before | Expected | Now | Reason |
 | --- | --- | --: | --: | --: | --- |
-| `createKernel` | 200 lines | 1,231 | 333 | 388 | It makes the kernel's parts, joins them and returns the public object. In the trial, one more cut left it over the limit, at 234, and added 365 B to each page |
-| `createBusController` | 200 lines | 731 | 300 | 313 | Its functions share the bus worker, the list of connections and the state of the recovery |
+| `createKernel` | 200 lines | 1,253 | 333 | 388 | It makes the kernel's parts, joins them and returns the public object. In the trial, one more cut left it over the limit, at 234, and added 365 B to each page |
+| `createBusController` | 200 lines | 746 | 300 | 313 | Its functions share the bus worker, the list of connections and the state of the recovery |
 | `createKernel` | complexity 20 | 65 | 23 | 35 | What is left is the config's defaults, and optional parts being set up or left out |
-| `start` in `kernel/workers.ts` | complexity 20 | 24 | 24 | 22 | One list of what a worker gets, with a branch per optional part |
+| `start` in `kernel/workers.ts` | complexity 20 | 25 | 24 | 22 | One list of what a worker gets, with a branch per optional part |
 | `bindRespond` in `bus/responders.ts` | complexity 20 | 21 | 21 | 21 | Moved as it was from `controller.ts` |
 
 `readConfig`, `validate` and the isolate message handler were expected to stay listed, with a complexity of 40, 23 and 32. They are off the list: tasks 2b and 7a made their checks into functions within the limit. `kernel.ts` has 480 lines and `controller.ts` 342, where the trial had about 390 and 330, and `bus/controller-respond.test.ts` has 524, all within the file length limits.
