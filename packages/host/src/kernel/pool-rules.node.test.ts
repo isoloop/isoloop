@@ -136,6 +136,26 @@ describe('who asks to sleep in vain', () => {
     expect([ids(found?.asks), ids(found?.never)]).toEqual(['a', 'sn']);
   });
 
+  it('reads every pool first, then each member’s `suspend` twice', () => {
+    const log: string[] = [];
+    const noted = (id: string, pool: string) => ({
+      ...one(id),
+      manifest: {
+        get pool() {
+          log.push(`${id} pool`);
+          return pool;
+        },
+        get suspend() {
+          log.push(`${id} suspend`);
+          return 'never' as const;
+        },
+      },
+    });
+    sleepless('p', [noted('a', 'p'), noted('b', 'p'), noted('x', 'q')]);
+    const suspends = ['a suspend', 'b suspend'];
+    expect(log).toEqual(['a pool', 'b pool', 'x pool', ...suspends, ...suspends]);
+  });
+
   it('nobody when all may sleep, or none asks', () => {
     expect(sleepless('p', [asks, one('b', 'p', 'loading', 'when-idle')])).toBeUndefined();
     expect(sleepless('p', [never, silent])).toBeUndefined();

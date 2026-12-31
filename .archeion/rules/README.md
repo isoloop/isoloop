@@ -595,7 +595,7 @@ History:
 
 - **Change it:** `KernelConfig.supervisor`
 - **Errors and events:** `bus:failed`, `bus_unavailable`
-- **Code:** `packages/host/src/bus/controller.ts`, `packages/host/src/bus/recovery.ts`, `packages/host/src/bus/controller-types.ts`, `packages/host/src/bus/calls.ts`, `packages/host/src/kernel/bus-events.ts`
+- **Code:** `packages/host/src/bus/controller.ts`, `packages/host/src/bus/recovery.ts`, `packages/host/src/bus/controller-types.ts`, `packages/host/src/bus/calls.ts`, `packages/host/src/kernel/bus-events.ts`, `packages/host/src/kernel/kernel.ts`
 - **Related:** `sup.bus-supervised`, `sup.restart-window`, `sup.short-runs`
 - **Why:** Found while writing the supervision guide (#320): an app that sets `supervisor` sets it for the bus worker too.
 

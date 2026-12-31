@@ -156,6 +156,17 @@ describe('bus:quota', () => {
     expect(heard(use(81))).toEqual(['bus:quota', 'bus:metrics']);
   });
 
+  it('comes after the warning about a topic that loses records', () => {
+    const { bus, kernel, spawn } = setup();
+    spawn('A', asks);
+    const heard: string[] = [];
+    vi.spyOn(console, 'warn').mockImplementation((m) => heard.push(String(m)));
+    kernel.on('bus:quota', () => heard.push('quota'));
+    const subscriptions = [{ consumer: 'A', topic: 'respond.page.v1' }];
+    bus().say('metrics', { ...use(90), subscriptions });
+    expect(heard).toEqual([expect.stringContaining('"A" can be suspended and reads'), 'quota']);
+  });
+
   it('says how much is used, before the inspector has the metrics; at their own event it has them', () => {
     const { kernel, bus } = setup();
     const inspector = kernel.inspect();
@@ -188,6 +199,29 @@ describe('contracts that fail to load', () => {
     expect(why).toEqual([`A ${text}`, `B ${text}`, `C ${text}`]);
     expect(() => spawn('D')).toThrow('"D": the bus failed to load its contracts');
     expect(Object.keys(states())).toEqual(['A', 'B', 'C']);
+  });
+
+  it('a listener that hears of the first failure can spawn nothing, and one it stops is left alone', () => {
+    const { kernel, bus, spawn, states } = setup();
+    spawn('A').ready();
+    let reads = 0;
+    kernel.spawn({
+      get id() {
+        reads++;
+        return 'B';
+      },
+      src: 'unused.js',
+    });
+    kernel.on('isolate:failed', () => {
+      expect(() => spawn('C')).toThrow('the bus failed to load its contracts');
+      void kernel.stop('B');
+      reads = 0;
+    });
+    const threw = vi.spyOn(console, 'error').mockImplementation(() => {});
+    bus().say('error', { fatal: true, code: 'contracts_failed', message: 'broken' });
+    expect(threw).not.toHaveBeenCalled();
+    expect(states()).toEqual({ A: 'failed' });
+    expect(reads).toBe(0);
   });
 
   it('is not what a bus past its restart limit means: isolates run on, and new ones start', () => {
@@ -265,6 +299,52 @@ describe('a new bus', () => {
     const before = routes();
     ready();
     expect(routes()).toBe(before + 1);
+  });
+
+  it('gets the route before the sleeping ones wake', async () => {
+    const { bus, workers, ready, spawn, restartBus, clock, states } = setup({ routing: true });
+    const a = spawn('A', asks);
+    a.ready();
+    a.beat(1000);
+    clock.check();
+    await settle();
+    expect(states()).toEqual({ A: 'suspended' });
+    restartBus();
+    const next = bus();
+    const real = next.postMessage.bind(next);
+    const atRoute: (string | undefined)[] = [];
+    vi.spyOn(next, 'postMessage').mockImplementation((m) => {
+      real(m);
+      if (JSON.stringify(next.got.at(-1)?.p).includes(ROUTE)) atRoute.push(states()['A']);
+    });
+    ready();
+    expect(atRoute).toContain('suspended');
+    expect(atRoute).not.toContain('loading');
+    expect(workers.last('A')).not.toBe(a);
+  });
+
+  it('is told nothing of an isolate that still waits for the last worker with its id', () => {
+    const { kernel, bus, spawn, ready, restartBus } = setup();
+    const errors: string[] = [];
+    const onError = (e: ErrorEvent): void => {
+      errors.push(e.message);
+      e.preventDefault();
+    };
+    window.addEventListener('error', onError);
+    spawn('A').ready();
+    const b = spawn('B');
+    b.ready();
+    // In one task, so the last worker's `bye` hasn't come yet.
+    void kernel.stop('A');
+    spawn('A');
+    restartBus();
+    ready();
+    window.removeEventListener('error', onError);
+    expect(errors).toEqual([]);
+    const attached = bus().got.filter((m) => m.t === 'attach');
+    expect(attached.map((m) => m.p['isolateId'])).toEqual(['B']);
+    // The one after it still gets its port.
+    expect(b.got.map((m) => m.t)).toEqual(['init', 'reattach']);
   });
 
   it('wakes the sleeping headless ones once it is ready, not the visual ones', async () => {

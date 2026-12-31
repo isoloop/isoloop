@@ -512,6 +512,23 @@ describe('what the supervisor decides', () => {
     expect(of('A')?.state).toBe('loading');
   });
 
+  it('a pool’s crash leaves alone a member that a listener has stopped by then', () => {
+    const { kernel, spawn, of } = setup();
+    const pool = spawn('A', { pool: 'p' });
+    for (const id of ['B', 'C']) spawn(id, { pool: 'p' });
+    kernel.on('isolate:crash', (e) => {
+      if (e.id === 'B') void kernel.stop('C');
+    });
+    pool.dispatchEvent(new ErrorEvent('error', { message: 'x', cancelable: true }));
+    expect([of('A')?.state, of('B')?.state, of('C')]).toEqual([
+      'restarting',
+      'restarting',
+      undefined,
+    ]);
+    // It still has its time to shut down, so the worker they shared isn't ended yet.
+    expect(pool.ended).toBe(false);
+  });
+
   it('a pool member that stops responding takes along one that has just started', () => {
     const { spawn, of, events, clock } = setup({
       heartbeat: { blockedAfterMs: 400, killAfterMs: 1000 },
