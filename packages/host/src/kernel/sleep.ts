@@ -1,11 +1,12 @@
 /*
  * Suspension in the kernel (ADR 0001): puts isolates to sleep and wakes them,
- * as the idle check (`idle.ts`) and the wake queue (`wake-queue.ts`) decide.
+ * as the idle check (`idle.ts`, `pool-rules.ts`) and the wake queue (`wake-queue.ts`) decide.
  * It owns what only they read: whether a surface is in view, and the queue.
  */
 import type { Retention } from '@isoloop/protocol';
 import type { SupervisorInput } from '../supervisor/machine';
-import { isIdle, suspendAfter, type Sleeper } from './idle';
+import { suspendAfter, type Sleeper } from './idle';
+import { isIdle, sleepless, wakeTogether } from './pool-rules';
 import { wakeOrder, wakeStep, type WakeEffect, type WakeInput, type Wakes } from './wake-queue';
 
 /** An isolate as this module sees it. The kernel owns it. */
@@ -68,10 +69,9 @@ export function createSleep<S extends SleepSlot>(o: {
    */
   function warnPoolSuspend(pool: string): void {
     if (warnedPools.has(pool)) return;
-    const members = [...slots.values()].filter((s) => s.manifest.pool === pool);
-    const asks = members.filter((s) => suspendAfter(s.manifest) !== undefined);
-    const never = members.filter((s) => suspendAfter(s.manifest) === undefined);
-    if (asks.length === 0 || never.length === 0) return;
+    const found = sleepless(pool, slots.values());
+    if (!found) return;
+    const { asks, never } = found;
     warnedPools.add(pool);
     console.warn(
       `[isoloop] pool "${pool}" suspends only as a whole, and ${never.map((s) => `"${s.manifest.id}"`).join(', ')} never suspends, so \`suspend\` on ${asks.map((s) => `"${s.manifest.id}"`).join(', ')} has no effect (ADR 0001).`,
@@ -158,17 +158,7 @@ export function createSleep<S extends SleepSlot>(o: {
     idle: (slot, at) => isIdle(slot, slots.values(), at, hiddenSince),
 
     wake(slot) {
-      const { pool } = slot.manifest;
-      // Any member's wake condition wakes the whole pool (M2c, ADR 0001).
-      feedWakes({
-        k: 'wake',
-        who:
-          pool === undefined
-            ? [slot]
-            : [...slots.values()].filter(
-                (x) => x.manifest.pool === pool && (x === slot || x.sup.state === 'suspended'),
-              ),
-      });
+      feedWakes({ k: 'wake', who: wakeTogether(slot, slots.values()) });
       pump();
     },
 

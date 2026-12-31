@@ -52,7 +52,32 @@ it.each(STATES)('mayRestart, %s: only one that still waits for its restart', (s)
   expect(mayRestart(s)).toBe(s === 'restarting');
 });
 
+/** What `keptByBus` reads of an isolate in this state, in order. */
+const readsOf = (state: IsolateState): string[] => {
+  const log: string[] = [];
+  keptByBus({
+    manifest: {
+      get surface() {
+        log.push('surface');
+        return undefined;
+      },
+    },
+    sup: {
+      get state() {
+        log.push('state');
+        return state;
+      },
+    },
+  });
+  return log;
+};
+
 describe('keptByBus', () => {
+  it('asks for the surface between two looks at the state, and only of a sleeping one', () => {
+    expect(readsOf('suspended')).toEqual(['state', 'surface', 'state']);
+    expect(readsOf('stopped')).toEqual(['state', 'state']);
+  });
+
   it.each(STATES)('%s: only a suspended one is kept, and only a headless one woken', (state) => {
     const suspended = state === 'suspended';
     const kept = (manifest: { surface?: unknown }) => keptByBus({ manifest, sup: { state } });

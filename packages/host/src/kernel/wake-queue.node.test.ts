@@ -232,6 +232,27 @@ const during = (max: number, ids: string, act: (p: ReturnType<typeof page>) => v
 };
 
 describe('in the middle of a round', () => {
+  it('one that stops once it was picked is forgotten by the next round with room', () => {
+    const [a, b]: One[] = [
+      { id: 'a', state: 'suspended' },
+      { id: 'b', state: 'suspended' },
+    ];
+    if (!a || !b) throw new Error('two');
+    let gone = false;
+    const state = (x: One) => (x === a && gone ? undefined : x.state);
+    let left = empty;
+    const run = (...inputs: WakeInput<One>[]): void => {
+      for (const input of inputs) left = wakeStep(left, input).s;
+    };
+    run({ k: 'wake', who: [a] }, { k: 'pump', state, max: 1 });
+    run({ k: 'ordered', ids: ['a'], room: 1 });
+    gone = true;
+    run({ k: 'next', ids: ['a'], here: () => undefined, room: 1 });
+    expect([left.queue, [...left.asked]]).toEqual([[], [a]]);
+    run({ k: 'wake', who: [b] }, { k: 'pump', state, max: 1 });
+    expect([left.queue, [...left.asked]]).toEqual([[b], [b]]);
+  });
+
   it('one that stops takes no room from the next', () => {
     const p = during(3, 'ABCDE', () => p.stop('B'));
     p.queue('ABCDE');

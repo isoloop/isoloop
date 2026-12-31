@@ -166,7 +166,7 @@ History:
 
 ### `iso.suspend-idle`
 
-- **Code:** `packages/host/src/kernel/idle.ts`, `packages/host/src/kernel/sleep.ts`, `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/kernel/idle.ts`, `packages/host/src/kernel/sleep.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/pool-rules.ts`
 - **Related:** `iso.suspend-opt-in`, `iso.keep-awake`
 - **Why:** Suspending must never cut off work that's still going on.
 
@@ -203,7 +203,7 @@ History:
 
 ### `iso.wake`
 
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/lifecycle.ts`, `packages/host/src/kernel/sleep.ts`, `packages/bus/src/broker/broker.ts`
+- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/lifecycle.ts`, `packages/host/src/kernel/sleep.ts`, `packages/host/src/kernel/bus-events.ts`, `packages/host/src/kernel/pool-rules.ts`, `packages/bus/src/broker/broker.ts`
 - **Related:** `iso.wake-queue`, `iso.wake-on-bus-restart`, `iso.no-wake-every-record`
 - **Why:** A record that arrives while the isolate is being suspended would otherwise wait until another one comes.
 
@@ -229,7 +229,7 @@ History:
 
 ### `iso.wake-on-bus-restart`
 
-- **Code:** `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/kernel/bus-events.ts`
 - **Related:** `iso.wake`
 - **Why:** The new bus has no record of the subscriptions the suspended isolates were waiting on.
 
@@ -595,7 +595,7 @@ History:
 
 - **Change it:** `KernelConfig.supervisor`
 - **Errors and events:** `bus:failed`, `bus_unavailable`
-- **Code:** `packages/host/src/bus/controller.ts`, `packages/host/src/bus/recovery.ts`, `packages/host/src/bus/controller-types.ts`, `packages/host/src/bus/calls.ts`, `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/bus/controller.ts`, `packages/host/src/bus/recovery.ts`, `packages/host/src/bus/controller-types.ts`, `packages/host/src/bus/calls.ts`, `packages/host/src/kernel/bus-events.ts`
 - **Related:** `sup.bus-supervised`, `sup.restart-window`, `sup.short-runs`
 - **Why:** Found while writing the supervision guide (#320): an app that sets `supervisor` sets it for the bus worker too.
 
@@ -1467,7 +1467,7 @@ History:
 ### `dur.on-reset-restart`
 
 - **Change it:** manifest `bus.onReset`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/host/src/kernel/bus-events.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Related:** `dur.memory-reset`
 - **Why:** Some isolates can't rebuild their state from a replay.
 
@@ -1581,7 +1581,7 @@ History:
 ### `dur.quota`
 
 - **Errors and events:** `bus:quota`, `quota_exceeded`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/bus/src/broker/publishing.ts`
+- **Code:** `packages/host/src/kernel/bus-events.ts`, `packages/bus/src/broker/publishing.ts`
 - **Why:** OPFS quota and eviction apply to the origin, so the app needs to hear before writes fail.
 
 History:
@@ -1754,7 +1754,7 @@ History:
 ### `con.load-failures-fatal`
 
 - **Errors and events:** `contracts_failed`, `contracts_invalid`, `contracts_mismatch`, `reserved_topic`, `bus_failed`
-- **Code:** `packages/bus/src/server/server.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/bus/src/server/server.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`, `packages/host/src/kernel/bus-events.ts`
 - **Related:** `con.boot-check`, `con.no-retry-contract-load`
 - **Why:** `createKernel` stays synchronous, so isolates can start before the failure is known; they fail instead of never being spawned.
 
@@ -1954,7 +1954,7 @@ History:
 
 ### `con.seed-rejects`
 
-- **Code:** `packages/bus/src/broker/seed.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/bus/src/broker/seed.ts`, `packages/host/src/kernel/bus-events.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Related:** `con.seed`, `con.drop-topic`
 - **Why:** Halting on one bad old record would leave the new topic dead on that device.
 
@@ -1978,7 +1978,7 @@ History:
 
 ### `con.orphaned-topics`
 
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/host/src/kernel/bus-events.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Related:** `con.drop-topic`, `con.no-auto-delete-orphans`
 - **Why:** Deleting them automatically would destroy data whenever the contracts URL serves the wrong version.
 
@@ -2163,7 +2163,7 @@ History:
 
 ### `route.publish-points`
 
-- **Code:** `packages/host/src/router/router.ts`, `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/router/router.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/bus-events.ts`
 - **Related:** `route.sync-route`
 - **Why:** The URL is the source of truth, so the topic is republished from it rather than kept on disk.
 
@@ -2782,7 +2782,7 @@ History:
 
 ### `pool.shared-fate`
 
-- **Code:** `packages/host/src/supervisor/machine.ts`
+- **Code:** `packages/host/src/supervisor/machine.ts`, `packages/host/src/kernel/feed.ts`, `packages/host/src/kernel/pool-rules.ts`
 - **Related:** `pool.attributed-errors`, `pool.crash-counts`
 - **Why:** A worker can only be terminated as a whole. Recorded in ADR 0001 as M2c built it.
 
@@ -2818,7 +2818,7 @@ History:
 
 ### `pool.suspend-whole`
 
-- **Code:** `packages/host/src/kernel/idle.ts`, `packages/host/src/kernel/sleep.ts`
+- **Code:** `packages/host/src/kernel/idle.ts`, `packages/host/src/kernel/sleep.ts`, `packages/host/src/kernel/pool-rules.ts`
 - **Why:** Members share one worker, so it can only be terminated as one.
 
 History:
@@ -4820,7 +4820,7 @@ History:
 
 ### `watch.pool-join-token`
 
-- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/hub-joins.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/workers.ts`, `packages/host/src/bus/hubs.ts`, `packages/host/src/bus/controller.ts`, `packages/runtime/src/bus/hub.ts`
+- **Code:** `packages/bus/src/broker/pools.ts`, `packages/bus/src/broker/hub-joins.ts`, `packages/host/src/kernel/bus-events.ts`, `packages/host/src/kernel/pool-rules.ts`, `packages/host/src/kernel/workers.ts`, `packages/host/src/bus/hubs.ts`, `packages/host/src/bus/controller.ts`, `packages/runtime/src/bus/hub.ts`
 - **Related:** `watch.pool-hub`, `watch.pool-member-grant`
 - **Why:** A pool hub adds `join` and `leave` to the bus port, and a member's `attach` gains its pool and a token.
 

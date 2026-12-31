@@ -329,7 +329,8 @@
     "code": [
       "packages/host/src/kernel/idle.ts",
       "packages/host/src/kernel/sleep.ts",
-      "packages/host/src/kernel/kernel.ts"
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/pool-rules.ts"
     ],
     "since": "0.1.0",
     "related": ["iso.suspend-opt-in", "iso.keep-awake"],
@@ -428,6 +429,8 @@
       "packages/host/src/kernel/kernel.ts",
       "packages/host/src/kernel/lifecycle.ts",
       "packages/host/src/kernel/sleep.ts",
+      "packages/host/src/kernel/bus-events.ts",
+      "packages/host/src/kernel/pool-rules.ts",
       "packages/bus/src/broker/broker.ts"
     ],
     "since": "0.1.0",
@@ -501,7 +504,7 @@
     "id": "iso.wake-on-bus-restart",
     "statement": "A bus restart wakes every suspended headless isolate: they resubscribe, replay and suspend again once idle. Suspended visual isolates aren't woken and catch up when shown.",
     "status": "active",
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/bus-events.ts"],
     "since": "0.1.0",
     "related": ["iso.wake"],
     "keywords": ["replay", "bus-restart", "suspension", "restart"],

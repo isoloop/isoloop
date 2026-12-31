@@ -357,7 +357,7 @@
     "status": "active",
     "values": ["default: 'reset'"],
     "knob": "manifest `bus.onReset`",
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/kernel-types.ts"],
+    "code": ["packages/host/src/kernel/bus-events.ts", "packages/host/src/kernel/kernel-types.ts"],
     "since": "0.1.0",
     "related": ["dur.memory-reset"],
     "keywords": ["restart"],
@@ -656,7 +656,7 @@
     "status": "active",
     "values": ["80 %"],
     "errors": ["bus:quota", "quota_exceeded"],
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/bus/src/broker/publishing.ts"],
+    "code": ["packages/host/src/kernel/bus-events.ts", "packages/bus/src/broker/publishing.ts"],
     "since": "0.1.0",
     "keywords": ["memory-use", "memory-topic", "measurement", "observability"],
     "events": [
