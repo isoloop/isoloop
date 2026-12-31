@@ -345,7 +345,7 @@
     "values": ["warn after 10 min (dev)"],
     "knob": "`ctx.keepAwake()`",
     "code": [
-      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/inspection.ts",
       "packages/host/src/kernel/messages.ts",
       "packages/host/src/kernel/idle.ts",
       "packages/host/src/kernel/kernel-types.ts"

@@ -179,7 +179,7 @@ History:
 ### `iso.keep-awake`
 
 - **Change it:** `ctx.keepAwake()`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/messages.ts`, `packages/host/src/kernel/idle.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/host/src/kernel/inspection.ts`, `packages/host/src/kernel/messages.ts`, `packages/host/src/kernel/idle.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Related:** `iso.suspend-idle`
 - **Why:** An isolate in the middle of work it can't see from the bus needs a way to say so.
 
@@ -716,7 +716,7 @@ History:
 ### `bus.kernel-respond`
 
 - **Change it:** `kernel.respond`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`, `packages/host/src/bus/responders.ts`
+- **Code:** `packages/host/src/kernel/bus-calls.ts`, `packages/host/src/kernel/kernel-types.ts`, `packages/host/src/bus/responders.ts`
 - **Related:** `bus.respond-handler`, `bus.respond-crosses-main-thread`, `agent.kernel-request`, `tauri.expose-commands`
 - **Old ids:** `tauri.kernel-respond`
 - **Why:** M9 Large-file editor's main-thread engine has to answer `results.page` in `0.3.0`, ahead of M12 Tauri, and the API is generic.
@@ -730,7 +730,7 @@ History:
 ### `bus.respond-handler`
 
 - **Change it:** `kernel.respond`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/host/src/kernel/bus-calls.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Related:** `bus.kernel-respond`, `bus.respond-signal`
 - **Why:** The handler needs `id` to stay idempotent and `via` to refuse or log agent calls, and the usual handler stays one line.
 
@@ -742,7 +742,7 @@ History:
 ### `bus.respond-topic-checks`
 
 - **Errors and events:** `forbidden`, `bus_unavailable`, `unknown_topic`, `not_requestable`
-- **Code:** `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/kernel/bus-calls.ts`
 - **Related:** `bus.respond-one-per-topic`, `bus.respond-refuses-agent-tools`, `agent.request-errors`
 - **Why:** Respond is the other half of `request`, so both sides get the same codes, and a mistake shows at the call instead of as callers timing out.
 
@@ -754,7 +754,7 @@ History:
 ### `bus.respond-one-per-topic`
 
 - **Errors and events:** `invalid`
-- **Code:** `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/kernel/bus-calls.ts`
 - **Related:** `bus.respond-off-frees-topic`
 - **Why:** Two host handlers would both run on every request, and a silent replace would let a library and the app take each other's topic.
 
@@ -766,7 +766,7 @@ History:
 ### `bus.respond-refuses-agent-tools`
 
 - **Errors and events:** `invalid`
-- **Code:** `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/kernel/bus-calls.ts`
 - **Related:** `agent.no-register-tool-api`, `agent.kernel-tools`
 - **Why:** ADR 0018 rejected a host-side tool handler, because it would run agent calls on the main thread.
 
@@ -837,7 +837,7 @@ History:
 ### `bus.host-responder-counts`
 
 - **Errors and events:** `no_responder`
-- **Code:** `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/kernel/bus-calls.ts`
 - **Related:** `agent.no-responder`, `bus.respond-bound-first`
 - **Why:** While the bus restarts, the host's requests are queued and the responder is bound again first, so a request made then is answered.
 
@@ -893,7 +893,7 @@ History:
 
 ### `bus.respond-off-frees-topic`
 
-- **Code:** `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/kernel/bus-calls.ts`
 - **Related:** `bus.respond-one-per-topic`
 - **Why:** Replacing a responder is `off()` then `respond`, with no wait.
 
@@ -2200,7 +2200,7 @@ History:
 ### `route.reserved-namespace`
 
 - **Errors and events:** `forbidden`
-- **Code:** `packages/bus/src/server/control.ts`, `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/bus/src/server/control.ts`, `packages/host/src/kernel/bus-calls.ts`
 - **Why:** The route topic must come from the kernel alone, or an isolate could fake a navigation.
 
 History:
@@ -2859,7 +2859,7 @@ History:
 
 ### `pool.grants-union`
 
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/host/src/kernel/inspection.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Why:** Members can reach each other's bus ports, so the pool can do what any member can.
 
 History:
@@ -2930,7 +2930,7 @@ History:
 
 ### `pool.shared-dom`
 
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/host/src/kernel/inspection.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Related:** `pool.one-document`, `pool.shared-globals`
 - **Why:** Option D gives up DOM isolation between members; pools stay for trusted members, and widgets that handle secrets stay on their own worker.
 
@@ -3142,7 +3142,7 @@ History:
 
 ### `bal.busy-ms`
 
-- **Code:** `packages/runtime/src/pools/busy.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/messages.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/runtime/src/pools/busy.ts`, `packages/host/src/kernel/inspection.ts`, `packages/host/src/kernel/messages.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Related:** `bal.attribution`, `bal.beat-event`
 - **Why:** Pool members all share one `lagMs`, so only time spent per member can name the heavy one; it costs no new messages.
 
@@ -3720,7 +3720,7 @@ History:
 
 ### `agent.kernel-tools`
 
-- **Code:** `packages/host/src/agents/agents.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/host/src/agents/agents.ts`, `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/bus-calls.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Why:** A transport can't read the kernel's config or look topics up by name, so each entry carries both.
 
 History:
@@ -3757,7 +3757,7 @@ History:
 ### `agent.kernel-request`
 
 - **Change it:** `kernel.request`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/host/src/kernel/kernel-types.ts`
+- **Code:** `packages/host/src/kernel/bus-calls.ts`, `packages/host/src/kernel/kernel-types.ts`
 - **Related:** `agent.request-errors`
 - **Why:** Transports would otherwise be special clients, and apps want the call for their own use.
 
@@ -3770,7 +3770,7 @@ History:
 ### `agent.request-errors`
 
 - **Errors and events:** `aborted`, `no_responder`, `dropped`, `timeout`, `bus_unavailable`
-- **Code:** `packages/host/src/kernel/kernel.ts`, `packages/protocol/src/errors/errors.ts`
+- **Code:** `packages/host/src/kernel/bus-calls.ts`, `packages/protocol/src/errors/errors.ts`
 - **Why:** A request retention removes before any subscriber gets it now fails at once.
 
 History:
@@ -3844,7 +3844,7 @@ History:
 ### `agent.no-responder`
 
 - **Errors and events:** `no_responder`
-- **Code:** `packages/host/src/kernel/kernel.ts`
+- **Code:** `packages/host/src/kernel/bus-calls.ts`
 - **Related:** `bus.host-responder-counts`
 - **Why:** The host can answer requests itself with `kernel.respond`, so a request it would answer isn't refused.
 
