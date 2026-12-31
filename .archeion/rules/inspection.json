@@ -414,7 +414,7 @@
     "experimental": true,
     "knob": "manifest `grants.inspect`",
     "errors": ["invalid_config"],
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/config-rules.ts"],
+    "code": ["packages/host/src/kernel/workers.ts", "packages/host/src/kernel/config-rules.ts"],
     "since": "0.1.0",
     "keywords": ["grants", "errors", "pools"],
     "events": [
@@ -443,7 +443,7 @@
     "statement": "The `inspect` port goes from the host to the isolate on the isolate's own channel, never through the bus, so it keeps working while the bus restarts and never counts in the bus figures.",
     "status": "active",
     "experimental": true,
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/runtime/src/isolate/inspector.ts"],
+    "code": ["packages/host/src/kernel/workers.ts", "packages/runtime/src/isolate/inspector.ts"],
     "since": "0.1.0",
     "related": ["insp.no-feed-on-bus"],
     "keywords": ["bus-restart", "restart"],

@@ -9,12 +9,12 @@ import {
   ROUTE_KEY,
   routeTopic,
   type IdleReport,
-  type HostToIsolate,
 } from '@isoloop/protocol';
 import { agentsConfigProblem, buildTools, type AgentTool } from '../agents/agents';
 import { createBusController } from '../bus/controller';
 import { HOST_CONNECTION_PREFIX, unavailable, type BusController } from '../bus/controller-types';
 import { createCompositor } from '../render/compositor';
+import { createFeed } from './feed';
 import {
   configProblem,
   DEFAULT_GRANTS,
@@ -27,7 +27,6 @@ import { createBusCalls } from './bus-calls';
 import { missingFeatures } from './features';
 import { createHostCalls, type HostCalls } from './host-calls';
 import { createInspection } from './inspection';
-import { serveInspectPort } from '../inspect/inspect';
 import {
   KernelError,
   type KernelConfig,
@@ -37,35 +36,40 @@ import {
   type IsolateHandle,
   type Kernel,
 } from './kernel-types';
-import { createLoader, type LoadedWorker, type LoadOptions } from './loader';
+import type { LoadedWorker, LoadOptions } from './loader';
 import { createMessages, type Messages } from './messages';
-import { createIsoloopDomBridge, ISOLOOP_DOM_FMT } from '../render/isoloop-dom';
+import { createIsoloopDomBridge } from '../render/isoloop-dom';
 import { createRouter, type Router } from '../router/router';
 import { createSleep, type Sleep } from './sleep';
 import { createRegistry, type ComponentRegistry } from '../render/registry';
 import { createHostLag } from '../supervisor/timers';
 import { sourcesProblem, srcKind, type SourceScheme } from './sources';
-import {
-  initialSupervision,
-  step,
-  type IsolateSupervision,
-  type SupervisorEffect,
-  type SupervisorInput,
-} from '../supervisor/machine';
+import { initialSupervision, type IsolateSupervision } from '../supervisor/machine';
+import { createWorkers, type Workers } from './workers';
 
 /** `bus:quota` fires once storage use reaches this share of the quota. */
 const QUOTA_WARN = 0.8;
 
+/** An isolate. The kernel makes it, and writes none of its fields after that. */
 type Slot = {
-  manifest: IsolateManifest;
-  sup: IsolateSupervision;
-  loaded: LoadedWorker | null;
-  timer: ReturnType<typeof setTimeout> | undefined;
-  /** Terminates a worker that outlives its shutdown grace. */
-  graceTimer: ReturnType<typeof setTimeout> | undefined;
-  /** Settled once the worker is gone. */
-  closed: Promise<void>;
-  onClosed: () => void;
+  readonly manifest: IsolateManifest;
+  /** Where the supervisor has it. Only `feed.ts` writes it. */
+  readonly sup: IsolateSupervision;
+  /** The restart that waits out its backoff. Only `feed.ts` writes it. */
+  readonly timer: ReturnType<typeof setTimeout> | undefined;
+  /** Its worker, `null` when it has none. Only `workers.ts` writes it. */
+  readonly loaded: LoadedWorker | null;
+  /** Terminates a worker that outlives its shutdown grace. Only `workers.ts` writes it. */
+  readonly graceTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Settled once the worker is gone. Only `workers.ts` writes it, and `onClosed`. */
+  readonly closed: Promise<void>;
+  readonly onClosed: () => void;
+  /** Starts once the last worker with its id is gone. Only `workers.ts` writes it. */
+  readonly waiting: boolean;
+  /** Ends the `inspect` port of this worker. Only `workers.ts` writes it. */
+  readonly inspectEnd: (() => void) | undefined;
+  /** A pool member's instance token (ADR 0023, point 36). Only `workers.ts` writes it. */
+  readonly token: string | undefined;
   /** The render format of its `ready`. Only `messages.ts` writes it. */
   readonly fmt: string | undefined;
   /** From the last beat. Only `messages.ts` writes it. */
@@ -80,15 +84,6 @@ type Slot = {
   readonly canvases: WeakSet<HTMLCanvasElement>;
   /** Resize observers on those canvases. Only `host-calls.ts` writes it. */
   readonly observers: ResizeObserver[];
-  /** Starts once the last worker with its id is gone (`startAfter`). */
-  waiting: boolean;
-  /** Ends the `inspect` port of this worker (ADR 0020, decision 6), for an isolate holding `inspect`. */
-  inspectEnd: (() => void) | undefined;
-  /**
-   * A pool member's instance token (ADR 0023, point 36): new at each start,
-   * kept across a bus restart's reattach, since that's the same instance.
-   */
-  token: string | undefined;
 };
 
 /** Throws what a config or manifest rule found, if anything. */
@@ -161,18 +156,15 @@ export function createKernel(config: KernelConfig): Kernel {
   }
   /** Contracts topics by name, for `kernel.request`'s checks. */
   const topicsByName = new Map((config.contracts?.list.topics ?? []).map((t) => [t.name, t]));
-  const commitIntervalMs = config.bus?.commitIntervalMs ?? DEFAULT_COMMIT_INTERVAL_MS;
-  const everyMs = config.heartbeat?.everyMs ?? 100;
+  /** For the bus worker and every isolate. */
+  const intervals = {
+    commitIntervalMs: config.bus?.commitIntervalMs ?? DEFAULT_COMMIT_INTERVAL_MS,
+    heartbeatMs: config.heartbeat?.everyMs ?? 100,
+  };
   const cfg = supervisorConfig(config);
   /** How late the supervision tick fired, summed: the kill and ready timers leave it out. */
   const hostLag = createHostLag(TICK_MS, performance.now());
   const slots = new Map<string, Slot>();
-  /**
-   * Isolates whose worker is still shutting down, by id: stopped ones, and
-   * suspended ones. The next worker for the id starts once this one is gone:
-   * the bus connection, the pool member and the surface all go by the id.
-   */
-  const closing = new Map<string, Slot>();
   const listeners: { [E in KernelEvent]: Set<(e: KernelEvents[E]) => void> } = {
     'isolate:state': new Set(),
     'isolate:ready': new Set(),
@@ -197,7 +189,6 @@ export function createKernel(config: KernelConfig): Kernel {
     'route:navigate_error': new Set(),
   };
   const budget = config.workers.budget ?? 32;
-  let warnedBudget = false;
   const surfaceWrites = new Set<(phase: 'start' | 'end') => void>();
   const compositor = createCompositor({
     onWrite: (phase) => {
@@ -242,186 +233,33 @@ export function createKernel(config: KernelConfig): Kernel {
     queueMicrotask(() => emit('agents:unmatched', { patterns: [...patterns] }));
   }
 
-  const post = (slot: Slot, msg: HostToIsolate, transfer: Transferable[] = []): void => {
-    slot.loaded?.post(msg, transfer);
-  };
-
-  /** Messages the main thread received, by type: the I7 test hook (`kernel.debug`). */
-  const received: Record<string, number> = {};
-  /** Pool members share a worker, so each of its messages reaches several listeners: count it once. */
-  const counted = new WeakSet<Event>();
-  const count = (msg: unknown): void => {
-    const t: unknown = typeof msg === 'object' && msg !== null ? Reflect.get(msg, 't') : undefined;
-    const k = typeof t === 'string' ? t : '?';
-    received[k] = (received[k] ?? 0) + 1;
-  };
-
-  const terminate = (slot: Slot): void => {
-    clearTimeout(slot.graceTimer);
-    slot.graceTimer = undefined;
-    calls.ended(slot);
-    slot.inspectEnd?.();
-    slot.inspectEnd = undefined;
-    if (!slot.loaded) return;
-    // First, since the last member's end also ends its pool's hub (ADR 0023, point 42).
-    // Records wake a suspended headless isolate (ADR 0001); visual or headless, its
-    // watched topics keep their snapshot maps for its wake (ADR 0023, point 45).
-    controller?.detach(slot.manifest.id, {
-      wake: slot.sup.state === 'suspended' && !slot.manifest.surface,
-      suspended: slot.sup.state === 'suspended',
-    });
-    slot.loaded.terminate();
-    slot.loaded = null;
-    if (closing.get(slot.manifest.id) === slot) closing.delete(slot.manifest.id);
-    slot.onClosed();
-  };
-
-  const shutdown = (slot: Slot, graceMs: number, reason: 'stop' | 'suspend' = 'stop'): void => {
-    if (!slot.loaded) return;
-    closing.set(slot.manifest.id, slot);
-    post(slot, { v: 1, t: 'shutdown', p: { reason, graceMs } });
-    slot.graceTimer = setTimeout(() => {
-      terminate(slot);
-    }, graceMs);
-  };
-
-  // A pool's hub (ADR 0023, point 35): one bus connection per pool worker,
-  // detached plainly when the worker ends.
-  const loader = createLoader({
-    hub: (pool, worker) =>
-      controller?.connectHub(pool, (port, reattach) => {
-        const msg: HostToIsolate = {
-          v: 1,
-          t: 'hub',
-          p: { pool, port, ...(reattach ? { reattach: true as const } : {}) },
-        };
-        worker.postMessage(msg, [port]);
-      }) ?? (() => {}),
-  });
-  /** Pool members' instance tokens: unique on this page, which is all the bus needs. */
-  let tokens = 0;
-  /** Live workers: a pool counts once (ADR 0001). */
-  const live = (): number => loader.workers();
-
-  const run = (slot: Slot, effects: SupervisorEffect[]): void => {
-    const id = slot.manifest.id;
-    for (const fx of effects) {
-      switch (fx.k) {
-        case 'terminate':
-          terminate(slot);
-          break;
-        case 'shutdown':
-          shutdown(slot, fx.graceMs);
-          break;
-        case 'suspend':
-          compositor.freeze(id);
-          shutdown(slot, fx.graceMs, 'suspend');
-          break;
-        case 'wake':
-          sleep.wake(slot);
-          break;
-        case 'spawn':
-          clearTimeout(slot.timer);
-          slot.timer = setTimeout(() => {
-            slot.timer = undefined;
-            // A stop while waiting wins.
-            if (slot.sup.state === 'restarting') start(slot);
-          }, fx.afterMs);
-          break;
-        case 'showBusy':
-        case 'hideBusy':
-          compositor.busy(id, fx.k === 'showBusy');
-          break;
-        case 'showFallback':
-          compositor.fallback(
-            id,
-            {
-              id,
-              reason: fx.reason,
-              message: fx.message,
-              respawn: () => {
-                if (slots.get(id) === slot) feed(slot, { k: 'respawn' });
-              },
-            },
-            slot.manifest.fallback,
-          );
-          break;
-        case 'hideFallback':
-          compositor.fallback(id, null);
-          break;
-        case 'emit':
-          switch (fx.event) {
-            case 'isolate:state':
-              emit(fx.event, { id, ...fx.data });
-              break;
-            case 'isolate:ready':
-              emit(fx.event, { id });
-              break;
-            case 'isolate:crash':
-            case 'isolate:failed':
-              emit(fx.event, {
-                id,
-                ...fx.data,
-                ...(slot.manifest.pool === undefined ? {} : { pool: slot.manifest.pool }),
-              });
-              break;
-            case 'isolate:error':
-              emit(fx.event, { id, ...fx.data });
-              break;
-          }
-          break;
-      }
-    }
-  };
-
-  const feed = (slot: Slot, input: SupervisorInput): void => {
-    const loaded = slot.loaded;
-    const { s, effects } = step(slot.sup, input, cfg, hostLag.total());
-    slot.sup = s;
-    run(slot, effects);
-    // A member that crashed with its pool doesn't pass the crash on: poolFate
-    // is already going through the others, with the message they all share.
-    if (loaded?.pool !== undefined && input.k !== 'poolCrash')
-      poolFate(slot, loaded, input, effects);
-  };
-
-  /**
-   * A pool's members share fate (M2c, ADR 0001). When one crashes for a
-   * reason that is the worker's (it stopped beating, or the worker itself
-   * errored), every other member on that worker crashes with it, so the
-   * worker is terminated with its last member and they all restart in a new
-   * one, each replaying from its committed offsets. A member's own fatal
-   * error, ready timeout or version mismatch stays that member's: it leaves
-   * the pool alone.
-   */
-  const poolFate = (
-    slot: Slot,
-    loaded: LoadedWorker,
-    input: SupervisorInput,
-    effects: SupervisorEffect[],
-  ): void => {
-    for (const fx of effects) {
-      if (fx.k !== 'emit' || fx.event !== 'isolate:crash') continue;
-      const { reason, message } = fx.data;
-      if (reason !== 'unresponsive' && reason !== 'worker_error') return;
-      const at = performance.now();
-      // The worker's failure already says so, and names no member: the kernel
-      // can't know which caused it. Only a kill names the one it was aimed at.
-      const killed = input.k === 'workerError' && input.pool === undefined;
-      const why = killed
-        ? `pool "${loaded.pool}" restarted: "${slot.manifest.id}" took the worker down (${message})`
-        : message;
-      for (const other of slots.values())
-        if (other !== slot && other.loaded?.worker === loaded.worker) {
-          feed(other, { k: 'poolCrash', at, reason, message: why });
-          // One still shutting down for suspension didn't crash, but its worker is gone.
-          terminate(other);
-        }
-      return;
-    }
-  };
-
   const calls: HostCalls = createHostCalls(compositor, () => router);
+  const workers: Workers<Slot> = createWorkers({
+    config,
+    slots,
+    compositor,
+    calls,
+    intervals,
+    budget,
+    sourceFor,
+    bridgeFor,
+    controller: () => controller,
+    messages: () => messages,
+    sleep: () => sleep,
+    inspect: () => inspectFeed.open(),
+    feed: (slot, input) => feed(slot, input),
+    emit,
+  });
+  const { closing, loader, start, terminate, count } = workers;
+  const feed = createFeed<Slot>({
+    slots,
+    cfg,
+    hostLag,
+    compositor,
+    workers,
+    wake: (slot) => sleep.wake(slot),
+    emit,
+  });
   const messages: Messages<Slot> = createMessages({
     config,
     slots,
@@ -448,124 +286,6 @@ export function createKernel(config: KernelConfig): Kernel {
   });
 
   /**
-   * Starts `slot` when `prev`'s worker is gone, once however often it's asked
-   * meanwhile: a second start would skip the backoff if the first one failed.
-   */
-  const startAfter = (slot: Slot, prev: Slot): void => {
-    if (slot.waiting) return;
-    slot.waiting = true;
-    void prev.closed.then(() => {
-      if (!slot.waiting || slots.get(slot.manifest.id) !== slot) return;
-      slot.waiting = false;
-      if (slot.sup.state === 'restarting') start(slot);
-      // Asleep: through the wake queue again, with its whole pool.
-      else feed(slot, { k: 'wake' });
-    });
-  };
-
-  const start = (slot: Slot, o: { wake?: boolean } = {}): void => {
-    const { manifest } = slot;
-    // However it starts, it no longer waits to wake: a restart takes it out of the queue.
-    sleep.started(slot);
-    // The last worker with this id, stopped or suspended, hasn't said `bye`:
-    // start after it, so that its end can't be this one's, nor end this one's
-    // bus connection or pool member. Waits at most the stop grace (`stopGraceMs`).
-    const prev = closing.get(manifest.id);
-    if (prev) {
-      startAfter(slot, prev);
-      return;
-    }
-    slot.waiting = false;
-    messages.started(slot);
-    if (manifest.surface) {
-      compositor.reset(manifest.id, bridgeFor(manifest.id));
-    }
-    const grants = manifest.grants ?? DEFAULT_GRANTS;
-    // Each start of a pool member is a new instance, with a token of its own.
-    slot.token = manifest.pool === undefined ? undefined : `t${++tokens}`;
-    const member =
-      manifest.pool === undefined || slot.token === undefined
-        ? {}
-        : { pool: manifest.pool, token: slot.token };
-    const busPort = controller
-      ? controller.connect(manifest.id, grants, member)
-      : new MessageChannel().port2; // no bus worker: an unconnected port
-    let loaded: LoadedWorker;
-    try {
-      loaded = loader.load({
-        bootstrapUrl: config.workers.isolateBootstrap,
-        id: manifest.id,
-        src: manifest.src,
-        config: manifest.config ?? null,
-        grants,
-        renderFmt: manifest.surface ? ISOLOOP_DOM_FMT : 'none',
-        heartbeatMs: everyMs,
-        commitIntervalMs,
-        busPort,
-        ...(o.wake ? { wake: true } : {}),
-        ...(manifest.pool === undefined ? {} : { pool: manifest.pool }),
-        ...(config.dev ? { dev: true } : {}),
-        ...sourceFor(manifest.src),
-        ...(slot.token === undefined ? {} : { token: slot.token }),
-      });
-    } catch (err) {
-      controller?.detach(manifest.id);
-      // Free memory before the retry: suspend every idle suspendable isolate (ADR 0001).
-      const at = performance.now();
-      for (const other of slots.values())
-        if (other !== slot && sleep.idle(other, at)) feed(other, { k: 'suspend' });
-      const message = err instanceof Error ? err.message : String(err);
-      feed(slot, { k: 'spawnFailed', at: performance.now(), message });
-      return;
-    }
-    loaded.worker.addEventListener('message', (e: MessageEvent<unknown>) => {
-      if (!counted.has(e)) {
-        counted.add(e);
-        count(e.data);
-      }
-      if (slot.loaded === loaded && loaded.mine(e.data)) messages.take(slot, e.data);
-    });
-    loaded.worker.addEventListener('error', (e) => {
-      e.preventDefault();
-      if (slot.loaded === loaded)
-        feed(slot, {
-          k: 'workerError',
-          at: performance.now(),
-          pool: loaded.pool,
-          message: e.message || 'Unknown error',
-        });
-    });
-    loaded.worker.addEventListener('messageerror', () => {
-      if (slot.loaded === loaded)
-        feed(slot, {
-          k: 'workerError',
-          at: performance.now(),
-          pool: loaded.pool,
-          message: 'A message from the isolate could not be deserialised',
-        });
-    });
-    slot.loaded = loaded;
-    if (grants.inspect === true) {
-      // Its own port to the host, never through the bus (ADR 0020, decision 6).
-      const { port1, port2 } = new MessageChannel();
-      slot.inspectEnd = serveInspectPort(port1, inspectFeed.open());
-      loaded.post({ v: 1, t: 'inspect', p: { port: port2 } }, [port2]);
-    }
-    slot.closed = new Promise((resolve) => {
-      slot.onClosed = resolve;
-    });
-    feed(slot, { k: 'spawned', at: performance.now() });
-    const n = live();
-    if (n > budget && !warnedBudget) {
-      warnedBudget = true;
-      console.warn(
-        `Isoloop: ${n} isolate workers are running, more than the budget of ${budget}. Each worker has its own heap; see ADR 0001.`,
-      );
-      emit('workers:budget', { live: n, budget });
-    }
-  };
-
-  /**
    * The bus worker (ADR 0005, ADR 0007), started before any isolate. After a
    * bus restart each running isolate gets a new port (`reattach`) and keeps
    * running, unless its manifest asks to be restarted.
@@ -576,8 +296,7 @@ export function createKernel(config: KernelConfig): Kernel {
       ? createBusController({
           workerUrl: config.workers.bus,
           contracts: config.contracts,
-          heartbeatMs: everyMs,
-          commitIntervalMs,
+          ...intervals,
           ...(config.bus?.delivery ? { delivery: config.bus.delivery } : {}),
           supervisor: cfg,
           hostLagMs: () => hostLag.total(),
@@ -787,7 +506,7 @@ export function createKernel(config: KernelConfig): Kernel {
       if (document.hidden) feed(slot, { k: 'hidden' });
       if (manifest.surface) {
         compositor.attach(manifest.id, manifest.surface, bridgeFor(manifest.id), (event) => {
-          post(slot, { v: 1, t: 'event', p: event });
+          slot.loaded?.post({ v: 1, t: 'event', p: event });
         });
         sleep.observe(slot, compositor.host(manifest.id));
       }
@@ -828,7 +547,7 @@ export function createKernel(config: KernelConfig): Kernel {
 
     debug: {
       crashBus: () => controller?.crash(),
-      messages: () => ({ ...received }),
+      messages: () => ({ ...workers.received }),
       workers: () => ({ live: loader.workers(), pools: loader.pools() }),
       onSurfaceWrite: (fn) => {
         surfaceWrites.add(fn);

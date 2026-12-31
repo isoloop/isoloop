@@ -3,7 +3,11 @@
     "id": "iso.unit",
     "statement": "An isolate is a manifest plus a code bundle, running in a worker, supervised, with the topics it's granted. Visual and headless code are the same kind of isolate.",
     "status": "active",
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/kernel-types.ts"],
+    "code": [
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/workers.ts",
+      "packages/host/src/kernel/kernel-types.ts"
+    ],
     "since": "0.1.0",
     "related": ["iso.surface-optional", "iso.own-worker"],
     "events": [
@@ -54,7 +58,7 @@
     "status": "active",
     "values": ["default: own worker"],
     "knob": "manifest `pool`",
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/kernel-types.ts"],
+    "code": ["packages/host/src/kernel/workers.ts", "packages/host/src/kernel/kernel-types.ts"],
     "since": "0.1.0",
     "related": ["iso.placement-host", "iso.no-worker-identity"],
     "keywords": ["own-stack", "placement", "pools"],
@@ -84,7 +88,7 @@
     "statement": "Placement is set in the host's manifest alone. Isolate code is the same in its own worker and in a pool, and an isolate module can't ask for a pool or refuse one.",
     "status": "active",
     "knob": "manifest `pool`",
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/kernel-types.ts"],
+    "code": ["packages/host/src/kernel/workers.ts", "packages/host/src/kernel/kernel-types.ts"],
     "since": "0.1.0",
     "related": ["iso.own-worker"],
     "keywords": ["own-stack", "placement", "pools"],
@@ -107,7 +111,11 @@
     "id": "iso.no-worker-identity",
     "statement": "Nothing in the public API exposes which worker an isolate runs in. The supervisor, the compositor and the bus key everything by isolate id.",
     "status": "active",
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/kernel-types.ts"],
+    "code": [
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/workers.ts",
+      "packages/host/src/kernel/kernel-types.ts"
+    ],
     "since": "0.1.0",
     "related": ["iso.own-worker"],
     "keywords": ["keys", "rendering"],
@@ -131,7 +139,11 @@
     "statement": "`surface` is an optional manifest field: the host element an isolate renders into. An isolate without one is headless.",
     "status": "active",
     "knob": "manifest `surface`",
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/kernel-types.ts"],
+    "code": [
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/workers.ts",
+      "packages/host/src/kernel/kernel-types.ts"
+    ],
     "since": "0.1.0",
     "related": ["iso.unit", "iso.headless-no-dom", "iso.headless-no-surface-calls"],
     "keywords": ["rendering"],
@@ -157,6 +169,7 @@
     "code": [
       "packages/runtime/src/isolate/vanilla.ts",
       "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/workers.ts",
       "packages/host/src/kernel/messages.ts",
       "packages/host/src/kernel/message-rules.ts"
     ],
@@ -226,7 +239,11 @@
     "statement": "A headless isolate gets the same supervision, heartbeats, bus access and replay as a visual one. When it crashes there's no fallback UI; the host sees `isolate:crash` and `isolate:failed`.",
     "status": "active",
     "errors": ["isolate:crash", "isolate:failed"],
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": [
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/feed.ts",
+      "packages/host/src/kernel/workers.ts"
+    ],
     "since": "0.1.0",
     "keywords": ["replay", "heartbeat"],
     "events": [
@@ -378,7 +395,7 @@
     "id": "iso.suspend-steps",
     "statement": "Suspending an isolate runs its `shutdown` with the usual grace, detaches it from the bus keeping its offsets, then terminates the worker. A suspended member of a consumer group leaves the group, so the group rebalances.",
     "status": "active",
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/feed.ts", "packages/host/src/kernel/workers.ts"],
     "since": "0.1.0",
     "related": ["iso.no-snapshot-api", "iso.wake-replay"],
     "keywords": ["lifecycle", "suspension", "commits"],
@@ -409,6 +426,7 @@
     "status": "active",
     "code": [
       "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/lifecycle.ts",
       "packages/host/src/kernel/sleep.ts",
       "packages/bus/src/broker/broker.ts"
     ],
@@ -512,7 +530,7 @@
     "id": "iso.wake-replay",
     "statement": "On waking, an isolate resubscribes from its committed offsets and replays what it missed. A subscription that asked for `from: 'latest'` resumes from `committed`, so nothing published while it slept is skipped. Losses arrive as `deliver.gap` or `reset`, never silently.",
     "status": "active",
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/workers.ts"],
     "since": "0.1.0",
     "related": ["iso.suspend-steps", "iso.suspend-retention-warning"],
     "keywords": ["back-pressure", "replay", "suspension", "commits"],

@@ -43,9 +43,9 @@
       "sublabel": "supervisor + loader",
       "sources": [
         {
-          "path": "packages/host/src/kernel/kernel.ts",
-          "line": 388,
-          "end_line": 409,
+          "path": "packages/host/src/kernel/feed.ts",
+          "line": 123,
+          "end_line": 157,
           "label": "pool fate",
           "anchor": "* A pool's members share fate (M2c, ADR 0001). When one crashes for a",
           "anchor_offset": 1
