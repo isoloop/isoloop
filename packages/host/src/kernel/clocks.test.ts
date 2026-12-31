@@ -4,7 +4,7 @@
 // stall is one jump with a supervision check after it.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import list from '../__fixtures__/contracts';
-import { holdClock, standInWorkers } from '../__fixtures__/sleep-workers';
+import { holdClock, standInWorkers } from '../../test/sleep-workers';
 import { createKernel, type Kernel } from '../index';
 
 const kernels: Kernel[] = [];

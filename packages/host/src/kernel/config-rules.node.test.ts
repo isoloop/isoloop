@@ -271,6 +271,11 @@ describe('manifestProblem', () => {
     ['a surface', { surface: untyped({}) }],
     ['a pool', { pool: 'balancer' }],
     ['`inspect` on its own worker', { grants }],
+    // Only `true` holds the grant, here and where the port is opened.
+    [
+      'an `inspect` that isn’t `true` in a pool',
+      { pool: 'p', grants: untyped({ ...grants, inspect: 1 }) },
+    ],
     ["suspend 'never'", { suspend: 'never' }],
     ["suspend 'when-idle'", { suspend: 'when-idle' }],
     ['suspend after a time', { suspend: { whenIdle: { afterMs: 0.5 } } }],

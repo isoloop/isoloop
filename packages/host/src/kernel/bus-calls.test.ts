@@ -3,7 +3,7 @@
 import { routeTopic } from '@isoloop/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import list, { page, told, tool } from '../__fixtures__/respond-contracts';
-import { standInWorkers, type StandInWorker } from '../__fixtures__/sleep-workers';
+import { standInWorkers, type StandInWorker } from '../../test/sleep-workers';
 import { BusError, createKernel, type Kernel, type KernelConfig } from '../index';
 
 const NO_BUS = 'No bus worker: KernelConfig.contracts is not set';
@@ -302,6 +302,63 @@ describe('respond', () => {
     k.respond(page, reply);
     await k.destroy();
     expect(await failure(() => k.request(page, { n: 1 }))).toMatchObject({ code: 'no_responder' });
+  });
+});
+
+/** `o`, with the name of each field that's read put on `log`. */
+const logged = <T extends object>(o: T, log: PropertyKey[]): T =>
+  new Proxy(o, {
+    get(target, field) {
+      log.push(field);
+      const value: unknown = Reflect.get(target, field);
+      return value;
+    },
+  });
+
+describe('reading the topic and the options, which can be getters that run the page’s code', () => {
+  it('publish reads the name for its check, and again for the call', async () => {
+    const { kernel: k, sent } = withBus();
+    const log: PropertyKey[] = [];
+    void k.publish(logged(told, log), 1, logged({ key: 'k' }, log)).catch(() => {});
+    expect(log).toEqual(['name', 'name', 'key']);
+    expect(sent('publish')).toHaveLength(1);
+  });
+
+  it('publish reads the name of a refused topic again for its text, and once without a bus', async () => {
+    const k = bare();
+    const refused: PropertyKey[] = [];
+    const opts = { key: 'k' };
+    expect(
+      await failure(() => k.publish(logged(system, refused), { n: 1 }, logged(opts, refused))),
+    ).toMatchObject(forbidden);
+    expect(refused).toEqual(['name', 'name']);
+    const without: PropertyKey[] = [];
+    expect(
+      await failure(() => k.publish(logged(told, without), 1, logged(opts, without))),
+    ).toMatchObject(noBus);
+    expect(without).toEqual(['name']);
+  });
+
+  it('request reads the name once, ahead of its options, and the signal after the topic’s checks', async () => {
+    const { kernel: k, sent } = withBus();
+    k.spawn({ id: 'A', src: 'unused.js', grants: { publish: [], subscribe: [page.name] } });
+    const all = {
+      timeoutMs: 5,
+      key: 'k',
+      via: 'mcp' as const,
+      signal: new AbortController().signal,
+    };
+    /** The fields read by a request on `topic`; a field read several times in a row counts once. */
+    const reads = (topic: typeof page) => {
+      const log: PropertyKey[] = [];
+      void k.request(logged(topic, log), { n: 1 }, logged(all, log)).catch(() => {});
+      expect(log.filter((field) => field === 'name')).toHaveLength(1);
+      return log.filter((field, i) => field !== log[i - 1]);
+    };
+    const checked = ['name', 'timeoutMs', 'key', 'via'];
+    expect(reads(page)).toEqual([...checked, 'signal', 'timeoutMs', 'key', 'via']);
+    expect(sent('request')).toHaveLength(1);
+    expect(reads(missing)).toEqual(checked);
   });
 });
 

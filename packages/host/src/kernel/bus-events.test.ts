@@ -2,12 +2,7 @@
 // stand-in workers: the events, and what the isolates are told.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import list from '../__fixtures__/respond-contracts';
-import {
-  holdClock,
-  holdView,
-  standInWorkers,
-  type StandInWorker,
-} from '../__fixtures__/sleep-workers';
+import { holdClock, holdView, standInWorkers, type StandInWorker } from '../../test/sleep-workers';
 import {
   createKernel,
   type IsolateManifest,

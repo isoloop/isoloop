@@ -4,7 +4,7 @@
 // wakes (ADR 0001).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import list from '../__fixtures__/contracts';
-import { holdClock, holdView, standInWorkers } from '../__fixtures__/sleep-workers';
+import { holdClock, holdView, standInWorkers } from '../../test/sleep-workers';
 import { createKernel, type Kernel, type KernelConfig } from '../index';
 
 const kernels: Kernel[] = [];

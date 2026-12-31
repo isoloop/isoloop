@@ -2,12 +2,7 @@
 // workers and a stand-in bus: what each is sent, when, and what is left.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import list, { told as topic } from '../__fixtures__/respond-contracts';
-import {
-  holdClock,
-  holdView,
-  standInWorkers,
-  type StandInWorker,
-} from '../__fixtures__/sleep-workers';
+import { holdClock, holdView, standInWorkers, type StandInWorker } from '../../test/sleep-workers';
 import { createKernel, type IsolateManifest, type Kernel, type KernelConfig } from '../index';
 
 const GRACE_MS = 1000;

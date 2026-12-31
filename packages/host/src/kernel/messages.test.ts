@@ -1,7 +1,7 @@
 // What the kernel does with an isolate's messages and host calls, with stand-in
 // workers that say what no real isolate would, or say it late.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { holdClock, standInWorkers, type StandInWorker } from '../__fixtures__/sleep-workers';
+import { holdClock, standInWorkers, type StandInWorker } from '../../test/sleep-workers';
 import {
   createKernel,
   type IsolateManifest,
