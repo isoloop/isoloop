@@ -212,11 +212,11 @@ Two kinds of record still wait for the next one when they arrive while their rea
 
 An isolate is **idle** when all of these hold: its surface isn't visible (off-screen, `display: none` or in a hidden tab; a headless isolate never is), nothing has been delivered to it for `afterMs`, it holds no `ctx.keepAwake()`, and no host call or unacknowledged publish of its own is in flight. A `keepAwake()` hold has no time limit; with `KernelConfig.dev` set, the kernel warns once one has been held for 10 minutes.
 
-Suspension never touches the restart window. A pool suspends only as a whole, when every member has `suspend` set and is idle.
+Suspension touches neither count. A pool suspends only as a whole, when every member has `suspend` set and is idle.
 
 ## Measured: a CPU-starved Firefox
 
-**2026-11-26, 0.1.0 and the lag clock, `killAfterMs` 2000 and 10 000** ([#389, the build's runs](https://github.com/isoloop/isoloop/issues/389#issuecomment-7199189452)). The lag clock is a build of the host that leaves the main thread's lateness out of the kill and ready timers, with the 3 × cap. The link names the exact build.
+**2026-11-26, 0.1.0 and the lag clock, `killAfterMs` 2000 and 10 000** ([#389, the build's runs](https://github.com/isoloop/isoloop/issues/389#issuecomment-7199189452)). The lag clock is a build of the host from before 0.2.0, with the change 0.2.0 ships: it leaves the main thread's lateness out of the kill and ready timers, with the 3 × cap. The link names the exact build.
 
 - **Machine:** a desktop-class 16-core CPU, Linux in a virtual machine. These are local runs, not the bench machine's.
 - **Browsers:** Playwright 1.65 with Firefox 159 and Chromium 158.
@@ -253,9 +253,10 @@ Earlier sets of runs, all on wall-clock time, of the plant dashboard's Isoloop p
 - No isolate reached `failed`. One page had no data at the end. The median time to data was 19.4 s.
 - Chromium under the same starvation had no crash in 7 pages.
 
-**2026-11-24, 0.1.0 and the short-run rule, `killAfterMs` 2000 and 10 000** ([#389, the second set](https://github.com/isoloop/isoloop/issues/389#issuecomment-7130353263)). The short-run rule, which 0.1.1 ships, counts crashes after short runs as well as the window.
+**2026-11-24, 0.1.0 and the short-run rule, `killAfterMs` 2000 and 10 000** ([#389, the second set](https://github.com/isoloop/isoloop/issues/389#issuecomment-7130353263)). The short-run rule counts crashes after short runs as well as the window. It was measured on a build from before the rule merged; 0.1.1 ships the rule.
 
-- **Machine:** a desktop-class 16-core CPU, Linux in a virtual machine, Playwright 1.65 with Firefox 159.
+- **Machine:** a desktop-class 16-core CPU, Linux in a virtual machine.
+- **Browser:** Playwright 1.65 with Firefox 159.
 - **Starvation:** every process pinned to one logical CPU with 4 pages at once, or to one core (2 logical CPUs) with 6 pages at once. On this faster machine, 2 pages on one CPU gave no kills, so the runs are more starved than the first set and the numbers don't compare one to one.
 - **Runs:** 150 s each, whatever the page showed; 3 rounds with the four builds interleaved, 30 pages per build.
 
@@ -270,7 +271,7 @@ Earlier sets of runs, all on wall-clock time, of the plant dashboard's Isoloop p
 - At the default 10 s, most crashes were `ready_timeout`: 587 on 0.1.0 and 517 with the short-run rule.
 - All 9 isolates that failed with the short-run rule failed after `ready_timeout` crashes. On 0.1.0, 30 of the 83 did, and 53 after heartbeat kills.
 
-**2026-11-24, at a level where 0.1.0 recovers at the defaults** ([#389, the third set](https://github.com/isoloop/isoloop/issues/389#issuecomment-7132987368)). The same machine, browser and 150 s runs, with 6 pages at once pinned to one core (2 logical CPUs). The hosts are 0.1.0 and the short-run rule built from `main`, alternating run by run, 30 pages each.
+**2026-11-24, at a level where 0.1.0 recovers at the defaults** ([#389, the third set](https://github.com/isoloop/isoloop/issues/389#issuecomment-7132987368)). The same machine, browser and 150 s runs, with 6 pages at once pinned to one core (2 logical CPUs). The hosts are 0.1.0 and `main` of 2026-11-24, right after the short-run rule merged, alternating run by run, 30 pages each.
 
 | Host | `killAfterMs` | Pages with a heartbeat kill | Pages with an isolate in `failed` | Isolates in `failed` | Pages without data after 150 s |
 | --- | --: | --: | --: | --: | --: |
@@ -283,7 +284,7 @@ Earlier sets of runs, all on wall-clock time, of the plant dashboard's Isoloop p
 - At 2000 ms, every page had heartbeat kills.
 - More pages reached `failed` with the short-run rule (18 of 30) than on 0.1.0 (11 of 30). The short-run rule counts heartbeat kills that 0.1.0's window let pass.
 
-**2026-11-24, at a level where 0.1.0 crashes and recovers at the defaults** ([#389, the fourth set](https://github.com/isoloop/isoloop/issues/389#issuecomment-7135514962)). The same machine, browser and 150 s runs, with 8 pages at once pinned to one core (2 logical CPUs), at the default `killAfterMs`. The hosts are 0.1.0 and the short-run rule built from `main`, alternating run by run, 30 pages each.
+**2026-11-24, at a level where 0.1.0 crashes and recovers at the defaults** ([#389, the fourth set](https://github.com/isoloop/isoloop/issues/389#issuecomment-7135514962)). The same machine, browser and 150 s runs, with 8 pages at once pinned to one core (2 logical CPUs), at the default `killAfterMs`. The hosts are 0.1.0 and `main` of 2026-11-24, right after the short-run rule merged, alternating run by run, 30 pages each.
 
 | Host | Heartbeat kills | Ready timeouts | Pages with an isolate in `failed` | Pages without data after 150 s |
 | --- | --: | --: | --: | --: |
