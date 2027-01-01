@@ -245,7 +245,7 @@ Suspension never touches the restart window. A pool suspends only as a whole, wh
   - While polled, the check runs 59 to 97 ms late per 500 ms under `matched` and 113 to 176 ms under `split`. The kill came 2,304 to 2,511 ms (`matched`) and 2,647 to 3,121 ms (`split`) after the last beat, against 2,004 to 2,116 ms on the 0.1 host.
   - Without the polling, `matched` runs 5 to 10 ms late and the kill times match the 0.1 host's. `split` still runs 49 to 79 ms late per 500 ms, and the kill came 2,257 to 2,419 ms after the last beat, against 2,004 to 2,037 ms on the 0.1 host (3 rounds each).
 
-Earlier sets of runs, all on wall-clock time, of the plant dashboard's Isoloop page (12 workers, one pool of 72 isolates), with nothing watching the page but a probe that samples it every 2 s. In all of them, the browser's workers were runnable but waiting for a CPU. Each set's link names the exact build.
+Earlier sets of runs, all on wall-clock time, of the plant dashboard's Isoloop page (12 workers, one pool of 72 isolates), with nothing watching the page but a probe that samples it every 2 s. In all of them, the browser's workers were runnable but waiting for a CPU. From the second set on, each set's link names the exact build.
 
 **2026-11-22, `0.1.0-next.11`, `killAfterMs` 2000** ([#389](https://github.com/isoloop/isoloop/issues/389)). A laptop-class 8-core CPU, Linux, Playwright 1.65 with Firefox 159, 4 threads limited by a CPU quota: 2 pages at once on 1 CPU (3 rounds) and 3 pages at once on 1.5 CPUs (4 rounds), 18 pages. Each run ended when all of its pages showed data.
 
