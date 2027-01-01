@@ -2,6 +2,10 @@
 
 What was decided and shipped, by date, newest first. The order ahead is in the [roadmap](roadmap.md), and each milestone's status in the [plans index](README.md#milestones). Until 2026-11-25 this was one paragraph in the plans index; it was split into dates with its wording kept.
 
+## {{LANDING_DATE}}
+
+- [M11 Pure kernel core](m11-pure-kernel-core.md) is done: it merged into `main` with a merge commit (#881), after its release round. The public API is unchanged, and so is behaviour, apart from two edge cases around a bus restart. The benchmark gate: {{BENCH_GATE_RESULT}}. What the whole split costs: {{WHOLE_SPLIT_BENCH_SUMMARY}}.
+
 ## 2026-12-31
 
 - [M11 Pure kernel core](m11-pure-kernel-core.md): all tasks are done on its milestone branch, and the release round is left. What `kernel.ts` and `bus/controller.ts` decide is in seven pure modules, with tests that run in Node. Bus recovery and the wake queue are step functions. Since the branch was cut, `kernel.ts` went from 1,637 lines to 480 and `controller.ts` from 917 to 342, leaving out blank lines and comments. Each host page is 6,063 to 6,072 B larger, under the ceiling of 6,656 B. Waking many isolates and queueing thousands of messages while no bus runs got slower, and a few other calls by a few per cent ([what got slower](m11-pure-kernel-core.md#what-got-slower)). Task 6b, added on 2026-12-30, took back part of the first.
