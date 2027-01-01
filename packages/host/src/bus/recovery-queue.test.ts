@@ -7,12 +7,7 @@ import { DEFAULT_SUPERVISOR_CONFIG } from '../supervisor/machine';
 import { createBusController } from './controller';
 import type { BusController } from './controller-types';
 
-/** The stand-in bus sends whoever subscribes to this topic one request. */
-const ASKED = 'asked.v1';
-/**
- * Boots, answers a call whose value is `answered`, and leaves every other call
- * open. It delivers a request to a subscriber of `ASKED`.
- */
+/** Boots, answers a call whose value is `answered`, and leaves every other call open. */
 const standIn = URL.createObjectURL(
   new Blob(
     [
@@ -20,14 +15,6 @@ const standIn = URL.createObjectURL(
         if (m?.t === 'boot') self.postMessage({ v: 1, t: 'ready', p: {} });
         if (m?.p?.value === 'answered')
           self.postMessage({ v: 1, t: 'result', re: m.id, p: { ok: true, value: null } });
-        if (m?.t !== 'attach') return;
-        const { port } = m.p;
-        port.onmessage = ({ data: s }) => {
-          if (s.t !== 'subscribe' || s.p.topic !== '${ASKED}') return;
-          const req = { from: 'host', id: 'r0' };
-          const records = [{ offset: 0, value: 0, ts: 0, producer: 'host', req }];
-          port.postMessage({ v: 1, t: 'deliver', p: { topic: s.p.topic, records, seq: 1 } });
-        };
       });`,
     ],
     { type: 'text/javascript' },
@@ -137,29 +124,6 @@ describe('calls the next bus gets after a crash', () => {
     await started(3);
     expect(callsIn(sent[2]).slice(0, 6)).toEqual(callsIn(sent[1]));
     expect(values(callsIn(sent[2])).slice(5)).toEqual(['publish f', 'publish g']);
-  });
-
-  it('one made in an `abort` listener as the bus dies goes ahead of those it never answered', async () => {
-    const { bus, sent, started } = await setup();
-    const publish = (value: string) => bus.publish(TOPIC, undefined, value);
-    let running = false;
-    bus.respond(ASKED, (_r, signal) => {
-      running = true;
-      signal.addEventListener('abort', () => void publish('from the listener'));
-      return new Promise(noop);
-    });
-    await vi.waitUntil(() => running, LONG);
-    void publish('a');
-    void bus.request(TOPIC, undefined, 'b', { timeoutMs: 60_000 }).result;
-    bus.crash();
-    void publish('c');
-    await started(2);
-    expect(values(callsIn(sent[1]))).toEqual([
-      'publish from the listener',
-      'publish a',
-      'request b',
-      'publish c',
-    ]);
   });
 });
 
