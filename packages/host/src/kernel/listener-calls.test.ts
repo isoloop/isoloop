@@ -108,10 +108,8 @@ describe.each(['headless', 'visual'] as const)('a call from a listener, %s isola
     kernel.on('isolate:crash', () => void kernel.stop('A'));
     await crash();
     expect(left()).toEqual(NOTHING);
-    // `crashed>restarting` arrives after `stopped`, which is a known fault
-    // (#809). It's held here so that it can't change unnoticed: the fix for
-    // #809 changes this line.
-    expect(log).toEqual(['running>crashed', 'crash', 'restarting>stopped', 'crashed>restarting']);
+    // In the order the states changed, `stopped` last (#809).
+    expect(log).toEqual(['running>crashed', 'crash', 'crashed>restarting', 'restarting>stopped']);
   });
 
   it('restart() from `isolate:crash` gives one restart, in one worker, each time', async () => {
@@ -135,6 +133,33 @@ describe.each(['headless', 'visual'] as const)('a call from a listener, %s isola
     };
     await crashAgain(1);
     await crashAgain(2);
+  });
+
+  it.each([
+    { from: '`isolate:crash`', event: 'isolate:crash' },
+    { from: '`isolate:state`, on `restarting`,', event: 'isolate:state' },
+  ] as const)('restart() from $from starts it without the backoff', async ({ event }) => {
+    const { kernel, log, manifest, running } = await setup();
+    kernel.spawn(manifest);
+    await running();
+    kernel.on(event, (e) => {
+      if (!('state' in e) || e.state === 'restarting') void kernel.restart('A');
+    });
+    log.length = 0;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await kernel.inspect().kill('A');
+    vi.advanceTimersByTime(0);
+    expect(log.slice(0, 4)).toEqual([
+      'running>crashed',
+      'crash',
+      'crashed>restarting',
+      'restarting>loading',
+    ]);
+    // And the backoff's own restart doesn't come on top.
+    vi.advanceTimersByTime(BACKOFF_MS);
+    vi.useRealTimers();
+    await running();
+    expect(log.filter((x) => x === 'restarting>loading')).toHaveLength(1);
   });
 
   it('restart() from `running` has ended the old worker by the time it returns', async () => {
@@ -173,14 +198,13 @@ describe.each(['headless', 'visual'] as const)('a call from a listener, %s isola
       expect(left()).toEqual(ONE_RUNNING);
       // The new isolate has no crash behind it.
       expect(get('A')?.restarts).toBe(0);
-      // `crashed>restarting` is the old isolate's, late for the same reason as
-      // above: the fix for #809 changes this line too.
+      // All of the old isolate's events come before the new one's (#809).
       expect(log).toEqual([
         'running>crashed',
         'crash',
+        'crashed>restarting',
         'restarting>stopped',
         'restarting>loading',
-        'crashed>restarting',
         'ready',
         'loading>running',
       ]);
@@ -188,4 +212,178 @@ describe.each(['headless', 'visual'] as const)('a call from a listener, %s isola
     await crashAgain();
     await crashAgain();
   });
+});
+
+describe.each(['isolate:state', 'isolate:failed', 'its own fallback'] as const)(
+  'a failed isolate restarted from %s',
+  (from) => {
+    it('runs again without the fallback over it', async () => {
+      const kernel = createKernel({
+        workers: { isolateBootstrap: bootstrap },
+        supervisor: { strategy: 'never' },
+      });
+      kernels.push(kernel);
+      const log: string[] = [];
+      const surface = document.createElement('section');
+      document.body.append(surface);
+      kernel.on('isolate:state', (e) => {
+        log.push(`${e.prev}>${e.state}`);
+        if (from === 'isolate:state' && e.state === 'failed') void kernel.restart('A');
+      });
+      kernel.on('isolate:failed', () => {
+        log.push('failed');
+        if (from === 'isolate:failed') void kernel.restart('A');
+      });
+      const ready = () => vi.waitUntil(() => log.at(-1) === 'loading>running', { timeout: 5000 });
+      let shown = 0;
+      kernel.spawn({
+        id: 'A',
+        src: counter,
+        surface,
+        fallback: (_slot, info) => {
+          shown++;
+          if (from === 'its own fallback') info.respawn();
+        },
+      });
+      await ready();
+      log.length = 0;
+      await kernel.inspect().kill('A');
+      await ready();
+      expect(log).toEqual([
+        'running>crashed',
+        'crashed>failed',
+        'failed',
+        'failed>restarting',
+        'restarting>loading',
+        'loading>running',
+      ]);
+      expect(shown).toBe(1);
+      const cover = surface
+        .querySelector('iso-surface')
+        ?.shadowRoot?.querySelector('.iso-fallback');
+      expect(cover).toHaveProperty('hidden', true);
+    });
+  },
+);
+
+/** A listener that acts, then one that logs: the later one hears what the first caused. */
+async function setupLate(
+  act: (kernel: Kernel, e: { id: string; state: string }) => void,
+  strategy: 'never' | 'one-for-one' = 'never',
+) {
+  const kernel = createKernel({
+    workers: { isolateBootstrap: bootstrap },
+    supervisor: { strategy },
+  });
+  kernels.push(kernel);
+  const log: string[] = [];
+  kernel.on('isolate:state', (e) => log.push(`first ${e.state}`));
+  kernel.on('isolate:state', (e) => act(kernel, e));
+  const late: string[] = [];
+  kernel.on('isolate:state', (e) => late.push(`${e.prev}>${e.state}`));
+  kernel.on('isolate:crash', () => late.push('crash'));
+  kernel.on('isolate:failed', () => late.push('failed'));
+  kernel.spawn({ id: 'A', src: counter });
+  return { kernel, late, log };
+}
+const runs = (late: string[], times = 1) =>
+  vi.waitUntil(() => late.filter((x) => x === 'loading>running').length === times, {
+    timeout: 5000,
+  });
+
+describe('every listener hears one isolate’s events in the order its states changed', () => {
+  it('stop() on `running`', async () => {
+    const returned: string[][] = [];
+    const { late, log } = await setupLate((kernel, e) => {
+      if (e.state !== 'running') return;
+      void kernel.stop('A');
+      returned.push([...late]);
+    });
+    await runs(late);
+    const all = ['restarting>loading', 'loading>running', 'running>stopped'];
+    expect(late).toEqual(all);
+    // All of it before `stop()` returned, and each listener once per event.
+    expect(returned).toEqual([all]);
+    expect(log).toEqual(['first loading', 'first running', 'first stopped']);
+  });
+
+  it.each([
+    { strategy: 'one-for-one', end: ['crashed>restarting', 'restarting>stopped'] },
+    // It has failed by then, so nothing is left to stop.
+    { strategy: 'never', end: ['crashed>failed', 'failed'] },
+  ] as const)('stop() on `crashed`, strategy $strategy', async ({ strategy, end }) => {
+    const { kernel, late } = await setupLate((k, e) => {
+      if (e.state === 'crashed') void k.stop('A');
+    }, strategy);
+    await runs(late);
+    late.length = 0;
+    await kernel.inspect().kill('A');
+    expect(late).toEqual(['running>crashed', 'crash', ...end]);
+    expect(kernel.isolates()).toEqual([]);
+  });
+
+  it('restart() on `failed`', async () => {
+    const { kernel, late } = await setupLate((k, e) => {
+      if (e.state === 'failed') void k.restart('A');
+    });
+    await runs(late);
+    late.length = 0;
+    await kernel.inspect().kill('A');
+    await runs(late);
+    expect(late).toEqual([
+      'running>crashed',
+      'crash',
+      'crashed>failed',
+      'failed',
+      'failed>restarting',
+      'restarting>loading',
+      'loading>running',
+    ]);
+  });
+
+  it('stop() and spawn() of one id on `running`, and a throw after it', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    let done = false;
+    const { kernel, late } = await setupLate((k, e) => {
+      if (e.state !== 'running' || done) return;
+      done = true;
+      void k.stop('A');
+      k.spawn({ id: 'A', src: counter });
+      throw new Error('a bug of the page');
+    });
+    await runs(late, 2);
+    expect(late).toEqual([
+      'restarting>loading',
+      'loading>running',
+      'running>stopped',
+      'restarting>loading',
+      'loading>running',
+    ]);
+    expect(error).toHaveBeenCalledTimes(1);
+    error.mockRestore();
+    expect(kernel.isolates()).toHaveLength(1);
+  });
+});
+
+it('a pool member restarted before its turn in a crash of the shared worker reports no crash', async () => {
+  const kernel = createKernel({
+    workers: { isolateBootstrap: bootstrap },
+    supervisor: { backoff: { initialMs: BACKOFF_MS, factor: 1 } },
+  });
+  kernels.push(kernel);
+  const ids = ['A', 'B', 'C'];
+  for (const id of ids) kernel.spawn({ id, src: counter, pool: 'p' });
+  const allRun = () =>
+    vi.waitUntil(() => kernel.isolates().every((i) => i.state === 'running'), { timeout: 5000 });
+  await allRun();
+  const crashed: string[] = [];
+  kernel.on('isolate:crash', (e) => {
+    crashed.push(e.id);
+    if (e.id === 'A') void kernel.restart('B');
+  });
+  await kernel.inspect().kill('A');
+  expect(crashed).toEqual(['A', 'C']);
+  await allRun();
+  expect(kernel.debug.workers()).toMatchObject({ live: 1 });
+  expect(new Set(kernel.debug.workers().pools['p'])).toEqual(new Set(ids));
 });

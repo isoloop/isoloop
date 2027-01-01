@@ -143,6 +143,13 @@ declare function showToast(text: string): void;
 | `isolate:error` | `{ id, message }` | A non-fatal error. |
 | `isolate:beat` | `{ id, pool?, lagMs, busyMs?, at }` | Each heartbeat. The kernel emits it only while something listens. |
 
+**Calling the kernel from a listener:**
+
+- **The call has its full effect.** When a listener hears an event of an isolate, the kernel has already done its own work on that isolate for it. So `kernel.stop(id)` or `kernel.restart(id)` for that isolate works there as it does anywhere else.
+- **The events come in order.** Each listener gets the events of one isolate in the order its states changed, also when another listener causes more of them.
+- **Other members of its pool may still be on their way.** When a shared worker crashes, they crash one after another, and one that a listener restarts before its turn reports no crash.
+- **A restart skips the backoff.** `kernel.restart(id)` starts a crashed isolate at once and clears both counts. A listener that calls it on every `isolate:crash` therefore restarts a broken isolate without a pause or a limit, so count the crashes yourself if you do that.
+
 `KernelEvents` holds the payload of each event, including the `bus:*`, `workers:budget`, `route:*` and `agents:unmatched` events; the [hosting](hosting.md), [pools](pools.md) and [agents](agents.md) guides cover those. The [inspection feed](inspection.md) forwards the same events to tools.
 
 `kernel.isolates()` gives the current state of each isolate as a snapshot, for a status panel that doesn't want to track events.
@@ -174,7 +181,7 @@ kernel.spawn({
 });
 ```
 
-- **`FallbackInfo`:** `id`, `reason` (the `CrashReason`, as text), `message`, and `respawn()`, which respawns the isolate and clears both counts.
+- **`FallbackInfo`:** `id`, `reason` (the `CrashReason`, as text), `message`, and `respawn()`, which respawns the isolate and clears both counts, as `kernel.restart(id)` does.
 - **The slot is yours to fill** and is emptied when the fallback goes away. It sits over the surface and outside the isolate's own DOM, so the isolate can't touch it.
 - **The surface is kept across restarts,** so the busy overlay and the fallback sit in the same place the isolate renders.
 - **A headless isolate has no fallback.** React to `isolate:failed` instead.

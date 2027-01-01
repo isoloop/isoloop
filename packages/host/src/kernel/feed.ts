@@ -1,7 +1,8 @@
 /*
- * Runs the supervisor for an isolate and does what it says (design §4.3), each
- * effect at once and in order, since a page's listener can call the kernel in
- * the middle of it. Only this module writes a slot's `sup` and `timer`.
+ * Runs the supervisor for an isolate and does what it says (design §4.3) at
+ * once: the work of a step first, then its events, since a page's listener can
+ * call the kernel in the middle of them. Only this module writes a slot's
+ * `sup` and `timer`.
  */
 import type { Compositor } from '../render/compositor';
 import {
@@ -17,6 +18,8 @@ import { mayRestart } from './lifecycle';
 import type { LoadedWorker } from './loader';
 import { crashesWith, sharedCrash, sharedMessage } from './pool-rules';
 import type { Workers } from './workers';
+
+type EventEffect = Extract<SupervisorEffect, { k: 'emit' }>;
 
 /** An isolate as this module sees it. The kernel owns it. */
 export type FedSlot = {
@@ -35,79 +38,100 @@ export function createFeed<S extends FedSlot>(o: {
   workers: Pick<Workers<S>, 'start' | 'shutdown' | 'terminate'>;
   /** Puts it in the wake queue. */
   wake: (slot: S) => void;
-  emit: <E extends KernelEvent>(event: E, data: KernelEvents[E]) => void;
+  /** An event for the page; each call tells the listeners that haven't heard it yet. */
+  delivery: <E extends KernelEvent>(event: E, data: KernelEvents[E]) => () => void;
 }): (slot: S, input: SupervisorInput) => void {
-  const { slots, cfg, hostLag, compositor, wake, emit } = o;
+  const { slots, cfg, hostLag, compositor, wake, delivery } = o;
   const { start, shutdown, terminate } = o.workers;
 
-  const run = (slot: S, effects: SupervisorEffect[]): void => {
-    const id = slot.manifest.id;
-    for (const fx of effects) {
-      switch (fx.k) {
-        case 'terminate':
-          terminate(slot);
-          break;
-        case 'shutdown':
-          shutdown(slot, fx.graceMs);
-          break;
-        case 'suspend':
-          compositor.freeze(id);
-          shutdown(slot, fx.graceMs, 'suspend');
-          break;
-        case 'wake':
-          wake(slot);
-          break;
-        case 'spawn':
-          clearTimeout(slot.timer);
-          slot.timer = setTimeout(() => {
-            slot.timer = undefined;
-            if (mayRestart(slot.sup.state)) start(slot);
-          }, fx.afterMs);
-          break;
-        case 'showBusy':
-        case 'hideBusy':
-          compositor.busy(id, fx.k === 'showBusy');
-          break;
-        case 'showFallback':
-          compositor.fallback(
-            id,
-            {
-              id,
-              reason: fx.reason,
-              message: fx.message,
-              respawn: () => {
-                if (slots.get(id) === slot) feed(slot, { k: 'respawn' });
-              },
-            },
-            slot.manifest.fallback,
-          );
-          break;
-        case 'hideFallback':
-          compositor.fallback(id, null);
-          break;
-        case 'emit':
-          switch (fx.event) {
-            case 'isolate:state':
-              emit(fx.event, { id, ...fx.data });
-              break;
-            case 'isolate:ready':
-              emit(fx.event, { id });
-              break;
-            case 'isolate:crash':
-            case 'isolate:failed':
-              emit(fx.event, {
-                id,
-                ...fx.data,
-                ...(slot.manifest.pool === undefined ? {} : { pool: slot.manifest.pool }),
-              });
-              break;
-            case 'isolate:error':
-              emit(fx.event, { id, ...fx.data });
-              break;
-          }
-          break;
-      }
+  /**
+   * Events not yet heard by every listener, by isolate id; the first may be on
+   * its way. A listener that causes more for the same id, or for the next
+   * isolate with it, first lets the others hear the ones before them. So every
+   * listener gets them in the order the states changed, and still before the
+   * call that caused them returns.
+   */
+  const due = new Map<string, { slot: S; fx: EventEffect; tell?: () => void }[]>();
+
+  const handOver = (id: string): void => {
+    const events = due.get(id);
+    for (let e = events?.[0]; e; e = events?.[0]) {
+      e.tell ??= deliveryOf(id, e.slot, e.fx);
+      e.tell();
+      // Unless a listener's own call got here first, and told them the rest too.
+      if (events?.[0] === e) events.shift();
     }
+    due.delete(id);
+  };
+
+  const run = (slot: S, effects: SupervisorEffect[]): void => {
+    if (effects.length === 0) return;
+    const id = slot.manifest.id;
+    // Listed before the work: a fallback can respawn the isolate as it's shown.
+    const events = effects.filter((fx) => fx.k === 'emit').map((fx) => ({ slot, fx }));
+    const said = events.length > 0;
+    const before = due.get(id);
+    if (before) before.push(...events);
+    else if (said) due.set(id, events);
+    try {
+      for (const fx of effects) if (fx.k !== 'emit') work(slot, id, fx);
+    } finally {
+      if (said) handOver(id);
+    }
+  };
+
+  const work = (slot: S, id: string, fx: Exclude<SupervisorEffect, EventEffect>): void => {
+    switch (fx.k) {
+      case 'terminate':
+        terminate(slot);
+        break;
+      case 'shutdown':
+        shutdown(slot, fx.graceMs);
+        break;
+      case 'suspend':
+        compositor.freeze(id);
+        shutdown(slot, fx.graceMs, 'suspend');
+        break;
+      case 'wake':
+        wake(slot);
+        break;
+      case 'spawn':
+        clearTimeout(slot.timer);
+        slot.timer = setTimeout(() => {
+          slot.timer = undefined;
+          if (mayRestart(slot.sup.state)) start(slot);
+        }, fx.afterMs);
+        break;
+      case 'showBusy':
+      case 'hideBusy':
+        compositor.busy(id, fx.k === 'showBusy');
+        break;
+      case 'showFallback':
+        compositor.fallback(
+          id,
+          {
+            id,
+            reason: fx.reason,
+            message: fx.message,
+            respawn: () => {
+              if (slots.get(id) === slot) feed(slot, { k: 'respawn' });
+            },
+          },
+          slot.manifest.fallback,
+        );
+        break;
+      case 'hideFallback':
+        compositor.fallback(id, null);
+        break;
+    }
+  };
+
+  const deliveryOf = (id: string, slot: S, fx: EventEffect): (() => void) => {
+    if (fx.event === 'isolate:ready') return delivery(fx.event, { id });
+    if (fx.event === 'isolate:state' || fx.event === 'isolate:error')
+      return delivery(fx.event, { id, ...fx.data });
+    const { pool } = slot.manifest;
+    return delivery(fx.event, { id, ...fx.data, ...(pool === undefined ? {} : { pool }) });
   };
 
   const feed = (slot: S, input: SupervisorInput): void => {

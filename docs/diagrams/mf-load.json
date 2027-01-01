@@ -44,8 +44,8 @@
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 130,
-          "end_line": 143,
+          "line": 129,
+          "end_line": 142,
           "label": "a scheme src's source",
           "anchor": "const sourceFor = (src: string): Pick<LoadOptions, 'source'> => {"
         },

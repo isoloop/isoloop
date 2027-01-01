@@ -454,7 +454,10 @@ export interface Kernel {
   stop(id: string): Promise<void>;
   /**
    * Restarts an isolate now, whatever its state, `failed` included, and
-   * clears its restart window.
+   * clears both of its restart counts: the restarts in `supervisor.withinMs`
+   * and the crashes in a row after short runs. A restart after a crash doesn't
+   * wait out the backoff, so a listener that calls this on every
+   * `isolate:crash` restarts a broken isolate without a pause or a limit.
    * @param id The isolate's id.
    * @returns Resolves once the restart has started.
    * @throws `Error` for an unknown id.
