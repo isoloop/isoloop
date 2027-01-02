@@ -90,6 +90,8 @@ export type RecoveryEffect<Q> =
   | { k: 'failed'; failure: BusFailure }
   /** Isolates, hubs and the watch connection each get a port that rejects everything. */
   | { k: 'deadEnds'; message: string }
+  /** Watches waiting for an answer fail, each with an error in the console. */
+  | { k: 'watchFailed'; message: string }
   /** Send the new worker its first message, then feed `booted`. */
   | { k: 'boot'; safeMode: boolean; restart: boolean }
   /** Bind the respond connections to bus `gen`. */
@@ -226,7 +228,8 @@ function failed<Q>(s: BusRecovery<Q>, failure: BusFailure): RecoveryStep<Q> {
       ...end.effects,
       { k: 'failed', failure },
       // Crash loop: isolates keep running, each on a port that rejects everything.
-      ...('code' in failure ? [] : [{ k: 'deadEnds', message: failure.message } as const]),
+      // After a contracts error none run, and only the host's watches are left.
+      { k: 'code' in failure ? 'watchFailed' : 'deadEnds', message: failure.message },
     ],
   };
 }

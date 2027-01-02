@@ -99,6 +99,30 @@ describe('BusController.respond: host requests made while no bus runs', () => {
     expect(requestsOn(log, HELD)).toHaveLength(1);
   });
 
+  it('one made in an `abort` listener as the bus dies reaches the next bus, also for a responder still subscribing (#864)', async () => {
+    const { c, log, deliver, connId, release } = await setup();
+    let running = false;
+    // Added first, so it's aborted first.
+    c.respond(TOPIC, (_r, signal) => {
+      running = true;
+      signal.addEventListener('abort', () => void ask(c, HELD, 1).result);
+      return new Promise(() => {}); // never answers
+    });
+    c.respond(HELD, answer);
+    await subscribed(log, HELD, 1);
+    const req = { from: 'X', id: 'r1' };
+    deliver(await connId(), 1, [{ offset: 0, value: { n: 0 }, ts: 0, producer: 'X', req }]);
+    await vi.waitUntil(() => running);
+    c.crash();
+    await subscribed(log, HELD, 2);
+    await tick();
+    expect(requestsOn(log, HELD)).toEqual([]);
+    release();
+    await vi.waitUntil(() => requestsOn(log, HELD).length > 0);
+    await tick();
+    expect(requestsOn(log, HELD)).toEqual([{ n: 1 }]);
+  });
+
   it('one cancelled before the subscribe is confirmed is never sent, whether it was queued or re-sent', async () => {
     const { c, log, release } = await setup();
     c.respond(HELD, answer);

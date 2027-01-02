@@ -189,6 +189,9 @@ export function createBusController(o: BusControllerOptions): BusController {
         hubs.fail();
         hostWatch.fail(unavailable(fx.message));
         return;
+      case 'watchFailed':
+        hostWatch.fail(unavailable(fx.message));
+        return;
       case 'boot':
         worker?.postMessage({
           v: 1,
@@ -271,6 +274,13 @@ export function createBusController(o: BusControllerOptions): BusController {
     return port1;
   };
 
+  /** Takes a connection that waits for a bus worker out of the queue; `false` when it doesn't wait. */
+  const unqueueAttach = (isolateId: string): boolean => {
+    const q = bus.queue.find((x) => x.msg.t === 'attach' && x.msg.p.isolateId === isolateId);
+    if (q) feed({ k: 'unqueue', q });
+    return q !== undefined;
+  };
+
   const link: BusLink = {
     send,
     gen: () => bus.gen,
@@ -279,8 +289,8 @@ export function createBusController(o: BusControllerOptions): BusController {
     interrupts: () => interrupts,
     connect,
     end(id, silent = false) {
-      if (conns.delete(id) && !silent && worker)
-        send({ v: 1, t: 'detach', p: { isolateId: id, keepOffsets: false } });
+      if (!conns.delete(id) || unqueueAttach(id) || silent || !worker) return;
+      send({ v: 1, t: 'detach', p: { isolateId: id, keepOffsets: false } });
     },
   };
   const hostSubs = createHostSubscriptions(link, o.commitIntervalMs);
@@ -307,17 +317,13 @@ export function createBusController(o: BusControllerOptions): BusController {
   /** Ends a connection; `detach` on the controller, and a hub's end. */
   const detachConn: BusController['detach'] = (isolateId, opts = {}) => {
     if (!conns.delete(isolateId)) return;
-    const q = bus.queue.find((x) => x.msg.t === 'attach' && x.msg.p.isolateId === isolateId);
     const p = {
       isolateId,
       keepOffsets: true,
       ...(opts.wake ? { wake: true } : {}),
       ...(opts.suspended ? { suspended: true } : {}),
     };
-    if (q) {
-      feed({ k: 'unqueue', q });
-      if (opts.wake) send({ v: 1, t: 'detach', p });
-    } else if (worker) send({ v: 1, t: 'detach', p });
+    if (unqueueAttach(isolateId) ? opts.wake : worker) send({ v: 1, t: 'detach', p });
   };
 
   const hubs = createHubs(link, attach, detachConn);

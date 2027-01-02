@@ -241,6 +241,8 @@ describe('a contracts error', () => {
     ]);
     // Isolates get no port that rejects: the kernel can't start.
     expect(out.effects.filter((fx) => fx.k === 'deadEnds')).toEqual([]);
+    // The host's watches are told, after the page is (#893).
+    expect(out.effects.at(-1)).toEqual({ k: 'watchFailed', message: contracts.message });
   });
 });
 
