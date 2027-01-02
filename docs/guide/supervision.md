@@ -49,6 +49,8 @@ A crash also comes from the other causes in `CrashReason`:
 
 A restart can't fix the last four, so they fail the isolate on the first crash.
 
+If an isolate's `grants` are changed after `spawn` into something that can't be copied, that isolate crashes at the next bus restart or at its own next restart, and fails past the limit. The others reconnect.
+
 **Non-fatal errors only get reported.** An exception caught in a bus handler, or `ctx.reportError(e, { fatal: false })`, emits `isolate:error` and changes no state.
 
 **A hidden tab isn't judged.** While `document.hidden` is true, nothing becomes `blocked` or is killed, and the ready timeout waits. Worker errors are still handled. When the tab is visible again, or the page resumes after being frozen, every heartbeat clock starts from zero, so coming back never kills an isolate for beats missed while away.
