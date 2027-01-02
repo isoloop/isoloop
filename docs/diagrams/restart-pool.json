@@ -89,8 +89,8 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 405,
-          "end_line": 429,
+          "line": 413,
+          "end_line": 437,
           "label": "built-ins frozen before the first member",
           "anchor": "const name = msg.isolate;"
         }

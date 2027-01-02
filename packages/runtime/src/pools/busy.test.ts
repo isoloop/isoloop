@@ -180,4 +180,51 @@ describe('the busy ledger', () => {
     // The old instance's time was never reported; the new one starts at zero.
     expect(busy.take('a')).toBe(0);
   });
+
+  it('a restart that begins before the old copy ends is billed none of its time (#741)', () => {
+    const c = clock();
+    const busy = createBusy(c.now);
+    const spend = (ms: number) => () => c.spend(ms);
+    const first = busy.begin('a');
+    busy.run(busy.of('a', first), spend(5), undefined, []); // not reported yet
+    const second = busy.begin('a');
+    expect(busy.take('a')).toBe(0);
+    // The old copy's shutdown hook, and its timers until it ends.
+    busy.run(busy.of('a', first), spend(7), undefined, []);
+    busy.run(busy.of('a', second), spend(3), undefined, []);
+    busy.end(first);
+    // Nor does it bill anything once it ended.
+    busy.run(busy.of('a', first), spend(11), undefined, []);
+    expect(busy.take('a')).toBeCloseTo(3);
+  });
+
+  it('a frame that served both copies bills the new one only its share (#741)', () => {
+    const c = clock();
+    const busy = createBusy(c.now);
+    const first = busy.begin('a');
+    const second = busy.begin('a');
+    busy.run(
+      busy.of('scheduler', null),
+      () => {
+        busy.report('a', first);
+        busy.report('a', second);
+        busy.report('b');
+        busy.report('a', second);
+        c.spend(9);
+      },
+      undefined,
+      [],
+    );
+    expect(busy.take('a')).toBeCloseTo(3);
+    expect(busy.take('b')).toBeCloseTo(3);
+  });
+
+  it('time billed after a copy ended, with none running, goes to nobody (#741)', () => {
+    const c = clock();
+    const busy = createBusy(c.now);
+    const first = busy.begin('a');
+    busy.end(first);
+    busy.run(busy.of('a', first), () => c.spend(5), undefined, []);
+    expect(busy.take('a')).toBe(0);
+  });
 });

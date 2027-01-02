@@ -329,6 +329,9 @@ async function boot(m: Member, init: InitPayload): Promise<void> {
       return;
     }
   }
+  // Shut down while it loaded: it has said `bye`, and a restart may have
+  // another copy running under its name already.
+  if (members.get(m.name) !== m) return;
   const main: unknown =
     typeof mod === 'object' && mod !== null && 'default' in mod ? mod.default : undefined;
   if (typeof main === 'object' && main !== null && 'start' in main) {
@@ -367,7 +370,12 @@ async function startIsolate(
   if (m.reattach) busy.run(busy.of(m.name, m.life), m.receive, undefined, [m.reattach]);
   m.reattach = null;
   m.shutdownHook = (reason) => runtime.shutdown(reason);
-  m.idleReport = () => ({ ...runtime.idle(), busyMs: busy.take(m.name) });
+  m.idleReport = () => {
+    const idle = runtime.idle();
+    // Asleep before the bus takes its watches, nothing would wake it.
+    if (m.hubRef && poolHub) idle.inFlight += poolHub.unanswered(m.hubRef);
+    return { ...idle, busyMs: busy.take(m.name) };
+  };
   m.post({
     v: 1,
     t: 'ready',

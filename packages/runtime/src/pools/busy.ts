@@ -46,6 +46,9 @@ export type Life = { readonly key: MemberKey; ended: boolean };
  */
 export type Owner = { key: MemberKey | null | typeof PENDING; life: Life | null };
 
+/** A member a frame's time goes to, and the instance that did the work, when known. */
+type Billed = { key: MemberKey; life: Life | null };
+
 type Frame = {
   owner: Owner;
   /** When it last started or resumed. */
@@ -53,8 +56,8 @@ type Frame = {
   /** Time so far, excluding nested frames. */
   spent: number;
   parent: Frame | null;
-  /** Members whose roots it reported, in order. */
-  roots: MemberKey[] | null;
+  /** The members whose roots it reported, in order. */
+  roots: Billed[] | null;
   /** Owners registered in it since the last reported root. */
   pending: Owner[] | null;
 };
@@ -71,7 +74,7 @@ export type Busy = {
   capture(): Owner;
   /** An owner fixed to `key`, in `life` (by default the key's current one). */
   of(key: MemberKey, life?: Life | null): Owner;
-  /** A new member instance of `key` begins: its callbacks run until `end`. */
+  /** A new member instance of `key` begins, with no time billed to it: its callbacks run until `end`. */
   begin(key: MemberKey): Life;
   /** The instance stopped: callbacks registered as it no longer run. */
   end(life: Life): void;
@@ -79,7 +82,7 @@ export type Busy = {
   bind<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R;
   /** A root of `key` (in `life`, by default its current one) did work in the current frame. A no-op outside any frame. */
   report(key: MemberKey, life?: Life | null): void;
-  /** The milliseconds billed to `key` since the last call, then zero. */
+  /** The milliseconds billed to `key`'s current instance since the last call, then zero. */
   take(key: MemberKey): number;
   /** Maps a render container to the member it belongs to (React's commit hook names containers). */
   claim(container: object, key: MemberKey): void;
@@ -97,7 +100,9 @@ export function createBusy(now: () => number = () => performance.now()): Busy {
   const lives = new Map<MemberKey, Life>();
   const lifeOf = (key: MemberKey): Life | null => lives.get(key) ?? null;
 
-  const bill = (key: MemberKey, ms: number): void => {
+  /** Work of an instance that ended, or that a restart replaced, is dropped: nobody reports it. */
+  const bill = ({ key, life }: Billed, ms: number): void => {
+    if (life !== null && life !== lives.get(key)) return;
     spent.set(key, (spent.get(key) ?? 0) + ms);
   };
 
@@ -109,10 +114,11 @@ export function createBusy(now: () => number = () => performance.now()): Busy {
         o.life = f.owner.life;
       }
     if (f.roots && f.roots.length > 0) {
-      const unique = [...new Set(f.roots)];
-      const share = f.spent / unique.length;
-      for (const key of unique) bill(key, share);
-    } else if (fallback !== null) bill(fallback, f.spent);
+      // One share per instance: a member and its restarted copy are two.
+      const unique = new Map(f.roots.map((b) => [b.life ?? b.key, b]));
+      const share = f.spent / unique.size;
+      for (const b of unique.values()) bill(b, share);
+    } else if (fallback !== null) bill({ key: fallback, life: f.owner.life }, f.spent);
   };
 
   const busy: Busy = {
@@ -143,6 +149,8 @@ export function createBusy(now: () => number = () => performance.now()): Busy {
     begin(key) {
       const life: Life = { key, ended: false };
       lives.set(key, life);
+      // What a copy that is still stopping hasn't reported isn't this one's.
+      spent.delete(key);
       return life;
     },
     end(life) {
@@ -159,9 +167,9 @@ export function createBusy(now: () => number = () => performance.now()): Busy {
     report(key, life) {
       const f = frame;
       if (!f) return;
-      (f.roots ??= []).push(key);
+      const l = life === undefined ? lifeOf(key) : life;
+      (f.roots ??= []).push({ key, life: l });
       if (f.pending) {
-        const l = life === undefined ? lifeOf(key) : life;
         for (const o of f.pending) {
           o.key = key;
           o.life = l;

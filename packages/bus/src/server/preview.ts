@@ -131,15 +131,25 @@ export function previewText(
   return { text: out, truncated: full };
 }
 
+/**
+ * What `read` makes of a value, or `otherwise` when reading the value throws.
+ * Only a schema's output can do that, with a getter or a proxy.
+ */
+const readable = <T>(read: () => T, otherwise: T): T => {
+  try {
+    return read();
+  } catch {
+    return otherwise;
+  }
+};
+
 /** A retained record as the inspection feed shows it. */
 export function recordPreview(topic: string, r: BusRecord, bytes?: number): RecordPreview {
-  const { text, truncated } = previewText(r.value);
-  let blobs = 0;
-  try {
-    blobs = blobBytes(r.value);
-  } catch {
-    // A getter in the schema's output threw, past the preview's cut: the record still shows.
-  }
+  const { text, truncated } = readable(() => previewText(r.value), {
+    text: '[Unreadable]',
+    truncated: false,
+  });
+  const blobs = readable(() => blobBytes(r.value), 0);
   return {
     topic,
     offset: r.offset,
@@ -147,7 +157,7 @@ export function recordPreview(topic: string, r: BusRecord, bytes?: number): Reco
     ts: r.ts,
     producer: r.producer,
     ...(r.req === undefined ? {} : { req: r.req }),
-    bytes: bytes ?? estimateSize(r.value),
+    bytes: bytes ?? readable(() => estimateSize(r.value), 0),
     ...(blobs === 0 ? {} : { blobBytes: blobs }),
     preview: text,
     truncated,
