@@ -144,8 +144,8 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 408,
-          "end_line": 432,
+          "line": 413,
+          "end_line": 437,
           "label": "a pool takes one init per member",
           "anchor": "const name = msg.isolate;"
         },
@@ -169,8 +169,8 @@
       "sources": [
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 624,
-          "end_line": 638,
+          "line": 240,
+          "end_line": 254,
           "label": "a MessageChannel per isolate",
           "anchor": "const connect: BusController['connect'] = (isolateId, grants, opts = {}) => {"
         }

@@ -55,9 +55,9 @@ function wire() {
   };
 }
 
-function setup(o: { initialMs?: number } = {}) {
+function setup(o: { initialMs?: number; contracts?: string } = {}) {
   const kernel = createKernel({
-    contracts: { url: url('../__fixtures__/contracts.ts'), list },
+    contracts: { url: o.contracts ?? url('../__fixtures__/contracts.ts'), list },
     workers: {
       isolateBootstrap: worker('../../../runtime/src/bootstrap.ts'),
       bus: worker('../../../bus/src/worker.ts'),
@@ -367,4 +367,30 @@ describe('what the bus is told when a pool’s worker ends', () => {
     expect(detached().map((s) => s.hub)).toEqual([false, true]);
     expect(kernel.debug.workers()).toEqual({ live: 0, pools: {} });
   });
+});
+
+it('a bus that takes longer to start than the pool takes to fall idle: it sleeps once its watches are in place (#845)', async () => {
+  const contracts = JSON.stringify(url('../__fixtures__/contracts.ts'));
+  const slow = `export * from ${contracts}; export { default } from ${contracts};
+    await new Promise((r) => setTimeout(r, 1500));`;
+  const { kernel, busReady } = setup({
+    contracts: URL.createObjectURL(new Blob([slow], { type: 'text/javascript' })),
+  });
+  const before: string[] = [];
+  kernel.on('isolate:state', (e) => {
+    if (e.state === 'suspended' && busReady() === 0) before.push(e.id);
+  });
+  for (const id of ['A', 'B'])
+    kernel.spawn({
+      id,
+      src: url('../__fixtures__/pool-watcher.ts'),
+      pool: 'p',
+      grants: { publish: ['*'], subscribe: ['*'] },
+      suspend: { whenIdle: { afterMs: 200 } },
+    });
+  await until(() => kernel.isolates().every((s) => s.state === 'suspended'));
+  await until(() => busReady() === 1 && kernel.debug.workers().live === 0);
+  expect(before).toEqual([]);
+  await kernel.publish(items, { n: 1 }, { key: 'k' });
+  await until(() => kernel.isolates().every((s) => s.state === 'running'));
 });

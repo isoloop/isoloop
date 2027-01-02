@@ -370,7 +370,12 @@ async function startIsolate(
   if (m.reattach) busy.run(busy.of(m.name, m.life), m.receive, undefined, [m.reattach]);
   m.reattach = null;
   m.shutdownHook = (reason) => runtime.shutdown(reason);
-  m.idleReport = () => ({ ...runtime.idle(), busyMs: busy.take(m.name) });
+  m.idleReport = () => {
+    const idle = runtime.idle();
+    // Asleep before the bus takes its watches, nothing would wake it.
+    if (m.hubRef && poolHub) idle.inFlight += poolHub.unanswered(m.hubRef);
+    return { ...idle, busyMs: busy.take(m.name) };
+  };
   m.post({
     v: 1,
     t: 'ready',

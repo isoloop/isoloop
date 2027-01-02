@@ -12,7 +12,7 @@ import { FORWARDED_EVENTS } from '../../packages/host/src/render/events.ts';
 import { srcKind } from '../../packages/host/src/kernel/sources.ts';
 import { splitId } from '../../packages/federation/src/remote/remotes.ts';
 import type { InitSource } from '../../packages/protocol/src/messages/isolate.ts';
-import type { IsolateManifest } from '../../packages/host/src/kernel/kernel.ts';
+import type { IsolateManifest } from '../../packages/host/src/kernel/kernel-types.ts';
 import {
   DEFAULT_SUPERVISOR_CONFIG,
   type IsolateState,

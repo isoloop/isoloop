@@ -34,7 +34,12 @@
     "values": ["default: true"],
     "knob": "`KernelConfig.routing`",
     "errors": ["routing_disabled"],
-    "code": ["packages/host/src/router/router.ts", "packages/host/src/kernel/kernel.ts"],
+    "code": [
+      "packages/host/src/router/router.ts",
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/message-rules.ts",
+      "packages/host/src/kernel/kernel-types.ts"
+    ],
     "since": "0.1.0",
     "keywords": ["errors", "host-api"],
     "events": [
@@ -182,7 +187,11 @@
     "id": "route.publish-points",
     "statement": "The kernel publishes the route on start, on `popstate` and `hashchange`, on `kernel.syncRoute()`, after an accepted `navigate` and after a bus restart. It skips a publish when `href` and `state` haven't changed.",
     "status": "active",
-    "code": ["packages/host/src/router/router.ts", "packages/host/src/kernel/kernel.ts"],
+    "code": [
+      "packages/host/src/router/router.ts",
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/bus-events.ts"
+    ],
     "since": "0.1.0",
     "related": ["route.sync-route"],
     "keywords": ["bus-restart", "restart", "host-api"],
@@ -239,7 +248,7 @@
     "statement": "Navigations the host's router makes itself reach the route topic only through `kernel.syncRoute()`, which reads `location` and `history.state` and publishes if something changed.",
     "status": "active",
     "knob": "`kernel.syncRoute()`",
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/kernel-types.ts"],
     "since": "0.1.0",
     "related": ["route.no-history-patching"],
     "keywords": ["host-api"],
@@ -269,7 +278,7 @@
     "statement": "Topics under `isoloop.*` are system topics: every isolate may subscribe to them without a grant, and only the kernel publishes them. An isolate's publish is `forbidden` even with a matching grant, and `kernel.publish` from host code rejects too.",
     "status": "active",
     "errors": ["forbidden"],
-    "code": ["packages/bus/src/server/control.ts", "packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/bus/src/server/control.ts", "packages/host/src/kernel/bus-calls.ts"],
     "since": "0.1.0",
     "keywords": ["reserved-names", "grants", "host-api"],
     "events": [
@@ -300,7 +309,10 @@
     "values": ["default: false"],
     "knob": "manifest `grants.navigate`",
     "errors": ["forbidden"],
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/runtime/src/isolate/host-calls.ts"],
+    "code": [
+      "packages/host/src/kernel/message-rules.ts",
+      "packages/runtime/src/isolate/host-calls.ts"
+    ],
     "since": "0.1.0",
     "keywords": ["grants", "errors"],
     "events": [
@@ -359,7 +371,12 @@
     "statement": "The kernel calls the host's `onNavigate(req)` with `{ href, replace, state?, from }`, where `href` is absolute and `from` is the calling isolate. The default calls `history.pushState` or `replaceState`.",
     "status": "active",
     "knob": "`KernelConfig.onNavigate`",
-    "code": ["packages/host/src/router/router.ts", "packages/host/src/kernel/kernel.ts"],
+    "code": [
+      "packages/host/src/router/router.ts",
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/host-calls.ts",
+      "packages/host/src/kernel/kernel-types.ts"
+    ],
     "since": "0.1.0",
     "related": ["route.navigate-result"],
     "keywords": ["host-api"],
@@ -390,7 +407,11 @@
     "status": "active",
     "values": ["5 s timeout"],
     "errors": ["navigate_failed", "route:navigate_error", "timeout"],
-    "code": ["packages/host/src/router/router.ts", "packages/host/src/kernel/kernel.ts"],
+    "code": [
+      "packages/host/src/router/router.ts",
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/host-calls.ts"
+    ],
     "since": "0.1.0",
     "keywords": ["observability", "timeouts", "errors"],
     "events": [
