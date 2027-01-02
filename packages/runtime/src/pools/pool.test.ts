@@ -17,6 +17,7 @@ afterEach(() => {
 
 const member = new URL('../__fixtures__/pool-member.ts', import.meta.url).href;
 const slowLoad = new URL('../__fixtures__/slow-load.ts', import.meta.url).href;
+const tooNew = new URL('../__fixtures__/stamped-99-0.ts', import.meta.url).href;
 
 function pool() {
   const worker = new Worker(new URL('../bootstrap.ts', import.meta.url), { type: 'module' });
@@ -32,7 +33,12 @@ function pool() {
   });
   /** What arrived on each member's bus port, by member. */
   const bus = new Map<string, unknown[]>();
-  const add = (isolate: string | undefined, config: unknown = null, src = member): void => {
+  const add = (
+    isolate: string | undefined,
+    config: unknown = null,
+    src = member,
+    renderFmt = 'none',
+  ): void => {
     const { port1, port2 } = new MessageChannel();
     const seen: unknown[] = [];
     bus.set(isolate ?? '(own)', seen);
@@ -47,7 +53,7 @@ function pool() {
       p: {
         isolateId: isolate ?? 'own',
         protocol: { min: 1, max: 1 },
-        renderFmt: 'none',
+        renderFmt,
         config,
         grants: { publish: ['*'], subscribe: ['*'] },
         busPort: port2,
@@ -126,6 +132,22 @@ describe('bootstrap as a pool', () => {
     });
     await until(() => published(p.bus.get('ok')).length > 0);
     expect(of(p.got, 'error', 'ok')).toEqual([]);
+  });
+
+  // Both starts throw, so one that ran would report an error.
+  it.each([
+    ['whose render format is not the host’s', 'x@9', member, { renderFmt: 'isoloop-dom@1' }],
+    ['built for a newer version', 'none', tooNew, { requires: '99.0' }],
+  ])('never calls the start of a member %s (#750)', async (_, fmt, src, ready) => {
+    const p = pool();
+    p.add('ok');
+    p.add('bad', 'throw', src, fmt);
+    await until(() => of(p.got, 'ready', 'bad').length === 1);
+    expect(of(p.got, 'ready', 'bad')[0]).toMatchObject({ p: ready });
+    const before = of(p.got, 'beat').length;
+    await until(() => of(p.got, 'beat').length > before + 1);
+    expect(of(p.got, 'error', 'bad')).toEqual([]);
+    expect(published(p.bus.get('ok'))).toEqual(['ok']);
   });
 
   it('shuts down one member at a time and leaves the worker for the host to end', async () => {

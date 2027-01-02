@@ -167,10 +167,19 @@ describe('isolate bootstrap', () => {
     expect(plain.got.find((m) => m.t === 'ready')?.p).not.toHaveProperty('requires');
   });
 
-  it('reports a stamp below the floor in ready, and never calls that isolate’s start', async () => {
-    const { got } = spawn(fixture('stamped-0-1'));
+  it.each([
+    ['a stamp below the floor', 'stamped-0-1', 'isoloop-dom@1', { requires: '0.1' }],
+    ['a stamp above this version', 'stamped-99-0', 'isoloop-dom@1', { requires: '99.0' }],
+    [
+      'another render format than the host’s',
+      'start-throws',
+      'x@9',
+      { renderFmt: 'isoloop-dom@1' },
+    ],
+  ])('reports %s in ready, and never calls that isolate’s start', async (_, name, fmt, p) => {
+    const { got } = spawn(fixture(name), undefined, fmt);
     await until(() => got.some((m) => m.t === 'ready'));
-    expect(got.find((m) => m.t === 'ready')).toMatchObject({ p: { requires: '0.1' } });
+    expect(got.find((m) => m.t === 'ready')).toMatchObject({ p });
     // Its start throws: a beat later, still no error.
     await until(() => got.filter((m) => m.t === 'beat').length > 1);
     expect(got.some((m) => m.t === 'error')).toBe(false);
