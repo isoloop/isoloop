@@ -174,7 +174,12 @@
       "reserved_topic",
       "bus_failed"
     ],
-    "code": ["packages/bus/src/server/server.ts", "packages/host/src/kernel/kernel.ts"],
+    "code": [
+      "packages/bus/src/server/server.ts",
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/kernel-types.ts",
+      "packages/host/src/kernel/bus-events.ts"
+    ],
     "since": "0.1.0",
     "related": ["con.boot-check", "con.no-retry-contract-load"],
     "keywords": ["reserved-names", "bus-restart", "observability"],
@@ -655,7 +660,11 @@
     "id": "con.seed-rejects",
     "statement": "A record that `map` throws on, or that the new schema rejects, is skipped and reported with `bus:seed_rejected`, and stays in the old topic. When the seed ends the bus emits `bus:seeded { topic, copied, rejected }`; rejected records aren't retried.",
     "status": "active",
-    "code": ["packages/bus/src/broker/seed.ts", "packages/host/src/kernel/kernel.ts"],
+    "code": [
+      "packages/bus/src/broker/seed.ts",
+      "packages/host/src/kernel/bus-events.ts",
+      "packages/host/src/kernel/kernel-types.ts"
+    ],
     "since": "0.1.0",
     "related": ["con.seed", "con.drop-topic"],
     "keywords": ["back-pressure", "migration", "schemas", "observability"],
@@ -714,7 +723,7 @@
     "id": "con.orphaned-topics",
     "statement": "Persistent topics on disk that the contracts no longer list are kept but not opened, and reported with `bus:orphaned_topics { names, bytes }`. Nothing is deleted on its own.",
     "status": "active",
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/bus-events.ts", "packages/host/src/kernel/kernel-types.ts"],
     "since": "0.1.0",
     "related": ["con.drop-topic", "con.no-auto-delete-orphans"],
     "keywords": ["durability", "own-stack"],
@@ -744,7 +753,7 @@
     "statement": "`kernel.dropTopic(name)` deletes a topic's data. It rejects while a seed that reads from that topic hasn't completed, and needs `{ force: true }` when rejected seed records from it are recorded.",
     "status": "active",
     "errors": ["seed_pending"],
-    "code": ["packages/bus/src/broker/seeding.ts", "packages/host/src/bus/controller.ts"],
+    "code": ["packages/bus/src/broker/seeding.ts", "packages/host/src/bus/calls.ts"],
     "since": "0.1.0",
     "related": ["con.orphaned-topics", "con.seed-rejects"],
     "keywords": ["migration", "host-api"],

@@ -3,7 +3,8 @@
 import type { BusMetrics, BusToTap, RecordPreview } from '@isoloop/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import list from '../__fixtures__/contracts';
-import { createBusController, type BusController } from '../bus/controller';
+import { createBusController } from '../bus/controller';
+import type { BusController } from '../bus/controller-types';
 import { DEFAULT_SUPERVISOR_CONFIG } from '../supervisor/machine';
 
 const busWorker = `${new URL('../../../bus/src/worker.ts', import.meta.url).href}?worker_file&type=module`;
