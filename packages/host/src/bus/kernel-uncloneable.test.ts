@@ -1,5 +1,6 @@
 // Host calls whose value can't be copied to the bus worker (#738): only the
 // call that carries it rejects, and nothing queued or held behind it is lost.
+// An isolate's `grants` have no such call: `spawn` throws.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import list, { page, told, type Page } from '../__fixtures__/respond-contracts';
 import baseList, { count, report, type Report } from '../__fixtures__/contracts';
@@ -182,4 +183,14 @@ describe("a host value that can't be copied to the bus worker", () => {
     await vi.waitUntil(() => got.includes(2));
     expect(await ending(good)).toBe('timeout');
   });
+});
+
+it("`spawn` throws when a bus runs and the isolate's `grants` can't be copied to it", async () => {
+  const kernel = respondKernel();
+  // Answered, so the bus worker runs.
+  await kernel.publish(told, 0);
+  const grants = { publish: [], subscribe: [], f() {} };
+  expect(() => {
+    kernel.spawn({ id: 'X', src: url('../__fixtures__/throws.ts'), grants });
+  }).toThrow(expect.objectContaining({ name: 'DataCloneError' }));
 });

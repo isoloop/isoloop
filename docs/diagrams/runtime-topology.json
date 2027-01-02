@@ -51,8 +51,8 @@
       "sources": [
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 955,
-          "end_line": 961,
+          "line": 114,
+          "end_line": 120,
           "label": "unsupported_browser",
           "anchor": "export function createKernel(config: KernelConfig): Kernel {"
         },
@@ -81,9 +81,9 @@
           "anchor": "export function step("
         },
         {
-          "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1340,
-          "end_line": 1361,
+          "path": "packages/host/src/kernel/feed.ts",
+          "line": 124,
+          "end_line": 149,
           "label": "pool fate",
           "anchor": "* A pool's members share fate (M2c, ADR 0001). When one crashes for a",
           "anchor_offset": 1
@@ -136,15 +136,15 @@
         {
           "path": "packages/host/src/bus/controller.ts",
           "line": 1,
-          "end_line": 10,
+          "end_line": 12,
           "label": "starts and supervises the bus",
           "anchor": "* The bus controller (design §1, ADR 0005, ADR 0007). Starts the bus worker",
           "anchor_offset": 1
         },
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 624,
-          "end_line": 638,
+          "line": 240,
+          "end_line": 254,
           "label": "attach: a port per isolate",
           "anchor": "const connect: BusController['connect'] = (isolateId, grants, opts = {}) => {"
         }
@@ -159,11 +159,11 @@
       "size": [155, 66],
       "sources": [
         {
-          "path": "packages/host/src/bus/controller.ts",
-          "line": 1098,
-          "end_line": 1100,
+          "path": "packages/host/src/bus/host-subscriptions.ts",
+          "line": 36,
+          "end_line": 36,
           "label": "kernel.subscribe's own port",
-          "anchor": "subscribe(sub) {"
+          "anchor": "const port = link.connect(id, { publish: [], subscribe: ['*'] }, { reattach });"
         }
       ]
     },
@@ -243,8 +243,8 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 405,
-          "end_line": 429,
+          "line": 410,
+          "end_line": 434,
           "label": "pool init, built-ins frozen first",
           "anchor": "const name = msg.isolate;"
         },
