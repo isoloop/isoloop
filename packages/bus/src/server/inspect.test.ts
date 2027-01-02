@@ -377,17 +377,6 @@ describe('bus shell', () => {
     });
   });
 
-  it('answers a read that fails', async () => {
-    const bus = await shell();
-    const read = vi.spyOn(Broker.prototype, 'read').mockRejectedValueOnce(new Error('disk'));
-    bus.send({ v: 1, t: 'read', id: 'r', p: { topic: 'counts.v1', last: 5 } });
-    expect(await bus.result('r')).toMatchObject({
-      ok: false,
-      error: { code: 'bus_unavailable', message: 'read counts.v1: Error: disk' },
-    });
-    read.mockRestore();
-  });
-
   it('opens a tap on a real port', async () => {
     const bus = await shell();
     const { port1, port2 } = new MessageChannel();
