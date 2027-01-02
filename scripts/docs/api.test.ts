@@ -104,6 +104,15 @@ describe('the page', () => {
     ).toBe('type Message = {\n  t: "one";\n} | {\n  t: "two";\n};');
   });
 
+  it('keeps two words apart where only a doc comment separated them', () => {
+    expect(sig('type K<T> = keyof/** The type. */ T;')).toBe('type K<T> = keyof T;');
+    expect(sig('type K<T> = keyof/** One. *//** Two. */T;')).toBe('type K<T> = keyof T;');
+    expect(sig('type K<T> = keyof /** The type. */ T;')).toBe('type K<T> = keyof T;');
+    expect(sig('declare function f(/** The name. */ name: string): void;')).toBe(
+      'function f(name: string): void;',
+    );
+  });
+
   it('renders a function: signature, parameters, returns, throws, example, guides', () => {
     const md = renderExport(get('main', 'start'), 'main', ctx);
     expect(md).toContain('### `start`');
