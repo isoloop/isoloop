@@ -1,7 +1,7 @@
 // Test pool member (M2c): headless. Publishes its own id on its own bus port,
 // so a test can tell which member reached which port; throws in start() when
 // its config asks for it, and takes 300 ms over its shutdown on
-// 'slow-shutdown'.
+// 'slow-shutdown', the last 200 ms of it busy on 'busy-shutdown'.
 type Ctx = {
   id: string;
   config: unknown;
@@ -34,6 +34,17 @@ export default {
     if (ctx.config === 'throw') throw new Error(`start failed in ${ctx.id}`);
     if (ctx.config === 'slow-shutdown')
       ctx.onShutdown(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    if (ctx.config === 'busy-shutdown')
+      ctx.onShutdown(
+        () =>
+          new Promise((resolve) => {
+            setTimeout(() => {
+              const until = performance.now() + 200;
+              while (performance.now() < until) {}
+              resolve();
+            }, 100);
+          }),
+      );
     if (ctx.config === 'patch') {
       // Built-ins are frozen in a pool: patching one fails, overriding an
       // inherited property on an instance still works.

@@ -162,6 +162,27 @@ describe('bootstrap as a pool', () => {
     await until(() => of(p.got, 'ready', 'next').length === 1);
   });
 
+  it('a restarted member is not billed what its old copy spends while it stops (#741)', async () => {
+    const p = pool();
+    p.add('a', 'busy-shutdown');
+    await until(() => of(p.got, 'ready', 'a').length === 1);
+    const from = p.got.length;
+    p.send({ v: 1, t: 'shutdown', isolate: 'a', p: { reason: 'stop', graceMs: 2000 } });
+    p.add('a');
+    await until(() => of(p.got, 'bye', 'a').length === 1);
+    // The new copy started before the old one's 200 ms of work ended.
+    const order = p.got.filter((m) => m.t === 'ready' || m.t === 'bye').map((m) => m.t);
+    expect(order).toEqual(['ready', 'ready', 'bye']);
+    // Two beats later, every report since holds none of it.
+    const beats = (): number => of(p.got, 'beat').length;
+    const before = beats();
+    await until(() => beats() > before + 1);
+    const billed = p.got
+      .slice(from)
+      .reduce((ms, m) => ms + (m.t === 'beat' ? (m.p.members?.['a']?.busyMs ?? 0) : 0), 0);
+    expect(billed).toBeLessThan(100);
+  });
+
   it('ignores an init without `isolate` once it is a pool, and one with `isolate` once it is an own worker', async () => {
     const p = pool();
     p.add('a');
