@@ -104,6 +104,33 @@ describe('a pool’s hub (ADR 0023, point 35)', () => {
     ]);
   });
 
+  it('counts a member’s joins until the bus answers them, and sends them again after a bus restart', async () => {
+    // This bus is still loading: it answers nothing.
+    const { busy, hub, sent } = setup(() => undefined);
+    const a = member(busy, 'A', 'ta');
+    const b = member(busy, 'B', 'tb');
+    hub.member(a)('items.v1', () => {}, { keys: ['a'] });
+    hub.member(a)('notes.v1', () => {});
+    hub.member(b);
+    await vi.waitUntil(() => sent('join').length === 2);
+    expect([hub.unanswered(a), hub.unanswered(b)]).toEqual([2, 0]);
+    const next = fakeBus();
+    next.port.addEventListener('message', (e: MessageEvent<unknown>) => hub.receive(e.data));
+    next.port.start();
+    hub.attach(next.port, true);
+    expect(hub.unanswered(a)).toBe(2);
+    await vi.waitUntil(() => hub.unanswered(a) === 0);
+    expect(next.got.filter((m) => m.t === 'join')).toHaveLength(2);
+  });
+
+  it('a member that ended has no joins in flight', async () => {
+    const { busy, hub } = setup(() => undefined);
+    const a = member(busy, 'A', 'ta');
+    hub.member(a)('items.v1', () => {});
+    hub.end(a, true);
+    expect(hub.unanswered(a)).toBe(0);
+  });
+
   it('sends `leave` for a stopped member, and none for a suspended one (point 42)', async () => {
     const { busy, hub, sent } = setup();
     const a = member(busy, 'A', 'ta');
