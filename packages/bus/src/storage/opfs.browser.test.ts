@@ -219,6 +219,14 @@ describe.skipIf(skip)('seeding (M2b task 17)', () => {
 });
 
 describe.skipIf(skip)('seeding: exactly once (M2b task 18)', () => {
+  it('copies each old record sent while the seed runs once, without and with follow', async () => {
+    const all = { sentMore: true, missing: 0, count: true };
+    expect(await run('old records sent while a seed runs, without and with follow')).toEqual([
+      all,
+      all,
+    ]);
+  });
+
   it('a seed killed halfway, with its last progress write torn, resumes without duplicates', async () => {
     expect(await run('a seed killed halfway resumes without duplicates')).toEqual({
       halfway: true,

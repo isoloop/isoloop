@@ -1,6 +1,7 @@
 // Runs OpfsStorage scenarios in a dedicated worker, where sync access handles
 // exist (opfs.browser.test.ts). Each message names a scenario; the reply is
 // its result or the error it threw.
+import type { SeedEvent } from '@isoloop/protocol';
 import type { Retention } from '@isoloop/protocol';
 import { connect } from '../../test/memory-port';
 import { Broker } from '../broker/broker';
@@ -690,6 +691,56 @@ const scenarios: Record<string, (dir: string) => Promise<unknown>> = {
       inOrder: onDisk.slice(0, n).every((r, k) => isRecordWith(r.value, k) && r.ts === 10 + k),
       last: onDisk.at(-1)?.value,
     };
+  },
+
+  async 'old records sent while a seed runs, without and with follow'(dir) {
+    const out: { sentMore: boolean; missing: number; count: boolean }[] = [];
+    for (const follow of [false, true]) {
+      const v1 = topic(`n.${follow}.v1`, {
+        schema: unchecked<number>(),
+        retention: { kind: 'last-n', n: 1_000_000 },
+        durability: 'persistent',
+      });
+      const v2 = topic(`n.${follow}.v2`, {
+        schema: unchecked<number>(),
+        retention: { kind: 'last-n', n: 1_000_000 },
+        durability: 'persistent',
+        seed: { from: v1, map: (v: number) => v, follow },
+      });
+      // oxlint-disable-next-line no-await-in-loop -- one after the other
+      const storage = new OpfsStorage({ root: await root(dir) });
+      // oxlint-disable-next-line no-await-in-loop -- one after the other
+      await storage.open();
+      const engine = new TsEngine({ storage });
+      const seeded: SeedEvent[] = [];
+      const broker = new Broker({
+        contracts: contracts(v1, v2),
+        engine,
+        onSeed: (e) => seeded.push(e),
+      });
+      const old = 600;
+      for (let i = 0; i < old; i++) engine.append(v1.name, { value: i, ts: i, producer: 'old' });
+      const run = broker.seed();
+      const calls: Promise<unknown>[] = [];
+      let n = old;
+      while (seeded.length === 0) {
+        calls.push(broker.publish({ kind: 'host' }, v1.name, undefined, n++));
+        // oxlint-disable-next-line no-await-in-loop -- one every ms
+        await new Promise((r) => setTimeout(r, 1));
+      }
+      // oxlint-disable-next-line no-await-in-loop -- one after the other
+      await Promise.all([run, ...calls]);
+      // oxlint-disable-next-line no-await-in-loop -- one after the other
+      await engine.flush();
+      // oxlint-disable-next-line no-await-in-loop -- one after the other
+      const got = (await readAll(storage, v2.name)).map((r) => r.value);
+      const held = new Set(got);
+      const missing = Array.from({ length: n }, (_, i) => i).filter((i) => !held.has(i)).length;
+      out.push({ sentMore: n > old, missing, count: got.length === n });
+      // oxlint-disable-next-line no-await-in-loop -- one after the other
+      await storage.close();
+    }
+    return out;
   },
 
   async 'a seed killed halfway resumes without duplicates'(dir) {

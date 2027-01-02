@@ -152,7 +152,7 @@ export const telemetry = topic('app.telemetry.v1', {
 
 Deploy contracts before or together with their producers.
 
-**A new version can start from the old one** with `seed`. On the first boot where v2 is empty and v1 has records, the bus copies each v1 record through `map` and v2's schema before v2 opens. Until then v2's publishes wait, and its subscribers get nothing, so history always comes before new records. When v2 opens, the publishes that waited follow the copied records. A subscriber that waited from `latest` starts at the first of them, so it can get one sent before it subscribed. If more publishes waited than v2 retains, retention drops the oldest, and the `onGap` of an isolate's subscription reports them.
+**A new version can start from the old one** with `seed`. On the first boot where v2 is empty and v1 has records, the bus copies each v1 record through `map` and v2's schema before v2 opens. Until then v2's publishes wait, and its subscribers get nothing, so history comes before new records. When v2 opens, the publishes that waited follow the copied records. A subscriber that waited from `latest` starts at the first of them, so it can get one sent before it subscribed. If more publishes waited than v2 retains, retention drops the oldest, and the `onGap` of an isolate's subscription reports them.
 
 ```ts
 import { topic } from '@isoloop/bus';
@@ -174,7 +174,8 @@ export const cartItemsV2 = topic('cart.items.v2', {
 ```
 
 - **`map` is pure and synchronous.** A returned promise counts as a rejected record (`seed_async`).
-- **Every record is copied once,** even across a crash: the bus records how far it got with each append.
+- **A crash doesn't copy a record twice:** the bus records how far it got with each append.
+- **A seed can fail,** for example when a disk read does. v2 then opens with what was copied, and the bus worker logs a warning. The next time the bus starts, the seed copies the rest, after the records published to v2 in between. On a compacted v2, an old value can then replace a newer one with the same key. With `follow`, v1 records published in between can be copied twice.
 - **A record that `map` throws on, or that v2's schema rejects,** is skipped and reported with `bus:seed_rejected`. When the seed finishes, the kernel emits `bus:seeded` with the counts copied and rejected.
 - **`follow: true`** keeps mapping new v1 records into v2 for as long as the contracts list both topics, for a rollout where some producers still publish v1.
 - **On a fresh install** there's nothing to copy, and the seed does nothing. Seeds chain: v3 can seed from v2.

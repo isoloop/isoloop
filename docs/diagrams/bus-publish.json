@@ -163,8 +163,8 @@
         },
         {
           "path": "packages/bus/src/broker/seeding.ts",
-          "line": 219,
-          "end_line": 228,
+          "line": 225,
+          "end_line": 234,
           "label": "released when the seed ends",
           "anchor": "* A seed ended: the topic takes its waiting publishes, then its waiting"
         }
