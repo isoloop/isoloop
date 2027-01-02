@@ -11,13 +11,13 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { connect, flush } from '../../test/memory-port';
-import list from '../__fixtures__/contracts';
+import fixtures from '../__fixtures__/contracts';
 import { Broker } from '../broker/broker';
 import { TsEngine } from '../engine/ts-engine';
 import { previewText, recordPreview } from './preview';
 import { serve } from './server';
 import { openTap, type TapPort } from './tap';
-import { contracts, topic, topicConfig, unchecked } from '../contracts/topic';
+import { contracts, topic, topicConfig, unchecked, type Contracts } from '../contracts/topic';
 
 const notes = topic('notes.v1', {
   schema: unchecked<unknown>(),
@@ -34,6 +34,9 @@ const other = topic('other.v1', {
 
 const host = { kind: 'host' } as const;
 const noop = (): void => {};
+const no = (): never => {
+  throw new Error('no');
+};
 const never = (): (() => void) => noop;
 
 function setup() {
@@ -273,8 +276,8 @@ describe('metrics', () => {
   });
 });
 
-/** The bus worker over a fake scope, booted with the fixture contracts. */
-async function shell() {
+/** The bus worker over a fake scope, booted with the fixture contracts, or with `list`. */
+async function shell(list: Contracts = fixtures) {
   const got: BusToHost[] = [];
   let onMessage: (e: MessageEvent<unknown>) => void = noop;
   serve(
@@ -317,6 +320,72 @@ describe('bus shell', () => {
     expect(r.ok && Array.isArray(r.value) && r.value.length).toBe(100);
     bus.send({ v: 1, t: 'read', id: 'r2', p: { topic: 'counts.v1', last: -1 } });
     expect(await bus.result('r2')).toMatchObject({ ok: false, error: { code: 'invalid' } });
+  });
+
+  describe('a record whose value throws when it is read', () => {
+    // Only a schema's output can do this: structured clone turns a getter into data.
+    const outputs: Record<string, () => unknown> = {
+      getter: () => ({
+        get late() {
+          return no();
+        },
+      }),
+      proxy: () => new Proxy({}, { ownKeys: no }),
+      'past the cut': () => ({
+        text: 'x'.repeat(PREVIEW_CHARS),
+        get late() {
+          return no();
+        },
+      }),
+    };
+    const odd = topic('odd.v1', {
+      schema: z.string().transform((s) => outputs[s]?.() ?? s),
+      retention: { kind: 'last-n', n: 10 },
+    });
+
+    it.each([
+      ['getter', '[Unreadable]', false],
+      ['proxy', '[Unreadable]', false],
+      ['past the cut', `{"text":"${'x'.repeat(PREVIEW_CHARS - 9)}`, true],
+    ])('%s: a read still answers, with the records around it', async (bad, preview, truncated) => {
+      const bus = await shell(contracts(odd));
+      for (const [i, value] of ['before', bad, 'after'].entries())
+        bus.send({ v: 1, t: 'publish', id: `p${i}`, p: { topic: odd.name, key: 'k', value } });
+      bus.send({ v: 1, t: 'read', id: 'r', p: { topic: odd.name, last: 5 } });
+      expect(await bus.result('r')).toMatchObject({
+        ok: true,
+        value: [
+          { offset: 0, preview: '"before"', truncated: false },
+          { offset: 1, key: 'k', producer: 'host', bytes: 0, preview, truncated },
+          { offset: 2, preview: '"after"', truncated: false },
+        ],
+      });
+    });
+
+    it('a tap sends it too, with the size the bus counted', async () => {
+      const broker = new Broker({
+        contracts: contracts(odd),
+        engine: new TsEngine(),
+        systemTopics: [],
+      });
+      const t = fakePort();
+      openTap(broker, { topics: ['*'], port: t.port, every: never });
+      await broker.publish(host, odd.name, undefined, 'getter');
+      const [r] = records(t.got);
+      expect(r).toMatchObject({ offset: 0, preview: '[Unreadable]', truncated: false });
+      expect(r?.bytes).toBeGreaterThan(0);
+    });
+  });
+
+  it('answers a read that fails', async () => {
+    const bus = await shell();
+    const read = vi.spyOn(Broker.prototype, 'read').mockRejectedValueOnce(new Error('disk'));
+    bus.send({ v: 1, t: 'read', id: 'r', p: { topic: 'counts.v1', last: 5 } });
+    expect(await bus.result('r')).toMatchObject({
+      ok: false,
+      error: { code: 'bus_unavailable', message: 'read counts.v1: Error: disk' },
+    });
+    read.mockRestore();
   });
 
   it('opens a tap on a real port', async () => {

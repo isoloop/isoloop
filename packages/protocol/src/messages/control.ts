@@ -195,7 +195,7 @@ export type RecordPreview = {
   /**
    * The value's estimated size, as the bus counts it for `too_large` and the
    * byte rates. A `Blob` or `File` in it counts as about 8 bytes, whatever its
-   * size: see `blobBytes`.
+   * size: see `blobBytes`. From a read, it's 0 when reading the value throws.
    */
   bytes: number;
   /**
@@ -206,7 +206,7 @@ export type RecordPreview = {
    * reading the value throws.
    */
   blobBytes?: number;
-  /** The value as JSON-like text, at most 2,048 characters. */
+  /** The value as JSON-like text, at most 2,048 characters; `[Unreadable]` when reading it throws. */
   preview: string;
   /** `preview` was cut short. */
   truncated: boolean;

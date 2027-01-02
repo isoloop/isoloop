@@ -148,19 +148,19 @@ export function control(msg: HostToBus, { b, storage, claim, post, now }: Contro
           ok: false,
           error: { code: 'invalid', message: 'last must be a positive whole number' },
         });
-      void b.read(topic, Math.min(last, MAX_READ)).then(
-        (r) =>
-          answer(
-            r.ok
-              ? { ok: true, value: r.records.map((rec) => recordPreview(topic, rec)) }
-              : { ok: false, error: r.error },
-          ),
-        (e: unknown) =>
-          answer({
-            ok: false,
-            error: { code: 'bus_unavailable', message: `read ${topic}: ${String(e)}` },
-          }),
-      );
+      // The answer comes last, so a throw on the way to it is answered too.
+      void b
+        .read(topic, Math.min(last, MAX_READ))
+        .then((r): CallResult =>
+          r.ok
+            ? { ok: true, value: r.records.map((rec) => recordPreview(topic, rec)) }
+            : { ok: false, error: r.error },
+        )
+        .catch((e: unknown): CallResult => ({
+          ok: false,
+          error: { code: 'bus_unavailable', message: `read ${topic}: ${String(e)}` },
+        }))
+        .then(answer);
       return;
     }
     default: {
