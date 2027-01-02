@@ -6,7 +6,7 @@
  * `inspectEnd` and `token`. Nothing here is made per isolate but its
  * worker's listeners: a pool's messages go past every member.
  */
-import type { HostToIsolate } from '@isoloop/protocol';
+import type { Grants, HostToIsolate } from '@isoloop/protocol';
 import type { BusController } from '../bus/controller-types';
 import { serveInspectPort, type InspectFeed } from '../inspect/inspect';
 import type { HostRenderBridge } from '../render/bridge';
@@ -186,14 +186,15 @@ export function createWorkers<S extends WorkerSlot & CallSlot & MessageSlot & Sl
     if (manifest.surface) {
       compositor.reset(manifest.id, o.bridgeFor(manifest.id));
     }
-    const grants = manifest.grants ?? DEFAULT_GRANTS;
-    // Each start of a pool member is a new instance, with a token of its own.
-    slot.token = manifest.pool === undefined ? undefined : `t${++tokens}`;
-    const member = membership(slot);
     const bus = controller();
-    const busPort = bus ? bus.connect(manifest.id, grants, member) : new MessageChannel().port2; // no bus worker: an unconnected port
+    let grants: Grants;
     let loaded: LoadedWorker;
     try {
+      grants = manifest.grants ?? DEFAULT_GRANTS;
+      // Each start of a pool member is a new instance, with a token of its own.
+      slot.token = manifest.pool === undefined ? undefined : `t${++tokens}`;
+      const member = membership(slot);
+      const busPort = bus ? bus.connect(manifest.id, grants, member) : new MessageChannel().port2; // no bus worker: an unconnected port
       loaded = loader.load({
         bootstrapUrl: config.workers.isolateBootstrap,
         id: manifest.id,

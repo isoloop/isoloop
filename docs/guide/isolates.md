@@ -65,7 +65,7 @@ kernel.spawn({
 | Member | What it is |
 | --- | --- |
 | `ctx.id` | The isolate's id, from the manifest. |
-| `ctx.config` | `manifest.config`, passed through as it is. |
+| `ctx.config` | A copy of `manifest.config`: any value that structured clone can copy, so no functions. |
 | `ctx.root` | The render target inside the surface, or `undefined` when headless. |
 | `ctx.portalRoot` | A container inside `root` for modals, tooltips, toasts and menus, which would otherwise go to `document.body` and reach no surface ([pools](pools.md#modals-tooltips-and-toasts)). Made on first use. |
 | `ctx.bus` | The bus client, on its own port to the bus worker: `publish`, `subscribe`, `request`, `reply` and `commit`. |

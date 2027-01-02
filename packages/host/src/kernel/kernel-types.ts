@@ -188,7 +188,11 @@ export type IsolateManifest = {
   src: string;
   /** Where the isolate renders. Without one, the isolate is headless. Default: none. */
   surface?: Element;
-  /** Any value, passed to the isolate as `ctx.config`. Default: none. */
+  /**
+   * Passed to the isolate as `ctx.config`: any value that structured clone can
+   * copy, so no functions. With one it can't copy, the isolate never starts:
+   * it crashes with `spawn_failed` and fails past the restart limit. Default: none.
+   */
   config?: unknown;
   /** The topics it may publish to and subscribe to, and its other grants. Default: none. */
   grants?: Grants;
@@ -440,7 +444,8 @@ export interface Kernel {
    * @returns Its handle. The isolate starts loading at once; `isolate:ready` follows.
    * @throws `KernelError` `invalid_manifest`, `reserved_pool`, `invalid_config`
    *   (a pooled isolate holding `inspect`) or `bus_failed`; `Error` when an
-   *   isolate with the same id exists.
+   *   isolate with the same id exists; a `DataCloneError` when `grants` can't
+   *   be copied to a worker.
    */
   spawn(manifest: IsolateManifest): IsolateHandle;
   /**

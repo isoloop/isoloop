@@ -160,7 +160,7 @@ Why an isolate (or the bus) crashed:
 - `worker_error`: the worker's `error` or `messageerror` event;
 - `ready_timeout`: no `ready` within `heartbeat.readyTimeoutMs` of the spawn;
 - `unresponsive`: blocked for `heartbeat.killAfterMs` without a beat, so the worker was terminated;
-- `spawn_failed`: `new Worker` threw;
+- `spawn_failed`: `new Worker` threw, or the isolate's `config` or `grants` can't be copied to the worker;
 - `render_format_mismatch`: the isolate renders in a format this host doesn't read;
 - `bus_failed`: the bus couldn't load its contracts;
 - `runtime_too_old`: the isolate was built for a newer Isoloop than this host;
@@ -567,7 +567,7 @@ type IsolateManifest = {
 | `id` | The isolate's id, unique among the kernel's isolates. |
 | `src` | The isolate module's URL, resolved against the document; or `<scheme>:<rest>` for a scheme registered in `KernelConfig.sources`, loaded by that scheme's loader module in the worker. A `src` of the form `<scheme>:<rest>`, without `//` after the colon, whose scheme is neither registered nor `http`, `https`, `blob`, `data` or `file`, makes `spawn` throw `invalid_manifest`. |
 | `surface?` | Where the isolate renders. Without one, the isolate is headless. Default: none. |
-| `config?` | Any value, passed to the isolate as `ctx.config`. Default: none. |
+| `config?` | Passed to the isolate as `ctx.config`: any value that structured clone can copy, so no functions. With one it can't copy, the isolate never starts: it crashes with `spawn_failed` and fails past the restart limit. Default: none. |
 | `grants?` | The topics it may publish to and subscribe to, and its other grants. Default: none. |
 | `fallback?` | Renders the fallback shown once the isolate has `failed`. Default: a message and a Retry button. |
 | `pool?` | A named worker pool: the isolate shares one worker with every other isolate naming the same pool, headless or visual. Pool members share an event loop, globals and fate: a hang or crash restarts the pool. Visual members also share one document, so they can read each other's DOM and input: pool only trusted isolates, and keep widgets that handle secrets on their own worker. Default: a worker of its own. |

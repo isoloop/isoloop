@@ -4,7 +4,7 @@
  * `createKernel` and `spawn` throw it. A check that needs the browser, or
  * whose file isn't pure, is handed in.
  */
-import { deliveryProblem, type Grants } from '@isoloop/protocol';
+import { deliveryProblem, type DeliveryConfig, type Grants } from '@isoloop/protocol';
 import { DEFAULT_SUPERVISOR_CONFIG, type SupervisorConfig } from '../supervisor/machine';
 import { DEFAULT_BACKOFF } from '../supervisor/timers';
 import type { IsolateManifest, KernelConfig, KernelErrorCode } from './kernel-types';
@@ -50,6 +50,12 @@ export function configProblem(
     );
   return undefined;
 }
+
+/** A copy for the bus workers: each is sent the settings that were checked, whatever the page's object becomes. */
+export const deliveryOf = ({ windowMs, max }: DeliveryConfig): DeliveryConfig => ({
+  ...(windowMs === undefined ? {} : { windowMs }),
+  ...(max === undefined ? {} : { max }),
+});
 
 /** The supervisor's settings, for the isolates and the bus worker, with the defaults for what's left out. */
 export function supervisorConfig({ supervisor, heartbeat }: KernelConfig): SupervisorConfig {

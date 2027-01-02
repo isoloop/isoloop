@@ -130,7 +130,12 @@ export function createFeed<S extends FedSlot>(o: {
     if (fx.event === 'isolate:ready') return delivery(fx.event, { id });
     if (fx.event === 'isolate:state' || fx.event === 'isolate:error')
       return delivery(fx.event, { id, ...fx.data });
-    const { pool } = slot.manifest;
+    let pool: string | undefined;
+    try {
+      ({ pool } = slot.manifest);
+    } catch {
+      // A getter that throws: the event goes out without the pool's name.
+    }
     return delivery(fx.event, { id, ...fx.data, ...(pool === undefined ? {} : { pool }) });
   };
 

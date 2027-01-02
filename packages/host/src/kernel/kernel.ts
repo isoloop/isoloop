@@ -18,6 +18,7 @@ import { createEvents } from './events';
 import { createFeed } from './feed';
 import {
   configProblem,
+  deliveryOf,
   manifestProblem,
   RESERVED_POOL_PREFIX,
   supervisorConfig,
@@ -271,7 +272,7 @@ export function createKernel(config: KernelConfig): Kernel {
           workerUrl: config.workers.bus,
           contracts: config.contracts,
           ...intervals,
-          ...(config.bus?.delivery ? { delivery: config.bus.delivery } : {}),
+          ...(config.bus?.delivery ? { delivery: deliveryOf(config.bus.delivery) } : {}),
           supervisor: cfg,
           hostLagMs: () => hostLag.total(),
           dev: config.dev ?? false,
@@ -398,6 +399,8 @@ export function createKernel(config: KernelConfig): Kernel {
           `"${manifest.id}": the bus failed to load its contracts`,
         );
       if (slots.has(manifest.id)) throw new Error(`Isolate "${manifest.id}" already exists`);
+      // Throws for what can't be copied to a worker, before anything knows the isolate.
+      structuredClone(manifest.grants);
       const slot: Slot = {
         manifest,
         sup: initialSupervision(performance.now()),

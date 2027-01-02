@@ -150,6 +150,17 @@ export type Loader = {
   entryDenied(bootstrapUrl: string): void;
 };
 
+/** Sends a new worker its `init`. One that can't be sent, as when `config` can't be copied, ends it. */
+const begin = (w: LoadedWorker, o: LoadOptions): LoadedWorker => {
+  try {
+    w.worker.postMessage(initOf(o), [o.busPort]);
+  } catch (err) {
+    w.terminate();
+    throw err;
+  }
+  return w;
+};
+
 export function createLoader(hooks: { hub?: PoolHubHook } = {}): Loader {
   const pools = new Map<string, Pool>();
   let own = 0;
@@ -166,9 +177,8 @@ export function createLoader(hooks: { hub?: PoolHubHook } = {}): Loader {
     const url = urlOf(o.bootstrapUrl);
     const worker = new Worker(url, { type: 'module', name: o.id });
     own++;
-    worker.postMessage(initOf(o), [o.busPort]);
     let ended = false;
-    return {
+    const loaded: LoadedWorker = {
       worker,
       pool: undefined,
       url,
@@ -183,6 +193,7 @@ export function createLoader(hooks: { hub?: PoolHubHook } = {}): Loader {
         worker.terminate();
       },
     };
+    return begin(loaded, o);
   };
 
   const loadMember = (o: LoadOptions, name: string): LoadedWorker => {
@@ -196,9 +207,8 @@ export function createLoader(hooks: { hub?: PoolHubHook } = {}): Loader {
     }
     const p = pool;
     p.members.add(o.id);
-    p.worker.postMessage(initOf(o), [o.busPort]);
     let ended = false;
-    return {
+    const loaded: LoadedWorker = {
       worker: p.worker,
       pool: name,
       url: p.url,
@@ -230,6 +240,7 @@ export function createLoader(hooks: { hub?: PoolHubHook } = {}): Loader {
         if (pools.get(name) === p) pools.delete(name);
       },
     };
+    return begin(loaded, o);
   };
 
   return {

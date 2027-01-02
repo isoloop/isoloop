@@ -309,8 +309,8 @@
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 304,
-          "end_line": 313,
+          "line": 305,
+          "end_line": 314,
           "label": "links go through the router",
           "anchor": "/** A render bridge for one isolate: links go through the router when routing is on. */"
         }

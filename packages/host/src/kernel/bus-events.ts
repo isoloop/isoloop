@@ -108,16 +108,30 @@ export function createBusEvents<S extends BusSlot & SleepSlot>(o: {
     reattach: (id) => {
       const slot = slots.get(id);
       const controller = o.controller();
-      if (!slot?.loaded || !controller) return;
-      if (slot.manifest.bus?.onReset === 'restart' && controller.state !== 'failed') {
+      const loaded = slot?.loaded;
+      if (!loaded || !controller) return;
+      let port: MessagePort | undefined;
+      try {
+        const { bus, grants } = slot.manifest;
+        if (bus?.onReset !== 'restart' || controller.state === 'failed')
+          port = controller.connect(id, grants ?? DEFAULT_GRANTS, {
+            reattach: true,
+            ...membership(slot),
+          });
+      } catch (err) {
+        // Its `grants` no longer copy, or a getter threw: it crashes, and the others reconnect.
+        const message = err instanceof Error ? err.message : String(err);
+        feed(slot, { k: 'error', at: performance.now(), fatal: true, message });
+        return;
+      }
+      if (!port) {
         feed(slot, { k: 'respawn' });
         return;
       }
-      const port = controller.connect(id, slot.manifest.grants ?? DEFAULT_GRANTS, {
-        reattach: true,
-        ...membership(slot),
-      });
-      slot.loaded.post({ v: 1, t: 'reattach', p: { busPort: port } }, [port]);
+      // A getter of the manifest restarted it: its next worker makes its own connection.
+      if (slot.loaded === loaded)
+        loaded.post({ v: 1, t: 'reattach', p: { busPort: port } }, [port]);
+      else controller.detach(id);
     },
   };
   return { events, contractsFailed: () => contractsFailed, routeWatched: () => routeWatched };

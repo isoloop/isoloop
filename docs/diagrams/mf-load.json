@@ -44,15 +44,15 @@
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 129,
-          "end_line": 142,
+          "line": 130,
+          "end_line": 143,
           "label": "a scheme src's source",
           "anchor": "const sourceFor = (src: string): Pick<LoadOptions, 'source'> => {"
         },
         {
           "path": "packages/host/src/kernel/config-rules.ts",
-          "line": 90,
-          "end_line": 95,
+          "line": 96,
+          "end_line": 101,
           "label": "unknown scheme: invalid_manifest",
           "anchor": "const kind = o.kindOf(m.src);"
         },
