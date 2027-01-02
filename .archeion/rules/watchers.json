@@ -131,7 +131,7 @@
     "code": [
       "packages/protocol/src/topics/freeze.ts",
       "packages/runtime/src/bus/bus-client.ts",
-      "packages/host/src/bus/controller.ts",
+      "packages/host/src/bus/host-watch.ts",
       "packages/runtime/src/bus/hub.ts"
     ],
     "keywords": ["trust-boundary"],
@@ -1219,7 +1219,7 @@
     "statement": "`kernel.watch(topic, onView, { keys? })` on the host has the same signature as `ctx.bus.watch`, needs no grant, throws without contracts, and settles a view when `onView` returns.",
     "status": "active",
     "experimental": true,
-    "code": ["packages/host/src/bus/controller.ts"],
+    "code": ["packages/host/src/bus/host-watch.ts"],
     "keywords": ["grants", "keys", "errors", "host-api"],
     "since": "0.2.0",
     "related": ["watch.bus-watch", "watch.host-shares"],
@@ -1253,7 +1253,7 @@
       "packages/protocol/src/watches.ts",
       "packages/protocol/src/topics/watches.ts",
       "packages/protocol/src/topics/watch-connection.ts",
-      "packages/host/src/bus/controller.ts"
+      "packages/host/src/bus/host-watch.ts"
     ],
     "since": "0.2.0",
     "related": [
@@ -1375,7 +1375,7 @@
       "packages/bus/src/broker/pools.ts",
       "packages/bus/src/broker/broker.ts",
       "packages/host/src/kernel/loader.ts",
-      "packages/host/src/bus/controller.ts",
+      "packages/host/src/bus/hubs.ts",
       "packages/runtime/src/bus/hub.ts",
       "packages/runtime/src/bootstrap.ts"
     ]
@@ -1423,7 +1423,10 @@
     "code": [
       "packages/bus/src/broker/pools.ts",
       "packages/bus/src/broker/hub-joins.ts",
-      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/bus-events.ts",
+      "packages/host/src/kernel/pool-rules.ts",
+      "packages/host/src/kernel/workers.ts",
+      "packages/host/src/bus/hubs.ts",
       "packages/host/src/bus/controller.ts",
       "packages/runtime/src/bus/hub.ts"
     ]
@@ -1719,6 +1722,7 @@
     "code": [
       "packages/bus/src/broker/pools.ts",
       "packages/bus/src/broker/broker.ts",
+      "packages/host/src/bus/hubs.ts",
       "packages/host/src/bus/controller.ts",
       "packages/runtime/src/bus/hub.ts",
       "packages/runtime/src/bootstrap.ts"

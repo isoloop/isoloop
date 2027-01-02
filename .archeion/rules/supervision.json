@@ -5,7 +5,11 @@
     "status": "active",
     "values": ["100 ms"],
     "knob": "`KernelConfig.heartbeat.everyMs`",
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": [
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/workers.ts",
+      "packages/host/src/kernel/kernel-types.ts"
+    ],
     "since": "0.1.0",
     "related": ["sup.blocked-after", "sup.kill-after"],
     "keywords": ["heartbeat", "timeouts", "host-api"],
@@ -195,7 +199,12 @@
     "status": "active",
     "values": ["60 000 ms"],
     "knob": "`KernelConfig.supervisor.healthyAfterMs`",
-    "code": ["packages/host/src/supervisor/machine.ts", "packages/host/src/kernel/kernel.ts"],
+    "code": [
+      "packages/host/src/supervisor/machine.ts",
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/kernel-types.ts",
+      "packages/host/src/kernel/config-rules.ts"
+    ],
     "keywords": ["crash-loop", "timeouts", "host-api"],
     "since": "0.2.0",
     "related": ["sup.short-runs", "sup.healthy-after-valid"],
@@ -226,7 +235,11 @@
     "status": "active",
     "knob": "`KernelConfig.supervisor.healthyAfterMs`",
     "errors": ["invalid_config"],
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": [
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/kernel-types.ts",
+      "packages/host/src/kernel/config-rules.ts"
+    ],
     "keywords": ["crash-loop", "lifecycle", "timeouts", "errors"],
     "since": "0.2.0",
     "related": ["sup.healthy-after"],
@@ -326,6 +339,7 @@
     "code": [
       "packages/host/src/supervisor/machine.ts",
       "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/feed.ts",
       "packages/host/src/bus/controller.ts"
     ],
     "keywords": ["blocked-worker", "lifecycle", "heartbeat", "measurement"],
@@ -479,7 +493,11 @@
     "values": ["32 workers", "warning only"],
     "knob": "`KernelConfig.workers.budget`",
     "errors": ["workers:budget"],
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": [
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/workers.ts",
+      "packages/host/src/kernel/kernel-types.ts"
+    ],
     "since": "0.1.0",
     "related": ["sup.no-device-budget", "sup.no-hard-worker-limit", "sup.no-budget-suspend"],
     "keywords": ["dev-only", "budgets", "suspension", "host-api"],
@@ -509,7 +527,7 @@
     "statement": "If the browser fails to create a worker, the isolate crashes with reason `spawn_failed` and gets the usual backoff and restart limit. Before each retry the supervisor suspends every idle suspendable isolate, to free memory.",
     "status": "active",
     "errors": ["spawn_failed"],
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/supervisor/machine.ts"],
+    "code": ["packages/host/src/kernel/workers.ts", "packages/host/src/supervisor/machine.ts"],
     "since": "0.1.0",
     "related": ["sup.worker-budget", "sup.restart-window"],
     "keywords": ["memory-use", "crash-loop", "suspension", "errors"],
@@ -579,7 +597,7 @@
     "id": "sup.hidden-tab",
     "statement": "While `document.hidden` is true, the supervisor doesn't judge hangs: no busy overlay and no kills. Worker errors are still handled.",
     "status": "active",
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/sleep.ts"],
     "since": "0.1.0",
     "related": ["sup.clocks-reset-on-show"],
     "keywords": ["tabs", "browsers", "blocked-worker"],
@@ -608,7 +626,7 @@
     "id": "sup.clocks-reset-on-show",
     "statement": "On `visibilitychange` to visible and on the Page Lifecycle `resume` event, every heartbeat clock, the isolates' and the bus worker's, restarts from zero.",
     "status": "active",
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/sleep.ts"],
     "since": "0.1.0",
     "related": ["sup.hidden-tab"],
     "keywords": ["browsers", "replay", "heartbeat", "restart"],
@@ -638,7 +656,7 @@
     "statement": "The bus worker sends `beat` on its control port, and the supervisor judges it with the same blocked and kill timeouts as an isolate. The kernel emits `bus:ready { first }`, `bus:crash`, `bus:restart` and `bus:failed`.",
     "status": "active",
     "errors": ["bus:crash", "bus:restart"],
-    "code": ["packages/host/src/bus/controller.ts"],
+    "code": ["packages/host/src/bus/controller.ts", "packages/host/src/bus/recovery.ts"],
     "since": "0.1.0",
     "related": ["sup.bus-restart-limit"],
     "keywords": ["blocked-worker", "bus-restart", "lifecycle", "heartbeat"],
@@ -670,7 +688,14 @@
     "values": ["3 restarts", "60 000 ms"],
     "knob": "`KernelConfig.supervisor`",
     "errors": ["bus:failed", "bus_unavailable"],
-    "code": ["packages/host/src/bus/controller.ts", "packages/host/src/kernel/kernel.ts"],
+    "code": [
+      "packages/host/src/bus/controller.ts",
+      "packages/host/src/bus/recovery.ts",
+      "packages/host/src/bus/controller-types.ts",
+      "packages/host/src/bus/calls.ts",
+      "packages/host/src/kernel/bus-events.ts",
+      "packages/host/src/kernel/kernel.ts"
+    ],
     "since": "0.1.0",
     "related": ["sup.bus-supervised", "sup.restart-window", "sup.short-runs"],
     "keywords": ["crash-loop", "bus-restart", "observability", "errors"],

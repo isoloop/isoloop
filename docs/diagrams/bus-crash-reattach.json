@@ -43,23 +43,30 @@
       "sublabel": "bus controller",
       "sources": [
         {
-          "path": "packages/host/src/bus/controller.ts",
-          "line": 531,
-          "end_line": 573,
-          "label": "new bus, safe mode, reattach",
-          "anchor": "worker = w;"
+          "path": "packages/host/src/bus/recovery.ts",
+          "line": 136,
+          "end_line": 159,
+          "label": "new bus, safe mode",
+          "anchor": "if (input.k === 'started') {"
         },
         {
-          "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1760,
-          "end_line": 1768,
+          "path": "packages/host/src/bus/controller.ts",
+          "line": 222,
+          "end_line": 230,
+          "label": "reattach",
+          "anchor": "case 'reconnect':"
+        },
+        {
+          "path": "packages/host/src/kernel/bus-events.ts",
+          "line": 61,
+          "end_line": 68,
           "label": "ready again: wake headless",
           "anchor": "ready: (first) => {"
         },
         {
-          "path": "packages/host/src/kernel/kernel.ts",
-          "line": 1810,
-          "end_line": 1821,
+          "path": "packages/host/src/kernel/bus-events.ts",
+          "line": 108,
+          "end_line": 121,
           "label": "a new port per isolate",
           "anchor": "reattach: (id) => {"
         }

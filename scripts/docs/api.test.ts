@@ -28,6 +28,8 @@ const ctx = {
   guides: (_entry: string, name: string): string[] =>
     name === 'start' ? ['[Widgets](../guide/widgets.md)'] : [],
 };
+/** The signature of a declaration's text. */
+const sig = (text: string): string => signature({ text, doc: '', members: [] });
 
 beforeAll(() => {
   api = readApi(
@@ -87,6 +89,28 @@ describe('the page', () => {
     );
     const start = get('main', 'start').decls[0];
     expect(start && signature(start)).toBe('function start(name: string, o?: Options): Widget;');
+  });
+
+  it("leaves no whitespace behind where a union member's doc comment was", () => {
+    const union = 'type Why = "a" | "b" | "c";';
+    expect(
+      sig('export type Why =\n/** A. */\n"a" | /** B. */ "b" | /**\n * C,\n * too.\n */ "c";'),
+    ).toBe(union);
+    expect(sig('export type Why = /** A. */"a" | /** B. */"b" | "c";')).toBe(union);
+    expect(
+      sig(
+        'export type Message =\n/** One. */\n{\n  /** Its kind. */\n  t: "one";\n} | {\n  t: "two";\n};',
+      ),
+    ).toBe('type Message = {\n  t: "one";\n} | {\n  t: "two";\n};');
+  });
+
+  it('keeps two words apart where only a doc comment separated them', () => {
+    expect(sig('type K<T> = keyof/** The type. */ T;')).toBe('type K<T> = keyof T;');
+    expect(sig('type K<T> = keyof/** One. *//** Two. */T;')).toBe('type K<T> = keyof T;');
+    expect(sig('type K<T> = keyof /** The type. */ T;')).toBe('type K<T> = keyof T;');
+    expect(sig('declare function f(/** The name. */ name: string): void;')).toBe(
+      'function f(name: string): void;',
+    );
   });
 
   it('renders a function: signature, parameters, returns, throws, example, guides', () => {

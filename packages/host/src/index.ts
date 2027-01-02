@@ -1,6 +1,5 @@
+export { claimPools, createKernel } from './kernel/kernel';
 export {
-  claimPools,
-  createKernel,
   KernelError,
   type KernelErrorCode,
   type IsolateHandle,
@@ -11,7 +10,7 @@ export {
   type KernelConfig,
   type KernelEvent,
   type KernelEvents,
-} from './kernel/kernel';
+} from './kernel/kernel-types';
 export type { CrashReason, IsolateState } from './supervisor/machine';
 export type { Backoff } from './supervisor/timers';
 export type { FallbackInfo, FallbackRender, SurfaceStats } from './render/compositor';
