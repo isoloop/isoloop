@@ -284,6 +284,36 @@ describe('which sleeping isolates start next', () => {
     expect(loading).toEqual(['C', 'E']);
   });
 
+  it.each([2, 3])(
+    'one that a listener stops and spawns again while another starts gets one worker, %i at once',
+    async (maxConcurrentWakes) => {
+      const { kernel, workers, spawn, later, loading, gone, state, check } = setup({
+        suspend: { maxConcurrentWakes },
+      });
+      const first = ['X', 'Y', 'Z'].slice(0, maxConcurrentWakes);
+      const all = [...first, 'A', 'B'];
+      for (const id of all) spawn(id);
+      later(IDLE_MS, ...all);
+      await gone();
+      const made = workers.made.length;
+      for (const id of all) void kernel.resume(id);
+      for (const id of first) workers.last(id).ready();
+      kernel.on('isolate:state', (e) => {
+        if (e.id !== 'A' || e.state !== 'loading') return;
+        void kernel.stop('B');
+        kernel.spawn({ id: 'B', src: 'unused.js' });
+      });
+      loading.length = 0;
+      // A and B start in this one check.
+      check();
+      expect(loading).toEqual(['A', 'B']);
+      expect(state('B')).toBe('loading');
+      expect(workers.made.slice(made).map((w) => w.name)).toEqual(all);
+      await kernel.destroy();
+      expect(workers.made.every((w) => w.ended)).toBe(true);
+    },
+  );
+
   it('one stopped while it waits leaves nothing for the next isolate of that name', async () => {
     const { kernel, workers, spawn, later, loading, gone, state, check } = setup({
       suspend: { maxConcurrentWakes: 1 },

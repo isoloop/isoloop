@@ -149,6 +149,7 @@ declare function showToast(text: string): void;
 - **The events come in order.** Each listener gets the events of one isolate in the order its states changed, also when another listener causes more of them.
 - **Other members of its pool may still be on their way.** When a shared worker crashes, they crash one after another, and one that a listener restarts before its turn reports no crash.
 - **A restart skips the backoff.** `kernel.restart(id)` starts a crashed isolate at once and clears both counts. A listener that calls it on every `isolate:crash` therefore restarts a broken isolate without a pause or a limit, so count the crashes yourself if you do that.
+- **A stop wins.** An isolate that is being stopped can't be restarted: `kernel.restart(id)` from its `stopped` event does nothing. To run it again, wait for `kernel.stop(id)` and spawn it.
 
 `KernelEvents` holds the payload of each event, including the `bus:*`, `workers:budget`, `route:*` and `agents:unmatched` events; the [hosting](hosting.md), [pools](pools.md) and [agents](agents.md) guides cover those. The [inspection feed](inspection.md) forwards the same events to tools.
 

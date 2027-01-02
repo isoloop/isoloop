@@ -174,13 +174,7 @@ describe('supervisor transition table', () => {
       { state: 'restarting', window: [], restarts: 3 },
       [{ k: 'hideFallback' }, { k: 'spawn', afterMs: 0 }, moved('failed', 'restarting')],
     ],
-    [
-      'stopped → restarting on respawn',
-      at('stopped'),
-      { k: 'respawn' },
-      { state: 'restarting' },
-      [{ k: 'spawn', afterMs: 0 }, moved('stopped', 'restarting')],
-    ],
+    ['stopped ignores respawn', at('stopped'), { k: 'respawn' }, { state: 'stopped' }, []],
     [
       'a running isolate can be respawned by hand; it does not count',
       at('running', { window: [1], restarts: 1 }),
@@ -551,11 +545,11 @@ describe('wake order (ADR 0001)', () => {
     const { wakeOrder } = await import('../kernel/wake-queue');
     expect(
       wakeOrder([
-        { id: 'h1', rect: undefined },
-        { id: 'b', rect: { top: 100, left: 0 } },
-        { id: 'a2', rect: { top: 0, left: 50 } },
-        { id: 'h2', rect: undefined },
-        { id: 'a1', rect: { top: 0, left: 10 } },
+        { who: 'h1', rect: undefined },
+        { who: 'b', rect: { top: 100, left: 0 } },
+        { who: 'a2', rect: { top: 0, left: 50 } },
+        { who: 'h2', rect: undefined },
+        { who: 'a1', rect: { top: 0, left: 10 } },
       ]),
     ).toEqual(['a1', 'a2', 'b', 'h1', 'h2']);
   });

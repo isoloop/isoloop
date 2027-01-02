@@ -112,6 +112,43 @@ describe.each(['headless', 'visual'] as const)('a call from a listener, %s isola
     expect(log).toEqual(['running>crashed', 'crash', 'crashed>restarting', 'restarting>stopped']);
   });
 
+  it('restart() from `stopped` does nothing: the stop wins, and no worker is left', async () => {
+    const { kernel, log, manifest, left, running } = await setup();
+    kernel.spawn(manifest);
+    await running();
+    const restarts: Promise<void>[] = [];
+    kernel.on('isolate:state', (e) => {
+      if (e.id === 'A' && e.state === 'stopped') restarts.push(kernel.restart('A'));
+    });
+    log.length = 0;
+    await kernel.stop('A');
+    await Promise.all(restarts);
+    expect(restarts).toHaveLength(1);
+    // A restart would have begun from a timer of 0 ms.
+    await new Promise((r) => setTimeout(r, 20));
+    expect(log).toEqual(['running>stopped']);
+    expect(left()).toEqual(NOTHING);
+    await kernel.destroy();
+    expect(kernel.debug.workers().live).toBe(0);
+  });
+
+  it('stop() and spawn() of one id from `stopped` give one new isolate, which is listed', async () => {
+    const { kernel, log, manifest, left, running } = await setup();
+    kernel.spawn(manifest);
+    await running();
+    const off = kernel.on('isolate:state', (e) => {
+      if (e.id !== 'A' || e.state !== 'stopped') return;
+      off();
+      void kernel.stop('A');
+      kernel.spawn(manifest);
+    });
+    log.length = 0;
+    await kernel.stop('A');
+    await running();
+    expect(left()).toEqual(ONE_RUNNING);
+    expect(log).toEqual(['running>stopped', 'restarting>loading', 'ready', 'loading>running']);
+  });
+
   it('restart() from `isolate:crash` gives one restart, in one worker, each time', async () => {
     const { kernel, log, manifest, left, running, crash, get } = await setup();
     kernel.spawn(manifest);

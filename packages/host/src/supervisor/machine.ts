@@ -392,6 +392,8 @@ export function step(
       };
 
     case 'respawn': {
+      // Only an isolate that `kernel.stop` is ending is ever `stopped`: the stop wins.
+      if (s.state === 'stopped') return same;
       const effects: SupervisorEffect[] = [];
       if (live(s.state)) effects.push({ k: 'terminate' });
       if (s.state === 'blocked') effects.push({ k: 'hideBusy' });
