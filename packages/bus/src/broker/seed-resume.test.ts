@@ -41,12 +41,15 @@ class CutDisk extends FakeDisk {
     for (const [name, o] of Object.entries(offsets)) this.#saves.set(name, o);
   }
 
-  override flush(): Promise<void> {
+  /** How long a flush takes, as a real disk's does; 0 for none. */
+  flushMs = 0;
+
+  override async flush(): Promise<void> {
+    if (this.flushMs > 0) await new Promise((r) => setTimeout(r, this.flushMs));
     for (const [name, frame] of this.#records.splice(0))
       if (this.writes-- > 0) super.appendBatch(name, [frame]);
     for (const [name, o] of this.#saves) if (this.writes-- > 0) super.saveOffsets({ [name]: o });
     this.#saves.clear();
-    return Promise.resolve();
   }
 
   override readSegment(name: string, from: number): Promise<Uint8Array[]> {
@@ -299,6 +302,73 @@ describe('what is on disk before the first publish', () => {
     await two.broker.seed();
     expect(await onDisk(disk, 'n.v2')).toEqual(upTo(N));
     expect(two.done()).toMatchObject([{ copied: N }]);
+  });
+});
+
+/** Sends the next number to `name` every 2 ms until `until`. */
+const keepSending = async (
+  bus: Awaited<ReturnType<typeof start>>,
+  name: string,
+  until: () => boolean,
+): Promise<number> => {
+  const calls: Promise<void>[] = [];
+  let n = N;
+  while (!until()) {
+    calls.push(bus.publish(name, n++));
+    // oxlint-disable-next-line no-await-in-loop -- one every 2 ms
+    await new Promise((r) => setTimeout(r, 2));
+  }
+  await Promise.all(calls);
+  return n;
+};
+
+describe('a slow disk: old-topic records sent while the seed runs', () => {
+  it.each([[false], [true]])(
+    'follow: %s: each one sent before the seed ended is in the new topic once',
+    async (follow) => {
+      const disk = await diskWith(N);
+      disk.flushMs = 10;
+      const bus = await start(disk, { topics: [v1, second(follow)] });
+      const run = bus.broker.seed();
+      const sent = await keepSending(bus, v1.name, () => bus.done().length > 0);
+      await run;
+      await flush();
+      expect(sent).toBeGreaterThan(N);
+      expect(bus.engine.read('n.v2', 0, 100_000).map((r) => r.value)).toEqual(upTo(sent));
+    },
+  );
+
+  it('with follow, those sent between the end of the seed and the opening arrive after the waiting publishes', async () => {
+    const disk = await diskWith(N);
+    disk.flushMs = 20;
+    const bus = await start(disk, { topics: [v1, second(true)] });
+    let open = false;
+    const run = bus.broker.seed().then(() => (open = true));
+    const waiting = bus.publish('n.v2', 'a');
+    await vi.waitUntil(() => bus.done().length > 0, { interval: 1 });
+    const late = bus.publish(v1.name, N, N + 1);
+    await flush();
+    expect(open).toBe(false);
+    expect(bus.engine.head('n.v2')).toBe(N);
+    await Promise.all([run, waiting, late]);
+    await flush();
+    expect(bus.engine.read('n.v2', N, 10).map((r) => r.value)).toEqual(['a', N, N + 1]);
+  });
+
+  it('with follow, those sent while a failed seed saves where it stopped arrive in the same run', async () => {
+    const disk = await diskWith(N);
+    disk.flushMs = 20;
+    failAt = 300;
+    const bus = await start(disk, { topics: [v1, second(true)] });
+    let open = false;
+    const run = bus.broker.seed().then(() => (open = true));
+    await vi.waitUntil(() => bus.engine.committed('n.v2', SEED_OPENED) === 300, { interval: 1 });
+    const late = bus.publish(v1.name, N);
+    await flush();
+    expect(open).toBe(false);
+    await Promise.all([run, late]);
+    await flush();
+    expect(bus.engine.read('n.v2', 300, 10).map((r) => r.value)).toEqual([N]);
   });
 });
 

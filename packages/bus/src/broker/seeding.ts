@@ -52,6 +52,8 @@ export class Seeding {
   readonly #onSeed: (e: SeedEvent) => void;
   /** Seed sources the contracts don't list: in the engine, so seeds can read them, but not open to isolates. */
   readonly sources: Set<string> = new Set();
+  /** Topics whose seed has ended or failed, closed until the disk has its marks. */
+  readonly #ended = new Set<string>();
   readonly #followReports = new Map<
     string,
     (offset: number, v: Extract<SeedVerdict, { ok: false }>) => void
@@ -118,14 +120,15 @@ export class Seeding {
               };
               return v instanceof Promise ? v.then(verdict) : verdict(v);
             },
+            onEnd: (r) => {
+              this.#ended.add(def.name);
+              if (r) this.#onSeed({ kind: 'seeded', topic: def.name, ...r });
+            },
             onReject: this.#seedReporter(def.name, from),
           }),
         )
         .then(
-          (r) => {
-            this.#onSeed({ kind: 'seeded', topic: def.name, ...r });
-            this.#open(def.name, topic);
-          },
+          () => this.#open(def.name, topic),
           (e: unknown) => {
             console.warn(`[isoloop] seeding ${def.name} from ${from} failed`, e);
             this.#open(def.name, topic);
@@ -139,14 +142,16 @@ export class Seeding {
   /**
    * `follow` (ADR 0003, decision 18): a record appended to a seed source goes
    * on, through `map` and the topic's schema, to each topic that follows it
-   * and isn't seeding (a seed in progress copies it itself). It keeps its
+   * and isn't seeding (a seed in progress copies it itself). Once the seed has
+   * ended it waits with the topic's publishes until the topic opens. It keeps its
    * producer, and with it the `pool` it was published from.
    */
   follow(source: string, rec: BusRecord, pool: string | undefined): void {
     for (const topic of this.#topics.values()) {
       const seed = topic.def.seed;
-      if (!seed?.follow || seed.from.name !== source || topic.seeding) continue;
+      if (!seed?.follow || seed.from.name !== source) continue;
       const name = topic.def.name;
+      if (topic.seeding && !this.#ended.has(name)) continue;
       let report = this.#followReports.get(name);
       if (!report) this.#followReports.set(name, (report = this.#seedReporter(name, source)));
       const rejected = report;
@@ -225,6 +230,7 @@ export class Seeding {
   #open(name: string, topic: Topic): void {
     const held = topic.seeding ?? [];
     topic.seeding = undefined;
+    this.#ended.delete(name);
     const latest = this.#engine.head(name);
     topic.seededTo = latest;
     this.#publishing.drain(name, topic);

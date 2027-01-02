@@ -51,6 +51,12 @@ export type SeedCopy = {
   accept: (value: unknown) => SeedVerdict | Promise<SeedVerdict>;
   /** Whether `from`'s own seed, which ran before this one, failed: it has records still to come. */
   sourceFailed?: () => boolean;
+  /**
+   * The seed has ended, with its result, or failed (`undefined`), and only
+   * the disk is still to be waited for. Called at that instant, so each
+   * source record is either the seed's or comes after it.
+   */
+  onEnd?: (r: SeedResult | undefined) => void;
   /** A source record was skipped. */
   onReject?: (offset: number, verdict: Extract<SeedVerdict, { ok: false }>) => void;
 };
@@ -215,17 +221,19 @@ class Progress {
  * batches, so other topics carry on.
  *
  * The caller opens `to` when this settles, and not before: by then the disk
- * holds which records are the seed's.
+ * holds which records are the seed's. Source records that arrive during that
+ * last wait are no longer the seed's (`onEnd`).
  */
-export async function copySeed(c: SeedCopy): Promise<SeedResult> {
+export async function copySeed(c: SeedCopy): Promise<void> {
   const progress = new Progress(c.engine, c.to);
   try {
     await copyAll(c, progress);
   } catch (e) {
-    await progress.failed();
+    const marked = progress.failed();
+    c.onEnd?.(undefined);
+    await marked;
     throw e;
   }
-  return { copied: progress.copied, rejected: progress.rejected };
 }
 
 async function copyAll(c: SeedCopy, progress: Progress): Promise<void> {
@@ -262,5 +270,7 @@ async function copyAll(c: SeedCopy, progress: Progress): Promise<void> {
   if (c.sourceFailed?.()) throw new Error(`${from} is not fully seeded itself`);
   engine.commit(to, SEED_REJECTED, progress.rejected);
   engine.commit(to, SEED_DONE, engine.head(from));
+  // No await since the loop saw the source's head: nothing falls in between.
+  c.onEnd?.({ copied: progress.copied, rejected: progress.rejected });
   await saved(engine);
 }
