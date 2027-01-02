@@ -4,7 +4,7 @@
  * It owns what only they read: whether a surface is in view, and the queue.
  */
 import type { Retention } from '@isoloop/protocol';
-import type { SupervisorInput } from '../supervisor/machine';
+import type { IsolateState, SupervisorInput } from '../supervisor/machine';
 import { suspendAfter, type Sleeper } from './idle';
 import { isIdle, sleepless, wakeTogether } from './pool-rules';
 import { wakeOrder, wakeStep, type WakeEffect, type WakeInput, type Wakes } from './wake-queue';
@@ -78,6 +78,13 @@ export function createSleep<S extends SleepSlot>(o: {
     );
   }
 
+  /**
+   * `undefined` once the kernel no longer lists it. By the id it was added
+   * with: reading the manifest can run a getter of the page.
+   */
+  const state = (slot: S): IsolateState | undefined =>
+    slots.get(seen.get(slot)?.id ?? '') === slot ? slot.sup.state : undefined;
+
   const stepWakes = (input: WakeInput<S>): WakeEffect<S>[] => {
     const { s, effects } = wakeStep(wakes, input);
     wakes = s;
@@ -90,20 +97,20 @@ export function createSleep<S extends SleepSlot>(o: {
     for (const fx of effects) {
       switch (fx.k) {
         case 'order': {
-          const ids = wakeOrder(
+          const who = wakeOrder(
             fx.who.map((slot) => {
               const { id } = slot.manifest;
-              return { id, rect: visible(slot) ? placeOf(id) : undefined };
+              return { who: slot, rect: visible(slot) ? placeOf(id) : undefined };
             }),
           );
-          effects.push(...stepWakes({ k: 'ordered', ids, room: fx.room }));
+          effects.push(...stepWakes({ k: 'ordered', who, room: fx.room }));
           break;
         }
         case 'start':
           start(fx.who);
           break;
         case 'next':
-          effects.push(...stepWakes({ ...fx, here: (id) => slots.get(id) }));
+          effects.push(...stepWakes({ ...fx, state }));
           break;
       }
     }
@@ -113,8 +120,7 @@ export function createSleep<S extends SleepSlot>(o: {
   const pump = (): void => {
     feedWakes({
       k: 'pump',
-      // By the id it was added with: reading the manifest can run a getter of the page.
-      state: (slot) => (slots.get(seen.get(slot)?.id ?? '') === slot ? slot.sup.state : undefined),
+      state,
       max: maxWakes,
     });
   };

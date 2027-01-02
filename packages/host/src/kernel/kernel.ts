@@ -368,6 +368,19 @@ export function createKernel(config: KernelConfig): Kernel {
     tools,
     slots,
   );
+  /**
+   * Ends what the page spawned while `destroy` runs. No event tells of it: a
+   * listener that spawns another for each one that stops would never end.
+   */
+  const dropSpawned = (): void => {
+    for (const [id, slot] of slots) {
+      clearTimeout(slot.timer);
+      sleep.unobserve(compositor.host(id));
+      slots.delete(id);
+      terminate(slot);
+      compositor.detach(id);
+    }
+  };
   // Set only for the length of a `claimPools` spawn, which may use reserved pools.
   let reservedOk = false;
   const kernel: Kernel = {
@@ -431,8 +444,11 @@ export function createKernel(config: KernelConfig): Kernel {
       feed(slot, { k: 'stop' });
       // A failed isolate has no worker; nothing else to wait for.
       if (slot.sup.state !== 'stopped') terminate(slot);
-      compositor.detach(id);
-      slots.delete(id);
+      // A listener of `stopped` may have stopped it too, and spawned another with its id.
+      if (slots.get(id) === slot) {
+        compositor.detach(id);
+        slots.delete(id);
+      }
       return slot.loaded ? slot.closed : Promise.resolve();
     },
 
@@ -488,11 +504,14 @@ export function createKernel(config: KernelConfig): Kernel {
       document.removeEventListener('resume', resumed);
       document.removeEventListener('freeze', flush);
       window.removeEventListener('pagehide', flush);
-      await Promise.all([
-        ...[...slots.keys()].map((id) => kernel.stop(id)),
-        // Those an earlier `stop` or `destroy` is still shutting down have left `slots`.
-        ...[...closing.values()].map((slot) => slot.closed),
-      ]);
+      // A listener of one isolate's `stopped` may stop others, spawn more, or call `destroy` itself.
+      const ids = [...slots.keys()];
+      for (const id of ids) if (slots.has(id)) void kernel.stop(id);
+      dropSpawned();
+      // With those that something else is already shutting down.
+      await Promise.all([...closing.values()].map((slot) => slot.closed));
+      // Spawned while those shut down.
+      dropSpawned();
       router?.destroy();
       controller?.destroy();
       endResponders();

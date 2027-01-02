@@ -37,8 +37,8 @@
       "sources": [
         {
           "path": "packages/host/src/supervisor/machine.ts",
-          "line": 438,
-          "end_line": 480,
+          "line": 440,
+          "end_line": 482,
           "label": "crash, backoff, spawn",
           "anchor": "function crash("
         },

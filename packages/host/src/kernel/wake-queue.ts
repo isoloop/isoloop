@@ -5,7 +5,7 @@
  *
  * Starting an isolate runs the page's listeners, which may wake, stop or spawn
  * another before the round is over. So a step never plans past a start: after
- * each one, `next` looks up who has the remaining ids now.
+ * each one, `next` asks what state the remaining ones are in now.
  *
  * `K` is an isolate, not its id: one stopped and another spawned with its id
  * are two. The step only compares them.
@@ -34,29 +34,29 @@ export type WakeInput<K> =
   /** Begins a round, with at most `max` starting at once. `state`: `undefined` for one that's gone. */
   | { k: 'pump'; state: (who: K) => IsolateState | undefined; max: number }
   /** The round's order. */
-  | { k: 'ordered'; ids: readonly string[]; room: number }
-  /** `here`: the isolate that has an id now, if any. With room, not asked past the one that starts. */
-  | { k: 'next'; ids: readonly string[]; here: (id: string) => K | undefined; room: number };
+  | { k: 'ordered'; who: readonly K[]; room: number }
+  /** `state`: as for `pump`. With room, not asked past the one that starts. */
+  | { k: 'next'; who: readonly K[]; state: (who: K) => IsolateState | undefined; room: number };
 
 export type WakeEffect<K> =
   /** Put these in `wakeOrder`, then feed `ordered`. */
   | { k: 'order'; who: readonly K[]; room: number }
   | { k: 'start'; who: K }
   /** Feed `next`. */
-  | { k: 'next'; ids: readonly string[]; room: number };
+  | { k: 'next'; who: readonly K[]; room: number };
 
 export type WakeStep<K> = { s: Wakes<K>; effects: WakeEffect<K>[] };
 
 /** On-screen order: top to bottom, then left to right; headless last. */
-export function wakeOrder(
-  items: readonly { id: string; rect: { top: number; left: number } | undefined }[],
-): string[] {
+export function wakeOrder<K>(
+  items: readonly { who: K; rect: { top: number; left: number } | undefined }[],
+): K[] {
   const ranked = items.map((x, i) => ({ ...x, i }));
   ranked.sort((a, b) => {
     if (!a.rect || !b.rect) return a.rect ? -1 : b.rect ? 1 : a.i - b.i;
     return a.rect.top - b.rect.top || a.rect.left - b.rect.left || a.i - b.i;
   });
-  return ranked.map((x) => x.id);
+  return ranked.map((x) => x.who);
 }
 
 /** `list` without the first `who`, or `list` itself when `who` isn't in it. */
@@ -102,19 +102,19 @@ export function wakeStep<K>(s: Wakes<K>, input: WakeInput<K>): WakeStep<K> {
       return { s: { ...s, queue: [] }, effects: [{ ...input, k: 'next' }] };
 
     case 'next': {
-      const { ids, here, room } = input;
+      // One that a listener stopped, restarted or woke meanwhile no longer waits.
+      const { state, room } = input;
       if (room <= 0) {
-        const rest = ids.map(here).filter((x) => x !== undefined);
+        const rest = input.who.filter((x) => state(x) === 'suspended');
         return { s: { ...s, queue: [...s.queue, ...rest] }, effects: [] };
       }
-      for (const [i, id] of ids.entries()) {
-        const who = here(id);
-        if (who === undefined) continue;
+      for (const [i, who] of input.who.entries()) {
+        if (state(who) !== 'suspended') continue;
         return {
           s: { ...s, waking: [...without(s.waking, who), who] },
           effects: [
             { k: 'start', who },
-            { k: 'next', ids: ids.slice(i + 1), room: room - 1 },
+            { k: 'next', who: input.who.slice(i + 1), room: room - 1 },
           ],
         };
       }

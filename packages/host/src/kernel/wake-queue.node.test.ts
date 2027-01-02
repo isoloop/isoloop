@@ -26,7 +26,7 @@ function page(max: number, ids: string, o: { onStart?: (id: string) => void } = 
           asked.push(fx.who.map((x) => x.id));
           feed({
             k: 'ordered',
-            ids: wakeOrder(fx.who.map(({ id }) => ({ id, rect: places.get(id) }))),
+            who: wakeOrder(fx.who.map((who) => ({ who, rect: places.get(who.id) }))),
             room: fx.room,
           });
           break;
@@ -34,7 +34,7 @@ function page(max: number, ids: string, o: { onStart?: (id: string) => void } = 
           start(fx.who);
           break;
         case 'next':
-          feed({ ...fx, here: (id) => there.get(id) });
+          feed({ ...fx, state: now });
           break;
       }
     }
@@ -45,6 +45,7 @@ function page(max: number, ids: string, o: { onStart?: (id: string) => void } = 
     started.push(x.id);
     o.onStart?.(x.id);
   };
+  const now = (x: One) => (there.get(x.id) === x ? x.state : undefined);
   const get = (id: string): One => {
     const x = there.get(id);
     if (!x) throw new Error(`no "${id}"`);
@@ -74,7 +75,7 @@ function page(max: number, ids: string, o: { onStart?: (id: string) => void } = 
     /** One round: the ids it started. */
     round(): string {
       started.length = 0;
-      feed({ k: 'pump', state: (x) => (there.get(x.id) === x ? x.state : undefined), max });
+      feed({ k: 'pump', state: now, max });
       return started.join('');
     },
     waiting: (): string => s.queue.map((x) => x.id).join(''),
@@ -245,9 +246,9 @@ describe('in the middle of a round', () => {
       for (const input of inputs) left = wakeStep(left, input).s;
     };
     run({ k: 'wake', who: [a] }, { k: 'pump', state, max: 1 });
-    run({ k: 'ordered', ids: ['a'], room: 1 });
+    run({ k: 'ordered', who: [a], room: 1 });
     gone = true;
-    run({ k: 'next', ids: ['a'], here: () => undefined, room: 1 });
+    run({ k: 'next', who: [a], state, room: 1 });
     expect([left.queue, [...left.asked]]).toEqual([[], [a]]);
     run({ k: 'wake', who: [b] }, { k: 'pump', state, max: 1 });
     expect([left.queue, [...left.asked]]).toEqual([[b], [b]]);
@@ -267,6 +268,29 @@ describe('in the middle of a round', () => {
     expect(p.waiting()).toBe('BD');
     p.set('A', 'running');
     expect(p.round()).toBe('B');
+  });
+
+  it.each([3, 1])(
+    'one stopped and spawned again is not started a second time, %i at once',
+    (max) => {
+      const p = during(max, 'ABC', () => {
+        p.stop('B');
+        p.spawn('B', 'loading');
+      });
+      p.queue('ABC');
+      expect(p.round()).toBe(max === 3 ? 'AC' : 'A');
+      expect(p.waiting()).toBe(max === 3 ? '' : 'C');
+    },
+  );
+
+  it('one that a listener starts or restarts is not started again', () => {
+    const p = during(3, 'ABC', () => {
+      p.start(p.get('B'));
+      p.set('C', 'restarting');
+    });
+    p.queue('ABC');
+    expect(p.round()).toBe('AB');
+    expect(p.waiting()).toBe('');
   });
 
   it('all the others stop', () => {
@@ -324,31 +348,35 @@ describe('many at once', () => {
   });
 
   it('while there is room, nobody is looked up past the one that starts', () => {
-    const looked: string[] = [];
-    const here = (id: string): One | undefined => {
-      looked.push(id);
-      return id === 'gone' ? undefined : many[Number(id)];
+    const looked: One[] = [];
+    const gone: One = { id: 'gone', state: 'stopped' };
+    const state = (x: One): IsolateState | undefined => {
+      looked.push(x);
+      return x === gone ? undefined : x.state;
     };
-    const ids = ['gone', '1', 'gone', '2', '3'];
-    expect(wakeStep(s, { k: 'next', ids, here, room: 2 }).effects).toEqual([
-      { k: 'start', who: many[1] },
-      { k: 'next', ids: ['gone', '2', '3'], room: 1 },
+    const [a, b, c] = many;
+    if (!a || !b || !c) throw new Error('three isolates');
+    const who = [gone, a, gone, b, c];
+    expect(wakeStep(s, { k: 'next', who, state, room: 2 }).effects).toEqual([
+      { k: 'start', who: a },
+      { k: 'next', who: [gone, b, c], room: 1 },
     ]);
-    expect(looked).toEqual(['gone', '1']);
+    expect(looked).toEqual([gone, a]);
   });
 
   it('without room, each one left is looked up once and goes behind those that wait', () => {
-    const looked: string[] = [];
-    const [a, b, c]: One[] = ['A', 'B', 'C'].map((id) => ({ id, state: 'suspended' }));
-    const there = new Map([a, b, c].map((x) => [x?.id, x]));
-    const here = (id: string): One | undefined => {
-      looked.push(id);
-      return there.get(id);
+    const looked: One[] = [];
+    const gone: One = { id: 'gone', state: 'stopped' };
+    const state = (x: One): IsolateState | undefined => {
+      looked.push(x);
+      return x === gone ? undefined : x.state;
     };
-    const out = wakeStep(s, { k: 'next', ids: ['A', 'gone', 'B', 'C'], here, room: 0 });
+    const rest = ['A', 'B', 'C'].map((id): One => ({ id, state: 'suspended' }));
+    const who = [gone, ...rest];
+    const out = wakeStep(s, { k: 'next', who, state, room: 0 });
     expect(out.effects).toEqual([]);
-    expect(out.s.queue).toEqual([...many, a, b, c]);
-    expect(looked).toEqual(['A', 'gone', 'B', 'C']);
+    expect(out.s.queue).toEqual([...many, ...rest]);
+    expect(looked).toEqual(who);
   });
 });
 
@@ -379,9 +407,9 @@ it('no step changes the state it was given', () => {
     { k: 'wake', who: [a, b] },
     { k: 'started', who: b },
     { k: 'pump', state: (x) => (x === b ? 'suspended' : undefined), max: 1 },
-    { k: 'ordered', ids: ['B'], room: 1 },
-    { k: 'next', ids: ['B'], here: () => b, room: 1 },
-    { k: 'next', ids: ['B'], here: () => b, room: 0 },
+    { k: 'ordered', who: [b], room: 1 },
+    { k: 'next', who: [b], state: (x) => x.state, room: 1 },
+    { k: 'next', who: [b], state: (x) => x.state, room: 0 },
   ];
   for (const input of inputs) wakeStep(s, input);
   expect(s).toEqual(before);

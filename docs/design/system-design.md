@@ -328,7 +328,7 @@ Transitions (matching the RFC lifecycle diagram):
 | crashed | restarts in window ≥ max, or crashes in a row after short runs > max, or strategy `never` | failed | showFallback, emit `isolate:failed` |
 | restarting | `spawned` | loading | – |
 | any but failed | `stop` | stopped | `shutdown` with grace, then terminate |
-| failed / stopped | `respawn` | restarting, then `spawned` → loading | resets the restart window and the short-run count |
+| any but stopped | `respawn` | restarting, then `spawned` → loading | resets the restart window and the short-run count |
 | any but failed | `busFailed` (contracts couldn't load) | failed | reason `bus_failed`, no restart; showFallback, emit `isolate:failed` |
 | running | `suspend` set, idle for `afterMs` (no visible surface, no deliveries, no `keepAwake` hold, nothing in flight; ADR 0001) | suspended | `shutdown` with grace, `detach { keepOffsets: true, wake: true }` (leaves consumer groups), terminate, keep surface snapshot |
 | suspended | surface visible (visual), bus `wake` (headless), `resume`, or a bus restart (every suspended headless isolate, since the new bus has lost their wake subscriptions; [ADR 0001](../adr/0001-one-worker-per-isolate.md), Suspension) | loading | queued: at most `suspend.maxConcurrentWakes` (4) spawns at once, visible first; `latest` subscriptions start from `committed` (`init.wake`); restart window untouched |

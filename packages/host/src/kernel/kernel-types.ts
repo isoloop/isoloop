@@ -458,6 +458,8 @@ export interface Kernel {
    * and the crashes in a row after short runs. A restart after a crash doesn't
    * wait out the backoff, so a listener that calls this on every
    * `isolate:crash` restarts a broken isolate without a pause or a limit.
+   * Called from a listener of the isolate's `stopped` event, it does nothing:
+   * the stop wins.
    * @param id The isolate's id.
    * @returns Resolves once the restart has started.
    * @throws `Error` for an unknown id.
@@ -710,7 +712,9 @@ export interface Kernel {
    * A record published shortly before the last isolate stops, such as the last
    * one an `onShutdown` handler publishes, can be lost, even when the isolate
    * awaits the publish. Once `destroy()` has resolved, no topic counts as
-   * answered by the host for `no_responder`.
+   * answered by the host for `no_responder`. An isolate that is
+   * spawned while `destroy()` runs is ended too, without a `stopped` event or its
+   * `onShutdown` handlers.
    * @returns Resolves once every isolate's worker is gone.
    */
   destroy(): Promise<void>;
