@@ -44,8 +44,8 @@
       "sources": [
         {
           "path": "packages/host/src/kernel/feed.ts",
-          "line": 124,
-          "end_line": 149,
+          "line": 148,
+          "end_line": 173,
           "label": "pool fate",
           "anchor": "* A pool's members share fate (M2c, ADR 0001). When one crashes for a",
           "anchor_offset": 1

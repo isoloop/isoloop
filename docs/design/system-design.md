@@ -220,7 +220,7 @@ The public façade and wiring point. `createKernel` reads the config, makes the 
 | Which sleeping isolates start next | `kernel/wake-queue.ts` | `kernel/sleep.ts` |
 | Which bus worker is live, and what is held, sent again and reconnected (§7.7) | `bus/recovery.ts` | `bus/controller.ts` |
 
-The supervisor, the wake queue and bus recovery are step functions: they take a state and an input, and return the next state and a list of effects. Effects run at once and in order, since a page's listener can call the kernel in the middle of them. The host's own bus calls are in `kernel/bus-calls.ts`, what the bus reports in `kernel/bus-events.ts`, and snapshots and the inspection feed's controls in `kernel/inspection.ts`.
+The supervisor, the wake queue and bus recovery are step functions: they take a state and an input, and return the next state and a list of effects. Effects run at once and in order, since a page's listener can call the kernel in the middle of them. Of a supervisor step, the work comes first and the events after it, and each listener of `kernel.on` gets one isolate's events in the order its states changed, also when another listener causes more. The host's own bus calls are in `kernel/bus-calls.ts`, what the bus reports in `kernel/bus-events.ts`, the page's listeners in `kernel/events.ts`, and snapshots and the inspection feed's controls in `kernel/inspection.ts`.
 
 ```ts
 createKernel(config: KernelConfig): Kernel
@@ -324,7 +324,7 @@ Transitions (matching the RFC lifecycle diagram):
 | blocked | tick, no beat for `killAfterMs` | crashed | terminate |
 | running / blocked | `workerError` or fatal `error` | crashed | terminate, emit `isolate:crash` |
 | loading / running / blocked | `poolCrash`: another member of its pool crashed with `unresponsive` or `worker_error` | crashed | with that member's reason; every member restarts, in a new worker |
-| crashed | restarts in window < max, and crashes in a row after runs shorter than `healthyAfterMs` ≤ max | restarting | spawn after backoff |
+| crashed | restarts in window < max, and crashes in a row after runs shorter than `healthyAfterMs` ≤ max | restarting | spawn after backoff, or at once when a listener of the crash calls `kernel.restart` |
 | crashed | restarts in window ≥ max, or crashes in a row after short runs > max, or strategy `never` | failed | showFallback, emit `isolate:failed` |
 | restarting | `spawned` | loading | – |
 | any but failed | `stop` | stopped | `shutdown` with grace, then terminate |

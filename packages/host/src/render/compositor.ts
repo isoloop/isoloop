@@ -51,7 +51,10 @@ export type FallbackInfo = {
   reason: string;
   /** The last crash's message. */
   message: string;
-  /** Respawns the isolate, resetting its restart window. */
+  /**
+   * Respawns the isolate and clears both of its restart counts, as
+   * `kernel.restart(id)` does.
+   */
   respawn: () => void;
 };
 

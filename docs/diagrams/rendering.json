@@ -114,8 +114,8 @@
         },
         {
           "path": "packages/host/src/render/compositor.ts",
-          "line": 204,
-          "end_line": 218,
+          "line": 207,
+          "end_line": 221,
           "label": "the frame loop",
           "anchor": "if (appliedAny && now() - frameStart >= frameBudgetMs) {"
         },
@@ -172,15 +172,15 @@
       "sources": [
         {
           "path": "packages/host/src/render/compositor.ts",
-          "line": 246,
-          "end_line": 260,
+          "line": 249,
+          "end_line": 263,
           "label": "shadow host, shell, mount",
           "anchor": "attach: writing<Parameters<Compositor['attach']>>((id, target, bridge, send) => {"
         },
         {
           "path": "packages/host/src/render/compositor.ts",
-          "line": 229,
-          "end_line": 237,
+          "line": 232,
+          "end_line": 240,
           "label": "isolate CSS stays in the shadow root",
           "anchor": "/** Isolate CSS lives in the shadow root only, so it can't leak out; host tokens inherit in as custom properties. */"
         }
@@ -309,8 +309,8 @@
         },
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 336,
-          "end_line": 345,
+          "line": 304,
+          "end_line": 313,
           "label": "links go through the router",
           "anchor": "/** A render bridge for one isolate: links go through the router when routing is on. */"
         }

@@ -212,7 +212,7 @@ type FallbackInfo = {
 | `id` | The isolate's id. |
 | `reason` | Why it failed: the last crash's `CrashReason`. |
 | `message` | The last crash's message. |
-| `respawn` | Respawns the isolate, resetting its restart window. |
+| `respawn` | Respawns the isolate and clears both of its restart counts, as `kernel.restart(id)` does. |
 
 **Guides:** [Supervision and restarts](../guide/supervision.md).
 
@@ -675,7 +675,7 @@ interface Kernel {
 | --- | --- |
 | `spawn()` | Starts an isolate in a worker of its own, or in its `pool`'s worker. |
 | `stop()` | Stops an isolate: its `onShutdown` handlers get the stop grace (1 s), then its worker goes. The id is free at once: a `spawn` with it before then starts when the old worker is gone. |
-| `restart()` | Restarts an isolate now, whatever its state, `failed` included, and clears its restart window. |
+| `restart()` | Restarts an isolate now, whatever its state, `failed` included, and clears both of its restart counts: the restarts in `supervisor.withinMs` and the crashes in a row after short runs. A restart after a crash doesn't wait out the backoff, so a listener that calls this on every `isolate:crash` restarts a broken isolate without a pause or a limit. |
 | `resume()` | Wakes a suspended isolate; a no-op otherwise. |
 | `publish()` | Publishes a record from the host: `kernel.publish(count, 1)`, or `kernel.publish(prices, 102, { key: 'AAPL' })` with a key. |
 | `dropTopic()` | Deletes a persistent topic the contracts no longer list (see `bus:orphaned_topics`). |

@@ -14,6 +14,7 @@ import { agentsConfigProblem, buildTools, type AgentTool } from '../agents/agent
 import { createBusController } from '../bus/controller';
 import { HOST_CONNECTION_PREFIX, unavailable, type BusController } from '../bus/controller-types';
 import { createCompositor } from '../render/compositor';
+import { createEvents } from './events';
 import { createFeed } from './feed';
 import {
   configProblem,
@@ -31,8 +32,6 @@ import {
   KernelError,
   type KernelConfig,
   type IsolateManifest,
-  type KernelEvents,
-  type KernelEvent,
   type IsolateHandle,
   type Kernel,
 } from './kernel-types';
@@ -162,29 +161,6 @@ export function createKernel(config: KernelConfig): Kernel {
   /** How late the supervision tick fired, summed: the kill and ready timers leave it out. */
   const hostLag = createHostLag(TICK_MS, performance.now());
   const slots = new Map<string, Slot>();
-  const listeners: { [E in KernelEvent]: Set<(e: KernelEvents[E]) => void> } = {
-    'isolate:state': new Set(),
-    'isolate:ready': new Set(),
-    'isolate:crash': new Set(),
-    'isolate:failed': new Set(),
-    'isolate:error': new Set(),
-    'isolate:beat': new Set(),
-    'workers:budget': new Set(),
-    'agents:unmatched': new Set(),
-    'bus:ready': new Set(),
-    'bus:crash': new Set(),
-    'bus:recovered': new Set(),
-    'bus:durability_degraded': new Set(),
-    'bus:quota': new Set(),
-    'bus:seed_rejected': new Set(),
-    'bus:seeded': new Set(),
-    'bus:orphaned_topics': new Set(),
-    'bus:restart': new Set(),
-    'bus:failed': new Set(),
-    'bus:metrics': new Set(),
-    'route:state_dropped': new Set(),
-    'route:navigate_error': new Set(),
-  };
   const budget = config.workers.budget ?? 32;
   const surfaceWrites = new Set<(phase: 'start' | 'end') => void>();
   const compositor = createCompositor({
@@ -210,17 +186,9 @@ export function createKernel(config: KernelConfig): Kernel {
     feed: (slot, input) => feed(slot, input),
   });
 
-  const emit = <E extends KernelEvent>(event: E, data: KernelEvents[E]): void => {
-    inspectFeed.event(event, data);
-    for (const fn of listeners[event]) {
-      try {
-        fn(data);
-      } catch (err) {
-        // A listener's bug mustn't stop the other listeners or the kernel.
-        console.error(`[isoloop] kernel.on('${event}') listener threw`, err);
-      }
-    }
-  };
+  const { delivery, emit, heard, on } = createEvents((event, data) =>
+    inspectFeed.event(event, data),
+  );
 
   if (unmatched.length > 0) {
     const patterns = unmatched;
@@ -255,7 +223,7 @@ export function createKernel(config: KernelConfig): Kernel {
     compositor,
     workers,
     wake: (slot) => sleep.wake(slot),
-    emit,
+    delivery,
   });
   const messages: Messages<Slot> = createMessages({
     config,
@@ -267,7 +235,7 @@ export function createKernel(config: KernelConfig): Kernel {
     feed,
     terminate,
     beat: (slot, id, lagMs, at) => {
-      if (listeners['isolate:beat'].size === 0 && !inspectFeed.live) return;
+      if (!heard('isolate:beat') && !inspectFeed.live) return;
       const pool = slot.manifest.pool;
       const busyMs = slot.idle?.busyMs;
       const beat = {
@@ -492,13 +460,7 @@ export function createKernel(config: KernelConfig): Kernel {
       },
     },
 
-    on(event, fn) {
-      const set = listeners[event];
-      set.add(fn);
-      return () => {
-        set.delete(fn);
-      };
-    },
+    on,
 
     isolates() {
       // Called through a function here: passed to `map` itself, it ran up to 4 times slower in V8.
