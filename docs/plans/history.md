@@ -2,6 +2,13 @@
 
 What was decided and shipped, by date, newest first. The order ahead is in the [roadmap](roadmap.md), and each milestone's status in the [plans index](README.md#milestones). Until 2026-11-25 this was one paragraph in the plans index; it was split into dates with its wording kept.
 
+## 2027-01-02
+
+- [M9 Large-file editor](m9-large-file-editor.md): six open questions about the editor are decided, and decisions 78 and 90 are amended.
+  - Once the engine goes down for good before any file was open, the viewers show nothing next to their titles (isoloop/web#582). Once the bus is down for good, they no longer promise lines, and a finished count whose final line never came says "Lines not shown" (isoloop/web#547).
+  - With the editor on the main thread, the query box waits for the end of a composition. The editor in an isolate keeps the limit, and isoloop/web#442 stays open for it.
+  - Three behaviours are accepted as they are: the empty output after a publish fails while a query is applied (isoloop/web#435), the wait of about 5 s before the page says that another tab holds a file (isoloop/web#478), and that a file rewritten on disk while it's open isn't supported (isoloop/web#548).
+
 ## 2026-12-30
 
 Merged on isoloop/web's `main` since the entry of 2026-12-28, and shown on `next.isoloop.dev` with `next-v0.3.0-8` unless noted:
