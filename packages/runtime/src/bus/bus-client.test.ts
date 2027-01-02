@@ -173,6 +173,43 @@ describe('createBusClient', () => {
     });
   });
 
+  it('on reattach at the inbox limit, subscribes and watches again what ran before', async () => {
+    const old = fakeBus();
+    const errors: unknown[] = [];
+    const handle = createBusClient(old.port, {
+      inboxLimit: 3,
+      onError: (err) => errors.push(err),
+    });
+    const { client } = handle;
+    const got: number[] = [];
+    client.subscribe(nums, (r) => void got.push(r.value));
+    client.watch(nums, () => {});
+    // The watch goes out on its own, a microtask later than the rest.
+    await vi.waitUntil(() => old.got.length === 2);
+    const first = client.publish(nums, 0);
+    await vi.waitUntil(() => old.got.length === 3);
+    for (const m of old.got)
+      old.send({ v: 1, t: 'result', re: m.id ?? '', p: { ok: true, value: null } });
+    await first;
+    for (const n of [1, 2, 3]) void client.publish(nums, n).catch(() => {});
+
+    const fresh = fakeBus();
+    handle.reattach(fresh.port);
+    await vi.waitUntil(() => fresh.got.length === 5);
+    expect(fresh.got.map((m) => m.t)).toEqual([
+      'subscribe',
+      'watch',
+      'publish',
+      'publish',
+      'publish',
+    ]);
+    // New calls are still refused.
+    await expect(client.publish(nums, 4)).rejects.toMatchObject({ code: 'bus_unavailable' });
+    fresh.send({ v: 1, t: 'deliver', p: { topic: 'nums.v1', records: [rec(0)], seq: 1 } });
+    await vi.waitUntil(() => got.length === 1);
+    expect(errors).toEqual([]);
+  });
+
   it('on reattach, subscribes again and re-sends unanswered publishes in order', async () => {
     const old = fakeBus();
     const handle = createBusClient(old.port, { epoch: 3 });
