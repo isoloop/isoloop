@@ -67,7 +67,7 @@
     "statement": "The host reserves every pool name that starts with `balancer-`: a plain `kernel.spawn` into one throws, and a kernel takes only one balancer.",
     "status": "active",
     "errors": ["reserved_pool", "balancer_exists"],
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/config-rules.ts"],
     "since": "0.1.0",
     "related": ["bal.own-pools"],
     "keywords": ["reserved-names", "errors", "host-api", "pools"],
@@ -165,7 +165,13 @@
     "id": "bal.busy-ms",
     "statement": "Each isolate's heartbeat reports `busyMs`: the time its worker spent running that isolate's code in the last interval, per member in a pool. Snapshots from `kernel.isolates()` carry it too.",
     "status": "active",
-    "code": ["packages/runtime/src/pools/busy.ts", "packages/host/src/kernel/kernel.ts"],
+    "code": [
+      "packages/runtime/src/pools/busy.ts",
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/inspection.ts",
+      "packages/host/src/kernel/messages.ts",
+      "packages/host/src/kernel/kernel-types.ts"
+    ],
     "since": "0.1.0",
     "related": ["bal.attribution", "bal.beat-event"],
     "keywords": ["heartbeat", "measurement", "host-api", "pools"],
@@ -337,7 +343,11 @@
     "id": "bal.beat-event",
     "statement": "The kernel emits `isolate:beat { id, pool?, lagMs, busyMs, at }` for each member on every heartbeat, only while something listens.",
     "status": "active",
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": [
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/messages.ts",
+      "packages/host/src/kernel/kernel-types.ts"
+    ],
     "since": "0.1.0",
     "related": ["bal.decision-cadence", "bal.busy-ms"],
     "keywords": ["heartbeat", "measurement", "observability", "pools"],

@@ -2,6 +2,20 @@
 
 What was decided and shipped, by date, newest first. The order ahead is in the [roadmap](roadmap.md), and each milestone's status in the [plans index](README.md#milestones). Until 2026-11-25 this was one paragraph in the plans index; it was split into dates with its wording kept.
 
+## 2026-12-31
+
+- [M11 Pure kernel core](m11-pure-kernel-core.md): all tasks are done on its milestone branch, and the release round is left. What `kernel.ts` and `bus/controller.ts` decide is in seven pure modules, with tests that run in Node. Bus recovery and the wake queue are step functions. Since the branch was cut, `kernel.ts` went from 1,637 lines to 480 and `controller.ts` from 917 to 342, leaving out blank lines and comments. Each host page is 6,063 to 6,072 B larger, under the ceiling of 6,656 B. Waking many isolates and queueing thousands of messages while no bus runs got slower, and a few other calls by a few per cent ([what got slower](m11-pure-kernel-core.md#what-got-slower)). Task 6b, added on 2026-12-30, took back part of the first.
+
+## 2026-12-30
+
+Merged on isoloop/web's `main` since the entry of 2026-12-28, and shown on `next.isoloop.dev` with `next-v0.3.0-8` unless noted:
+
+- [M9 Large-file editor](m9-large-file-editor.md): once the engine is down for good, the editor's top line says that it stopped (isoloop/web#553), and the editor has its message also when no file was open before (isoloop/web#566, closing isoloop/web#546; decision 78 amended in isoloop/isoloop#866). The status bar says when the bus is down for good (isoloop/web#568); the viewers' part of isoloop/web#547 is left. The summary's counts keep their list markup in an isolate (isoloop/web#565, closing isoloop/web#494). The four architecture diagrams are rendered again (isoloop/web#576). Filed: isoloop/web#582 (the viewers say "No file yet" for a file opened after the engine stopped).
+- **Markets and plant:** chart labels and values no longer overlap a title or get cut off (isoloop/web#554, #564 and #569), and the site's Markets screenshot is retaken (isoloop/web#574). The header switches show a whole focus ring (isoloop/web#573, closing isoloop/web#495). On the interactive pages each widget has its full height before it first draws (isoloop/web#578, part of isoloop/web#521, which stays open). Filed: isoloop/web#583 (changing a filter while the markets page starts drops the filters from the URL).
+- **On `isoloop.dev`:** `markets-v0.9.4`, from `release/0.2`, has the fix of isoloop/web#554 (isoloop/web#561). The label fixes of isoloop/web#564 and #569 are on `main` only.
+- **Tests and CI:** fixes for tests that passed only on a retry or timed out (isoloop/web#570, #571, #575, #577, #579 and #580); isoloop/web#281, #459 and #496 stay open. Both repos tightened the review workflow's permissions.
+- **Waiting:** isoloop/web#491, #493, #497, #511 and #536 need the site on a library preview newer than `0.3.0-next.5`. isoloop/web#555 needs one that has [M11 Pure kernel core](m11-pure-kernel-core.md).
+
 ## 2026-12-28
 
 - [M11 Pure kernel core](m11-pure-kernel-core.md) has started. The tasks on `main` (0a to 0e) are merged, `milestone/m11-pure-kernel-core` is cut, and the tests before the split (1a to 1c) are its first tasks. Of the 22 faulty edits those tests are for, five already fail a test that came with the fixes, so 17 are left.

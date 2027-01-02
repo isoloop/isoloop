@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createKernel, KernelError } from '../kernel/kernel';
+import { createKernel } from '../kernel/kernel';
+import { KernelError } from '../kernel/kernel-types';
 import { createRegistry, isSafeUrl } from './registry';
 
 const reg = createRegistry({

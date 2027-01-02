@@ -198,12 +198,21 @@ export const anchor = (text: string): string =>
     .replace(/[^\p{L}\p{N}\s_-]/gu, '')
     .replace(/\s/g, '-');
 
-/** A declaration as a signature: no doc comments, no `declare`, no blank lines. */
+/**
+ * A declaration as a signature: no doc comments, no `declare`, no blank lines.
+ * The `.d.ts` bundler may put a union member's comment inline or on lines of
+ * its own after the `=`; the whitespace around it goes with the comment, so
+ * the signature is the same either way. A comment that alone separates two
+ * words leaves a space.
+ */
 export function signature(decl: ApiDecl): string {
   let text = decl.text;
   for (const m of decl.members) if (isInternal(m.doc)) text = text.replace(m.text, '');
   const lines = text
-    .replace(/\/\*\*[\s\S]*?\*\//g, '')
+    .replace(/=\s*(?:\/\*\*[\s\S]*?\*\/\s*)+/g, '= ')
+    .replace(/(?<=([\w$])?)(?:\/\*\*[\s\S]*?\*\/[ \t]*)+(?=([\w$])?)/g, (_m, before, after) =>
+      before && after ? ' ' : '',
+    )
     .replace(/^(export )?(declare )?/, '')
     .split('\n')
     .filter((l) => l.trim() !== '');

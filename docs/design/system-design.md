@@ -1,7 +1,7 @@
 # Isoloop system design
 
 - **Status:** Draft
-- **Updated:** 2026-11-13 (as built through M2d, the ADR 0001 amendment and ADR 0016)
+- **Updated:** 2026-12-31 for the host's pure modules (§4.1, §4.3, §7.7 and §10); the rest 2026-11-13 (as built through M2d, the ADR 0001 amendment and ADR 0016)
 - **Builds on:** [RFC 0001](../rfcs/0001-threaded-runtime.md) (the *why* and the public shape) and the [ADRs](../adr/README.md) (individual decisions)
 
 This document covers the *how*: runtime topology, package boundaries, the interfaces between modules, the main sequences, and the invariants tests must prove. When it disagrees with RFC 0001, this document wins and the RFC gets a note.
@@ -205,7 +205,22 @@ Some codes never travel on a port: the host API throws them as a `KernelError`. 
 
 ### 4.1 Kernel
 
-The public façade and wiring point. It owns no logic of its own beyond configuration and the event emitter.
+The public façade and wiring point. `createKernel` reads the config, makes the parts, joins them and emits the events. It also runs the check every 50 ms and listens for the page being hidden, frozen or closed.
+
+**Decisions are apart from the code that acts on them.** Pure modules decide, from plain data, and use no worker, port, timer, clock or DOM. They are listed in `packages/host/tsconfig.pure.json`, type-checked without the browser's types and tested in Node. The modules that own the workers, ports and timers ask them and do what they answer. Paths are under `packages/host/src/`:
+
+| What is decided | Pure module | Who acts on it |
+| --- | --- | --- |
+| Which config and manifests are accepted | `kernel/config-rules.ts` | `kernel/kernel.ts` |
+| An isolate's state, and what follows from each input (§4.3) | `supervisor/machine.ts` | `kernel/feed.ts` |
+| Whether an isolate may start, waits for its last worker, or restarts | `kernel/lifecycle.ts` | `kernel/workers.ts`, `kernel/feed.ts` |
+| Whether a message or a host call from an isolate is accepted (§3, §4.7) | `kernel/message-rules.ts` | `kernel/messages.ts`, `kernel/host-calls.ts` |
+| Whether an isolate is idle | `kernel/idle.ts` | `kernel/sleep.ts` |
+| Which members of a pool crash, sleep or wake together | `kernel/pool-rules.ts` | `kernel/feed.ts`, `kernel/sleep.ts` |
+| Which sleeping isolates start next | `kernel/wake-queue.ts` | `kernel/sleep.ts` |
+| Which bus worker is live, and what is held, sent again and reconnected (§7.7) | `bus/recovery.ts` | `bus/controller.ts` |
+
+The supervisor, the wake queue and bus recovery are step functions: they take a state and an input, and return the next state and a list of effects. Effects run at once and in order, since a page's listener can call the kernel in the middle of them. The host's own bus calls are in `kernel/bus-calls.ts`, what the bus reports in `kernel/bus-events.ts`, and snapshots and the inspection feed's controls in `kernel/inspection.ts`.
 
 ```ts
 createKernel(config: KernelConfig): Kernel
@@ -246,7 +261,7 @@ interface Kernel {
 }
 ```
 
-`IsolateManifest` is `{ id, src, surface?: Element, config?, grants?, fallback?, pool?, suspend?, bus?: { onReset? } }` (`packages/host/src/kernel/kernel.ts`).
+`IsolateManifest` is `{ id, src, surface?: Element, config?, grants?, fallback?, pool?, suspend?, bus?: { onReset? } }` (`packages/host/src/kernel/kernel-types.ts`).
 
 Defaults: heartbeat `100 / 400 / 10_000` ms, ready timeout `10_000` ms, frame budget `8` ms, supervisor `one-for-one`, 3 restarts in 60 s or 3 crashes in a row after runs shorter than 60 s, backoff `250 ms × 2ⁿ` capped at 4 s.
 
@@ -294,7 +309,7 @@ type SupervisorEffect =
 function step(s: IsolateSupervision, input: SupervisorInput): { s: IsolateSupervision; effects: SupervisorEffect[] };
 ```
 
-The source is `packages/host/src/supervisor/machine.ts`. `crashed` is passed through, never rested in.
+The source is `packages/host/src/supervisor/machine.ts`, and `kernel/feed.ts` carries out the effects. `crashed` is passed through, never rested in.
 
 Transitions (matching the RFC lifecycle diagram):
 
@@ -651,7 +666,7 @@ sequenceDiagram
   B2->>K: ready {storage, restored}
 ```
 
-The controller moves every connection to the new bus as soon as it boots it; the new bus buffers what arrives while it loads its contracts and storage. A re-sent publish already on disk is answered with its original offset, not appended twice. A subscription first sent to the new bus is new (`resent: false`): it starts at its `from`, whatever is committed under its id. One sent before the new port arrived, with no answer seen, may or may not have reached the old bus: from `earliest` it's sent as new, otherwise as running (`resent: true`).
+What follows a bus crash, and in which order, is decided in `packages/host/src/bus/recovery.ts` (§4.1). The controller moves every connection to the new bus as soon as it boots it; the new bus buffers what arrives while it loads its contracts and storage. A re-sent publish already on disk is answered with its original offset, not appended twice. A subscription first sent to the new bus is new (`resent: false`): it starts at its `from`, whatever is committed under its id. One sent before the new port arrived, with no answer seen, may or may not have reached the old bus: from `earliest` it's sent as new, otherwise as running (`resent: true`).
 
 An isolate with `bus: { onReset: 'restart' }` is restarted instead of receiving `reset`. After the new bus is `ready`, the kernel republishes the route topic and wakes every suspended headless isolate (§4.3). A crash while the bus loads, or within 2 s of its `ready`, counts as a crash while loading. After two in a row, the next bus boots in safe mode: it sets each persistent topic's newest segment aside (copied to `<segment>.quarantined`, never deleted) and starts from the one before, and the kernel emits `bus:recovered { quarantined }`. A stored record the restore can't read is such a crash.
 
@@ -695,8 +710,8 @@ The click-to-paint budget is one frame because a render through `postMessage` ca
 
 ## 10. Testing strategy
 
-- **Unit (Vitest, Node):** `protocol` guards and `bus` (broker, engine conformance suite, retention, credits, groups). `pnpm test:node`.
-- **Browser (Vitest browser mode, Chromium):** `host` (supervisor `step()` tables, compositor scheduling with a fake rAF and clock, registry sanitising, bus controller, suspension), `runtime` (the bootstrap in a real worker, the `BusClient`), `dom` (the `isoloop-dom` conformance suite) and `bus-browser` (`*.browser.test.ts`: the bus worker in a real `Worker`). `pnpm test:browser`.
+- **Unit (Vitest, Node):** `protocol` guards, `bus` (broker, engine conformance suite, retention, credits, groups) and the host's pure modules (§4.1; `*.node.test.ts`, the supervisor's `step()` tables among them). `pnpm test:node`.
+- **Browser (Vitest browser mode, Chromium):** `host` (the kernel with real and stand-in workers, compositor scheduling with a fake rAF and clock, registry sanitising, bus controller, suspension), `runtime` (the bootstrap in a real worker, the `BusClient`), `dom` (the `isoloop-dom` conformance suite) and `bus-browser` (`*.browser.test.ts`: the bus worker in a real `Worker`). `pnpm test:browser`.
 - **E2E (Playwright, Chromium + Firefox + WebKit):** against `examples/four-loops` and the `e2e/harness` page; from M3 the dashboard in the separate examples repo. Isolation (I2, I3), loader, inputs, routing, replay (I6, I7).
 - **Bench (`bench/`):** `bench:click-to-paint` (all three engines) and `bench:throughput` (Chromium) run in CI's `bench` job, report only: results go to the `bench-results` artifact, with no baseline comparison or threshold yet. `pnpm bench` runs the engine micro-bench.
 
