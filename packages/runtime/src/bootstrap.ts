@@ -265,7 +265,7 @@ async function boot(m: Member, init: InitPayload): Promise<void> {
   // The runtime first, so the DOM subset is the worker's `document` before
   // the isolate module loads: React checks for a DOM at load time (M3a).
   // Loaded on demand, so a worker's first beat doesn't wait for the subset.
-  const { createVanillaIsolate } = await import('./isolate/vanilla');
+  const { createVanillaIsolate, REQUIRES } = await import('./isolate/vanilla');
   // In the member's frame: what it registers while being built (its bus
   // port's listener, among others) is billed to it (ADR 0017).
   // A pool member's watches go through the worker's hub (ADR 0023, point 35).
@@ -337,12 +337,14 @@ async function boot(m: Member, init: InitPayload): Promise<void> {
   if (typeof main === 'object' && main !== null && 'start' in main) {
     const start: unknown = main.start;
     if (typeof start === 'function') {
-      const requires: unknown = 'requires' in main ? main.requires : undefined;
+      const stamp: unknown = 'requires' in main ? main.requires : undefined;
+      const requires = typeof stamp === 'string' ? stamp : undefined;
       await startIsolate(
         m,
         runtime,
         (ctx) => Reflect.apply(start, main, [ctx]),
-        typeof requires === 'string' ? requires : undefined,
+        requires,
+        runtime.renderFmt !== init.renderFmt || outsideRange(requires, REQUIRES),
       );
       return;
     }
@@ -350,11 +352,15 @@ async function boot(m: Member, init: InitPayload): Promise<void> {
   fatal(m, `${init.src} has no default export with start(ctx)`);
 }
 
-/** Was the isolate built for a version older than the oldest this build still runs (ADR 0012)? */
-const belowFloor = (requires: string | undefined): boolean =>
+/**
+ * Was the isolate built for a version outside `[FLOOR, version]`, those this
+ * build runs (ADR 0012)? The host comes from the same build, so it refuses
+ * the same ones.
+ */
+const outsideRange = (requires: string | undefined, version: string): boolean =>
   requires !== undefined &&
   majorMinor(requires) !== undefined &&
-  compareVersions(requires, FLOOR) < 0;
+  (compareVersions(requires, FLOOR) < 0 || compareVersions(requires, version) > 0);
 
 async function startIsolate(
   m: Member,
@@ -362,6 +368,8 @@ async function startIsolate(
   start: (ctx: unknown) => unknown,
   /** The definition's `requires` stamp (ADR 0012), reported in `ready` for the host to check. */
   requires: string | undefined,
+  /** Whether the host refuses it when it reads `ready`: for its stamp, or for its render format. */
+  refused: boolean,
 ): Promise<void> {
   m.receive = (msg) => {
     runtime.receive(msg);
@@ -387,9 +395,9 @@ async function startIsolate(
       ...(Reflect.get(self, Symbol.for('isoloop.worker-entry')) === true ? { entry: true } : {}),
     },
   });
-  // The host refuses this isolate when it reads `ready`. Its `start` must not
-  // run until then: it could publish in a shape this runtime no longer has.
-  if (belowFloor(requires)) return;
+  // The host ends a refused isolate when it reads `ready`. Its `start` must not
+  // run until then: it could publish, or call what this runtime doesn't have.
+  if (refused) return;
   try {
     await busy.run(busy.of(m.name, m.life), start, undefined, [runtime.ctx]);
   } catch (err) {

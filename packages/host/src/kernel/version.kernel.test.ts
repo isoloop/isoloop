@@ -3,6 +3,7 @@ import { createKernel, type Kernel, type KernelEvents } from '../index';
 
 // ADR 0012 decision 4 end to end: a real bootstrap reports `requires` in
 // ready, and the kernel checks it against `[FLOOR, VERSION]`, here 0.3 to 0.5.
+// The bootstrap has the real range, and only starts an isolate inside that.
 vi.mock('./version', async (orig) => {
   const real = await orig<typeof import('./version')>();
   const range = { floor: '0.3', version: '0.5' };
@@ -48,9 +49,9 @@ function spawn(src: string) {
 
 describe('the [FLOOR, VERSION] check (ADR 0012)', () => {
   it('runs an isolate stamped inside the range', async () => {
-    const { handle, text } = spawn(fixture('stamped-0-4'));
+    const { handle, text } = spawn(fixture('stamped-0-3'));
     await waitFor(() => handle.snapshot().state === 'running');
-    await waitFor(() => text().includes('built for 0.4'));
+    await waitFor(() => text().includes('built for 0.3'));
   });
 
   it.each([
