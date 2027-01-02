@@ -10,7 +10,7 @@ Later milestones build on the result. [M17 Sandboxed isolates](m17-sandboxed-iso
 
 It comes after M14 Big-file split and before M17 Sandboxed isolates and M12 Tauri. App developers get no new feature from it, and each host page grows by a few KB ([The size ceiling](#the-size-ceiling)).
 
-**Status:** Done ({{LANDING_DATE}}). Tasks 0a to 9 and the release round are done, and M11 merged into `main` with a merge commit, [#881](https://github.com/isoloop/isoloop/pull/881). Everything in [the table of decisions](#the-decisions-and-their-modules) is in its module, and `kernel.ts` and `bus/controller.ts` are within the file length limit. The benchmark gate: {{BENCH_GATE_RESULT}}.
+**Status:** Done (2027-01-02). Tasks 0a to 9 and the release round are done, and M11 merged into `main` with a merge commit, [#881](https://github.com/isoloop/isoloop/pull/881). Everything in [the table of decisions](#the-decisions-and-their-modules) is in its module, and `kernel.ts` and `bus/controller.ts` are within the file length limit. The benchmark gate: it passes on the branch's head, 2e32b793, against the `0.2.0` baseline, and no figure fails when compared with `main` by the same rules.
 
 ## Goal
 
@@ -105,7 +105,9 @@ The trial did these steps in another order, so a single figure can come out diff
 
 ### What got slower
 
-The figures below that name bench machine 1 are from the base device class, 4 pinned cores at a fixed 2.0 GHz, in headless Chromium 159 with stand-in workers. Ratios are times, so above 1 is slower. The PRs have the full tables. What the whole split costs, measured on {{BENCH_DATE}}: {{WHOLE_SPLIT_BENCH_FIGURES}}.
+The figures below that name bench machine 1 are from the base device class, 4 pinned cores at a fixed 2.0 GHz, in headless Chromium 159 with stand-in workers. Ratios are times, so above 1 is slower. The PRs have the full tables. The next paragraph has what the whole split costs.
+
+**The whole split,** measured on 2027-01-02 in the release round, `main` at 5a011127 against the branch at 2e32b793, on the same machine and Chromium version. The host bench ran twice, and two figures were slower both times. `kernel.publish` while no bus runs went from 190,951 and 190,386 calls per second to 154,077 and 147,059, which is 19 to 23% fewer. That fits the queue copy described below, but the bench doesn't show the cause. The 50 ms check with 100 isolates went from 157,493 and 157,741 passes per second to 149,276 and 148,434, which is 5 to 6% fewer, and the cause hasn't been looked into. No other figure shows a clear difference. The full tables, with the benchmark gate's figures, are in #881.
 
 **Queueing while no bus runs (task 5).** Each message that waits for a bus copies the queue, so the time grows with the square of the count. Publishes and requests stop at the limit of 1,000, where the difference is about a millisecond. Drops, reads and connections have no limit: in Node, 10,000 waiting drops took 3 ms before and 54 to 59 ms after, and 40,000 took 17 ms and 2.8 to 4.0 s (#862). A page meets this only with thousands of them waiting for one restart. It was decided on 2026-12-30 to leave it as it is.
 
@@ -280,13 +282,13 @@ On one head commit, with `main` merged in (ADR 0029, decision 9):
 - [x] full CI is green, with the end-to-end tests in all three engines;
 - [x] every per-PR check is green, and the steward's only open item is the maintainer's review;
 - [x] independent verification of the whole milestone passes;
-- [ ] **the benchmark gate and the host bench,** each for the `main` commit last merged into the branch and for the branch's head, in one session on bench machine 1, started only on the maintainer's word. The gate run of the head decides; the host bench reports only. Run on {{BENCH_DATE}}: {{BENCH_GATE_RESULT}}; host bench: {{HOST_BENCH_RESULT}};
+- [x] **the benchmark gate and the host bench,** each for the `main` commit last merged into the branch and for the branch's head, in one session on bench machine 1, started only on the maintainer's word. The gate run of the head decides; the host bench reports only. Run on 2027-01-02: the gate passes on the head, and the host bench shows two figures slower ([What got slower](#what-got-slower));
 - [x] the host tests in Firefox: one file at a time, all passing. They also run there with longer waits, all files in parallel and two runs at once, five times (ten runs), on a machine running nothing but those two runs, to look for order and timing faults: any failure is traced to a cause that was there before the split, and a pass there is not evidence;
-- [x] the faulty edits, written again for the final code, each fail a test, apart from any that a task PR set aside with its reason;
+- [x] the faulty edits, written again for the final code, each fail a test, apart from any that a task PR set aside with its reason. 92 of 98 fail a test, and #881 gives the reasons for the other six;
 - [x] each host page is within the size ceiling, counted from the `main` commit last merged into the branch;
 - [x] the search for `Date`, `Math.random` and `globalThis` finds nothing in the pure modules, and the type check without browser types passes;
 - [x] the API check reports no change between `main` and the branch;
-- [ ] the done-when above is checked line by line, with the totals over each limit in `packages/host` before and after. {{DONE_WHEN_CHECK_RESULT}}
+- [x] the done-when above is checked line by line, with the totals over each limit in `packages/host` before and after. All of it is met. The totals over the limits went from 1,656 to 0 for lines per file, from 1,562 to 301 for lines per function and from 97 to 42 for complexity.
 
 **Write-up:** the landing PR's description has the before and after tables: bundle sizes, the benchmark gate, the host bench and the limits. It names the two accepted differences and [what got slower](#what-got-slower). There is no demo, since users see nothing new.
 
@@ -295,7 +297,7 @@ On one head commit, with `main` merged in (ADR 0029, decision 9):
 - **Order.** A page can see the order of events, and engines differ in how they interleave ports and timers. Tasks 1a to 1c and the Firefox runs are there for this.
 - **Initialisation order.** `createBusController` starts its worker while `createKernel` is still setting up. Moving code into factories can break the case where the worker fails to start.
 - **Size.** The split adds code to every host page. It ends 584 to 593 B under the ceiling.
-- **Speed.** Waking many isolates and queueing many messages while no bus runs got slower ([What got slower](#what-got-slower)). What the whole split costs: {{WHOLE_SPLIT_BENCH_SUMMARY}}.
+- **Speed.** Waking many isolates and queueing many messages while no bus runs got slower ([What got slower](#what-got-slower)). What the whole split costs: in the host bench, `kernel.publish` while no bus runs handles 19 to 23% fewer calls per second, and the 50 ms check with 100 isolates makes 5 to 6% fewer passes per second. No other figure shows a clear difference.
 - **Fixes on `main` meanwhile.** A fix to code that has moved conflicts with the branch and is carried over by hand. A fix that changes behaviour the new tests pin turns a sync red without any conflict.
 - **The rules' README is generated,** and each task that moves code rewrites it. So a rule change on `main` conflicts with the branch.
 - **Backports.** After the split, a cherry-pick to a release branch that touches these files has to be redone by hand.
