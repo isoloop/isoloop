@@ -3,7 +3,8 @@
 // and never beats, with ticks and the host's lag fed by the test.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import list from '../__fixtures__/contracts';
-import { createBusController, type BusController } from './controller';
+import { createBusController } from './controller';
+import type { BusController } from './controller-types';
 import { DEFAULT_SUPERVISOR_CONFIG, WALL_CAP } from '../supervisor/machine';
 
 const silentBus = URL.createObjectURL(

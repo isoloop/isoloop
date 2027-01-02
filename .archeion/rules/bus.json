@@ -76,7 +76,7 @@
     "id": "bus.host-subscriptions",
     "statement": "Each `kernel.subscribe` is its own bus connection, named `isoloop:host:<n>`, that may subscribe to every topic and publish to none. Unsubscribing detaches it and drops its offsets.",
     "status": "active",
-    "code": ["packages/host/src/bus/controller.ts"],
+    "code": ["packages/host/src/bus/host-subscriptions.ts", "packages/host/src/bus/controller.ts"],
     "since": "0.1.0",
     "related": ["bus.reserved-ids", "bus.direct-ports", "bus.respond-own-connection"],
     "keywords": ["reserved-names", "commits", "own-stack", "host-api"],
@@ -110,7 +110,11 @@
     ],
     "target": "0.3.0",
     "keywords": ["requests", "host-api", "compatibility", "grants"],
-    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/bus/controller.ts"],
+    "code": [
+      "packages/host/src/kernel/bus-calls.ts",
+      "packages/host/src/kernel/kernel-types.ts",
+      "packages/host/src/bus/responders.ts"
+    ],
     "events": [
       {
         "type": "proposed",
@@ -142,7 +146,7 @@
     "related": ["bus.kernel-respond", "bus.respond-signal"],
     "target": "0.3.0",
     "keywords": ["requests", "schemas", "host-api"],
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/bus-calls.ts", "packages/host/src/kernel/kernel-types.ts"],
     "events": [
       {
         "type": "decided",
@@ -171,7 +175,7 @@
     ],
     "target": "0.3.0",
     "keywords": ["errors", "requests", "reserved-names"],
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/bus-calls.ts"],
     "events": [
       {
         "type": "decided",
@@ -196,7 +200,7 @@
     "related": ["bus.respond-off-frees-topic"],
     "target": "0.3.0",
     "keywords": ["requests", "host-api", "errors"],
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/bus-calls.ts"],
     "events": [
       {
         "type": "decided",
@@ -221,7 +225,7 @@
     "related": ["agent.no-register-tool-api", "agent.kernel-tools"],
     "target": "0.3.0",
     "keywords": ["main-thread", "host-api", "errors"],
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/bus-calls.ts"],
     "events": [
       {
         "type": "decided",
@@ -245,7 +249,7 @@
     "related": ["bus.host-subscriptions", "bus.respond-crosses-main-thread"],
     "target": "0.3.0",
     "keywords": ["requests", "host-api", "own-stack"],
-    "code": ["packages/host/src/bus/controller.ts"],
+    "code": ["packages/host/src/bus/responders.ts"],
     "events": [
       {
         "type": "decided",
@@ -270,7 +274,7 @@
     "related": ["bus.no-main-thread-routing", "bus.respond-own-connection"],
     "target": "0.3.0",
     "keywords": ["main-thread"],
-    "code": ["packages/host/src/bus/controller.ts"],
+    "code": ["packages/host/src/bus/responders.ts"],
     "events": [
       {
         "type": "proposed",
@@ -300,7 +304,7 @@
     "related": ["agent.kernel-request"],
     "target": "0.3.0",
     "keywords": ["requests", "host-api"],
-    "code": ["packages/host/src/bus/controller.ts"],
+    "code": ["packages/host/src/bus/responders.ts", "packages/host/src/bus/calls.ts"],
     "events": [
       {
         "type": "decided",
@@ -324,7 +328,7 @@
     "related": ["bus.respond-one-per-topic"],
     "target": "0.3.0",
     "keywords": ["requests", "delivery"],
-    "code": ["packages/host/src/bus/controller.ts"],
+    "code": ["packages/host/src/bus/responders.ts"],
     "events": [
       {
         "type": "decided",
@@ -348,7 +352,7 @@
     "related": ["bus.respond-handler", "bus.respond-signal"],
     "target": "0.3.0",
     "keywords": ["errors", "timeouts", "requests"],
-    "code": ["packages/host/src/bus/controller.ts"],
+    "code": ["packages/host/src/bus/responders.ts"],
     "events": [
       {
         "type": "decided",
@@ -386,7 +390,7 @@
     "related": ["agent.no-responder", "bus.respond-bound-first"],
     "target": "0.3.0",
     "keywords": ["requests", "bus-restart", "errors"],
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/bus-calls.ts"],
     "events": [
       {
         "type": "decided",
@@ -416,7 +420,7 @@
     "related": ["bus.respond-commit-before-running"],
     "target": "0.3.0",
     "keywords": ["requests", "delivery"],
-    "code": ["packages/host/src/bus/controller.ts"],
+    "code": ["packages/host/src/bus/responders.ts"],
     "events": [
       {
         "type": "decided",
@@ -441,7 +445,7 @@
     "related": ["bus.respond-hung-handler", "bus.combined-commits"],
     "target": "0.3.0",
     "keywords": ["commits", "back-pressure"],
-    "code": ["packages/host/src/bus/controller.ts", "packages/host/src/bus/respond.ts"],
+    "code": ["packages/host/src/bus/responders.ts", "packages/host/src/bus/respond.ts"],
     "events": [
       {
         "type": "decided",
@@ -466,7 +470,7 @@
     "related": ["bus.respond-commit-before-running", "bus.respond-off-no-timer"],
     "target": "0.3.0",
     "keywords": ["back-pressure", "timeouts", "commits"],
-    "code": ["packages/host/src/bus/controller.ts", "packages/host/src/bus/respond.ts"],
+    "code": ["packages/host/src/bus/responders.ts", "packages/host/src/bus/respond.ts"],
     "events": [
       {
         "type": "decided",
@@ -494,7 +498,7 @@
     ],
     "target": "0.3.0",
     "keywords": ["lifecycle", "requests"],
-    "code": ["packages/host/src/bus/controller.ts"],
+    "code": ["packages/host/src/bus/responders.ts"],
     "events": [
       {
         "type": "decided",
@@ -518,7 +522,7 @@
     "related": ["bus.respond-one-per-topic"],
     "target": "0.3.0",
     "keywords": ["lifecycle"],
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/bus-calls.ts"],
     "events": [
       {
         "type": "decided",
@@ -542,7 +546,7 @@
     "related": ["bus.host-subscriptions"],
     "target": "0.3.0",
     "keywords": ["commits", "lifecycle"],
-    "code": ["packages/host/src/bus/controller.ts"],
+    "code": ["packages/host/src/bus/responders.ts", "packages/host/src/bus/controller.ts"],
     "events": [
       {
         "type": "decided",
@@ -566,7 +570,7 @@
     "related": ["bus.respond-hung-handler", "bus.respond-signal"],
     "target": "0.3.0",
     "keywords": ["lifecycle", "timeouts"],
-    "code": ["packages/host/src/bus/controller.ts"],
+    "code": ["packages/host/src/bus/responders.ts"],
     "events": [
       {
         "type": "decided",
@@ -590,7 +594,11 @@
     "related": ["bus.respond-from-latest", "bus.respond-old-replies-dropped"],
     "target": "0.3.0",
     "keywords": ["bus-restart", "requests"],
-    "code": ["packages/host/src/bus/controller.ts"],
+    "code": [
+      "packages/host/src/bus/responders.ts",
+      "packages/host/src/bus/controller.ts",
+      "packages/host/src/bus/recovery.ts"
+    ],
     "events": [
       {
         "type": "decided",
@@ -620,7 +628,11 @@
     "related": ["bus.respond-signal", "bus.respond-idempotent"],
     "target": "0.3.0",
     "keywords": ["bus-restart", "memory-topic", "requests"],
-    "code": ["packages/host/src/bus/controller.ts"],
+    "code": [
+      "packages/host/src/bus/responders.ts",
+      "packages/host/src/bus/controller.ts",
+      "packages/host/src/bus/recovery.ts"
+    ],
     "events": [
       {
         "type": "decided",
@@ -644,7 +656,7 @@
     "related": ["agent.idempotent-handlers"],
     "target": "0.3.0",
     "keywords": ["bus-restart", "delivery", "requests"],
-    "code": ["packages/host/src/bus/controller.ts"],
+    "code": ["packages/host/src/bus/responders.ts"],
     "events": [
       {
         "type": "decided",
@@ -668,7 +680,7 @@
     "related": ["bus.respond-handler", "bus.respond-off-no-timer"],
     "target": "0.3.0",
     "keywords": ["lifecycle", "bus-restart", "timeouts"],
-    "code": ["packages/host/src/bus/controller.ts"],
+    "code": ["packages/host/src/bus/responders.ts", "packages/host/src/bus/controller.ts"],
     "events": [
       {
         "type": "decided",
@@ -692,7 +704,7 @@
     "related": ["bus.respond-bound-first", "bus.respond-first-commit-gap", "con.seed"],
     "target": "0.3.0",
     "keywords": ["replay", "requests"],
-    "code": ["packages/host/src/bus/controller.ts"],
+    "code": ["packages/host/src/bus/responders.ts"],
     "events": [
       {
         "type": "decided",
@@ -723,7 +735,7 @@
     "related": ["bus.respond-from-latest"],
     "target": "0.3.0",
     "keywords": ["durability", "bus-restart", "commits"],
-    "code": ["packages/host/src/bus/controller.ts"],
+    "code": ["packages/host/src/bus/responders.ts"],
     "events": [
       {
         "type": "decided",
@@ -751,7 +763,11 @@
     ],
     "target": "0.3.0",
     "keywords": ["requests", "timeouts"],
-    "code": ["packages/host/src/bus/controller.ts"],
+    "code": [
+      "packages/host/src/bus/responders.ts",
+      "packages/host/src/bus/calls.ts",
+      "packages/host/src/bus/controller.ts"
+    ],
     "events": [
       {
         "type": "built",
@@ -785,7 +801,7 @@
     "statement": "Isolate ids that start with `isoloop:` belong to the kernel, and `spawn` rejects them.",
     "status": "active",
     "errors": ["invalid_manifest"],
-    "code": ["packages/host/src/kernel/kernel.ts"],
+    "code": ["packages/host/src/kernel/kernel.ts", "packages/host/src/kernel/config-rules.ts"],
     "since": "0.1.0",
     "related": ["bus.host-subscriptions"],
     "keywords": ["reserved-names"],
@@ -855,7 +871,8 @@
     "code": [
       "packages/protocol/src/topics/commits.ts",
       "packages/runtime/src/bus/bus-client.ts",
-      "packages/host/src/bus/controller.ts"
+      "packages/host/src/bus/host-subscriptions.ts",
+      "packages/host/src/bus/responders.ts"
     ],
     "since": "0.1.0",
     "related": ["bus.commit-interval", "bus.commit-early", "bus.redelivery-window"],
@@ -888,7 +905,12 @@
     "values": ["100 ms", "0–1,000 ms", "0 = every task"],
     "knob": "`KernelConfig.bus.commitIntervalMs`",
     "errors": ["invalid_config"],
-    "code": ["packages/protocol/src/topics/commits.ts", "packages/host/src/kernel/kernel.ts"],
+    "code": [
+      "packages/protocol/src/topics/commits.ts",
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/kernel-types.ts",
+      "packages/host/src/kernel/config-rules.ts"
+    ],
     "since": "0.1.0",
     "related": ["bus.combined-commits"],
     "keywords": ["lifecycle", "timeouts", "commits", "host-api"],
