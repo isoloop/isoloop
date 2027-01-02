@@ -329,6 +329,9 @@ async function boot(m: Member, init: InitPayload): Promise<void> {
       return;
     }
   }
+  // Shut down while it loaded: it has said `bye`, and a restart may have
+  // another copy running under its name already.
+  if (members.get(m.name) !== m) return;
   const main: unknown =
     typeof mod === 'object' && mod !== null && 'default' in mod ? mod.default : undefined;
   if (typeof main === 'object' && main !== null && 'start' in main) {
