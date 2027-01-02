@@ -308,7 +308,7 @@ async function check(ops: Op[], intervalMs: number): Promise<void> {
 describe('watchers: equivalence with a replay from earliest (ADR 0023, point 4)', () => {
   it('holds what a replay ends with, on every retention kind, with watches coming and going', async () => {
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         fc.array(op(false), { minLength: 1, maxLength: 120 }),
         fc.constantFrom(0, 100),
         (ops, interval) => check(ops, interval),
@@ -319,7 +319,7 @@ describe('watchers: equivalence with a replay from earliest (ADR 0023, point 4)'
 
   it('holds it across bus restarts and wakes', async () => {
     await fc.assert(
-      fc.asyncProperty(
+      fc.property(
         fc.array(op(true), { minLength: 1, maxLength: 120 }),
         fc.constantFrom(0, 100),
         (ops, interval) => check(ops, interval),

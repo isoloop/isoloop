@@ -78,7 +78,7 @@ describe('TsEngine', () => {
     expect(e.chunkCount('t')).toBeLessThanOrEqual(3);
   });
 
-  it('matches the reference engine on random histories', () => {
+  it('matches the reference engine on random histories', async () => {
     type Op =
       | { op: 'append'; key: string | undefined; dt: number }
       | { op: 'compact' }
@@ -107,7 +107,7 @@ describe('TsEngine', () => {
       fc.integer({ min: 1, max: 30 }).map((n): Retention => ({ kind: 'last-n', n })),
       fc.integer({ min: 1, max: 40 }).map((ms): Retention => ({ kind: 'time', ms })),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(
         retention,
         fc.array(op, { maxLength: 400 }),
