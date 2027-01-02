@@ -42,7 +42,7 @@ A crash also comes from the other causes in `CrashReason`:
 | `worker_error` | The worker's own `error` or `messageerror` event. | Yes |
 | `ready_timeout` | No `ready` within `heartbeat.readyTimeoutMs` (10 000 ms) of the spawn. | Yes |
 | `unresponsive` | No beat for `killAfterMs`. | Yes |
-| `spawn_failed` | `new Worker` threw. Before each retry the kernel suspends every idle isolate that opted in, to free memory. | Yes |
+| `spawn_failed` | `new Worker` threw, or the isolate's `config` or `grants` can't be copied to the worker. Before each retry the kernel suspends every idle isolate that opted in, to free memory. | Yes |
 | `render_format_mismatch` | The isolate speaks a render format the host doesn't. | No |
 | `runtime_too_old`, `isolate_too_old` | The isolate's required runtime version is outside what this host supports. | No |
 | `bus_failed` | The contracts module couldn't load, so no isolate can run. | No |

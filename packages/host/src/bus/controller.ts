@@ -258,7 +258,8 @@ export function createBusController(o: BusControllerOptions): BusController {
       t: 'attach',
       p: {
         isolateId,
-        grants,
+        // Copied while it waits for a worker: what can't be fails here, not as the next bus starts.
+        grants: worker ? grants : structuredClone(grants),
         port: port2,
         ...(opts.reattach ? { reattach: true } : {}),
         ...(opts.pool === undefined ? {} : { pool: opts.pool }),

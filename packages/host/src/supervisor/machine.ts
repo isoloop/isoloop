@@ -65,7 +65,7 @@ export type IsolateState =
  * - `worker_error`: the worker's `error` or `messageerror` event;
  * - `ready_timeout`: no `ready` within `heartbeat.readyTimeoutMs` of the spawn;
  * - `unresponsive`: blocked for `heartbeat.killAfterMs` without a beat, so the worker was terminated;
- * - `spawn_failed`: `new Worker` threw;
+ * - `spawn_failed`: `new Worker` threw, or the isolate's `config` or `grants` can't be copied to the worker;
  * - `render_format_mismatch`: the isolate renders in a format this host doesn't read;
  * - `bus_failed`: the bus couldn't load its contracts;
  * - `runtime_too_old`: the isolate was built for a newer Isoloop than this host;
@@ -82,7 +82,7 @@ export type CrashReason =
   | 'ready_timeout'
   /** Blocked for `killAfterMs` without a beat; the worker was terminated. */
   | 'unresponsive'
-  /** `new Worker` threw. */
+  /** `new Worker` threw, or its first message couldn't be sent. */
   | 'spawn_failed'
   /** `ready.renderFmt` isn't one the host speaks. Fails at once: a restart can't fix it. */
   | 'render_format_mismatch'

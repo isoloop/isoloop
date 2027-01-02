@@ -51,8 +51,8 @@
       "sources": [
         {
           "path": "packages/host/src/kernel/kernel.ts",
-          "line": 113,
-          "end_line": 119,
+          "line": 114,
+          "end_line": 120,
           "label": "unsupported_browser",
           "anchor": "export function createKernel(config: KernelConfig): Kernel {"
         },
@@ -82,8 +82,8 @@
         },
         {
           "path": "packages/host/src/kernel/feed.ts",
-          "line": 148,
-          "end_line": 173,
+          "line": 153,
+          "end_line": 178,
           "label": "pool fate",
           "anchor": "* A pool's members share fate (M2c, ADR 0001). When one crashes for a",
           "anchor_offset": 1
@@ -194,8 +194,8 @@
       "sources": [
         {
           "path": "packages/host/src/kernel/loader.ts",
-          "line": 165,
-          "end_line": 186,
+          "line": 176,
+          "end_line": 197,
           "label": "own worker",
           "anchor": "const loadOwn = (o: LoadOptions): LoadedWorker => {"
         },
@@ -219,8 +219,8 @@
       "sources": [
         {
           "path": "packages/host/src/kernel/loader.ts",
-          "line": 188,
-          "end_line": 234,
+          "line": 199,
+          "end_line": 245,
           "label": "members join one worker",
           "anchor": "const loadMember = (o: LoadOptions, name: string): LoadedWorker => {"
         },

@@ -1,10 +1,16 @@
 // Host calls whose value can't be copied to the bus worker (#738): only the
 // call that carries it rejects, and nothing queued or held behind it is lost.
-// An isolate's `grants` have no such call: `spawn` throws.
+// Then the same for what an isolate is started with, and for the bus's own settings.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import list, { page, told, type Page } from '../__fixtures__/respond-contracts';
 import baseList, { count, report, type Report } from '../__fixtures__/contracts';
-import { BusError, createKernel, type Kernel, type KernelConfig } from '../index';
+import {
+  BusError,
+  createKernel,
+  type Kernel,
+  type IsolateManifest,
+  type KernelConfig,
+} from '../index';
 
 const worker = (path: string): string =>
   `${new URL(path, import.meta.url).href}?worker_file&type=module`;
@@ -185,12 +191,222 @@ describe("a host value that can't be copied to the bus worker", () => {
   });
 });
 
-it("`spawn` throws when a bus runs and the isolate's `grants` can't be copied to it", async () => {
-  const kernel = respondKernel();
-  // Answered, so the bus worker runs.
-  await kernel.publish(told, 0);
-  const grants = { publish: [], subscribe: [], f() {} };
-  expect(() => {
-    kernel.spawn({ id: 'X', src: url('../__fixtures__/throws.ts'), grants });
-  }).toThrow(expect.objectContaining({ name: 'DataCloneError' }));
+/** The workers started after this call, by name, and those of them not ended yet. */
+const watchWorkers = () => {
+  const ended = vi.spyOn(Worker.prototype, 'terminate');
+  const started: { name: string; worker: Worker }[] = [];
+  const Real = Worker;
+  vi.stubGlobal(
+    'Worker',
+    class extends Real {
+      constructor(script: string | URL, o?: WorkerOptions) {
+        super(script, o);
+        started.push({ name: o?.name ?? '', worker: this });
+      }
+    },
+  );
+  return {
+    started: (name: string) => started.filter((w) => w.name === name).length,
+    up: () => started.filter((w) => !ended.mock.contexts.includes(w.worker)).map((w) => w.name),
+  };
+};
+
+/** `manifest` with the fields of `own`, its getters as getters. */
+const withGetters = (manifest: IsolateManifest, own: Partial<IsolateManifest>): IsolateManifest => {
+  Object.defineProperties(manifest, Object.getOwnPropertyDescriptors(own));
+  return manifest;
+};
+
+describe("an isolate's `grants` or `config` that can't be copied to a worker", () => {
+  const src = url('../__fixtures__/throws.ts'); // never imported by the test bootstrap
+  const grants = { publish: ['*'], subscribe: ['*'] };
+  const bad = { ...grants, f() {} };
+  const base = { url: url('../__fixtures__/contracts.ts'), list: baseList };
+  const DATA_CLONE: unknown = expect.objectContaining({ name: 'DataCloneError' });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it.each(['running', 'down'])(
+    '`grants` with the bus %s: `spawn` throws, and the id is free',
+    async (bus) => {
+      const kernel = setup(base);
+      // Answered, so the bus worker runs.
+      await kernel.publish(count, 0);
+      if (bus === 'down') kernel.debug.crashBus();
+      const surface = document.createElement('div');
+      expect(() => {
+        kernel.spawn({ id: 'X', src, surface, grants: bad });
+      }).toThrow(DATA_CLONE);
+      expect(kernel.isolates()).toEqual([]);
+      expect(kernel.debug.workers().live).toBe(0);
+      expect(surface.childElementCount).toBe(0);
+      kernel.spawn({ id: 'X', src, grants, config: { topics: [] } });
+      await vi.waitUntil(() => kernel.isolates()[0]?.state === 'running', { timeout: 5000 });
+    },
+  );
+
+  it.each([undefined, 'p'])(
+    '`config`, in pool %s: it fails past the restart limit, and each try ends its worker',
+    async (pool) => {
+      const workersNow = watchWorkers();
+      const kernel = createKernel({
+        contracts: base,
+        workers,
+        supervisor: { maxRestarts: 1, backoff: { initialMs: 1 } },
+      });
+      kernels.push(kernel);
+      const failed: string[] = [];
+      kernel.on('isolate:failed', (e) => failed.push(e.reason));
+      kernel.spawn({
+        id: 'X',
+        src,
+        config: { onDone() {} },
+        ...(pool === undefined ? {} : { pool }),
+      });
+      await vi.waitUntil(() => failed.length === 1, { timeout: 5000 });
+      expect(failed).toEqual(['spawn_failed']);
+      expect(workersNow.started(pool === undefined ? 'X' : 'pool:p')).toBe(2);
+      expect(workersNow.up()).toEqual(['isoloop-bus']);
+      expect(kernel.debug.workers()).toEqual({ live: 0, pools: {} });
+      await kernel.destroy();
+      expect(workersNow.up()).toEqual([]);
+    },
+  );
+
+  it('`config` in a pool with others: they keep running in their worker', async () => {
+    // The real runtime: it's told to drop a member it never had.
+    const kernel = createKernel({
+      workers: { isolateBootstrap: worker('../../../runtime/src/bootstrap.ts') },
+    });
+    kernels.push(kernel);
+    kernel.spawn({ id: 'A', src: url('../__fixtures__/counter.ts'), pool: 'p' });
+    await vi.waitUntil(() => kernel.isolates()[0]?.state === 'running', { timeout: 5000 });
+    kernel.spawn({ id: 'X', src, pool: 'p', config: { onDone() {} } });
+    expect(kernel.debug.workers()).toEqual({ live: 1, pools: { p: ['A'] } });
+    await kernel.stop('X');
+    await new Promise((r) => setTimeout(r, 100));
+    expect(kernel.isolates()).toMatchObject([{ id: 'A', state: 'running', restarts: 0 }]);
+  });
+
+  /** `A`, `B` and a host subscription made after them, all on a first bus. */
+  const reconnecting = async (own: Partial<IsolateManifest>, arm: (kernel: Kernel) => void) => {
+    const kernel = setup(base);
+    const reports = new Map<string, Report>();
+    kernel.subscribe(report, (r) => void reports.set(r.value.id, r.value), { from: 'earliest' });
+    const config = { topics: ['count.v1'] };
+    const manifest = { id: 'A', src, config, grants };
+    kernel.spawn(withGetters(manifest, own));
+    kernel.spawn({ id: 'B', src, config, grants });
+    const got: number[] = [];
+    kernel.subscribe(count, (r) => got.push(r.value));
+    const last = (id: string) => reports.get(id);
+    await vi.waitUntil(() => last('A') && last('B'), { timeout: 5000 });
+    arm(kernel);
+    let restarts = 0;
+    kernel.on('bus:restart', () => restarts++);
+    kernel.debug.crashBus();
+    await vi.waitUntil(() => last('B')?.ports === 2, { timeout: 5000 });
+    await kernel.publish(count, 7);
+    await vi.waitUntil(() => got.includes(7) && (last('B')?.seen ?? 0) > 0, { timeout: 5000 });
+    expect(restarts).toBe(1);
+    return { kernel, last };
+  };
+
+  it('`grants` changed later so that they no longer copy: a bus restart reconnects the others', async () => {
+    const own = { ...grants };
+    const { kernel } = await reconnecting({ grants: own }, () => {
+      Object.assign(own, { f() {} });
+    });
+    await vi.waitUntil(() => kernel.isolates()[0]?.state === 'failed', { timeout: 5000 });
+  });
+
+  it.each([
+    { field: 'grants', end: 'failed' },
+    { field: 'pool', end: 'failed' },
+    // Read only when the bus restarts, so its next worker starts.
+    { field: 'bus', end: 'running' },
+  ] as const)(
+    'a `$field` getter that throws as the bus restarts: its isolate crashes and ends $end, and the others reconnect',
+    async ({ field, end }) => {
+      let armed = false;
+      const values = { grants, bus: undefined, pool: undefined };
+      const own = {
+        get [field]() {
+          if (armed) throw new Error('a getter of the page');
+          return values[field];
+        },
+      };
+      const crashes: unknown[] = [];
+      // From the events: `kernel.isolates()` reads the manifest too.
+      let state = '';
+      await reconnecting(own, (k) => {
+        k.on('isolate:crash', (e) => crashes.push(e));
+        k.on('isolate:state', (e) => {
+          if (e.id === 'A') state = e.state;
+        });
+        armed = true;
+      });
+      await vi.waitUntil(() => state === end, { timeout: 5000 });
+      expect(crashes[0]).toMatchObject({
+        id: 'A',
+        reason: 'error',
+        message: 'a getter of the page',
+      });
+    },
+  );
+
+  it.each(['grants', 'bus', 'pool'] as const)(
+    'a `%s` getter that restarts its isolate as the bus restarts: it restarts, and the others reconnect (#872)',
+    async (field) => {
+      let armed: Kernel | undefined;
+      const values = { grants, bus: {}, pool: undefined };
+      const own = {
+        get [field]() {
+          const kernel = armed;
+          armed = undefined;
+          void kernel?.restart('A');
+          return values[field];
+        },
+      };
+      const { kernel, last } = await reconnecting(own, (k) => {
+        armed = k;
+      });
+      // A new instance, on its first port, which the new bus serves.
+      await vi.waitUntil(() => last('A')?.ports === 1 && (last('A')?.seen ?? 0) > 0, {
+        timeout: 5000,
+      });
+      expect(kernel.isolates()[0]).toMatchObject({ id: 'A', state: 'running' });
+    },
+  );
 });
+
+it.each([{ note: () => {} }, { windowMs: -5 }])(
+  '`bus.delivery` changed after `createKernel` to %o: the next bus gets what was checked',
+  async (change) => {
+    const delivery = { windowMs: 3 };
+    const posts = vi.spyOn(Worker.prototype, 'postMessage');
+    const kernel = createKernel({
+      contracts: { url: url('../__fixtures__/respond-contracts.ts'), list },
+      workers,
+      bus: { delivery },
+      supervisor: { backoff: { initialMs: 1 } },
+    });
+    kernels.push(kernel);
+    await kernel.publish(told, 1);
+    Object.assign(delivery, change);
+    kernel.debug.crashBus();
+    expect(await ending(kernel.publish(told, 2))).toBe('ok');
+    const boots = posts.mock.calls
+      .map(([m]): unknown => m)
+      .filter((m) => typeof m === 'object' && m !== null && Reflect.get(m, 't') === 'boot');
+    posts.mockRestore();
+    expect(boots).toMatchObject([
+      { p: { delivery: { windowMs: 3 } } },
+      { p: { delivery: { windowMs: 3 } } },
+    ]);
+    expect(boots).toHaveLength(2);
+  },
+);
