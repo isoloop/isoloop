@@ -15,6 +15,7 @@ import {
   type DurabilityDegraded,
   type ErrorCode,
   type HostToBus,
+  messageOf,
 } from '@isoloop/protocol';
 import { Broker } from '../broker/broker';
 import { MemoryStorage } from '../engine/memory-storage';
@@ -24,7 +25,7 @@ import { takeBusLock } from '../storage/lock';
 import { OpfsStorage } from '../storage/opfs';
 import { control, type ControlTarget } from './control';
 import { createEarly } from './early';
-import { BootError, loadContracts } from './load-contracts';
+import { bootCode, loadContracts } from './load-contracts';
 import { startMetrics } from './metrics';
 import type { Contracts } from '../contracts/topic';
 
@@ -130,11 +131,7 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
     try {
       list = await loadContracts(p.contractsUrl, p.topics, importModule);
     } catch (e) {
-      fatal(
-        e instanceof BootError
-          ? { code: e.code, message: e.message }
-          : { code: 'contracts_invalid', message: e instanceof Error ? e.message : String(e) },
-      );
+      fatal({ code: bootCode(e) ?? 'contracts_invalid', message: messageOf(e) });
       return;
     }
     const dev = p.dev ?? false;

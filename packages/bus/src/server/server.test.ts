@@ -33,6 +33,19 @@ function shell(inboxLimit = 2) {
   return { got, send, release };
 }
 
+/** What a bus that can't load its contracts says. */
+async function failedBoot(importModule: () => Promise<unknown>) {
+  const got: BusToHost[] = [];
+  let onMessage: (e: MessageEvent<unknown>) => void = noop;
+  serve(
+    { postMessage: (m) => got.push(m), addEventListener: (_t, fn) => (onMessage = fn) },
+    { importModule },
+  );
+  const p = { contractsUrl: 'x', topics: TOPICS, heartbeatMs: 1e6 };
+  onMessage(new MessageEvent('message', { data: { v: 1, t: 'boot', p } }));
+  return vi.waitUntil(() => got.find((m) => m.t === 'error')?.p);
+}
+
 function isolate() {
   const { port1, port2 } = new MessageChannel();
   const inbox: BusToIsolate[] = [];
@@ -351,4 +364,40 @@ describe('loadContracts', () => {
     await expect(loading).rejects.toMatchObject({ code: 'contracts_failed' });
     await expect(loading).rejects.toThrow('ERR_FAILED');
   });
+
+  it.each([
+    ['an object with no prototype', (): unknown => Object.create(null)],
+    [
+      'a revoked proxy',
+      () => {
+        const { proxy, revoke } = Proxy.revocable({}, {});
+        revoke();
+        return proxy;
+      },
+    ],
+  ])(
+    '%s, thrown by the module or as its export is read: still a fatal error with a code',
+    async (_name, thrown) => {
+      expect(
+        await failedBoot(async () => {
+          await Promise.resolve();
+          throw thrown();
+        }),
+      ).toEqual({
+        fatal: true,
+        code: 'contracts_failed',
+        message: 'Could not import contracts from x: a value with no text',
+      });
+      const unreadable = {
+        get '~isoloop'(): never {
+          throw thrown();
+        },
+      };
+      expect(await failedBoot(() => Promise.resolve({ default: unreadable }))).toEqual({
+        fatal: true,
+        code: 'contracts_invalid',
+        message: 'a value with no text',
+      });
+    },
+  );
 });

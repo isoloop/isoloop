@@ -1,4 +1,4 @@
-import type { BusRecord, ErrorCode, Issue } from '@isoloop/protocol';
+import { textOf, type BusRecord, type ErrorCode, type Issue } from '@isoloop/protocol';
 import type { LogEngine, NewRecord } from '../engine/types';
 import type { AnyTopicDef } from '../contracts/topic';
 
@@ -82,13 +82,14 @@ export function mapRecord(
   let mapped: unknown;
   try {
     mapped = map(rec.value, rec);
+    // Throws for a revoked proxy.
+    if (mapped instanceof Promise) {
+      // `map` must be synchronous (ADR 0003, decision 18).
+      mapped.catch(() => {});
+      return { ok: false, code: 'seed_async', issues: issue('map returned a promise') };
+    }
   } catch (e) {
-    return { ok: false, code: 'invalid', issues: issue(`map threw: ${String(e)}`) };
-  }
-  if (mapped instanceof Promise) {
-    // `map` must be synchronous (ADR 0003, decision 18).
-    mapped.catch(() => {});
-    return { ok: false, code: 'seed_async', issues: issue('map returned a promise') };
+    return { ok: false, code: 'invalid', issues: issue(`map threw: ${textOf(e)}`) };
   }
   return { ok: true, value: mapped };
 }

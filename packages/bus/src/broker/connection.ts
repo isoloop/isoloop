@@ -1,16 +1,18 @@
 /** The broker's records of topics, connections, subscriptions, groups and requests, with the checks they need. */
-import type {
-  BusToIsolate,
-  CallError,
-  CallResult,
-  ErrorCode,
-  Grants,
-  IsolateToBus,
-  RequestVia,
-  StartPosition,
-  WatchKey,
+import {
+  textOf,
+  type BusToIsolate,
+  type CallError,
+  type CallResult,
+  type ErrorCode,
+  type Grants,
+  type Issue,
+  type IsolateToBus,
+  type RequestVia,
+  type StartPosition,
+  type WatchKey,
 } from '@isoloop/protocol';
-import type { StandardSchemaV1 } from '../contracts/standard-schema';
+import { toIssues, type StandardSchemaV1 } from '../contracts/standard-schema';
 import type { AnyTopicDef } from '../contracts/topic';
 import type { AppendId } from '../engine/types';
 import type { Window } from './pacing';
@@ -70,7 +72,8 @@ export const newCounts = (): PortCounts => ({
   results: 0,
 });
 
-export type Validated = StandardSchemaV1.Result<unknown> | { thrown: unknown };
+/** What a schema said, read once into an object of the bus's own (`validate`). */
+export type Validated = { value: unknown } | { issues: Issue[] } | { thrown: unknown };
 
 /** A subscribe to a seeding topic, answered when the seed ends. */
 export type HeldSubscribe = {
@@ -267,17 +270,35 @@ export function hash(s: string): number {
 
 export const reqKey = (topic: string, offset: number): string => `${topic}\u0000${offset}`;
 
-/** Runs a Standard Schema, turning a throw or a rejection into a result. */
-export function validate(schema: StandardSchemaV1, value: unknown): Validated | Promise<Validated> {
-  let r: StandardSchemaV1.Result<unknown> | Promise<StandardSchemaV1.Result<unknown>>;
+/** The issues as plain data, whatever the schema put in them, so that the answer can be sent. */
+const issuesOf = (issues: ReadonlyArray<StandardSchemaV1.Issue>): Issue[] =>
+  toIssues(issues).map(({ message, path }) => ({
+    message: textOf(message),
+    path: path.map((k) => (typeof k === 'number' ? k : textOf(k))),
+  }));
+
+/**
+ * Reads a schema's result here and nowhere else: reading it can run the
+ * schema's code (a getter, a proxy), which can throw, and a promise that
+ * settles with it would look for a `then` on it.
+ */
+const read = (r: StandardSchemaV1.Result<unknown>): Validated => {
   try {
-    r = schema['~standard'].validate(value);
+    if (!r) return { thrown: 'no result' };
+    return r.issues ? { issues: issuesOf(r.issues) } : { value: r.value };
   } catch (thrown) {
     return { thrown };
   }
-  if (!(r instanceof Promise)) return r;
-  return r.then(
-    (x): Validated => x,
-    (thrown: unknown): Validated => ({ thrown }),
-  );
+};
+
+/** Runs a Standard Schema, turning a throw, a rejection or an unreadable result into a result. */
+export function validate(schema: StandardSchemaV1, value: unknown): Validated | Promise<Validated> {
+  try {
+    const r = schema['~standard'].validate(value);
+    // `instanceof` throws for a revoked proxy.
+    if (r instanceof Promise) return r.then(read, (thrown: unknown): Validated => ({ thrown }));
+    return read(r);
+  } catch (thrown) {
+    return { thrown };
+  }
 }

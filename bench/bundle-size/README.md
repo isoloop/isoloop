@@ -34,7 +34,7 @@ A PR that crosses a budget runs `--record` and says in its description why the s
 <!-- table:start -->
 Recorded 2026-12-09: Isoloop `0.3.0-next.3`, Vite 8.3.8 (Rolldown 1.2.18), minified, with only the framework left out.
 
-The `@isoloop/runtime/bootstrap` and `@isoloop/runtime/worker` rows were measured again on 2026-12-16, with the pool hub (#629), on the same Vite. The `@isoloop/bus/worker` row was measured again on 2026-12-24, with the size of `Blob`s and `File`s in the inspection feed (#556), on the same Vite.
+The `@isoloop/runtime/bootstrap` and `@isoloop/runtime/worker` rows were measured again on 2026-12-16, with the pool hub (#629), on the same Vite. The `@isoloop/bus/worker` row was measured again on 2027-01-02, on Vite 8.4.5, for #902. That change adds about 0.4 KB; the rest of the growth came before it.
 
 | Item | Minified | Gzipped | Budget |
 | --- | --- | --- | --- |
@@ -67,7 +67,7 @@ The `@isoloop/runtime/bootstrap` and `@isoloop/runtime/worker` rows were measure
 | app · Preact isolate | 3.5 KB | 1.8 KB | 4.0 KB |
 | app · vanilla isolate | 1.5 KB | 843 B | 2.0 KB |
 | app · host page, watch chunk | 7.4 KB | 2.9 KB | 8.0 KB |
-| script · @isoloop/bus/worker | 76.3 KB | 25.8 KB | 80.5 KB |
+| script · @isoloop/bus/worker | 80.7 KB | 27.1 KB | 85.0 KB |
 | script · @isoloop/devtools/panel | 69.9 KB | 24.0 KB | 73.0 KB |
 | script · @isoloop/runtime/bootstrap | 55.5 KB | 19.2 KB | 58.5 KB |
 | script · @isoloop/runtime/worker | 56.0 KB | 19.3 KB | 59.0 KB |

@@ -1,4 +1,4 @@
-import type { HostToIsolate, IsolateToHost } from '@isoloop/protocol';
+import type { HostToIsolate, InitSource, IsolateToHost } from '@isoloop/protocol';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 type Msg = IsolateToHost;
@@ -11,7 +11,12 @@ afterEach(() => {
 const fixture = (name: string): string =>
   new URL(`./__fixtures__/${name}.ts`, import.meta.url).href;
 
-function spawn(src: string, protocol = { min: 1, max: 1 }, renderFmt = 'isoloop-dom@1') {
+function spawn(
+  src: string,
+  protocol = { min: 1, max: 1 },
+  renderFmt = 'isoloop-dom@1',
+  source?: InitSource,
+) {
   const worker = new Worker(new URL('./bootstrap.ts', import.meta.url), { type: 'module' });
   workers.push(worker);
   const got: Msg[] = [];
@@ -26,7 +31,7 @@ function spawn(src: string, protocol = { min: 1, max: 1 }, renderFmt = 'isoloop-
     e.preventDefault();
     errors.push(e.message);
   });
-  const { port2 } = new MessageChannel();
+  const { port1, port2 } = new MessageChannel();
   const init: HostToIsolate = {
     v: 1,
     t: 'init',
@@ -39,6 +44,7 @@ function spawn(src: string, protocol = { min: 1, max: 1 }, renderFmt = 'isoloop-
       busPort: port2,
       heartbeatMs: 100,
       src,
+      ...(source ? { source } : {}),
     },
   };
   worker.postMessage(init, [port2]);
@@ -60,7 +66,7 @@ function spawn(src: string, protocol = { min: 1, max: 1 }, renderFmt = 'isoloop-
       },
     });
   };
-  return { got, errors, at, send, click };
+  return { got, errors, at, send, click, bus: port1 };
 }
 
 const until = (ok: () => boolean, timeout = 2000): Promise<void> =>
@@ -79,6 +85,13 @@ const firstId = (got: Msg[]): string => {
   const insert: unknown = Array.isArray(batch) ? batch[0] : undefined;
   const node: unknown = Array.isArray(insert) ? insert[2] : undefined;
   return String(typeof node === 'object' && node !== null ? Reflect.get(node, 'id') : '');
+};
+
+/** The first error the isolate posts. */
+const reported = async (got: Msg[]) => {
+  await until(() => got.some((m) => m.t === 'error'), 5000);
+  const error = got.find((m) => m.t === 'error');
+  return { fatal: error?.p.fatal, message: error?.p.message };
 };
 
 describe('isolate bootstrap', () => {
@@ -127,6 +140,47 @@ describe('isolate bootstrap', () => {
     await until(() => got.some((m) => m.t === 'error'));
     expect(got.find((m) => m.t === 'error')).toMatchObject({ p: { fatal: true } });
     expect(got.some((m) => m.t === 'ready')).toBe(false);
+  });
+
+  describe.each(['object', 'proxy'])('a thrown value with no text: %s', (what) => {
+    const textless = (at: string): string => `${fixture('textless')}?at=${at}&what=${what}`;
+    const TEXT = 'a value with no text';
+
+    it.each([
+      ['module', `Could not import ${textless('module')}: ${TEXT}`],
+      ['export', TEXT],
+      ['start', `start() threw: ${TEXT}`],
+    ])('at %s: fatal, and named so', async (at, message) => {
+      expect(await reported(spawn(textless(at)).got)).toEqual({ fatal: true, message });
+    });
+
+    it('passed to ctx.reportError', async () => {
+      const { got } = spawn(textless('report'));
+      expect(await reported(got)).toEqual({ fatal: false, message: TEXT });
+    });
+
+    it('from a subscription’s handler', async () => {
+      const { got, bus } = spawn(textless('handler'));
+      const records = [{ offset: 0, value: 1, ts: 0, producer: 'X' }];
+      bus.addEventListener('message', (e: MessageEvent<{ t: string }>) => {
+        if (e.data.t === 'subscribe')
+          bus.postMessage({ v: 1, t: 'deliver', p: { topic: 't.v1', records, seq: 1 } });
+      });
+      bus.start();
+      expect(await reported(got)).toEqual({ fatal: false, message: TEXT });
+    });
+
+    it.each([
+      ['module', `could not import its loader ${textless('module')}: ${TEXT}`],
+      ['load', TEXT],
+    ])('by a scheme’s loader, at %s', async (at, why) => {
+      const source = { scheme: 'x', loader: textless(at), rest: 'y', data: null };
+      const { got } = spawn('x:y', undefined, undefined, source);
+      expect(await reported(got)).toEqual({
+        fatal: true,
+        message: `Could not load x:y through the "x" scheme: ${why}`,
+      });
+    });
   });
 
   it('starts a { start(ctx) } module on isoloop-dom@1 and delivers events', async () => {

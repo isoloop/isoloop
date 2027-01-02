@@ -1,6 +1,6 @@
-import type { CallResult } from '@isoloop/protocol';
+import type { CallResult, Issue } from '@isoloop/protocol';
 import type { LogEngine } from '../engine/types';
-import { check } from './check';
+import { check, notCloned } from './check';
 import {
   DEFAULT_REQUEST_TIMEOUT_MS,
   fail,
@@ -25,6 +25,9 @@ export type RequestBookOptions = {
   topics: ReadonlyMap<string, Topic>;
   conns: ReadonlyMap<string, Connection>;
 };
+
+const invalidReply = (name: string, issues?: Issue[]): CallResult =>
+  fail('reply_invalid', `invalid reply on ${name}`, issues ? { issues } : {});
 
 /** Requests waiting for their first reply (design §6.3, ADR 0003 decisions 15–16). */
 export class RequestBook {
@@ -75,7 +78,7 @@ export class RequestBook {
       early.caller = req.from;
       early.id = req.id;
       this.#expire(key, early, req.timeoutMs);
-      if (early.held) this.#post(req.from, req.id, early.held);
+      if (early.held) this.#post(topic, req.from, req.id, early.held);
       early.held = undefined;
       return;
     }
@@ -170,6 +173,7 @@ export class RequestBook {
       const callerAlive = this.#alive(req.caller);
       if (callerAlive) {
         this.#post(
+          topic,
           req.caller,
           req.id,
           fail(
@@ -236,16 +240,15 @@ export class RequestBook {
       let forCaller: CallResult = checked;
       if (!checked.ok) {
         settle(checked);
-        const issues = checked.error.issues;
-        forCaller = fail('reply_invalid', `invalid reply on ${name}`, issues ? { issues } : {});
+        forCaller = invalidReply(name, checked.error.issues);
       }
       const { caller } = req;
       // Held for a caller that hasn't re-sent its request since a bus restart.
       if (caller === undefined) req.held = forCaller;
       // A caller that died meanwhile gets nothing; the reply is dropped.
       const callerAlive = caller !== undefined && this.#alive(caller);
-      if (callerAlive) this.#post(caller, req.id, forCaller);
-      if (checked.ok) settle({ ok: true, value: { delivered: callerAlive } });
+      const refused = callerAlive ? this.#post(name, caller, req.id, forCaller) : undefined;
+      if (checked.ok) settle(refused ?? { ok: true, value: { delivered: callerAlive } });
     };
     const result = validate(schema, value);
     if (result instanceof Promise) void result.then(answer);
@@ -257,8 +260,19 @@ export class RequestBook {
     return caller.host === true || this.#conns.get(caller.isolateId) === caller;
   }
 
-  #post(conn: Connection, re: string, r: CallResult): void {
+  /**
+   * Answers the caller. Without `dev` nothing has checked that the reply can be
+   * copied: when it can't, the caller gets `reply_invalid`, and this returns
+   * the error for who replied.
+   */
+  #post(name: string, conn: Connection, re: string, p: CallResult): CallResult | undefined {
     conn.counts.result++;
-    conn.port.post({ v: 1, t: 'result', re, p: r });
+    try {
+      conn.port.post({ v: 1, t: 'result', re, p });
+      return undefined;
+    } catch (e) {
+      conn.port.post({ v: 1, t: 'result', re, p: invalidReply(name) });
+      return notCloned(e);
+    }
   }
 }

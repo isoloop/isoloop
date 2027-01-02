@@ -14,6 +14,7 @@ import {
   type OnView,
   type ShutdownReason,
   type WatchOptions,
+  thrownError,
 } from '@isoloop/protocol';
 import { createBusClient, type BusClient } from '../bus/bus-client';
 import type { HubWatch } from '../bus/hub';
@@ -194,11 +195,7 @@ export function createVanillaIsolate(
   });
   const awake = createKeepAwake();
   const nonFatal = (err: unknown): void => {
-    const p =
-      err instanceof Error && err.stack !== undefined
-        ? { message: err.message, stack: err.stack, fatal: false }
-        : { message: String(err), fatal: false };
-    post({ v: 1, t: 'error', p });
+    post({ v: 1, t: 'error', p: { ...thrownError(err), fatal: false } });
   };
   let viaHub: HubWatch | undefined;
   const bus = createBusClient(init.busPort, {
@@ -226,16 +223,7 @@ export function createVanillaIsolate(
     root: render?.root,
     portalRoot: undefined,
     reportError(error, o = {}) {
-      const fatal = o.fatal ?? true;
-      const p =
-        error instanceof Error
-          ? {
-              message: error.message,
-              ...(error.stack === undefined ? {} : { stack: error.stack }),
-              fatal,
-            }
-          : { message: String(error), fatal };
-      post({ v: 1, t: 'error', p });
+      post({ v: 1, t: 'error', p: { ...thrownError(error), fatal: o.fatal ?? true } });
     },
     host: calls.api,
     bus: bus.client,

@@ -21,5 +21,10 @@ const FETCH_FAILED = [
 
 /** Whether an `import()` rejection can be a failed fetch (network, status or CORS), not an error the module threw. */
 export function isFetchFailure(err: unknown): boolean {
-  return err instanceof TypeError && FETCH_FAILED.some((phrase) => err.message.includes(phrase));
+  try {
+    return err instanceof TypeError && FETCH_FAILED.some((phrase) => err.message.includes(phrase));
+  } catch {
+    // The module threw something that can't be looked at, such as a revoked `Proxy`.
+    return false;
+  }
 }
