@@ -124,6 +124,8 @@ class Progress {
   #opened: number | undefined;
   /** Copies made after the last save, before the seed was cut short: still to be met again. */
   #skip: number;
+  /** The last source record copied, met again or rejected; -1 before any. */
+  #at: number;
   copied: number;
   rejected: number;
 
@@ -134,6 +136,7 @@ class Progress {
     this.#opened = opened === NOT_OPEN ? undefined : opened;
     const head = engine.committed(to, SEED_HEAD) ?? 0;
     this.#skip = this.#end() - head;
+    this.#at = engine.committed(to, SEED_FROM) ?? -1;
     this.copied = engine.committed(to, SEED_COPIED) ?? head;
     this.rejected = engine.committed(to, SEED_REJECTED) ?? 0;
   }
@@ -149,15 +152,16 @@ class Progress {
     await saved(this.#engine);
   }
 
-  /** Every source record up to `source` is copied or rejected. */
-  save(source: number): void {
+  /** Saves where the seed is: every source record up to `#at` is copied or rejected. */
+  save(): void {
     this.#engine.commit(this.#to, SEED_REJECTED, this.rejected);
     this.#engine.commit(this.#to, SEED_COPIED, this.copied);
-    if (source >= 0) this.#engine.commit(this.#to, SEED_FROM, source);
+    if (this.#at >= 0) this.#engine.commit(this.#to, SEED_FROM, this.#at);
     this.#engine.commit(this.#to, SEED_HEAD, this.#end() - this.#skip);
   }
 
   reject(source: number): void {
+    this.#at = source;
     const at = `${SEED_REJECTED_AT}${source}`;
     if (this.#engine.committed(this.#to, at) !== undefined) return;
     this.#engine.commit(this.#to, at, source);
@@ -170,26 +174,31 @@ class Progress {
   }
 
   /** From here on, what follows the saved head is the seed's again: on disk before the record is. */
-  resume(source: number): Promise<void> {
+  resume(): Promise<void> {
     this.#opened = undefined;
     this.#engine.commit(this.#to, SEED_OPENED, NOT_OPEN);
-    this.save(source);
+    this.save();
     return saved(this.#engine);
   }
 
   copy(rec: BusRecord, value: unknown): void {
-    this.copied++;
-    if (this.#skip > 0) {
-      this.#skip--;
-      return;
+    if (this.#skip > 0) this.#skip--;
+    else {
+      let out: NewRecord = { value, ts: rec.ts, producer: rec.producer };
+      if (rec.key !== undefined) out = { ...out, key: rec.key };
+      this.#engine.append(this.#to, out);
     }
-    let out: NewRecord = { value, ts: rec.ts, producer: rec.producer };
-    if (rec.key !== undefined) out = { ...out, key: rec.key };
-    this.#engine.append(this.#to, out);
+    // After the append: one that throws copied nothing.
+    this.copied++;
+    this.#at = rec.offset;
   }
 
-  /** The seed failed, and its topic is about to open. */
+  /**
+   * The seed failed, and its topic is about to open. It resumes by source
+   * offset, whatever the source's retention drops until then.
+   */
   failed(): Promise<void> {
+    this.save();
     if (this.#opened === undefined)
       this.#engine.commit(this.#to, SEED_OPENED, this.#engine.head(this.#to));
     return saved(this.#engine);
@@ -242,11 +251,11 @@ async function copyAll(c: SeedCopy, progress: Progress): Promise<void> {
         continue;
       }
       // oxlint-disable-next-line no-await-in-loop -- once per run
-      if (progress.behindPublishes) await progress.resume(rec.offset - 1);
+      if (progress.behindPublishes) await progress.resume();
       progress.copy(rec, verdict.value);
     }
     offset = end.offset + 1;
-    progress.save(end.offset);
+    progress.save();
     // oxlint-disable-next-line no-await-in-loop -- yield between batches
     await new Promise<void>((r) => setTimeout(r, 0));
   }

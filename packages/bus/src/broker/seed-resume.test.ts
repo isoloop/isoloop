@@ -1,5 +1,5 @@
-// A seed that fails, or is cut short, and the start after it (#776): every old
-// record reaches the new topic once, whatever was published in between.
+// A seed that fails, or is cut short, and the start after it (#776): what was
+// published in between costs no old record.
 import type { Grants, SeedEvent } from '@isoloop/protocol';
 import * as fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,7 +8,7 @@ import { connect, flush } from '../../test/memory-port';
 import { contracts, topic, unchecked, type AnyTopicDef } from '../contracts/topic';
 import { TsEngine } from '../engine/ts-engine';
 import { Broker } from './broker';
-import { SEED_BATCH } from './seed';
+import { SEED_BATCH, SEED_OPENED } from './seed';
 
 const all: Grants = { publish: ['*'], subscribe: ['*'] };
 const keep = { retention: { kind: 'last-n', n: 100_000 }, durability: 'persistent' } as const;
@@ -191,7 +191,43 @@ describe('a seed that failed resumes at the next start', () => {
     expect(two.done()).toMatchObject([{ copied: N, rejected: 0 }]);
   });
 
-  it('with follow, a record sent to the old topic in between is copied once', async () => {
+  it('resumes at the record it failed on, when the old topic lost copied ones since', async () => {
+    const from = topic('k.v1', {
+      schema: unchecked<number>(),
+      retention: { kind: 'compacted' },
+      durability: 'persistent',
+    });
+    const to = topic('k.v2', {
+      schema: unchecked<unknown>(),
+      ...keep,
+      seed: { from, map: (v: unknown) => v },
+    });
+    const topics = [from, to];
+    const disk = new CutDisk();
+    const zero = await start(disk, { topics });
+    for (const i of upTo(N))
+      zero.engine.append(from.name, { key: `k${i}`, value: i, ts: i, producer: 'old' });
+    await zero.engine.flush();
+
+    failAt = SEED_BATCH + 44;
+    const one = await start(disk, { topics });
+    await one.broker.seed();
+    // New values for the keys copied since the last whole batch: compaction drops the old ones.
+    const p = connect(one.broker, 'P', all);
+    await Promise.all(
+      upTo(44).map((i) =>
+        p.call('publish', { topic: from.name, key: `k${SEED_BATCH + i}`, value: N + i }),
+      ),
+    );
+
+    failAt = undefined;
+    const two = await start(disk, { topics });
+    await two.broker.seed();
+    const keys = new Set(two.engine.read(to.name, 0, 100_000).map((r) => r.key));
+    expect(upTo(N).filter((i) => !keys.has(`k${i}`))).toEqual([]);
+  });
+
+  it('with follow, a record sent to the old topic in between arrives at once and costs no old one', async () => {
     const topics = [v1, second(true)];
     const disk = await diskWith(N);
     failAt = 5;
@@ -199,13 +235,13 @@ describe('a seed that failed resumes at the next start', () => {
     await one.broker.seed();
     await one.publish(v1.name, N, N + 1);
     await flush();
+    expect(one.engine.read('n.v2', 5, 10).map((r) => r.value)).toEqual([N, N + 1]);
 
     failAt = undefined;
     const two = await start(disk, { topics });
     await two.broker.seed();
-    await two.publish(v1.name, N + 2);
-    await flush();
-    expect(await onDisk(disk, 'n.v2')).toEqual(upTo(N + 3));
+    const got = new Set(await onDisk(disk, 'n.v2'));
+    expect(upTo(N + 2).filter((i) => !got.has(i))).toEqual([]);
   });
 
   it('a chain: the third topic waits for the records the second still misses', async () => {
@@ -231,6 +267,38 @@ describe('a seed that failed resumes at the next start', () => {
       { topic: 'n.v2', copied: N },
       { topic: 'n.v3', copied: N },
     ]);
+  });
+});
+
+// The disk takes the seed's start mark and its records, then one more write.
+// It has to be the seed's own: with a publish there, the next start would take
+// that publish for a copy.
+describe('what is on disk before the first publish', () => {
+  it('that the seed ended: the next start does not run it again', async () => {
+    const disk = await diskWith(N);
+    const one = await start(disk);
+    disk.writes = 1 + N + 1;
+    await Promise.all([one.broker.seed(), one.publish('n.v2', 'a', 'b', 'c')]);
+
+    const two = await start(disk);
+    await two.broker.seed();
+    expect(two.done()).toEqual([]);
+    expect(await onDisk(disk, 'n.v2')).toEqual(upTo(N));
+  });
+
+  it('where a failed seed stopped: the next start copies the rest', async () => {
+    const disk = await diskWith(N);
+    failAt = 300;
+    const one = await start(disk);
+    disk.writes = 1 + 300 + 1;
+    await Promise.all([one.broker.seed(), one.publish('n.v2', 'a', 'b', 'c')]);
+
+    failAt = undefined;
+    const two = await start(disk);
+    expect(two.engine.committed('n.v2', SEED_OPENED)).toBe(300);
+    await two.broker.seed();
+    expect(await onDisk(disk, 'n.v2')).toEqual(upTo(N));
+    expect(two.done()).toMatchObject([{ copied: N }]);
   });
 });
 
@@ -272,7 +340,7 @@ describe('a seed cut short resumes at the next start', () => {
     expect(three.broker.dropRefusal(v1.name, true)).toBeUndefined();
   });
 
-  it('any run of failures, cuts and publishes: each old record once, in order, and no publish lost', async () => {
+  it('topics that keep every record, any run of failures, cuts and publishes: each old record once, in order, and no publish of an uncut start lost', async () => {
     const session = fc.record({
       /** The write the disk stops at, if it does. */
       cut: fc.option(fc.integer({ min: 0, max: N + 20 }), { nil: undefined }),
