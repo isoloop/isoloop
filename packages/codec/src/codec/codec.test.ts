@@ -19,9 +19,35 @@ const plain = fc.anything({
   stringUnit: 'grapheme',
 });
 
+/** Puts a value one level deeper, in a container with another value beside it. */
+type Wrap = (inner: unknown, beside: unknown) => unknown;
+
+const wraps: Wrap[] = [
+  (inner, beside) => [inner, beside],
+  (inner, beside) => [beside, inner],
+  (inner, beside) => ({ inner, beside }),
+  (inner, beside) => ({ beside, inner }),
+];
+
+/**
+ * A value from `leaf` inside 1 to 12 containers. `fc.anything` alone rarely
+ * nests past three: fast-check makes containers smaller the deeper they are.
+ */
+const nested = (leaf: fc.Arbitrary<unknown>, kinds: readonly Wrap[]): fc.Arbitrary<unknown> =>
+  fc
+    .tuple(
+      leaf,
+      fc.array(fc.tuple(fc.constantFrom(...kinds), leaf), {
+        minLength: 1,
+        maxLength: 12,
+        size: 'max',
+      }),
+    )
+    .map(([v, levels]) => levels.reduce((inner, [wrap, beside]) => wrap(inner, beside), v));
+
 describe('round trip', () => {
-  it('decode(encode(v)) equals v for generated values', () => {
-    fc.assert(
+  it('decode(encode(v)) equals v for generated values', async () => {
+    await fc.assert(
       fc.property(plain, (v) => {
         expect(decode(encode(v))).toStrictEqual(v);
       }),
@@ -29,8 +55,17 @@ describe('round trip', () => {
     );
   });
 
-  it('keeps every number exactly', () => {
-    fc.assert(
+  it('decode(encode(v)) equals v for deeply nested values', async () => {
+    await fc.assert(
+      fc.property(nested(plain, wraps), (v) => {
+        expect(decode(encode(v))).toStrictEqual(v);
+      }),
+      { numRuns: 1000 },
+    );
+  });
+
+  it('keeps every number exactly', async () => {
+    await fc.assert(
       fc.property(fc.oneof(fc.double(), fc.integer(), fc.maxSafeInteger()), (n) => {
         expect(Object.is(decode(encode(n)), n)).toBe(true);
       }),
@@ -38,8 +73,8 @@ describe('round trip', () => {
     );
   });
 
-  it('keeps every string exactly, lone surrogates aside', () => {
-    fc.assert(
+  it('keeps every string exactly, lone surrogates aside', async () => {
+    await fc.assert(
       fc.property(fc.string({ unit: 'grapheme', maxLength: 200 }), (s) => {
         expect(decode(encode(s))).toBe(s);
       }),
@@ -70,6 +105,12 @@ describe('round trip', () => {
 });
 
 describe('the other structured-clone types', () => {
+  const allWraps: Wrap[] = [
+    ...wraps,
+    (inner, beside) => new Map([[beside, inner]]),
+    (inner, beside) => new Map([[inner, beside]]),
+    (inner, beside) => new Set([inner, beside]),
+  ];
   const everything = fc.anything({
     withBigInt: true,
     withDate: true,
@@ -83,12 +124,21 @@ describe('the other structured-clone types', () => {
     stringUnit: 'grapheme',
   });
 
-  it('decode(encode(v)) equals v for generated values', () => {
-    fc.assert(
+  it('decode(encode(v)) equals v for generated values', async () => {
+    await fc.assert(
       fc.property(everything, (v) => {
         expect(decode(encode(v))).toStrictEqual(v);
       }),
       { numRuns: 2000 },
+    );
+  });
+
+  it('decode(encode(v)) equals v for deeply nested values', async () => {
+    await fc.assert(
+      fc.property(nested(everything, allWraps), (v) => {
+        expect(decode(encode(v))).toStrictEqual(v);
+      }),
+      { numRuns: 1000 },
     );
   });
 
@@ -269,8 +319,8 @@ describe('malformed', () => {
     expect(() => decode(bytes)).toThrow(/malformed/);
   });
 
-  it('never throws anything but a CodecError on random bytes', () => {
-    fc.assert(
+  it('never throws anything but a CodecError on random bytes', async () => {
+    await fc.assert(
       fc.property(fc.uint8Array({ maxLength: 64 }), (bytes) => {
         try {
           decode(bytes);

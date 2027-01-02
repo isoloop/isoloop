@@ -242,8 +242,8 @@ export function runEngineConformance(name: string, makeEngine: MakeEngine): void
         return { engine, appended };
       };
 
-      it('offsets are 0, 1, 2… and reads are ascending, within [tail, head)', () => {
-        fc.assert(
+      it('offsets are 0, 1, 2… and reads are ascending, within [tail, head)', async () => {
+        await fc.assert(
           fc.property(retentions, ops, (retention, list) => {
             const { engine, appended } = run(retention, list);
             expect(appended.map((a) => a.offset)).toEqual(appended.map((_, i) => i));
@@ -258,8 +258,8 @@ export function runEngineConformance(name: string, makeEngine: MakeEngine): void
         );
       });
 
-      it('per-key order survives appends and compaction', () => {
-        fc.assert(
+      it('per-key order survives appends and compaction', async () => {
+        await fc.assert(
           fc.property(retentions, ops, (retention, list) => {
             const { engine } = run(retention, list);
             const byKey = new Map<string | undefined, number[]>();
@@ -271,8 +271,8 @@ export function runEngineConformance(name: string, makeEngine: MakeEngine): void
         );
       });
 
-      it('after compact, a compacted topic holds exactly the latest record per key', () => {
-        fc.assert(
+      it('after compact, a compacted topic holds exactly the latest record per key', async () => {
+        await fc.assert(
           fc.property(ops, (list) => {
             const { engine, appended } = run({ kind: 'compacted' }, list);
             engine.compact('t');
@@ -286,8 +286,8 @@ export function runEngineConformance(name: string, makeEngine: MakeEngine): void
         );
       });
 
-      it('a last-n topic holds exactly the newest n', () => {
-        fc.assert(
+      it('a last-n topic holds exactly the newest n', async () => {
+        await fc.assert(
           fc.property(fc.integer({ min: 1, max: 50 }), ops, (n, list) => {
             const { engine, appended } = run({ kind: 'last-n', n }, list);
             const expected = appended.slice(-n).map((a) => a.offset);
@@ -296,8 +296,8 @@ export function runEngineConformance(name: string, makeEngine: MakeEngine): void
         );
       });
 
-      it('chunked reads return the same records as one read', () => {
-        fc.assert(
+      it('chunked reads return the same records as one read', async () => {
+        await fc.assert(
           fc.property(retentions, ops, fc.integer({ min: 1, max: 20 }), (retention, list, max) => {
             const { engine } = run(retention, list);
             const whole = engine.read('t', 0, ALL);

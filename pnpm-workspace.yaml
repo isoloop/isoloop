@@ -21,7 +21,7 @@ catalog:
   '@types/node': 26.6.12
   '@vitest/browser-playwright': 5.0.5
   cbor-x: 1.6.12
-  fast-check: 4.10.3
+  fast-check: 5.0.1
   msgpackr: 2.1.6
   oxc-parser: 0.164.0
   oxfmt: 0.84.0
