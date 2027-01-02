@@ -177,8 +177,8 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 320,
-          "end_line": 326,
+          "line": 321,
+          "end_line": 327,
           "label": "imports the isolate module",
           "anchor": "mod = await import(/* @vite-ignore */ init.src);"
         }
@@ -243,8 +243,8 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 405,
-          "end_line": 429,
+          "line": 406,
+          "end_line": 430,
           "label": "pool init, built-ins frozen first",
           "anchor": "const name = msg.isolate;"
         },
@@ -331,8 +331,8 @@
         },
         {
           "path": "packages/bus/src/server/server.ts",
-          "line": 98,
-          "end_line": 105,
+          "line": 99,
+          "end_line": 106,
           "label": "the bus worker's beat",
           "anchor": "const startBeat = (everyMs: number): void => {"
         }
@@ -348,8 +348,8 @@
       "sources": [
         {
           "path": "packages/bus/src/server/server.ts",
-          "line": 141,
-          "end_line": 155,
+          "line": 142,
+          "end_line": 156,
           "label": "OPFS or the memory fallback",
           "anchor": "const persistent = p.topics.some((t) => t.durability === 'persistent');"
         },

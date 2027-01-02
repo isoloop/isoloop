@@ -1,5 +1,5 @@
 import { CodecError, encode } from '@isoloop/codec';
-import type { CallResult } from '@isoloop/protocol';
+import { textOf, type CallResult } from '@isoloop/protocol';
 import { toIssues } from '../contracts/standard-schema';
 import { fail, type Validated } from './connection';
 
@@ -14,7 +14,7 @@ export function check(
   persistent = false,
 ): CallResult {
   if (!r || 'thrown' in r) {
-    const thrown = r ? String(r.thrown) : 'no result';
+    const thrown = r ? textOf(r.thrown) : 'no result';
     return fail('invalid', `schema threw: ${thrown}`, {
       issues: [{ message: thrown, path: [] }],
     });
@@ -24,14 +24,15 @@ export function check(
     try {
       encode(r.value);
     } catch (e) {
-      if (e instanceof CodecError) return fail('not_encodable', `${name}: ${e.message}`);
-      throw e;
+      // The codec refused it, or reading the value threw (a getter, a proxy).
+      const why = e instanceof CodecError ? e.message : textOf(e);
+      return fail('not_encodable', `${name}: ${why}`);
     }
   } else if (dev) {
     try {
       structuredClone(r.value);
     } catch (e) {
-      return fail('not_encodable', `schema output can't be cloned: ${String(e)}`);
+      return fail('not_encodable', `schema output can't be cloned: ${textOf(e)}`);
     }
   }
   return { ok: true, value: r.value };

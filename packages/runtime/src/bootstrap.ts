@@ -26,6 +26,7 @@ import {
   type InitSource,
   type IsolateToHost,
   type ShutdownReason,
+  textOf,
 } from '@isoloop/protocol';
 import { createPoolHub, type HubMember, type PoolHub } from './bus/hub';
 import { isFetchFailure } from './isolate/load-failure';
@@ -238,7 +239,7 @@ async function loadThrough(source: InitSource): Promise<unknown> {
     mod = await loaderModule(source.loader);
   } catch (err) {
     throw new Error(
-      `could not import its loader ${source.loader}: ${err instanceof Error ? err.message : String(err)}`,
+      `could not import its loader ${source.loader}: ${err instanceof Error ? err.message : textOf(err)}`,
       { cause: err },
     );
   }
@@ -311,7 +312,7 @@ async function boot(m: Member, init: InitPayload): Promise<void> {
     try {
       mod = await loadThrough(source);
     } catch (err) {
-      const why = err instanceof Error ? err.message : String(err);
+      const why = err instanceof Error ? err.message : textOf(err);
       fatal(m, `Could not load ${init.src} through the "${source.scheme}" scheme: ${why}`);
       return;
     }
@@ -319,7 +320,7 @@ async function boot(m: Member, init: InitPayload): Promise<void> {
     try {
       mod = await import(/* @vite-ignore */ init.src);
     } catch (err) {
-      const why = err instanceof Error ? err.message : String(err);
+      const why = err instanceof Error ? err.message : textOf(err);
       // The CORS hint only when the module couldn't be fetched, not when it threw.
       const hint = isFetchFailure(err) && new URL(init.src).origin !== self.location.origin;
       fatal(
@@ -385,7 +386,7 @@ async function startIsolate(
   try {
     await busy.run(busy.of(m.name, m.life), start, undefined, [runtime.ctx]);
   } catch (err) {
-    fatal(m, `start() threw: ${err instanceof Error ? err.message : String(err)}`);
+    fatal(m, `start() threw: ${err instanceof Error ? err.message : textOf(err)}`);
   }
 }
 
@@ -428,7 +429,7 @@ function onMessage(e: MessageEvent<unknown>): void {
   };
   members.set(name, m);
   boot(m, msg.p).catch((err: unknown) => {
-    fatal(m, err instanceof Error ? err.message : String(err));
+    fatal(m, err instanceof Error ? err.message : textOf(err));
   });
 }
 

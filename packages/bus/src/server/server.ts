@@ -15,6 +15,7 @@ import {
   type DurabilityDegraded,
   type ErrorCode,
   type HostToBus,
+  textOf,
 } from '@isoloop/protocol';
 import { Broker } from '../broker/broker';
 import { MemoryStorage } from '../engine/memory-storage';
@@ -133,7 +134,7 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
       fatal(
         e instanceof BootError
           ? { code: e.code, message: e.message }
-          : { code: 'contracts_invalid', message: e instanceof Error ? e.message : String(e) },
+          : { code: 'contracts_invalid', message: e instanceof Error ? e.message : textOf(e) },
       );
       return;
     }
@@ -173,7 +174,7 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
       if (!(e instanceof DOMException)) {
         // A stored record broke the restore: a crash while loading. The host
         // restarts the bus, and after a second one boots it in safe mode.
-        const message = e instanceof Error ? e.message : String(e);
+        const message = e instanceof Error ? e.message : textOf(e);
         fatal({ message: `Restoring persistent topics failed: ${message}` });
         return;
       }
@@ -184,7 +185,7 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
         built = await build(list, storage, await storage.open(), dev, p.delivery);
       } catch (err) {
         // Nothing on disk is read here: a crash, so the host restarts the bus.
-        const message = err instanceof Error ? err.message : String(err);
+        const message = err instanceof Error ? err.message : textOf(err);
         fatal({ message: `Running persistent topics in memory failed: ${message}` });
         return;
       }

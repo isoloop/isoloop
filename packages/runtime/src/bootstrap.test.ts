@@ -129,6 +129,18 @@ describe('isolate bootstrap', () => {
     expect(got.some((m) => m.t === 'ready')).toBe(false);
   });
 
+  it.each([
+    ['module', true],
+    ['start', true],
+    ['report', false],
+  ])('reports a value with no text, thrown or reported at %s', async (at, fatal) => {
+    const { got } = spawn(`${fixture('textless')}?at=${at}`);
+    await until(() => got.some((m) => m.t === 'error'));
+    const error = got.find((m) => m.t === 'error');
+    expect(error?.p.fatal).toBe(fatal);
+    expect(error?.p.message).toContain('a value with no text');
+  });
+
   it('starts a { start(ctx) } module on isoloop-dom@1 and delivers events', async () => {
     const { got, click } = spawn(fixture('dom-hello'), undefined, 'isoloop-dom@1');
     await until(() => patches(got).length === 1);

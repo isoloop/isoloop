@@ -1,5 +1,5 @@
 /** Imports the contracts module a bus boots with, and checks it. */
-import { isSystemTopic, type ErrorCode, type TopicConfig } from '@isoloop/protocol';
+import { isSystemTopic, type ErrorCode, type TopicConfig, textOf } from '@isoloop/protocol';
 import { isContracts, topicConfig, type Contracts } from '../contracts/topic';
 
 /** A contracts load failure: deterministic, so the host doesn't retry it (ADR 0003, decision 7). */
@@ -52,7 +52,7 @@ export async function loadContracts(
   try {
     mod = await importModule(url);
   } catch (e) {
-    const message = e instanceof Error ? e.message : String(e);
+    const message = e instanceof Error ? e.message : textOf(e);
     const code = contractsCode(e);
     if (code) throw new BootError(code, message);
     throw new BootError('contracts_failed', `Could not import contracts from ${url}: ${message}`);

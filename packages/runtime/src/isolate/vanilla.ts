@@ -14,6 +14,7 @@ import {
   type OnView,
   type ShutdownReason,
   type WatchOptions,
+  textOf,
 } from '@isoloop/protocol';
 import { createBusClient, type BusClient } from '../bus/bus-client';
 import type { HubWatch } from '../bus/hub';
@@ -197,7 +198,7 @@ export function createVanillaIsolate(
     const p =
       err instanceof Error && err.stack !== undefined
         ? { message: err.message, stack: err.stack, fatal: false }
-        : { message: String(err), fatal: false };
+        : { message: textOf(err), fatal: false };
     post({ v: 1, t: 'error', p });
   };
   let viaHub: HubWatch | undefined;
@@ -234,7 +235,7 @@ export function createVanillaIsolate(
               ...(error.stack === undefined ? {} : { stack: error.stack }),
               fatal,
             }
-          : { message: String(error), fatal };
+          : { message: textOf(error), fatal };
       post({ v: 1, t: 'error', p });
     },
     host: calls.api,

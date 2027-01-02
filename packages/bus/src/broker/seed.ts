@@ -1,4 +1,4 @@
-import type { BusRecord, ErrorCode, Issue } from '@isoloop/protocol';
+import { textOf, type BusRecord, type ErrorCode, type Issue } from '@isoloop/protocol';
 import type { LogEngine, NewRecord } from '../engine/types';
 import type { AnyTopicDef } from '../contracts/topic';
 
@@ -83,7 +83,7 @@ export function mapRecord(
   try {
     mapped = map(rec.value, rec);
   } catch (e) {
-    return { ok: false, code: 'invalid', issues: issue(`map threw: ${String(e)}`) };
+    return { ok: false, code: 'invalid', issues: issue(`map threw: ${textOf(e)}`) };
   }
   if (mapped instanceof Promise) {
     // `map` must be synchronous (ADR 0003, decision 18).
