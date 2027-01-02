@@ -5,6 +5,7 @@
       "paths": [
         "packages/host/src/agents/agents.ts",
         "packages/host/src/dev-mcp.ts",
+        "packages/host/src/kernel/bus-calls.ts",
         "packages/cli/src/mcp/",
         "packages/cli/src/commands/mcp.ts",
         "packages/webmcp/src/"
@@ -44,6 +45,8 @@
         "packages/cli/src/commands/skill-add.ts",
         "skills/build-with-isoloop/",
         "packages/host/src/kernel/kernel.ts",
+        "packages/host/src/kernel/kernel-types.ts",
+        "packages/host/src/kernel/config-rules.ts",
         "packages/host/src/render/registry.ts",
         "packages/vite/src/index.ts",
         "packages/vite/src/plugins/build.ts",
@@ -77,6 +80,8 @@
       "paths": [
         "packages/host/src/inspect/inspect.ts",
         "packages/host/src/inspect/memory.ts",
+        "packages/host/src/kernel/inspection.ts",
+        "packages/host/src/kernel/workers.ts",
         "packages/runtime/src/isolate/inspector.ts",
         "packages/bus/src/server/tap.ts",
         "packages/bus/src/server/preview.ts"
@@ -100,6 +105,8 @@
       "paths": [
         "packages/runtime/src/isolate/host-calls.ts",
         "packages/host/src/render/events.ts",
+        "packages/host/src/kernel/host-calls.ts",
+        "packages/host/src/kernel/message-rules.ts",
         "packages/host/src/kernel/features.ts",
         "packages/host/src/render/registry.ts",
         "packages/dom/src/worker/"
@@ -109,7 +116,13 @@
       }
     },
     "pools": {
-      "paths": ["packages/runtime/src/pools/freeze.ts"],
+      "paths": [
+        "packages/runtime/src/pools/freeze.ts",
+        "packages/host/src/kernel/feed.ts",
+        "packages/host/src/kernel/inspection.ts",
+        "packages/host/src/kernel/pool-rules.ts",
+        "packages/host/src/kernel/workers.ts"
+      ],
       "exports": {
         "@isoloop/host": ["PoolSnapshot"],
         "@isoloop/react": ["usePortalRoot"],
@@ -122,6 +135,7 @@
         "packages/bus/src/contracts/standard-schema.ts",
         "packages/bus/src/contracts/json-schema.ts",
         "packages/bus/src/broker/seed.ts",
+        "packages/host/src/kernel/bus-events.ts",
         "packages/protocol/src/topics/grants.ts",
         "packages/cli/src/commands/contracts-export.ts"
       ],
@@ -192,7 +206,21 @@
       "paths": [
         "packages/host/src/supervisor/",
         "packages/host/src/render/compositor.ts",
-        "packages/host/src/bus/controller.ts"
+        "packages/host/src/bus/calls.ts",
+        "packages/host/src/bus/controller.ts",
+        "packages/host/src/bus/hubs.ts",
+        "packages/host/src/bus/recovery.ts",
+        "packages/host/src/kernel/bus-events.ts",
+        "packages/host/src/kernel/feed.ts",
+        "packages/host/src/kernel/idle.ts",
+        "packages/host/src/kernel/inspection.ts",
+        "packages/host/src/kernel/lifecycle.ts",
+        "packages/host/src/kernel/message-rules.ts",
+        "packages/host/src/kernel/messages.ts",
+        "packages/host/src/kernel/pool-rules.ts",
+        "packages/host/src/kernel/sleep.ts",
+        "packages/host/src/kernel/wake-queue.ts",
+        "packages/host/src/kernel/workers.ts"
       ],
       "exports": {
         "@isoloop/host": [
@@ -230,6 +258,8 @@
         "packages/bus/src/engine/",
         "packages/bus/src/storage/",
         "packages/runtime/src/bus/bus-client.ts",
+        "packages/host/src/kernel/bus-calls.ts",
+        "packages/host/src/kernel/bus-events.ts",
         "packages/host/src/bus/"
       ],
       "exports": {

@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import list, { count } from '../__fixtures__/contracts';
 import { createKernel, type Kernel } from '../index';
 import { DEFAULT_SUPERVISOR_CONFIG } from '../supervisor/machine';
-import { createBusController, type BusController } from './controller';
+import { createBusController } from './controller';
+import type { BusController } from './controller-types';
 
 const worker = (path: string): string =>
   `${new URL(path, import.meta.url).href}?worker_file&type=module`;
