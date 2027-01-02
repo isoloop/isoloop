@@ -15,7 +15,7 @@ import {
   type DurabilityDegraded,
   type ErrorCode,
   type HostToBus,
-  textOf,
+  messageOf,
 } from '@isoloop/protocol';
 import { Broker } from '../broker/broker';
 import { MemoryStorage } from '../engine/memory-storage';
@@ -25,7 +25,7 @@ import { takeBusLock } from '../storage/lock';
 import { OpfsStorage } from '../storage/opfs';
 import { control, type ControlTarget } from './control';
 import { createEarly } from './early';
-import { BootError, loadContracts } from './load-contracts';
+import { bootCode, loadContracts } from './load-contracts';
 import { startMetrics } from './metrics';
 import type { Contracts } from '../contracts/topic';
 
@@ -131,11 +131,7 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
     try {
       list = await loadContracts(p.contractsUrl, p.topics, importModule);
     } catch (e) {
-      fatal(
-        e instanceof BootError
-          ? { code: e.code, message: e.message }
-          : { code: 'contracts_invalid', message: e instanceof Error ? e.message : textOf(e) },
-      );
+      fatal({ code: bootCode(e) ?? 'contracts_invalid', message: messageOf(e) });
       return;
     }
     const dev = p.dev ?? false;
@@ -174,7 +170,7 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
       if (!(e instanceof DOMException)) {
         // A stored record broke the restore: a crash while loading. The host
         // restarts the bus, and after a second one boots it in safe mode.
-        const message = e instanceof Error ? e.message : textOf(e);
+        const message = e instanceof Error ? e.message : String(e);
         fatal({ message: `Restoring persistent topics failed: ${message}` });
         return;
       }
@@ -185,7 +181,7 @@ export function serve(scope: BusScope, opts: ServeOptions = {}): void {
         built = await build(list, storage, await storage.open(), dev, p.delivery);
       } catch (err) {
         // Nothing on disk is read here: a crash, so the host restarts the bus.
-        const message = err instanceof Error ? err.message : textOf(err);
+        const message = err instanceof Error ? err.message : String(err);
         fatal({ message: `Running persistent topics in memory failed: ${message}` });
         return;
       }

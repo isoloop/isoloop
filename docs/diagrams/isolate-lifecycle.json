@@ -96,8 +96,8 @@
         },
         {
           "path": "packages/runtime/src/isolate/vanilla.ts",
-          "line": 311,
-          "end_line": 319,
+          "line": 298,
+          "end_line": 306,
           "label": "commits before bye",
           "anchor": "async shutdown(reason) {"
         }

@@ -1,5 +1,5 @@
 /** Imports the contracts module a bus boots with, and checks it. */
-import { isSystemTopic, type ErrorCode, type TopicConfig, textOf } from '@isoloop/protocol';
+import { isSystemTopic, type ErrorCode, type TopicConfig, messageOf } from '@isoloop/protocol';
 import { isContracts, topicConfig, type Contracts } from '../contracts/topic';
 
 /** A contracts load failure: deterministic, so the host doesn't retry it (ADR 0003, decision 7). */
@@ -11,12 +11,25 @@ export class BootError extends Error {
   }
 }
 
+/** The code of a `BootError`; none for anything else, which can be whatever the module threw. */
+export function bootCode(e: unknown): ErrorCode | undefined {
+  try {
+    return e instanceof BootError ? e.code : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 const CONTRACT_CODES: ReadonlySet<string> = new Set(['contracts_invalid', 'reserved_topic']);
 
 /** A `ContractsError` thrown while the module evaluated, from any copy of this package. */
 function contractsCode(e: unknown): ErrorCode | undefined {
-  if (typeof e !== 'object' || e === null || !('code' in e)) return undefined;
-  const code: unknown = e.code;
+  let code: unknown;
+  try {
+    if (typeof e === 'object' && e !== null && 'code' in e) code = e.code;
+  } catch {
+    // A getter or a proxy: no error of ours.
+  }
   return typeof code === 'string' && CONTRACT_CODES.has(code)
     ? (code as ErrorCode) // oxlint-disable-line typescript/no-unsafe-type-assertion -- checked against the set
     : undefined;
@@ -52,7 +65,7 @@ export async function loadContracts(
   try {
     mod = await importModule(url);
   } catch (e) {
-    const message = e instanceof Error ? e.message : textOf(e);
+    const message = messageOf(e);
     const code = contractsCode(e);
     if (code) throw new BootError(code, message);
     throw new BootError('contracts_failed', `Could not import contracts from ${url}: ${message}`);

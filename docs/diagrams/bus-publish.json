@@ -121,8 +121,8 @@
         },
         {
           "path": "packages/bus/src/broker/check.ts",
-          "line": 10,
-          "end_line": 34,
+          "line": 21,
+          "end_line": 45,
           "label": "invalid, not_encodable",
           "anchor": "export function check("
         }

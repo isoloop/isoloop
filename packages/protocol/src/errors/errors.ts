@@ -87,6 +87,36 @@ export function textOf(value: unknown): string {
 }
 
 /**
+ * What was thrown, as an error message: an `Error`'s own, or the value as
+ * text. Even asking whether it's an `Error` can throw, as it does for a
+ * revoked `Proxy`: that one has no text either.
+ * @internal
+ */
+export function messageOf(thrown: unknown): string {
+  try {
+    if (thrown instanceof Error) {
+      // Assigned by the code that made it, so it can be anything as well.
+      const message: unknown = thrown.message;
+      return String(message);
+    }
+  } catch {}
+  return textOf(thrown);
+}
+
+/**
+ * {@link messageOf}, with the stack when it has one: for an `error` message.
+ * @internal
+ */
+export function thrownError(thrown: unknown): { message: string; stack?: string } {
+  const message = messageOf(thrown);
+  try {
+    if (thrown instanceof Error && typeof thrown.stack === 'string')
+      return { message, stack: thrown.stack };
+  } catch {}
+  return { message };
+}
+
+/**
  * The answer to a bus call whose `postMessage` threw `err`, on the host or in
  * an isolate. What a getter throws can be anything, even a value with no text.
  * @internal

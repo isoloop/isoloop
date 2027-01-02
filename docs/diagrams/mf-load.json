@@ -80,8 +80,8 @@
         },
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 310,
-          "end_line": 318,
+          "line": 309,
+          "end_line": 317,
           "label": "a loader that throws fails the load",
           "anchor": "if (init.source) {"
         }

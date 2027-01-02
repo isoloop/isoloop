@@ -3,7 +3,7 @@
  * Bus worker entry, built as bus-worker.js (design §2). The host starts it by
  * URL and talks to it on the control port; see `server.ts`.
  */
-import { textOf, type BusToHost, type ErrorPayload } from '@isoloop/protocol';
+import { thrownError, type BusToHost, type ErrorPayload } from '@isoloop/protocol';
 import { serve } from './server/server';
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -18,12 +18,7 @@ self.addEventListener('error', (e) => {
   report({ message: e.message, fatal: false });
 });
 self.addEventListener('unhandledrejection', (e: PromiseRejectionEvent) => {
-  const r: unknown = e.reason;
-  report(
-    r instanceof Error && r.stack !== undefined
-      ? { message: r.message, stack: r.stack, fatal: false }
-      : { message: textOf(r), fatal: false },
-  );
+  report({ ...thrownError(e.reason), fatal: false });
 });
 
 serve(self);

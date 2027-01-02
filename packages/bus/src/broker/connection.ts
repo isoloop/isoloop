@@ -272,10 +272,11 @@ export function validate(schema: StandardSchemaV1, value: unknown): Validated | 
   let r: StandardSchemaV1.Result<unknown> | Promise<StandardSchemaV1.Result<unknown>>;
   try {
     r = schema['~standard'].validate(value);
+    // Throws for a revoked proxy.
+    if (!(r instanceof Promise)) return r;
   } catch (thrown) {
     return { thrown };
   }
-  if (!(r instanceof Promise)) return r;
   return r.then(
     (x): Validated => x,
     (thrown: unknown): Validated => ({ thrown }),

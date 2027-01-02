@@ -193,6 +193,16 @@ describe('bus worker', () => {
     port1.close();
   });
 
+  it('reports an unhandled rejection whose value has no text, and keeps running', async () => {
+    const bus = startBus(fixture('textless-rejection'));
+    expect((await bus.first('error')).p).toEqual({
+      message: 'a value with no text',
+      fatal: false,
+    });
+    await bus.first('ready');
+    expect(bus.got.filter((m) => m.t === 'error')).toHaveLength(1);
+  });
+
   it('sends beats and 1 s metrics', async () => {
     const bus = startBus();
     const a = bus.attach('A');

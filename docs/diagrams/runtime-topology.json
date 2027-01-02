@@ -177,8 +177,8 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 321,
-          "end_line": 327,
+          "line": 320,
+          "end_line": 326,
           "label": "imports the isolate module",
           "anchor": "mod = await import(/* @vite-ignore */ init.src);"
         }
@@ -243,8 +243,8 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 406,
-          "end_line": 430,
+          "line": 405,
+          "end_line": 429,
           "label": "pool init, built-ins frozen first",
           "anchor": "const name = msg.isolate;"
         },
@@ -293,8 +293,8 @@
         },
         {
           "path": "packages/bus/src/broker/check.ts",
-          "line": 10,
-          "end_line": 34,
+          "line": 21,
+          "end_line": 45,
           "label": "persistent values must encode",
           "anchor": "export function check("
         }
@@ -348,8 +348,8 @@
       "sources": [
         {
           "path": "packages/bus/src/server/server.ts",
-          "line": 142,
-          "end_line": 156,
+          "line": 138,
+          "end_line": 152,
           "label": "OPFS or the memory fallback",
           "anchor": "const persistent = p.topics.some((t) => t.durability === 'persistent');"
         },
