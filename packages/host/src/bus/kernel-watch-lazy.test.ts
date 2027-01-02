@@ -95,6 +95,40 @@ describe('kernel.watch loads its code on first use', () => {
     expect(second.at(-1)).toEqual([]);
   });
 
+  it.each([
+    ['fails to load', "throw new Error('no contracts today');"],
+    ['is no contracts list', 'export default 7;'],
+  ])(
+    'a watch made while the contracts load is reported when the module %s (#893)',
+    async (_how, end) => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const code = `await new Promise((r) => setTimeout(r, 500)); ${end}`;
+      const kernel = createKernel({
+        contracts: {
+          url: URL.createObjectURL(new Blob([code], { type: 'text/javascript' })),
+          list,
+        },
+        workers: {
+          isolateBootstrap: worker('../../../runtime/src/bootstrap.ts'),
+          bus: worker('../../../bus/src/worker.ts'),
+        },
+      });
+      kernels.push(kernel);
+      const failures: string[] = [];
+      kernel.on('bus:failed', (e) => failures.push(e.message));
+      const views: unknown[] = [];
+      kernel.watch(count, (v) => void views.push([...v]));
+      await vi.waitUntil(() => failures.length === 1, { timeout: 5000 });
+      const reported = () => error.mock.calls.filter(([m]) => m === '[isoloop] kernel.watch');
+      await vi.waitUntil(() => reported().length > 0, { timeout: 2000 });
+      const message = failures[0];
+      expect(reported()).toEqual([
+        ['[isoloop] kernel.watch', expect.objectContaining({ code: 'bus_unavailable', message })],
+      ]);
+      expect(views).toEqual([]);
+    },
+  );
+
   it('throws at once without contracts', () => {
     const kernel = createKernel({
       workers: { isolateBootstrap: worker('../../../runtime/src/bootstrap.ts') },

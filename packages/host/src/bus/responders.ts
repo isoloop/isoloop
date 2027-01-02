@@ -68,6 +68,12 @@ export type Responders = {
   destroy(): void;
 };
 
+/** One handler run is done: commits up to the oldest one still running. */
+const settleRun = (r: Responder, token: number): void => {
+  const moved = r.running.settle(token);
+  if (moved) r.committer?.settle(r.topic, moved.point, moved.records);
+};
+
 export function createResponders(link: BusLink, commitIntervalMs: number | undefined): Responders {
   /** `kernel.respond` connections by id, bound to a new bus before anything else. */
   const responders = new Map<string, Responder>();
@@ -167,12 +173,10 @@ export function createResponders(link: BusLink, commitIntervalMs: number | undef
         endIfDone(r);
         return;
       }
-      const moved = r.running.settle(token);
-      if (moved) r.committer?.settle(r.topic, moved.point, moved.records);
+      settleRun(r, token);
     };
     if (!rec.req) {
-      const moved = r.running.settle(token);
-      if (moved) r.committer?.settle(r.topic, moved.point, moved.records);
+      settleRun(r, token);
       return;
     }
     r.runs.add(job);
@@ -283,14 +287,18 @@ export function createResponders(link: BusLink, commitIntervalMs: number | undef
     },
 
     lost() {
+      // All of them first: an `abort` listener may request on a topic whose
+      // responder comes later here, and no responder holds that (#864).
+      for (const r of responders.values()) {
+        // Held requests count as sent to the dead bus: the controller queues them again.
+        r.held.length = 0;
+        r.subscribing = undefined;
+      }
       for (const [id, r] of responders) {
         for (const job of r.runs) job.ac.abort();
         r.runs.clear();
         // The dead bus answers no reply.
         r.replies.clear();
-        // Held requests count as sent to the dead bus: the controller queues them again.
-        r.held.length = 0;
-        r.subscribing = undefined;
         if (r.stopped) endResponder(id, false);
       }
     },

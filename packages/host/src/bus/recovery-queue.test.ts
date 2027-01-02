@@ -146,6 +146,23 @@ describe('an isolate connected and gone again while no bus runs', () => {
   });
 });
 
+it('a host subscription made and ended while no bus runs reaches no bus (#891)', async () => {
+  const { bus, sent, started } = await setup();
+  const subscribe = () => bus.subscribe({ topic: TOPIC, from: 'earliest', fn: noop });
+  bus.crash();
+  const off = subscribe();
+  subscribe();
+  off();
+  await started(2);
+  const connections = (i: number): string[] =>
+    (sent[i] ?? []).flatMap((m) => ('isolateId' in m.p ? [`${m.t} ${m.p.isolateId}`] : []));
+  // Only the one that stays, here and on the bus after.
+  expect(connections(1)).toEqual([expect.stringMatching(/^attach /)]);
+  bus.crash();
+  await started(3);
+  expect(connections(2)).toEqual(connections(1));
+});
+
 describe('after a second bus restart', () => {
   // A message sent to a worker that is gone is lost without an error.
   it.each<[string, (bus: BusController) => unknown, HostToBus['t']]>([
