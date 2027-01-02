@@ -50,9 +50,10 @@ export class FakeDisk implements LogStorage {
     return Promise.resolve();
   }
 
+  /** Replaces what a topic had, as OpfsStorage does. */
   saveOffsets(offsets: Record<string, Record<string, number>>): void {
     for (const [topic, byConsumer] of Object.entries(offsets))
-      this.#offsets[topic] = { ...this.#offsets[topic], ...byConsumer };
+      this.#offsets[topic] = { ...byConsumer };
   }
 
   dropBelow(topic: string, tail: number): void {

@@ -14,11 +14,23 @@ export type SeedVerdict =
  * Seed progress, kept as committed offsets of reserved consumers on the
  * seeding topic. Offsets are written after the records of the same group
  * commit, so the progress never points past what is on disk (ADR 0003,
- * decision 18: exactly once).
+ * decision 18: exactly once). Absent until the first batch is saved.
  */
 export const SEED_FROM = 'isoloop:seed:from';
-/** The seeding topic's head when `SEED_FROM` was saved. */
+/**
+ * The seeding topic's head when `SEED_FROM` was saved: the seed's own
+ * records after it are copies the next start must not make again. On disk
+ * before the seed's first record, so it also marks a seed that started.
+ */
 export const SEED_HEAD = 'isoloop:seed:head';
+/**
+ * The seeding topic's head when a failed seed let it open: records from here
+ * on are publishes, not copies. `NOT_OPEN` once the seed has resumed.
+ */
+export const SEED_OPENED = 'isoloop:seed:opened';
+const NOT_OPEN = -1;
+/** How many records were copied when `SEED_FROM` was saved, all runs together. */
+export const SEED_COPIED = 'isoloop:seed:copied';
 /** Set when the seed ended: the source's head then. */
 export const SEED_DONE = 'isoloop:seed:done';
 /** How many source records were rejected, all runs together. */
@@ -37,6 +49,8 @@ export type SeedCopy = {
   map: (value: unknown, record: BusRecord) => unknown;
   /** v2's schema and the broker's checks on a mapped value; may be async. */
   accept: (value: unknown) => SeedVerdict | Promise<SeedVerdict>;
+  /** Whether `from`'s own seed, which ran before this one, failed: it has records still to come. */
+  sourceFailed?: () => boolean;
   /** A source record was skipped. */
   onReject?: (offset: number, verdict: Extract<SeedVerdict, { ok: false }>) => void;
 };
@@ -45,7 +59,9 @@ export type SeedResult = { copied: number; rejected: number };
 
 /** Whether a seed into `to` started on this device and hasn't ended. */
 export function seedPending(engine: LogEngine, to: string): boolean {
-  return engine.committed(to, SEED_FROM) !== undefined && !seedDone(engine, to);
+  const started =
+    engine.committed(to, SEED_HEAD) !== undefined || engine.committed(to, SEED_FROM) !== undefined;
+  return started && !seedDone(engine, to);
 }
 
 export function seedDone(engine: LogEngine, to: string): boolean {
@@ -94,21 +110,120 @@ export function mapRecord(
 }
 
 /**
+ * Waits until what was appended and committed so far is on disk. A disk that
+ * fails saves nothing after that, so nothing can contradict what it holds:
+ * the seed goes on in memory.
+ */
+const saved = (engine: LogEngine): Promise<void> => engine.flush({ now: true }).catch(() => {});
+
+/** What a seed has saved of its progress, with what this run adds to it. */
+class Progress {
+  readonly #engine: LogEngine;
+  readonly #to: string;
+  /** Where the seed's own records end, while publishes follow them. */
+  #opened: number | undefined;
+  /** Copies made after the last save, before the seed was cut short: still to be met again. */
+  #skip: number;
+  copied: number;
+  rejected: number;
+
+  constructor(engine: LogEngine, to: string) {
+    this.#engine = engine;
+    this.#to = to;
+    const opened = engine.committed(to, SEED_OPENED) ?? NOT_OPEN;
+    this.#opened = opened === NOT_OPEN ? undefined : opened;
+    const head = engine.committed(to, SEED_HEAD) ?? 0;
+    this.#skip = this.#end() - head;
+    this.copied = engine.committed(to, SEED_COPIED) ?? head;
+    this.rejected = engine.committed(to, SEED_REJECTED) ?? 0;
+  }
+
+  #end(): number {
+    return this.#opened ?? this.#engine.head(this.#to);
+  }
+
+  /** Marks the seed as started, on disk before its first record. */
+  async start(): Promise<void> {
+    if (this.#engine.committed(this.#to, SEED_HEAD) !== undefined) return;
+    this.#engine.commit(this.#to, SEED_HEAD, this.#engine.head(this.#to));
+    await saved(this.#engine);
+  }
+
+  /** Every source record up to `source` is copied or rejected. */
+  save(source: number): void {
+    this.#engine.commit(this.#to, SEED_REJECTED, this.rejected);
+    this.#engine.commit(this.#to, SEED_COPIED, this.copied);
+    if (source >= 0) this.#engine.commit(this.#to, SEED_FROM, source);
+    this.#engine.commit(this.#to, SEED_HEAD, this.#end() - this.#skip);
+  }
+
+  reject(source: number): void {
+    const at = `${SEED_REJECTED_AT}${source}`;
+    if (this.#engine.committed(this.#to, at) !== undefined) return;
+    this.#engine.commit(this.#to, at, source);
+    this.#engine.commit(this.#to, SEED_REJECTED, ++this.rejected);
+  }
+
+  /** The next copy is the first one after publishes: `resume` goes before it. */
+  get behindPublishes(): boolean {
+    return this.#opened !== undefined && this.#skip === 0;
+  }
+
+  /** From here on, what follows the saved head is the seed's again: on disk before the record is. */
+  resume(source: number): Promise<void> {
+    this.#opened = undefined;
+    this.#engine.commit(this.#to, SEED_OPENED, NOT_OPEN);
+    this.save(source);
+    return saved(this.#engine);
+  }
+
+  copy(rec: BusRecord, value: unknown): void {
+    this.copied++;
+    if (this.#skip > 0) {
+      this.#skip--;
+      return;
+    }
+    let out: NewRecord = { value, ts: rec.ts, producer: rec.producer };
+    if (rec.key !== undefined) out = { ...out, key: rec.key };
+    this.#engine.append(this.#to, out);
+  }
+
+  /** The seed failed, and its topic is about to open. */
+  failed(): Promise<void> {
+    if (this.#opened === undefined)
+      this.#engine.commit(this.#to, SEED_OPENED, this.#engine.head(this.#to));
+    return saved(this.#engine);
+  }
+}
+
+/**
  * Copies `from`'s records into `to` until it reaches `from`'s head, keeping
  * each record's `ts`, `producer` and `key`, and saving progress with every
- * batch. A seed cut short resumes after the last saved source offset; records
- * it appended after that save are recognised and not appended again, since
- * `map` and the schema are pure. Records `map` or `to`'s schema rejects are
- * skipped, reported and recorded. Yields between batches, so other topics
- * carry on.
+ * batch. A seed cut short, by a crash or an error, resumes after the last
+ * saved source offset; records it appended after that save are recognised and
+ * not appended again, since `map` and the schema are pure. Records `map` or
+ * `to`'s schema rejects are skipped, reported and recorded. Yields between
+ * batches, so other topics carry on.
+ *
+ * The caller opens `to` when this settles, and not before: by then the disk
+ * holds which records are the seed's.
  */
 export async function copySeed(c: SeedCopy): Promise<SeedResult> {
+  const progress = new Progress(c.engine, c.to);
+  try {
+    await copyAll(c, progress);
+  } catch (e) {
+    await progress.failed();
+    throw e;
+  }
+  return { copied: progress.copied, rejected: progress.rejected };
+}
+
+async function copyAll(c: SeedCopy, progress: Progress): Promise<void> {
   const { engine, to, from } = c;
   const last = engine.committed(to, SEED_FROM);
   let offset = Math.max(last === undefined ? 0 : last + 1, engine.tail(from));
-  // Appended after the last saved progress, before the seed was cut short.
-  let skip = engine.head(to) - (engine.committed(to, SEED_HEAD) ?? 0);
-  let rejected = engine.committed(to, SEED_REJECTED) ?? 0;
+  await progress.start();
   while (offset < engine.head(from)) {
     if (!engine.readable(from, offset)) {
       // oxlint-disable-next-line no-await-in-loop -- one evicted segment at a time
@@ -122,30 +237,21 @@ export async function copySeed(c: SeedCopy): Promise<SeedResult> {
       // oxlint-disable-next-line no-await-in-loop -- records are copied in order
       const verdict = mapped.ok ? await c.accept(mapped.value) : mapped;
       if (!verdict.ok) {
-        const at = `${SEED_REJECTED_AT}${rec.offset}`;
-        if (engine.committed(to, at) === undefined) {
-          engine.commit(to, at, rec.offset);
-          rejected++;
-        }
+        progress.reject(rec.offset);
         c.onReject?.(rec.offset, verdict);
         continue;
       }
-      if (skip > 0) {
-        skip--;
-        continue;
-      }
-      let out: NewRecord = { value: verdict.value, ts: rec.ts, producer: rec.producer };
-      if (rec.key !== undefined) out = { ...out, key: rec.key };
-      engine.append(to, out);
+      // oxlint-disable-next-line no-await-in-loop -- once per run
+      if (progress.behindPublishes) await progress.resume(rec.offset - 1);
+      progress.copy(rec, verdict.value);
     }
     offset = end.offset + 1;
-    engine.commit(to, SEED_REJECTED, rejected);
-    engine.commit(to, SEED_FROM, end.offset);
-    engine.commit(to, SEED_HEAD, engine.head(to));
+    progress.save(end.offset);
     // oxlint-disable-next-line no-await-in-loop -- yield between batches
     await new Promise<void>((r) => setTimeout(r, 0));
   }
-  engine.commit(to, SEED_REJECTED, rejected);
+  if (c.sourceFailed?.()) throw new Error(`${from} is not fully seeded itself`);
+  engine.commit(to, SEED_REJECTED, progress.rejected);
   engine.commit(to, SEED_DONE, engine.head(from));
-  return { copied: engine.head(to), rejected };
+  await saved(engine);
 }

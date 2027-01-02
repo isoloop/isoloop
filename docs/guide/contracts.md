@@ -175,6 +175,7 @@ export const cartItemsV2 = topic('cart.items.v2', {
 
 - **`map` is pure and synchronous.** A returned promise counts as a rejected record (`seed_async`).
 - **Every record is copied once,** even across a crash: the bus records how far it got with each append.
+- **A seed can fail,** for example when a disk read does. v2 then opens with what was copied, and the bus worker logs a warning. The next time the bus starts, the seed copies the rest. Those records come after the ones published to v2 in between. Until then `follow` copies nothing: the seed also copies the v1 records published meanwhile.
 - **A record that `map` throws on, or that v2's schema rejects,** is skipped and reported with `bus:seed_rejected`. When the seed finishes, the kernel emits `bus:seeded` with the counts copied and rejected.
 - **`follow: true`** keeps mapping new v1 records into v2 for as long as the contracts list both topics, for a rollout where some producers still publish v1.
 - **On a fresh install** there's nothing to copy, and the seed does nothing. Seeds chain: v3 can seed from v2.

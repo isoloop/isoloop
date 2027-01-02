@@ -104,6 +104,7 @@ export class Seeding {
             to: def.name,
             from,
             map: seed.map,
+            sourceFailed: () => before !== undefined && seedPending(this.#engine, from),
             accept: (value) => {
               const v = validate(def.schema, value);
               const verdict = (r: Validated): SeedVerdict => {
@@ -138,14 +139,16 @@ export class Seeding {
   /**
    * `follow` (ADR 0003, decision 18): a record appended to a seed source goes
    * on, through `map` and the topic's schema, to each topic that follows it
-   * and isn't seeding (a seed in progress copies it itself). It keeps its
-   * producer, and with it the `pool` it was published from.
+   * and isn't seeding (a seed in progress copies it itself; so does one that
+   * failed, when it resumes at the next start). It keeps its producer, and
+   * with it the `pool` it was published from.
    */
   follow(source: string, rec: BusRecord, pool: string | undefined): void {
     for (const topic of this.#topics.values()) {
       const seed = topic.def.seed;
       if (!seed?.follow || seed.from.name !== source || topic.seeding) continue;
       const name = topic.def.name;
+      if (seedPending(this.#engine, name)) continue;
       let report = this.#followReports.get(name);
       if (!report) this.#followReports.set(name, (report = this.#seedReporter(name, source)));
       const rejected = report;
