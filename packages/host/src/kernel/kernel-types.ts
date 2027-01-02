@@ -717,9 +717,11 @@ export interface Kernel {
    * A record published shortly before the last isolate stops, such as the last
    * one an `onShutdown` handler publishes, can be lost, even when the isolate
    * awaits the publish. Once `destroy()` has resolved, no topic counts as
-   * answered by the host for `no_responder`. An isolate that is
-   * spawned while `destroy()` runs is ended too, without a `stopped` event or its
-   * `onShutdown` handlers.
+   * answered by the host for `no_responder`. A `publish`, `request` or
+   * `dropTopic` that the bus hasn't answered by then rejects with a `BusError`
+   * `bus_unavailable`, and so does a `publish` or `dropTopic` made later.
+   * An isolate that is spawned while `destroy()` runs is ended too, without a
+   * `stopped` event or its `onShutdown` handlers.
    * @returns Resolves once every isolate's worker is gone.
    */
   destroy(): Promise<void>;
