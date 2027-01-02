@@ -55,6 +55,8 @@ export type PoolHub = {
   attach(port: MessagePort, reattach: boolean): void;
   /** A member instance's watch function. */
   member(m: HubMember): HubWatch;
+  /** A member instance's joins the bus hasn't answered: calls in flight for its idle report. */
+  unanswered(m: HubMember): number;
   /** A member instance ended: its watches go, with `leave` unless it was suspended. */
   end(m: HubMember, leave: boolean): void;
 };
@@ -162,6 +164,11 @@ export function createPoolHub(o: PoolHubOptions): PoolHub {
     member(m) {
       members.set(m, m);
       return (topic, onView, opts) => conn.watches.watch(topic, onView, opts, m);
+    },
+    unanswered(m) {
+      let n = 0;
+      for (const e of inFlight) if (e.member === m) n++;
+      return n;
     },
     end(m, leave) {
       if (!members.has(m)) return;
