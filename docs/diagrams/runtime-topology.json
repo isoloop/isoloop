@@ -243,8 +243,8 @@
       "sources": [
         {
           "path": "packages/runtime/src/bootstrap.ts",
-          "line": 410,
-          "end_line": 434,
+          "line": 413,
+          "end_line": 437,
           "label": "pool init, built-ins frozen first",
           "anchor": "const name = msg.isolate;"
         },

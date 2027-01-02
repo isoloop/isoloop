@@ -16,6 +16,7 @@ afterEach(() => {
 });
 
 const member = new URL('../__fixtures__/pool-member.ts', import.meta.url).href;
+const slowLoad = new URL('../__fixtures__/slow-load.ts', import.meta.url).href;
 
 function pool() {
   const worker = new Worker(new URL('../bootstrap.ts', import.meta.url), { type: 'module' });
@@ -31,7 +32,7 @@ function pool() {
   });
   /** What arrived on each member's bus port, by member. */
   const bus = new Map<string, unknown[]>();
-  const add = (isolate: string | undefined, config: unknown = null): void => {
+  const add = (isolate: string | undefined, config: unknown = null, src = member): void => {
     const { port1, port2 } = new MessageChannel();
     const seen: unknown[] = [];
     bus.set(isolate ?? '(own)', seen);
@@ -51,7 +52,7 @@ function pool() {
         grants: { publish: ['*'], subscribe: ['*'] },
         busPort: port2,
         heartbeatMs: 100,
-        src: member,
+        src,
       },
     };
     worker.postMessage(init, [port2]);
@@ -160,6 +161,43 @@ describe('bootstrap as a pool', () => {
     // A member the host adds after both left starts in the same worker.
     p.add('next');
     await until(() => of(p.got, 'ready', 'next').length === 1);
+  });
+
+  it('a restarted member is not billed what its old copy spends while it stops (#741)', async () => {
+    const p = pool();
+    p.add('a', 'busy-shutdown');
+    await until(() => of(p.got, 'ready', 'a').length === 1);
+    const from = p.got.length;
+    p.send({ v: 1, t: 'shutdown', isolate: 'a', p: { reason: 'stop', graceMs: 2000 } });
+    p.add('a');
+    await until(() => of(p.got, 'bye', 'a').length === 1);
+    // The new copy started before the old one's 200 ms of work ended.
+    const order = p.got.filter((m) => m.t === 'ready' || m.t === 'bye').map((m) => m.t);
+    expect(order).toEqual(['ready', 'ready', 'bye']);
+    // Two beats later, every report since holds none of it.
+    const beats = (): number => of(p.got, 'beat').length;
+    const before = beats();
+    await until(() => beats() > before + 1);
+    const billed = p.got
+      .slice(from)
+      .reduce((ms, m) => ms + (m.t === 'beat' ? (m.p.members?.['a']?.busyMs ?? 0) : 0), 0);
+    expect(billed).toBeLessThan(100);
+  });
+
+  it('never starts a member shut down while it loaded, and starts its new copy (#741)', async () => {
+    const p = pool();
+    p.add('a', 'old', slowLoad);
+    const old = p.bus.get('a');
+    p.send({ v: 1, t: 'shutdown', isolate: 'a', p: { reason: 'stop', graceMs: 1000 } });
+    await until(() => of(p.got, 'bye', 'a').length === 1);
+    p.add('a', 'new', slowLoad);
+    await until(() => published(p.bus.get('a')).length > 0);
+    const before = of(p.got, 'beat').length;
+    await until(() => of(p.got, 'beat').length > before + 1);
+    expect(published(p.bus.get('a'))).toEqual(['new']);
+    expect(published(old)).toEqual([]);
+    // One `ready`, the new copy's: both would carry the same name.
+    expect(of(p.got, 'ready', 'a')).toHaveLength(1);
   });
 
   it('ignores an init without `isolate` once it is a pool, and one with `isolate` once it is an own worker', async () => {
