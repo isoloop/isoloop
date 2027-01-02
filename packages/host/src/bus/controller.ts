@@ -75,7 +75,8 @@ export function createBusController(o: BusControllerOptions): BusController {
     }
   };
 
-  const down = (): boolean => isDown(bus);
+  /** No bus runs, and none will. */
+  const down = (): boolean => destroyed || isDown(bus);
 
   const onMessage = (msg: BusToHost): void => {
     switch (msg.t) {
@@ -123,7 +124,7 @@ export function createBusController(o: BusControllerOptions): BusController {
   };
 
   const spawn = (): void => {
-    if (destroyed || down()) return;
+    if (down()) return;
     let w: Worker;
     try {
       w = new Worker(o.workerUrl, { type: 'module', name: 'isoloop-bus' });
@@ -403,6 +404,7 @@ export function createBusController(o: BusControllerOptions): BusController {
       worker?.terminate();
       worker = null;
       feed({ k: 'destroyed' });
+      calls.fail('The kernel was destroyed before the bus answered');
     },
   };
 }

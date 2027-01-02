@@ -270,7 +270,7 @@ describe('publish and dropTopic', () => {
     const error = { code: 'quota_exceeded', message: 'full' };
     answer(bus, 'publish', { ok: false, error });
     await expect(published).rejects.toMatchObject({ name: 'BusError', ...error });
-    void k.dropTopic('a');
+    void k.dropTopic('a').catch(() => {});
     const dropped = k.dropTopic('b', { force: true });
     expect(sent('drop').map((m) => m.p)).toEqual([
       { topic: 'a', force: false },

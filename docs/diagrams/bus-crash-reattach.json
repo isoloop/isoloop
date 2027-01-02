@@ -51,8 +51,8 @@
         },
         {
           "path": "packages/host/src/bus/controller.ts",
-          "line": 225,
-          "end_line": 233,
+          "line": 226,
+          "end_line": 234,
           "label": "reattach",
           "anchor": "case 'reconnect':"
         },
