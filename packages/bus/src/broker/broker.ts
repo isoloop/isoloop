@@ -448,8 +448,9 @@ export class Broker {
     let answered = false;
     const once = (r: CallResult): void => {
       if (answered) return;
-      answered = true;
+      // Throws for a reply that can't be copied: then the next one answers.
       answer(r);
+      answered = true;
     };
     const caller: Connection = {
       isolateId: HOST_PRODUCER,

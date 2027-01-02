@@ -1,4 +1,10 @@
-import { isSystemTopic, matchAny, type CallResult, type ErrorCode } from '@isoloop/protocol';
+import {
+  isSystemTopic,
+  matchAny,
+  messageOf,
+  type CallResult,
+  type ErrorCode,
+} from '@isoloop/protocol';
 import type { AppendId, LogEngine, NewRecord } from '../engine/types';
 import { check } from './check';
 import {
@@ -295,7 +301,14 @@ export class Publishing {
         req: { from: p.req.from.isolateId, id: p.req.id, ...(via === undefined ? {} : { via }) },
       };
     }
-    const offset = this.#engine.append(name, rec, p.id);
+    let offset: number;
+    try {
+      offset = this.#engine.append(name, rec, p.id);
+    } catch (e) {
+      // Nothing was stored. The output is read again here, and this time it threw.
+      p.settle(fail('not_encodable', `${name}: ${messageOf(e)}`));
+      return;
+    }
     const durable = this.#engine.durable(name);
     if (durable) this.#requests.appended(name, offset);
     topic.records++;

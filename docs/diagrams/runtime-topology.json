@@ -293,8 +293,8 @@
         },
         {
           "path": "packages/bus/src/broker/check.ts",
-          "line": 21,
-          "end_line": 45,
+          "line": 13,
+          "end_line": 35,
           "label": "persistent values must encode",
           "anchor": "export function check("
         }
@@ -310,22 +310,22 @@
       "sources": [
         {
           "path": "packages/bus/src/broker/publishing.ts",
-          "line": 178,
-          "end_line": 237,
+          "line": 184,
+          "end_line": 243,
           "label": "publish gates",
           "anchor": "publish("
         },
         {
           "path": "packages/bus/src/broker/publishing.ts",
-          "line": 269,
-          "end_line": 308,
+          "line": 275,
+          "end_line": 314,
           "label": "dedup, check, append",
           "anchor": "#finish(name: string, topic: Topic, p: Pending): void {"
         },
         {
           "path": "packages/bus/src/broker/broker.ts",
-          "line": 554,
-          "end_line": 567,
+          "line": 555,
+          "end_line": 568,
           "label": "fan out",
           "anchor": "#appended("
         },

@@ -3,9 +3,13 @@
 '@isoloop/runtime': patch
 ---
 
-A schema can no longer leave a publish pending, or crash the bus, by what it throws or by a result that can't be read. That includes a value with no text, such as `Object.create(null)`, and a revoked `Proxy`.
+These cases of a topic's schema going wrong in the bus are now answered with an error. Before, the call could stay pending, hold up the publishes after it on the topic, or crash the bus.
 
-- The publish or request rejects with `invalid` when the schema throws or rejects, or when its result can't be read.
-- On a persistent topic, it rejects with `not_encodable` when the schema's output throws as the bus checks that it can be stored, whatever it throws. Before, it never settled.
-- A seed's `map` that throws such a value, or returns one, has that record rejected.
-- An isolate whose module, `start()` or bus handler throws such a value, or that passes one to `ctx.reportError`, is reported like any other error, with "a value with no text" as its message.
+- **The schema throws or rejects with a value that has no text,** such as `Object.create(null)` or a revoked `Proxy`: the publish rejects with `invalid`.
+- **Reading the `value` or `issues` of the schema's result throws:** the publish rejects with `invalid`, also when it waits behind another one, or for a seed.
+- **The schema's output on a persistent topic throws as it's encoded:** the publish rejects with `not_encodable`. Before, only the codec's own errors did this.
+- **A reply's checked value can't be copied, with `dev` off:** the reply rejects with `not_encodable`, and the request with `reply_invalid`, as with `dev` on. If the caller hasn't sent its request again yet after a bus restart, only the request rejects.
+
+A seed's `map` that throws a value with no text has that record rejected. An isolate whose module, `start()` or bus handler throws one, or that passes one to `ctx.reportError`, is reported with "a value with no text" as the message.
+
+One case stays as it was: with `dev` off, a publish on a memory topic whose output can't be copied succeeds, and delivering the record crashes the bus. Turn on `dev` to have such a publish rejected.

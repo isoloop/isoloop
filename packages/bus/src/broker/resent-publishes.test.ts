@@ -25,7 +25,7 @@ describe('re-sent publishes after a bus crash (ADR 0007 step 5, M2b task 20)', (
     retention: { kind: 'last-n', n: 100 },
     durability: 'persistent',
   });
-  /** Requestable, with a reply schema that takes only numbers. */
+  /** Requestable, with a reply schema that takes only numbers. Its output for `-1` can't be copied. */
   const strict = topic('strict.ask.v1', {
     schema: unchecked<number>(),
     reply: {
@@ -33,7 +33,9 @@ describe('re-sent publishes after a bus crash (ADR 0007 step 5, M2b task 20)', (
         version: 1,
         vendor: 'test',
         validate: (v: unknown) =>
-          typeof v === 'number' ? { value: v } : { issues: [{ message: 'a number', path: [] }] },
+          typeof v === 'number'
+            ? { value: v === -1 ? () => v : v }
+            : { issues: [{ message: 'a number', path: [] }] },
       },
     },
     retention: { kind: 'last-n', n: 100 },
@@ -234,6 +236,16 @@ describe('re-sent publishes after a bus crash (ADR 0007 step 5, M2b task 20)', (
     expect(await s.call('reply', { topic: 'strict.ask.v1', offset: 0, value: 4 })).toMatchObject({
       error: { code: 'already_replied' },
     });
+  });
+
+  it("a reply that can't be copied, before the re-send: the re-send gets reply_invalid", async () => {
+    const { s, resend } = await deliveredThenCrashed('strict.ask.v1');
+    // Nobody to send it to yet, so nothing has tried to copy it.
+    expect(await s.call('reply', { topic: 'strict.ask.v1', offset: 0, value: -1 })).toEqual({
+      ok: true,
+      value: { delivered: false },
+    });
+    expect(await resend()).toMatchObject({ ok: false, error: { code: 'reply_invalid' } });
   });
 
   it("the re-send's timeout replaces the one the early delivery set", async () => {

@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { server } from 'vitest/browser';
 import list from './__fixtures__/contracts';
 import persistentList from './__fixtures__/persistent-contracts';
+import unreadableList from './__fixtures__/unreadable-contracts';
 import { topicConfig } from './contracts/topic';
 
 const fixture = (name: string): string =>
@@ -34,6 +35,7 @@ function startBus(
   topics = TOPICS,
   // A literal `new Worker(new URL(…))` at each call site, so Vite builds it as a worker.
   make = (): Worker => new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }),
+  dev = true,
 ) {
   const worker = make();
   workers.push(worker);
@@ -44,7 +46,7 @@ function startBus(
   const send = (msg: HostToBus, transfer: Transferable[] = []): void => {
     worker.postMessage(msg, transfer);
   };
-  send({ v: 1, t: 'boot', p: { contractsUrl, topics, heartbeatMs: 50, dev: true } });
+  send({ v: 1, t: 'boot', p: { contractsUrl, topics, heartbeatMs: 50, dev } });
 
   const attach = (isolateId: string, grants: Grants = ALL) => {
     const { port1, port2 } = new MessageChannel();
@@ -56,7 +58,7 @@ function startBus(
       if (e.data.t === 'result' && e.data.re !== undefined) waiting.get(e.data.re)?.(e.data.p);
     });
     port1.start();
-    const call = (t: 'publish' | 'subscribe' | 'commits', p: Record<string, unknown>) => {
+    const call = (t: 'publish' | 'subscribe' | 'commits' | 'reply', p: Record<string, unknown>) => {
       const id = `m${++ids}`;
       const done = new Promise<CallResult>((resolve) => waiting.set(id, resolve));
       port1.postMessage({ v: 1, t, id, p });
@@ -201,6 +203,44 @@ describe('bus worker', () => {
     });
     await bus.first('ready');
     expect(bus.got.filter((m) => m.t === 'error')).toHaveLength(1);
+  });
+
+  it('dev off: a result that throws as it is read, and a reply that can’t be copied, are answered', async () => {
+    const topics = unreadableList.topics.map(topicConfig);
+    const bus = startBus(fixture('unreadable-contracts'), topics, undefined, false);
+    const errors: string[] = [];
+    bus.worker.addEventListener('error', (e) => {
+      e.preventDefault();
+      errors.push(e.message);
+    });
+    await bus.first('ready');
+    const a = bus.attach('A');
+    const sent = ['slow', 'bad', 'good'].map((value) =>
+      a.call('publish', { topic: 'queued.v1', value }),
+    );
+    const invalid = { ok: false, error: { code: 'invalid' } };
+    expect(await Promise.all(sent)).toMatchObject([{ ok: true }, invalid, { ok: true }]);
+
+    await a.call('subscribe', { topic: 'asked.v1', from: 'earliest' });
+    const answer = (id: string) => bus.got.find((m) => m.t === 'result' && m.re === id);
+    for (const [offset, value] of ['bad', 'good'].entries()) {
+      const id = `h${offset}`;
+      bus.send({ v: 1, t: 'request', id, p: { topic: 'asked.v1', value: 'q', timeoutMs: 5000 } });
+      // oxlint-disable-next-line no-await-in-loop -- one request after the other
+      await vi.waitUntil(() => a.records('asked.v1').length === offset + 1);
+      // oxlint-disable-next-line no-await-in-loop -- one request after the other
+      expect(await a.call('reply', { topic: 'asked.v1', offset, value })).toMatchObject(
+        value === 'bad' ? { ok: false, error: { code: 'not_encodable' } } : { ok: true },
+      );
+      // oxlint-disable-next-line no-await-in-loop -- one request after the other
+      await vi.waitUntil(() => answer(id));
+    }
+    expect([answer('h0')?.p, answer('h1')?.p]).toMatchObject([
+      { ok: false, error: { code: 'reply_invalid' } },
+      { ok: true, value: 'good' },
+    ]);
+    expect(errors).toEqual([]);
+    expect(bus.got.filter((m) => m.t === 'error')).toEqual([]);
   });
 
   it('sends beats and 1 s metrics', async () => {
