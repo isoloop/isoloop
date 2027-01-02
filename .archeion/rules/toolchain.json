@@ -868,7 +868,11 @@
     "statement": "`createKernel` checks for module workers, `MessageChannel`, adopted stylesheets and OPFS, and throws `unsupported_browser` naming whatever is missing.",
     "status": "active",
     "errors": ["unsupported_browser"],
-    "code": ["packages/host/src/kernel/features.ts", "packages/host/src/kernel/kernel.ts"],
+    "code": [
+      "packages/host/src/kernel/features.ts",
+      "packages/host/src/kernel/kernel.ts",
+      "packages/host/src/kernel/kernel-types.ts"
+    ],
     "since": "0.1.0",
     "related": ["tool.browser-baseline"],
     "keywords": ["browsers", "lifecycle", "durability", "errors"],

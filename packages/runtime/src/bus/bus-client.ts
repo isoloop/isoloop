@@ -342,9 +342,12 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
     port.postMessage(msg);
   };
 
+  /** `reattach` is subscribing and watching again what already ran. */
+  let resuming = false;
   const call = (msg: IsolateToBus): Promise<CallResult> => {
-    // The commits of a shutdown go out whatever else is waiting (`close`).
-    if (pending.size >= limit && msg.t !== 'commits') {
+    // The limit is for new calls. The commits of a shutdown go out whatever
+    // else is waiting (`close`), and so does what ran before a bus restart.
+    if (pending.size >= limit && msg.t !== 'commits' && !resuming) {
       return Promise.resolve({
         ok: false,
         error: { code: 'bus_unavailable', message: tooManyCalls(limit) },
@@ -648,6 +651,7 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
       // already holds by its id.
       committer.take();
       clearSeenTimer();
+      resuming = true;
       for (const sub of subs.values()) {
         sub.queue.length = 0;
         // A new connection numbers its deliveries from 1 again (ADR 0016, point 13).
@@ -656,6 +660,7 @@ export function createBusClient(first: MessagePort, o: BusClientOptions = {}): B
       }
       // Watches again with `have`: the new bus sends only what differs (ADR 0023, point 23).
       watches.reattach();
+      resuming = false;
       for (const p of unanswered) post(p.msg);
     },
     async close() {
